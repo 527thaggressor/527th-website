@@ -4,6 +4,7 @@
 // with VERCEL_API_TOKEN. Without them the button says it is not set up.
 import type { NextRequest } from "next/server";
 import { verify, COOKIE, type Session } from "./session.ts";
+import { applyPermissions } from "./permissions.ts";
 
 const ITEM = "sessionsValidAfter";
 
@@ -23,12 +24,14 @@ export async function cutoff(): Promise<number> {
   } catch { return 0; }
 }
 
-/** The signed-in session, unless it was issued before the last "sign everybody out". */
+/** The signed-in session, unless it was issued before the last "sign everybody out".
+ *  The level is the one set in the admin panel when there is one; blocked members get none. */
 export async function readSession(req: NextRequest): Promise<Session | null> {
   const s = verify(req.cookies.get(COOKIE)?.value, process.env.AUTH_SECRET ?? "");
   if (!s) return null;
   const after = await cutoff();
-  return after && (s.iat ?? 0) < after ? null : s;
+  if (after && (s.iat ?? 0) < after) return null;
+  return applyPermissions(s);
 }
 
 export const canRevoke = () => !!(edge() && process.env.VERCEL_API_TOKEN);

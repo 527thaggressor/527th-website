@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { guildMembers, fromRoles, avatarUrl } from "@/lib/discord";
 import { parseNickname } from "@/lib/nickname";
-import { SECTIONS, MATRIX } from "@/lib/module-matrix";
+import { SECTIONS } from "@/lib/module-matrix";
+import { matrixRows } from "@/lib/modules-store";
+import { permissions } from "@/lib/permissions";
 import { joinsByYear, levels, sectionStats } from "@/lib/squad-stats";
 import { ADMIN } from "@/lib/hangar";
 
@@ -20,9 +22,11 @@ export async function GET(req: NextRequest) {
   });
   const rank = ["officer", "warrant", "aggressor", "cadet"];
   squad.sort((a, b) => rank.indexOf(a.level) - rank.indexOf(b.level) || a.name.localeCompare(b.name));
+  // Ticks and hand-made levels from the database (empty until it answers).
+  const [matrix, perms] = await Promise.all([matrixRows().catch(() => []), permissions().catch(() => ({}))]);
   return NextResponse.json({
     bot: members.length > 0,
-    joins: joinsByYear(members), levels: levels(members), sections: sectionStats(SECTIONS, MATRIX), pilots: MATRIX.length,
-    members: squad,
+    joins: joinsByYear(members), levels: levels(members), sections: sectionStats(SECTIONS, matrix), pilots: matrix.length,
+    members: squad, perms, matrix,
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

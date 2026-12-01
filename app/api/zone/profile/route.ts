@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { ftpReady } from "@/lib/ftp";
+import { dbReady } from "@/lib/db";
 import { STAFF } from "@/lib/hangar";
 import { SECTIONS } from "@/lib/module-matrix";
 import { profiles, saveProfile, cleanMotto, cleanTop } from "@/lib/profiles";
@@ -13,7 +14,7 @@ const KNOWN = SECTIONS.filter((s) => s.id !== "map" && s.id !== "addon").flatMap
 export async function GET(req: NextRequest) {
   const s = await readSession(req);
   if (!s || s.level === "guest") return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
+  if (!dbReady() && !ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const id = req.nextUrl.searchParams.get("id") ?? s.id;
   if (id !== s.id && !STAFF.includes(s.level)) return NextResponse.json({ error: "unauthorized" }, { status: 403 });
   return NextResponse.json((await profiles())[id] ?? {}, { headers: { "Cache-Control": "private, no-store" } });
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const s = await readSession(req);
   if (!s || s.level === "guest") return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
+  if (!dbReady() && !ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const b = (await req.json().catch(() => ({}))) as { id?: string; motto?: unknown; top?: unknown };
   const id = b.id ?? s.id, other = id !== s.id;
   if (other && !STAFF.includes(s.level)) return NextResponse.json({ error: "unauthorized" }, { status: 403 });

@@ -1,27 +1,46 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MatrixRow, Section } from "@/lib/module-matrix";
 import { useMe } from "./Zone";
-import { MINE_KEY, readMine, useMatrix } from "./ModuleMatrix";
+import { readMine, clearMine, useMatrix } from "./ModuleMatrix";
 
-// Profile: tick the modules you own, same columns as the squadron table. Starts
-// from your row in the sheet; saved on this device until the database exists.
-export function ModulePicker({ sections, data, lang, saved, owned }: { sections: Section[]; data?: MatrixRow[]; lang: string; saved: string; owned: string }) {
+type DbT = ReturnType<typeof import("@/lib/zone").zt>["db"];
+
+// Profile: tick the modules you own, same columns as the squadron table. Saved in
+// the database at every tick. Officers and warrants use it from the admin panel
+// for another member (who = their Discord id).
+export function ModulePicker({ sections, data, lang, t, owned, who }: { sections: Section[]; data?: MatrixRow[]; lang: string; t: DbT; owned: string; who?: { id: string; name: string } }) {
   const me = useMe();
   const rows = useMatrix(data);
   const [have, setHave] = useState<string[] | null>(null);
+  const [state, setState] = useState<"" | "busy" | "ok" | "err">("");
+  const target = who?.id ?? me?.id;
+  const seq = useRef(0);
+  const save = async (list: string[]) => {
+    if (data) return;   // static preview: nothing to save to
+    const n = ++seq.current;
+    setState("busy");
+    try {
+      const r = await fetch("/api/zone/modules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: target, modules: list }) });
+      if (n === seq.current) setState(r.ok ? "ok" : "err");
+      return r.ok;
+    } catch { if (n === seq.current) setState("err"); return false; }
+  };
   useEffect(() => {
-    const local = readMine();
-    if (local) return setHave(local);
-    if (!rows || me === undefined) return;
-    const row = me && rows.find((r) => r.modex === me.modex || r.name.toLowerCase() === me.name.toLowerCase());
+    if (!rows || me === undefined || !target) return;
+    const row = rows.find((r) => r.id === target) ?? (!who && me ? rows.find((r) => !r.id && (r.modex === me.modex || r.name.toLowerCase() === me.name.toLowerCase())) : undefined);
+    // Ticks kept on this device before the database: sent once, then forgotten.
+    const local = who ? null : readMine();
+    if (!row && local?.length) { setHave(local); save(local).then((ok) => ok && clearMine()); return; }
     setHave(row ? row.has : []);
-  }, [rows, me]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, me, target]);
+  if (rows === null) return <p className="warn">{t.noDb}</p>;
   const list = have ?? [];
   const flip = (m: string) => {
     const n = list.includes(m) ? list.filter((x) => x !== m) : [...list, m];
     setHave(n);
-    try { localStorage.setItem(MINE_KEY, JSON.stringify(n)); } catch {}
+    save(n);
   };
   return (
     <div className="picker">
@@ -29,11 +48,11 @@ export function ModulePicker({ sections, data, lang, saved, owned }: { sections:
         <fieldset key={g.id}>
           <legend>{lang === "en" ? g.en : g.it} <small>{g.cols.filter((m) => list.includes(m)).length}/{g.cols.length} {owned}</small></legend>
           <div className="chips">{g.cols.map((m) => (
-            <label key={m} className={list.includes(m) ? "chip on" : "chip"}><input type="checkbox" checked={list.includes(m)} onChange={() => flip(m)} />{m}</label>
+            <label key={m} className={list.includes(m) ? "chip on" : "chip"}><input type="checkbox" checked={list.includes(m)} disabled={have === null} onChange={() => flip(m)} />{m}</label>
           ))}</div>
         </fieldset>
       ))}
-      <p className="meta">{saved}</p>
+      <p className={state === "err" ? "warn" : "meta"} aria-live="polite">{state === "busy" ? t.saving : state === "err" ? t.saveErr : t.saved}</p>
     </div>
   );
 }

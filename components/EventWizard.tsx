@@ -8,6 +8,7 @@ import { eventEmbed } from "@/lib/embed";
 import { ZONES, localTime, offsetLabel, zonedIso, zulu } from "@/lib/time";
 import { DiscordEmbed } from "./DiscordEmbed";
 import { useMe } from "./Zone";
+import { When } from "./When";
 import { AircraftOptions } from "./AircraftOptions";
 import { MAPS, airfieldsFor, MISSION_TYPES, ERAS, CONTROL_ROLES, POSITIONS, TIMES_OF_DAY, SIDES, PARTICIPANT_ROLES, SQUAD_ONLY, type Controller } from "@/lib/dcs";
 
@@ -40,24 +41,84 @@ export function NewEventButton({ lang, label }: { lang: string; label: string })
   return <Link className="btn s newev" href={`/${lang}/zona/nuovo-evento`} hidden={!me || !STAFF.includes(me.level)}>+ {label}</Link>;
 }
 
+/** A picture made smaller in the browser (longest side 1600 px, WebP) before it goes to the database. */
+function shrink(f: File): Promise<string> {
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/webp", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error("image")); };
+    img.src = url;
+  });
+}
+
+type SiteEv = { id: string; published: boolean; title: string; date: string; by: string | null };
+type DbT = T["db"];
+/** Events made on the site, drafts too (officers and warrants, in Iscrizioni agli eventi). */
+export function SiteEvents({ t, lang }: { t: DbT; lang: string }) {
+  const me = useMe();
+  const [list, setList] = useState<SiteEv[] | null>(null);
+  const staff = !!me && STAFF.includes(me.level);
+  const load = () => fetch("/api/zone/events", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then(setList).catch(() => setList([]));
+  useEffect(() => { if (staff) load(); }, [staff]);
+  if (!staff || !list) return null;
+  const del = async (id: string) => {
+    if (!confirm(t.evDelSure)) return;
+    await fetch(`/api/zone/events?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    load();
+  };
+  return (
+    <div className="siteev">
+      <h2 className="disp">{t.evList}</h2>
+      {!list.length && <p className="meta">{t.evNone}</p>}
+      <ul>{list.map((e) => (
+        <li key={e.id}>
+          <span className={e.published ? "tag yes" : "tag"}>{e.published ? t.evPub : t.evDraft}</span>
+          <b>{e.title}</b> <When iso={e.date} lang={lang} />{e.by && <small className="meta"> · {e.by}</small>}
+          <Link className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(e.id)}`}>{t.evEdit}</Link>
+          <button type="button" className="btn s o" onClick={() => del(e.id)}>{t.evDel}</button>
+        </li>
+      ))}</ul>
+    </div>
+  );
+}
+
 // Step-by-step event creation for officers and warrants. All steps are in the
-// page; only the current one shows. Kept on the device until the database.
+// page; only the current one shows. Saved in the database as a draft, then published.
 export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en"; types: Record<EventType, string>; site: string }) {
   const me = useMe();
   const w = t.wiz;
   const [step, setStep] = useState(0);
   const [d, setD] = useState<Draft>(EMPTY);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<"" | "busy" | "draft" | "pub" | "err" | "big">("");
+  const [id, setId] = useState("");
+  const [pub, setPub] = useState(false);
   const [dks, setDks] = useState({ link: "", state: "" as "" | "busy" | "ok" | "bad" | "err" });
-  useEffect(() => { try { const s = localStorage.getItem(DRAFT); if (s) setD({ ...EMPTY, ...JSON.parse(s) }); } catch {} }, []);
-  const set = (p: Partial<Draft>) => { setD((x) => ({ ...x, ...p })); setSaved(false); };
+  useEffect(() => {
+    // ?id=… opens an event saved on the site; otherwise the draft left on this device, if any.
+    const q = new URLSearchParams(location.search).get("id");
+    if (q) {
+      fetch(`/api/zone/events?id=${encodeURIComponent(q)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((e: { id: string; published: boolean; draft: Partial<Draft> }) => { setD({ ...EMPTY, ...e.draft }); setId(e.id); setPub(e.published); }).catch(() => {});
+      return;
+    }
+    try { const s = localStorage.getItem(DRAFT); if (s) setD({ ...EMPTY, ...JSON.parse(s) }); } catch {}
+  }, []);
+  const set = (p: Partial<Draft>) => { setD((x) => ({ ...x, ...p })); setSaved(""); };
   const L = (r: [string, string, string]) => (lang === "en" ? r[2] : r[1]);
   const radios = (name: keyof Draft, rows: [string, string, string][]) => <div className="wrow">{rows.map((r) => <label key={r[0]} className={d[name] === r[0] ? "chip on" : "chip"}><input type="radio" name={name} value={r[0]} checked={d[name] === r[0]} onChange={() => set({ [name]: r[0] } as Partial<Draft>)} /> {L(r)}</label>)}</div>;
   const setCt = (i: number, p: Partial<Controller>) => set({ controllers: d.controllers.map((c, j) => (j === i ? { ...c, ...p } : c)) });
   const setFl = (i: number, p: Partial<Fl>) => set({ flights: d.flights.map((f, j) => (j === i ? { ...f, ...p } : f)) });
   const ev = toEvent(d);
   const ok = !!(d.title && d.date && d.time);
-  const image = (f?: File) => { if (!f) return; const r = new FileReader(); r.onload = () => set({ image: String(r.result) }); r.readAsDataURL(f); };
+  const image = (f?: File) => { if (f) shrink(f).then((image) => set({ image })).catch(() => setSaved("big")); };
   const importDks = async () => {
     setDks((x) => ({ ...x, state: "busy" }));
     try {
@@ -69,7 +130,17 @@ export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en";
       setDks((x) => ({ ...x, state: "ok" }));
     } catch { setDks((x) => ({ ...x, state: "err" })); }
   };
-  const save = () => { try { localStorage.setItem(DRAFT, JSON.stringify(d)); setSaved(true); } catch {} };
+  const save = async (published: boolean) => {
+    setSaved("busy");
+    try {
+      const r = await fetch("/api/zone/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id || undefined, published, draft: d, event: toEvent(d) }) });
+      if (!r.ok) return setSaved(r.status === 413 ? "big" : "err");
+      const j = (await r.json()) as { id: string };
+      setId(j.id); setPub(published); setSaved(published ? "pub" : "draft");
+      history.replaceState(null, "", `?id=${encodeURIComponent(j.id)}`);
+      try { localStorage.removeItem(DRAFT); } catch {}
+    } catch { setSaved("err"); }
+  };
   if (me && !STAFF.includes(me.level)) return <p className="meta">{t.staffOnly}</p>;
   const nav = (i: number) => (
     <div className="wnav">
@@ -187,10 +258,11 @@ export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en";
         {!ok && <p className="warn">{w.missing}</p>}
         <DiscordEmbed embed={eventEmbed(ev, site, lang)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={{ copy: t.copy, copied: t.copied, post: t.post, note: t.embedNote }} />
         <div className="wrow">
-          <button type="button" className="btn s o" data-draft onClick={save}>{saved ? w.drafted : w.draft}</button>
-          <button type="button" className="btn s" disabled title={w.pubNote}>{w.publish}</button>
+          <button type="button" className="btn s o" data-draft disabled={saved === "busy"} onClick={() => save(false)}>{pub ? t.db.unpublish : w.draft}</button>
+          <button type="button" className="btn s" disabled={!ok || saved === "busy"} onClick={() => save(true)}>{w.publish}</button>
         </div>
-        <p className="meta">{w.pubNote}</p>
+        {saved && saved !== "busy" && <p className={saved === "err" || saved === "big" ? "warn" : "meta ok"} aria-live="polite">{{ draft: t.db.drafted, pub: t.db.published, err: t.db.evErr, big: t.db.evBig }[saved]}</p>}
+        <p className="meta">{t.db.publishNote}</p>
       </>)}
     </form>
   );
