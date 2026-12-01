@@ -6,13 +6,25 @@ import type { HangarFile } from "./ftp.ts";
 // the account's JSON, newlines as \n) and DRIVE_FOLDER_ID (from the folder link).
 export const driveReady = () => !!(process.env.GOOGLE_SA_EMAIL && process.env.GOOGLE_SA_KEY && process.env.DRIVE_FOLDER_ID);
 
+/** The private key as pasted on Vercel: just the key (with real or "\\n" line breaks,
+ *  with or without quotes) or the whole JSON file of the service account. */
+export function saKey(raw: string): string {
+  let k = raw.trim();
+  if (k.startsWith("{")) { try { k = (JSON.parse(k) as { private_key?: string }).private_key ?? k; } catch { /* not JSON */ } }
+  k = k.replace(/^["']|["'],?$/g, "").replace(/\\n/g, "\n").replace(/\r/g, "");
+  // Pasted on one line with spaces instead of line breaks: rebuild the PEM.
+  const m = /-----BEGIN PRIVATE KEY-----([\s\S]*?)-----END PRIVATE KEY-----/.exec(k);
+  if (m) k = `-----BEGIN PRIVATE KEY-----\n${m[1].replace(/\s+/g, "").match(/.{1,64}/g)!.join("\n")}\n-----END PRIVATE KEY-----\n`;
+  return k;
+}
+
 let tok: { v: string; exp: number } | null = null;
 async function token() {
   if (tok && tok.exp > Date.now() + 60e3) return tok.v;
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
   const head = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({ iss: process.env.GOOGLE_SA_EMAIL, scope: "https://www.googleapis.com/auth/drive.readonly", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })}`;
-  const sig = createSign("RSA-SHA256").update(head).sign(process.env.GOOGLE_SA_KEY!.replace(/\\n/g, "\n"), "base64url");
+  const sig = createSign("RSA-SHA256").update(head).sign(saKey(process.env.GOOGLE_SA_KEY!), "base64url");
   const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${head}.${sig}` }) });
   if (!r.ok) throw new Error("google auth");
   const j = (await r.json()) as { access_token: string; expires_in: number };
