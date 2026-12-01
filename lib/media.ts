@@ -94,6 +94,6 @@ const PICKED: string[] = [
   "/liveries/uh1-crate-drop.webp",
   "/liveries/bf109-camo-winter.webp",
 ];
-export type Shot = { src: string; aircraft?: string };
+export type Shot = { src: string; aircraft?: string; desc?: string };
 export const SHOTS: Shot[] = [...new Set([...PICKED, ...LIVERIES.map((l) => l.src)])]
   .map((src) => ({ src, aircraft: LIVERIES.find((l) => l.src === src)?.aircraft }));

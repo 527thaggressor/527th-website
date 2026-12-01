@@ -9,6 +9,7 @@ import { capped, serviceTime } from "@/lib/stats";
 import { isCampaign } from "@/lib/awards";
 import { PATCHES, patchPairs } from "@/lib/patches";
 import { ww2Sides } from "@/lib/module-matrix";
+import { modulesOf } from "@/lib/modules-store";
 import { profiles } from "@/lib/profiles";
 import { StaffMotto } from "@/components/MottoField";
 
@@ -39,7 +40,7 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
   const box = {
     slug: p.slug, download: lang === "en" ? "Download PNG" : "Scarica PNG",
     callsign: p.callsign, modex: p.modex ?? "", cadet: p.level === "cadet",
-    pairs: patchPairs(p.slug, p.medals.map((a) => a.medal), p.qualifications, ww2Sides(p.modex)).map(([a, b]) => [patch(a), patch(b)] as [ReturnType<typeof patch>, ReturnType<typeof patch>]),
+    pairs: patchPairs(p.slug, p.medals.map((a) => a.medal), p.qualifications, ww2Sides(await modulesOf(p))).map(([a, b]) => [patch(a), patch(b)] as [ReturnType<typeof patch>, ReturnType<typeof patch>]),
   };
   return (
     <>

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { LANGS, isLang, type Lang } from "@/lib/i18n";
 import { zt, ZONE_PAGES } from "@/lib/zone";
-import { SECTIONS, MATRIX } from "@/lib/module-matrix";
+import { SECTIONS, ALL_MODULES, type MatrixRow } from "@/lib/module-matrix";
 import { ModuleMatrix } from "@/components/ModuleMatrix";
 import { events, AIRCRAFT, pilots } from "@/lib/data";
 import { MembersOnly } from "@/components/Zone";
@@ -21,7 +21,7 @@ import { TopModules } from "@/components/TopModules";
 import { OmmGuide } from "@/components/OmmGuide";
 import { RequestDialog } from "@/components/FileRequests";
 import { HangarManage } from "@/components/FtpBrowser";
-import { EventWizard, NewEventButton } from "@/components/EventWizard";
+import { EventWizard, NewEventButton, SiteEvents } from "@/components/EventWizard";
 import { t as dict } from "@/lib/i18n";
 
 export function generateStaticParams() {
@@ -29,8 +29,13 @@ export function generateStaticParams() {
 }
 export const metadata = { robots: { index: false } };
 
-// The static preview has no server: only there the table is put in the page.
-const PRESET = process.env.PREVIEW_EXPORT === "1" ? MATRIX : undefined;
+export const revalidate = 300;
+// The static preview has no server and no database: there the table gets made-up
+// ticks (never the real ones, which are private and only in the database).
+const PREVIEW = process.env.PREVIEW_EXPORT === "1";
+const sample = (list: { callsign: string; modex?: string | null }[]): MatrixRow[] => list.slice(0, 18).map((p, i) => ({
+  name: p.callsign, modex: p.modex ?? "", has: ALL_MODULES.filter((_, j) => ((i + 3) * 7 + j * 13) % 5 < 2),
+}));
 const F = (path: string, size: number, date: string, source: "ftp" | "drive" = "ftp") => ({ path, name: path.split("/").pop()!, dir: path.split("/").slice(0, -1).join("/"), size, date, source });
 const HANGAR_SAMPLE = process.env.PREVIEW_EXPORT === "1" ? [
   F("Livree/F-16C/527th_Viper_Aggressor.zip", 84e6, "2026-11-12"), F("Livree/F-A-18C/527th_Hornet_Grey.zip", 112e6, "2026-10-03"), F("Livree/AH-64D/527th_Apache.zip", 66e6, "2026-09-21"),
@@ -45,6 +50,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   const t = zt(lang);
   // Small Discord pictures next to each pilot in the module table (public data).
   const avatars = page === "moduli" ? Object.fromEntries((await pilots()).flatMap((p) => (p.avatar && p.modex ? [[p.modex, p.avatar]] : []))) : {};
+  const PRESET = PREVIEW && (page === "moduli" || page === "profilo") ? sample(await pilots()) : undefined;
   const title = { profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv }[page as (typeof ZONE_PAGES)[number]];
   const lead = { profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, hangar: t.hangarD, "nuovo-evento": t.newEvD }[page as (typeof ZONE_PAGES)[number]];
   return (
@@ -57,10 +63,11 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
           {page === "profilo" && <MottoField label={t.motto} hint={t.mottoHint} saved={t.mottoNote} save={t.mottoSave} done={t.mottoDone} local={t.mottoLocal} />}
           {page === "profilo" && <TopModules options={SECTIONS.filter((s) => s.id !== "map" && s.id !== "addon").flatMap((s) => s.cols)} t={t.top} />}
           {page === "profilo" && <TimeZonePicker label={t.tz} auto={t.tzAuto} note={t.tzNote} lang={lang} />}
-          {page === "profilo" && <ModulePicker sections={SECTIONS} data={PRESET} lang={lang} saved={t.saved} owned={t.owned} />}
+          {page === "profilo" && <ModulePicker sections={SECTIONS} data={PRESET} lang={lang} t={t.db} owned={t.owned} />}
           {page === "moduli" && <ModuleMatrix sections={SECTIONS} groups={[["jet", "fc"], ["helo", "ww2", "mod"], ["map", "addon"]]} data={PRESET} avatars={avatars} lang={lang} t={t} />}
           {page === "admin" && <AdminPanel t={t} lang={lang} levelNames={t.adm.lv} qualNames={dict(lang).quals} />}
           {page === "eventi" && <NewEventButton lang={lang} label={t.newEv} />}
+          {page === "eventi" && <SiteEvents t={t.db} lang={lang} />}
           {page === "nuovo-evento" && <EventWizard t={t} lang={lang} types={dict(lang).types} site={SITE} />}
           {page === "eventi" && (await events()).slice(0, 4).map((e) => (
             <article key={e.id} className="zev">

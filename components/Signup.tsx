@@ -1,44 +1,53 @@
 "use client";
-import { useState } from "react";
-import type { Flight, SquadEvent } from "@/lib/data";
+import { useEffect, useState } from "react";
+import type { SquadEvent } from "@/lib/data";
 import { flightNumber } from "@/lib/data";
 import { listsFor, randomCallsign } from "@/lib/callsigns";
 import { useMe } from "./Zone";
+import { compose, type SignupState as State, type ComposedFlight as F } from "@/lib/signup-view";
 import { AircraftOptions } from "./AircraftOptions";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>;
-type Slot = { pilot: string | null; aircraft?: string };
-type F = Omit<Flight, "pilots"> & { slots: Slot[] };
 const TASKS = ["CAP", "Sweep", "Escort", "SEAD", "DEAD", "Strike", "CAS", "Anti-ship", "Recce", "CSAR", "Tanker", "AWACS", "Training"];
 const HELO = /AH-64|UH-1|Ka-50|Mi-24|Mi-8|Gazelle|OH-58|CH-47/;
 
 // Event sign-up (members' area). Attendance first, then a position in a flight:
 // fixed ATO = take a free slot; dynamic = join a flight or create one (callsign
-// from the list, number by the squadron rules). Kept in the page until the database.
+// from the list, number by the squadron rules). Saved in the database for everyone.
 export function Signup({ ev, t, aircraft }: { ev: SquadEvent; t: T; aircraft: string[] }) {
   const me = useMe();
-  const name = me?.name ?? "ienatom";
-  const [flights, setFlights] = useState<F[]>(() => ev.flights.map((f) => ({ ...f, slots: Array.from({ length: f.size }, (_, i) => ({ pilot: f.pilots[i] ?? null })) })));
-  const [rsvp, setRsvp] = useState(ev.rsvp ?? { yes: [], maybe: [], no: [] });
-  const [reserves, setReserves] = useState(ev.reserves ?? []);
+  const name = me?.name ?? "";
+  const [st, setSt] = useState<State>({ rows: [], flights: [] });
+  const [off, setOff] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const [form, setForm] = useState({ aircraft: aircraft[0], task: "CAP", size: 4, pos: 1, cs: "" });
+  useEffect(() => {
+    if (!me || ev.dksOp) return;
+    fetch(`/api/zone/signup?event=${encodeURIComponent(ev.id)}`).then((r) => (r.ok ? r.json() : Promise.reject())).then(setSt).catch(() => setOff(true));
+  }, [me, ev.id, ev.dksOp]);
+  const { flights, rsvp, reserves } = compose(ev, st, me);
   const dynamic = ev.mode === "dynamic";
-  const inFlight = flights.some((f) => f.slots.some((s) => s.pilot === name));
-  const answer = (k: "yes" | "maybe" | "no") => setRsvp((r) => ({ yes: r.yes.filter((x) => x !== name), maybe: r.maybe.filter((x) => x !== name), no: r.no.filter((x) => x !== name), [k]: [...r[k].filter((x) => x !== name), name] }));
-  const free = (fs: F[]) => fs.map((f) => ({ ...f, slots: f.slots.map((s) => (s.pilot === name ? { pilot: null } : s)) }));
-  const take = (fi: number, si: number, ac?: string) => {
-    setFlights((fs) => free(fs).map((f, i) => (i !== fi ? f : { ...f, slots: f.slots.map((s, j) => (j === si ? { pilot: name, aircraft: ac } : s)) })));
-    setReserves((r) => r.filter((x) => x !== name));
-    if (!rsvp.yes.includes(name)) answer("yes");
+  const inFlight = flights.some((f) => f.slots.some((s) => s.mine));
+  const send = async (body: Record<string, unknown>) => {
+    if (!me || off || busy) return;
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch("/api/zone/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, ...body }) });
+      const j = await r.json().catch(() => null);
+      if (j?.rows) setSt({ rows: j.rows, flights: j.flights });
+      if (!r.ok) setErr(r.status === 409 ? t.db.taken : t.db.failed);
+    } catch { setErr(t.db.failed); }
+    setBusy(false);
   };
-  const create = () => setFlights((fs) => {
-    const base = free(fs);
-    const cs = form.cs || randomCallsign(form.aircraft, base.map((f) => f.name));
-    const number = flightNumber({ training: ev.type === "training", helo: HELO.test(form.aircraft) || form.task === "CSAR", used: base.filter((f) => f.name === cs).map((f) => f.number) });
-    const slots: Slot[] = Array.from({ length: form.size }, (_, i) => ({ pilot: i === form.pos - 1 ? name : null }));
-    if (!rsvp.yes.includes(name)) answer("yes");
-    return [...base, { name: cs, number, aircraft: form.aircraft, task: form.task, size: form.size, slots }];
-  });
+  const answer = (k: "yes" | "maybe" | "no") => send({ act: "rsvp", rsvp: k });
+  const take = (f: F, si: number, ac?: string) => send({ act: "take", flight: f.key, slot: si, aircraft: ac });
+  const leave = () => send({ act: "leave" });
+  const create = () => {
+    const cs = form.cs || randomCallsign(form.aircraft, flights.map((f) => f.name));
+    const number = flightNumber({ training: ev.type === "training", helo: HELO.test(form.aircraft) || form.task === "CSAR", used: flights.filter((f) => f.name === cs).map((f) => f.number) });
+    send({ act: "create", create: { name: cs, number, aircraft: form.aircraft, task: form.task, size: form.size, pos: form.pos } });
+  };
   const labels: ["yes" | "maybe" | "no", string][] = [["yes", t.rsvp[0]], ["maybe", t.rsvp[1]], ["no", t.rsvp[2]]];
   if (ev.dksOp) return (
     // DKS is the source: show what DKS says, sign up there.
@@ -73,23 +82,23 @@ export function Signup({ ev, t, aircraft }: { ev: SquadEvent; t: T; aircraft: st
       </div>
       <div className="rsvp">
         {labels.map(([k, l]) => (
-          <button key={k} className={rsvp[k].includes(name) ? `on ${k}` : k} onClick={() => answer(k)}>{l} <b>{rsvp[k].length}</b></button>
+          <button key={k} className={rsvp[k].includes(name) ? `on ${k}` : k} disabled={busy || off} onClick={() => answer(k)}>{l} <b>{rsvp[k].length}</b></button>
         ))}
         <span className="meta">{rsvp.yes.join(", ")}</span>
       </div>
       <div className="flights">
-        {flights.map((f, fi) => (
-          <div className="fl" key={`${f.name}${f.number}`}>
+        {flights.map((f) => (
+          <div className="fl" key={f.key}>
             <div className="fh"><b>{f.name} {f.number}</b><span>{f.aircraft}</span><span className="task">{f.task}</span></div>
             {f.slots.map((s, si) => (
-              <div className={s.pilot === name ? "sl mine" : s.pilot ? "sl" : "sl free"} key={si}>
+              <div className={s.mine ? "sl mine" : s.pilot ? "sl" : "sl free"} key={si}>
                 <span className="n">{f.name} {f.number}-{si + 1}</span>
                 <span className="who">{s.pilot ?? t.free}{s.aircraft && s.aircraft !== f.aircraft ? ` · ${s.aircraft}` : ""}{si === 0 && <em> {t.lead}</em>}</span>
-                {s.pilot === name
-                  ? <button className="btn s o" onClick={() => setFlights(free)}>{t.leave}</button>
+                {s.mine
+                  ? <button className="btn s o" disabled={busy || off} onClick={leave}>{t.leave}</button>
                   : !s.pilot && (dynamic && ev.mixed
-                    ? <select defaultValue="" onChange={(e) => e.target.value && take(fi, si, e.target.value)}><option value="" disabled>{t.join}…</option><AircraftOptions /></select>
-                    : <button className="btn s" onClick={() => take(fi, si)}>{t.join}</button>)}
+                    ? <select defaultValue="" disabled={busy || off} onChange={(e) => e.target.value && take(f, si, e.target.value)}><option value="" disabled>{t.join}…</option><AircraftOptions /></select>
+                    : <button className="btn s" disabled={busy || off} onClick={() => take(f, si)}>{t.join}</button>)}
               </div>
             ))}
           </div>
@@ -107,14 +116,16 @@ export function Signup({ ev, t, aircraft }: { ev: SquadEvent; t: T; aircraft: st
           </select></label>
           <label>{t.size}<select value={form.size} onChange={(e) => setForm({ ...form, size: +e.target.value, pos: Math.min(form.pos, +e.target.value) })}>{[2, 3, 4].map((x) => <option key={x}>{x}</option>)}</select></label>
           <label>{t.pos}<select value={form.pos} onChange={(e) => setForm({ ...form, pos: +e.target.value })}>{Array.from({ length: form.size }, (_, i) => <option key={i} value={i + 1}>-{i + 1}</option>)}</select></label>
-          <button className="btn s" onClick={create}>{t.create}</button>
+          <button className="btn s" disabled={busy || off} onClick={create}>{t.create}</button>
           <p className="meta">{t.note}</p>
         </div>
       )}
       <div className="res">
         <span className="meta">{t.reserve}: {reserves.length ? reserves.join(", ") : "—"}</span>
-        {!inFlight && <button className="btn s o" onClick={() => setReserves((r) => (r.includes(name) ? r.filter((x) => x !== name) : [...r, name]))}>{reserves.includes(name) ? t.outReserve : t.toReserve}</button>}
+        {!inFlight && <button className="btn s o" disabled={busy || off} onClick={() => send({ act: "reserve", reserve: !reserves.includes(name) })}>{reserves.includes(name) ? t.outReserve : t.toReserve}</button>}
       </div>
+      {err && <p className="warn">{err}</p>}
+      {off && <p className="meta">{t.db.off}</p>}
     </div>
   );
 }

@@ -7,14 +7,17 @@ import { LogoutAll } from "./LogoutAll";
 import { FileRequests } from "./FileRequests";
 import { Integrations } from "./Integrations";
 import { ADMIN } from "@/lib/hangar";
+import { SECTIONS as MOD_SECTIONS } from "@/lib/module-matrix";
+import { Permissions, MemberModules, MediaAdmin } from "./AdminDb";
 import type { YearRow, SectionStats } from "@/lib/squad-stats";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type Row = { id: string; name: string; modex: string | null; level: string; quals: string[]; joined: string | null; avatar: string | null };
-type Data = { bot: boolean; joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; members: Row[] };
-const SECTIONS_ = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "integrazioni", "sicurezza"] as const;
+type Perm = { level: string | null; blocked: boolean; note: string | null; by: string | null; at: string };
+type Data = { bot: boolean; joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; members: Row[]; perms: Record<string, Perm> };
+const SECTIONS_ = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "media", "integrazioni", "sicurezza"] as const;
 type Sec = (typeof SECTIONS_)[number];
-const SELF: Sec[] = ["file", "gestione", "integrazioni"];   // sections that load their own data
+const SELF: Sec[] = ["file", "gestione", "integrazioni", "media"];   // sections that load their own data
 
 // Admin panel for officers: sections on the left, the chosen one on the right
 // (the address keeps it, e.g. #membri). Data only from /api/zone/admin.
@@ -25,7 +28,6 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState(false);
   const [q, setQ] = useState("");
-  const [edit, setEdit] = useState<string | null>(null);
   const ok = !!me && ADMIN.includes(me.level);
   useEffect(() => {
     const h = location.hash.slice(1) as Sec;
@@ -58,28 +60,25 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
           <input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />
           {/* One card per member, no sideways scrolling (Tommy, 1/12/2026). */}
           <ul className="mcards">{rows.map((m) => (
-            <li key={m.id} className={edit === m.id ? "open" : ""}>
+            <li key={m.id}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <span className="who">{m.avatar ? <img src={m.avatar} alt="" width={36} height={36} /> : <i />}<span><b>{m.name}</b>{m.modex && <small>{m.modex}</small>}</span></span>
-              <span className={`lvl lv-${m.level}`}>{levelNames[m.level] ?? m.level}</span>
+              <span className={`lvl lv-${data.perms?.[m.id]?.level ?? m.level}`}>{levelNames[data.perms?.[m.id]?.level ?? m.level] ?? m.level}</span>
               <span className="qs">{m.quals.length ? m.quals.map((x) => <em key={x}>{qualNames[x] ?? x}</em>) : <small className="meta">—</small>}</span>
               <small className="meta since">{a.joined} {day(m.joined)}</small>
-              <button type="button" className="btn s o" onClick={() => setEdit(edit === m.id ? null : m.id)}>{a.edit}</button>
-              {edit === m.id && (
-                <div className="medit">
-                  <label>{a.level}<select defaultValue={m.level}>{Object.entries(levelNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-                  <fieldset><legend>{a.quals}</legend>{Object.entries(qualNames).map(([k, v]) => <label key={k} className="chk"><input type="checkbox" defaultChecked={m.quals.includes(k)} /> {v}</label>)}</fieldset>
-                  <p className="meta">{a.editNote}</p>
-                  <button type="button" className="btn s" disabled>{a.save}</button>
-                </div>
-              )}
+              {/* Level and access are changed in Permessi (saved in the database). */}
+              <button type="button" className="btn s o" onClick={() => { setQ(m.name); go("permessi"); }}>{a.edit}</button>
             </li>
           ))}</ul>
         </>}
         {sec === "file" && <FtpBrowser t={a.ftp} lang={lang} />}
-        {sec === "permessi" && <div className="admsoon"><p>{a.permD}</p><ul>{a.permList.map((x) => <li key={x}>{x}</li>)}</ul><p className="meta">{a.soon}</p></div>}
+        {data && sec === "permessi" && <>
+          <input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />
+          <Permissions t={t.db} members={data.members} perms={data.perms ?? {}} levelNames={levelNames} me={me!.id} officer={ADMIN.includes(me!.level)} q={q} />
+        </>}
+        {sec === "media" && <MediaAdmin t={t.db} />}
         {sec === "sicurezza" && <LogoutAll lang={lang === "en" ? "en" : "it"} />}
-        {sec === "moduli" && <div className="admsoon"><p>{a.modsD}</p><p className="meta">{a.soon}</p></div>}
+        {data && sec === "moduli" && <MemberModules t={t.db} members={data.members} sections={MOD_SECTIONS} lang={lang} owned={t.owned} officer={ADMIN.includes(me!.level)} />}
       </div>
     </div>
   );
