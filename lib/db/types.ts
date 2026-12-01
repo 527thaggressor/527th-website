@@ -135,9 +135,9 @@ export interface EventFlightsTable {
   at: string;
 }
 
-/** Captions of the pictures read from the Drive folder (Sito/Foto, Sito/Livree). */
+/** Captions of the site's pictures (public/liveries, public/livree), by path. */
 export interface MediaCaptionsTable {
-  file_id: string;
+  file_id: string;        // e.g. "/liveries/F-16C/tramonto.png"
   caption: string | null;
   featured: number;       // 0/1: shown first on the Media page
   by_name: string | null;

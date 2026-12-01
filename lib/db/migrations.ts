@@ -158,7 +158,7 @@ const MIGRATIONS: Record<string, Migration> = {
         .execute();
 
       await k.schema.createTable("media_captions")
-        .addColumn("file_id", ID, (c) => c.primaryKey())
+        .addColumn("file_id", "varchar(255)", (c) => c.primaryKey())   // the picture's path under public/
         .addColumn("caption", "varchar(300)")
         .addColumn("featured", "integer", (c) => c.notNull())
         .addColumn("by_name", "varchar(100)")
