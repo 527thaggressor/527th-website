@@ -37,11 +37,6 @@ async function children(id: string, t: string): Promise<DFile[]> {
   return out;
 }
 
-/** What sits right inside a folder (files and sub-folders). */
-export async function listFolder(id: string): Promise<(DFile & { folder: boolean })[]> {
-  return (await children(id, await token())).map((f) => ({ ...f, folder: f.mimeType === FOLDER }));
-}
-
 /** Every file in the folder, three levels deep, with the folder path. */
 export async function listDrive(depth = 3): Promise<HangarFile[]> {
   const t = await token();

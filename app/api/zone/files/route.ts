@@ -12,9 +12,9 @@ export async function GET(req: NextRequest) {
   if (!ftpReady() && !driveReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const parts = await Promise.allSettled([driveReady() ? listDrive() : Promise.resolve([]), ftpReady() ? listFiles() : Promise.resolve([])]);
   if (parts.every((p) => p.status === "rejected")) return NextResponse.json({ error: "source" }, { status: 502 });
-  // reserved folders (e.g. "Staff") are left out for the other levels; the Drive's
-  // "Sito" folder holds the site's photos and livery pictures, not Hangar files.
-  const files = parts.flatMap((p) => (p.status === "fulfilled" ? p.value : []))
-    .filter((f) => canSee(dirsOf(f.dir), s.level) && !(f.source === "drive" && dirsOf(f.dir)[0] === "Sito"));
-  return NextResponse.json(files, { headers: { "Cache-Control": "private, max-age=60" } });
+  // reserved folders (e.g. "Staff") are left out for the other levels
+  const files = parts.flatMap((p) => (p.status === "fulfilled" ? p.value : [])).filter((f) => canSee(dirsOf(f.dir), s.level));
+  // Each source's state, for the two Hangar sections: ok, off (not set up) or err.
+  const st = (ready: boolean, p: PromiseSettledResult<unknown>) => (!ready ? "off" : p.status === "fulfilled" ? "ok" : "err");
+  return NextResponse.json(files, { headers: { "Cache-Control": "private, max-age=60", "X-Sources": `drive=${st(driveReady(), parts[0])};ftp=${st(ftpReady(), parts[1])}` } });
 }

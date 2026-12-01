@@ -91,18 +91,16 @@ export function MemberModules({ t, members, sections, lang, owned, officer }: { 
   );
 }
 
-type Pic = { id: string; module: string; name: string; v: string; src: string; thumb: string; caption: string | null; featured: boolean; livery?: string };
-/** Pannello admin > Foto e livree: what's in the Drive folder, with captions. */
+type Pic = { id: string; module: string; name: string; src: string; thumb: string; caption: string | null; featured: boolean; livery?: string };
+/** Pannello admin > Foto e livree: the site's pictures (from GitHub), with captions. */
 export function MediaAdmin({ t }: { t: DbT }) {
   const [d, setD] = useState<{ ready: boolean; photos: Pic[]; liveries: Pic[] } | null>(null);
   const [err, setErr] = useState(false);
   const [msg, setMsg] = useState<Record<string, string>>({});
-  const [scan, setScan] = useState("");
-  const load = (fresh = false) => fetch(`/api/zone/admin/media${fresh ? "?scan=1" : ""}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setErr(true));
+  const load = () => fetch("/api/zone/admin/media", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then(setD).catch(() => setErr(true));
   useEffect(() => { load(); }, []);
   if (err) return <p className="warn">{t.saveErr}</p>;
   if (!d) return <p className="meta">…</p>;
-  if (!d.ready) return <p className="meta">{t.mediaOff}</p>;
   const save = async (p: Pic, form: HTMLFormElement) => {
     const f = new FormData(form);
     setMsg((x) => ({ ...x, [p.id]: "…" }));
@@ -126,7 +124,7 @@ export function MediaAdmin({ t }: { t: DbT }) {
   return (
     <>
       <p className="meta">{t.mediaLead}</p>
-      <p><button type="button" className="btn s o" onClick={() => { setScan("…"); load(true).then(() => setScan(t.rescanned)); }}>{t.rescan}</button> <small className="meta">{scan}</small></p>
+      {!d.ready && <p className="warn">{t.mediaOff}</p>}
       {!d.photos.length && !d.liveries.length && <p className="meta">{t.mediaNone}</p>}
       {d.photos.length > 0 && <><h3 className="disp">{t.photos} <small className="meta">{d.photos.length}</small></h3>{grid(d.photos, true)}</>}
       {d.liveries.length > 0 && <><h3 className="disp">{t.liveries} <small className="meta">{d.liveries.length}</small></h3>{grid(d.liveries, false)}</>}
