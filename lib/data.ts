@@ -258,7 +258,19 @@ export const eventById = (id: string) => EVENTS.find((e) => e.id === id);
 /** Our events plus the ops on the DKS ATO (DKS wins when an event has an op there). */
 export async function events(): Promise<SquadEvent[]> {
   const { dksOps, mergeEvents } = await import("./dks-ato.ts");
-  return mergeEvents(EVENTS, await dksOps());
+  const [site, dks] = await Promise.all([siteEvents(), dksOps()]);
+  return mergeEvents([...EVENTS, ...site], dks);
+}
+/** Events published with the "Nuovo evento" wizard (database); their picture is served apart. */
+async function siteEvents(): Promise<SquadEvent[]> {
+  if (!process.env.DATABASE_URL) return [];
+  try {
+    const { listEvents } = await import("./db/events.ts");
+    return (await listEvents()).filter((e) => e.published).map((e) => {
+      const img = typeof e.draft.image === "string" && e.draft.image.startsWith("data:");
+      return { ...e.event, image: img ? `/api/events/${e.id}/image?v=${Date.parse(e.at)}` : e.event.image };
+    });
+  } catch { return []; }   // database down: the other events still show
 }
 export const findEvent = async (id: string) => (await events()).find((e) => e.id === id);
 /** Next event that hasn't started yet (or the last one). */

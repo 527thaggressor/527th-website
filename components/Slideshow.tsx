@@ -29,7 +29,8 @@ export function Slideshow({ shots: all, all: allLabel, every = 5000 }: { shots: 
       )}
       <div className="show shots">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img key={shots[k0].src} src={shots[k0].src} alt={shots[k0].aircraft ?? ""} />
+        <img key={shots[k0].src} src={shots[k0].src} alt={shots[k0].desc ? `${shots[k0].aircraft ?? ""} ${shots[k0].desc}`.trim() : shots[k0].aircraft ?? ""} />
+        {shots[k0].desc && <span className="cap"><b>{shots[k0].aircraft}</b> {shots[k0].desc}</span>}
         {n > 1 && (
           <>
             <button className="arr l" onClick={() => go(-1)} aria-label="‹">‹</button>

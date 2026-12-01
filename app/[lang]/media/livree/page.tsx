@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { t, isLang, LANGS, type Lang } from "@/lib/i18n";
-import { LIVERY_MODULES, LIVERY_PACKS } from "@/lib/liveries";
+import { liveryPacks } from "@/lib/media-view";
 import { LiveryCard } from "@/components/LiveryCard";
 
 export function generateStaticParams() { return LANGS.map((lang) => ({ lang })); }
+export const revalidate = 600;   // liveries dropped in the Drive folder show up on their own
 const anchor = (m: string) => `liv-${m.replace(/\W+/g, "")}`;
 
 // Public showcase: one card per livery, grouped by module; a click opens its pictures.
@@ -11,6 +12,7 @@ export default async function Liveries({ params }: { params: Promise<{ lang: str
   const { lang: l } = await params;
   const lang = (isLang(l) ? l : "it") as Lang;
   const d = t(lang).media;
+  const { modules: LIVERY_MODULES, packs: LIVERY_PACKS } = await liveryPacks();
   const count = (m: string) => LIVERY_PACKS.filter((x) => x.module === m).length;
   return (
     <section className="band"><div className="in">

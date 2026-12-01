@@ -56,6 +56,18 @@ JOBS.push(
     },
   },
   {
+    // Photos and liveries dropped in the Drive folder Sito/ (lib/drive-media.ts).
+    source: "drive.media", tags: ["media"],
+    async run() {
+      const { driveReady } = await import("./gdrive.ts");
+      if (!driveReady()) return 0;
+      const { scanDriveMedia, MEDIA_SNAPSHOT } = await import("./drive-media.ts");
+      const m = await scanDriveMedia();
+      await saveSnapshot(MEDIA_SNAPSHOT, JSON.stringify(m));
+      return m.photos.length + m.liveries.reduce((n, l) => n + l.images.length, 0);
+    },
+  },
+  {
     source: "jatf.bookings",
     async run() {
       const r = await fetch(JATF_API, { cache: "no-store", signal: AbortSignal.timeout(10000) });

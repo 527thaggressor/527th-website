@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { SOCIAL } from "@/lib/social";
-import { SHOTS, LIVERIES } from "@/lib/media";
+import { shotsView, liveriesView } from "@/lib/media-view";
 import { Slideshow } from "@/components/Slideshow";
+
+export const revalidate = 600;   // new pictures in the Drive folder show up on their own
 
 export default async function Media({ params }: { params: Promise<{ lang: string }> }) {
   const { lang: l } = await params;
+  const [SHOTS, { liveries: LIVERIES }] = await Promise.all([shotsView(), liveriesView()]);
   const d = t((isLang(l) ? l : "it") as Lang);
   return (
     <section className="band"><div className="in">

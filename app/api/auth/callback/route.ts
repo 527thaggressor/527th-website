@@ -3,6 +3,7 @@ import { sign, COOKIE } from "@/lib/session";
 import { fromRoles, GUEST_ROLES, avatarUrl, type Member } from "@/lib/discord";
 import { parseNickname } from "@/lib/nickname";
 import { pilots } from "@/lib/data";
+import { applyPermissions } from "@/lib/permissions";
 
 // Discord sends the user back here. Only members of the squadron server with a
 // squadron role (Officer, Warrant Officer, Aggressor, Cadetto) get a session.
@@ -28,7 +29,11 @@ export async function GET(req: NextRequest) {
   if (!mr.ok) return fail("member");
   const member = (await mr.json()) as Member;
   // Squadron members by level; allied groups sign in as guests, for events only.
-  const level = fromRoles(member.roles).level ?? (member.roles?.some((r) => GUEST_ROLES.includes(r)) ? "guest" : undefined);
+  const discordLevel = fromRoles(member.roles).level ?? (member.roles?.some((r) => GUEST_ROLES.includes(r)) ? "guest" : undefined);
+  // A level set by hand in the admin panel wins; a blocked member doesn't get in.
+  const over = await applyPermissions({ id: user.id, name: "", level: discordLevel ?? "", exp: 0 });
+  if (!over) return fail("blocked");
+  const level = over.level || undefined;
   if (!level) return fail("member");
   // Signed in under the squadron callsign (from the sheet) even if the Discord name differs.
   const nick = parseNickname(member.nick || user.global_name || user.username);
