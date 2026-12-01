@@ -1,0 +1,137 @@
+// Schema changes, in order. Written with Kysely's schema builder and only the
+// column types PostgreSQL and MySQL share, so they run unchanged on both.
+// Add a new entry for every change; never edit one that has already run.
+import type { Kysely } from "kysely";
+import { Migrator, type Migration } from "kysely/migration";
+import { db } from "./index.ts";
+
+const T = "varchar(32)";   // ISO time
+const ID = "varchar(64)";
+
+const MIGRATIONS: Record<string, Migration> = {
+  "2026-12-01-01-base": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("pilots")
+        .addColumn("key", ID, (c) => c.primaryKey())
+        .addColumn("pos", "integer", (c) => c.notNull())
+        .addColumn("name", "varchar(100)", (c) => c.notNull())
+        .addColumn("modex", "varchar(16)", (c) => c.notNull())
+        .addColumn("since", "varchar(16)", (c) => c.notNull())
+        .addColumn("att_squadron", "integer", (c) => c.notNull())
+        .addColumn("att_jatf", "integer", (c) => c.notNull())
+        .addColumn("att_food", "integer", (c) => c.notNull())
+        .addColumn("awards", "text", (c) => c.notNull())
+        .addColumn("aircraft", "text", (c) => c.notNull())
+        .addColumn("overlays", "text", (c) => c.notNull())
+        .addColumn("grounded", "integer", (c) => c.notNull())
+        .addColumn("discord_id", ID)
+        .addColumn("city", "varchar(120)")
+        .addColumn("motto", "varchar(200)")
+        .addColumn("source", "varchar(16)", (c) => c.notNull())
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+
+      await k.schema.createTable("profiles")
+        .addColumn("discord_id", ID, (c) => c.primaryKey())
+        .addColumn("motto", "varchar(200)")
+        .addColumn("top", "text")
+        .addColumn("by_name", "varchar(100)")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+
+      await k.schema.createTable("module_checks")
+        .addColumn("discord_id", ID, (c) => c.notNull())
+        .addColumn("module", "varchar(100)", (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .addPrimaryKeyConstraint("module_checks_pk", ["discord_id", "module"])
+        .execute();
+
+      await k.schema.createTable("permissions")
+        .addColumn("discord_id", ID, (c) => c.primaryKey())
+        .addColumn("level", "varchar(16)")
+        .addColumn("blocked", "integer", (c) => c.notNull())
+        .addColumn("note", "varchar(200)")
+        .addColumn("by_name", "varchar(100)")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+
+      await k.schema.createTable("events")
+        .addColumn("id", ID, (c) => c.primaryKey())
+        .addColumn("starts_at", T, (c) => c.notNull())
+        .addColumn("title", "varchar(200)", (c) => c.notNull())
+        .addColumn("data", "text", (c) => c.notNull())
+        .addColumn("created_by", "varchar(100)")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+      await k.schema.createIndex("events_starts_at").on("events").column("starts_at").execute();
+
+      await k.schema.createTable("event_files")
+        .addColumn("event_id", ID, (c) => c.notNull())
+        .addColumn("name", "varchar(255)", (c) => c.notNull())
+        .addColumn("url", "varchar(1000)", (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)")
+        .addColumn("added_at", T, (c) => c.notNull())
+        .addPrimaryKeyConstraint("event_files_pk", ["event_id", "name"])
+        .execute();
+
+      await k.schema.createTable("file_owners")
+        .addColumn("path", "varchar(512)", (c) => c.primaryKey())
+        .addColumn("owner_id", ID, (c) => c.notNull())
+        .addColumn("owner_name", "varchar(100)", (c) => c.notNull())
+        .addColumn("at", T, (c) => c.notNull())
+        .execute();
+
+      await k.schema.createTable("file_requests")
+        .addColumn("id", ID, (c) => c.primaryKey())
+        .addColumn("path", "varchar(512)", (c) => c.notNull())
+        .addColumn("by_id", ID, (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)", (c) => c.notNull())
+        .addColumn("at", T, (c) => c.notNull())
+        .addColumn("state", "varchar(16)", (c) => c.notNull())
+        .addColumn("who_id", ID)
+        .addColumn("who_name", "varchar(100)")
+        .addColumn("done_at", T)
+        .execute();
+
+      await k.schema.createTable("file_log")
+        .addColumn("id", ID, (c) => c.primaryKey())
+        .addColumn("at", T, (c) => c.notNull())
+        .addColumn("who_id", ID, (c) => c.notNull())
+        .addColumn("who_name", "varchar(100)", (c) => c.notNull())
+        .addColumn("act", "varchar(16)", (c) => c.notNull())
+        .addColumn("path", "varchar(512)", (c) => c.notNull())
+        .addColumn("to_path", "varchar(512)")
+        .execute();
+      await k.schema.createIndex("file_log_at").on("file_log").column("at").execute();
+
+      await k.schema.createTable("snapshots")
+        .addColumn("source", ID, (c) => c.primaryKey())
+        .addColumn("data", "text", (c) => c.notNull())
+        .addColumn("fetched_at", T, (c) => c.notNull())
+        .execute();
+
+      await k.schema.createTable("sync_runs")
+        .addColumn("id", ID, (c) => c.primaryKey())
+        .addColumn("source", ID, (c) => c.notNull())
+        .addColumn("started_at", T, (c) => c.notNull())
+        .addColumn("finished_at", T, (c) => c.notNull())
+        .addColumn("ok", "integer", (c) => c.notNull())
+        .addColumn("rows", "integer", (c) => c.notNull())
+        .addColumn("message", "varchar(500)")
+        .execute();
+      await k.schema.createIndex("sync_runs_started").on("sync_runs").column("started_at").execute();
+    },
+    async down(k: Kysely<any>) {
+      for (const t of ["sync_runs", "snapshots", "file_log", "file_requests", "file_owners", "event_files", "events", "permissions", "module_checks", "profiles", "pilots"]) await k.schema.dropTable(t).ifExists().execute();
+    },
+  },
+};
+
+/** Brings the database to the latest schema. Safe to call often: done ones are skipped. */
+export async function migrate(): Promise<string[]> {
+  const m = new Migrator({ db: await db(), provider: { getMigrations: async () => MIGRATIONS } });
+  const { error, results } = await m.migrateToLatest();
+  if (error) throw error;
+  return (results ?? []).filter((r) => r.status === "Success").map((r) => r.migrationName);
+}

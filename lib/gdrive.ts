@@ -1,0 +1,79 @@
+import { createSign } from "node:crypto";
+import type { HangarFile } from "./ftp.ts";
+// Hangar archive from the squadron's Google Drive folder, read with a Google
+// service account that the folder is shared with (as Viewer): the folder never
+// has to be public. Env: GOOGLE_SA_EMAIL, GOOGLE_SA_KEY (the private key from
+// the account's JSON, newlines as \n) and DRIVE_FOLDER_ID (from the folder link).
+export const driveReady = () => !!(process.env.GOOGLE_SA_EMAIL && process.env.GOOGLE_SA_KEY && process.env.DRIVE_FOLDER_ID);
+
+let tok: { v: string; exp: number } | null = null;
+async function token() {
+  if (tok && tok.exp > Date.now() + 60e3) return tok.v;
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const head = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({ iss: process.env.GOOGLE_SA_EMAIL, scope: "https://www.googleapis.com/auth/drive.readonly", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })}`;
+  const sig = createSign("RSA-SHA256").update(head).sign(process.env.GOOGLE_SA_KEY!.replace(/\\n/g, "\n"), "base64url");
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${head}.${sig}` }) });
+  if (!r.ok) throw new Error("google auth");
+  const j = (await r.json()) as { access_token: string; expires_in: number };
+  tok = { v: j.access_token, exp: Date.now() + j.expires_in * 1000 };
+  return tok.v;
+}
+type DFile = { id: string; name: string; mimeType: string; size?: string; modifiedTime?: string };
+const FOLDER = "application/vnd.google-apps.folder";
+// Google Docs, Sheets and Slides have no file of their own: they download as PDF.
+export const isGoogleDoc = (mime: string) => mime.startsWith("application/vnd.google-apps.") && mime !== FOLDER;
+
+async function children(id: string, t: string): Promise<DFile[]> {
+  const out: DFile[] = [];
+  let page = "";
+  do {
+    const q = new URLSearchParams({ q: `'${id}' in parents and trashed = false`, fields: "nextPageToken, files(id,name,mimeType,size,modifiedTime)", pageSize: "1000", supportsAllDrives: "true", includeItemsFromAllDrives: "true", ...(page ? { pageToken: page } : {}) });
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files?${q}`, { headers: { Authorization: `Bearer ${t}` } });
+    if (!r.ok) throw new Error("drive list");
+    const j = (await r.json()) as { files: DFile[]; nextPageToken?: string };
+    out.push(...j.files); page = j.nextPageToken ?? "";
+  } while (page);
+  return out;
+}
+
+/** Every file in the folder, three levels deep, with the folder path. */
+export async function listDrive(depth = 3): Promise<HangarFile[]> {
+  const t = await token();
+  const out: HangarFile[] = [];
+  const walk = async (id: string, dir: string, d: number) => {
+    for (const f of await children(id, t)) {
+      if (f.mimeType === FOLDER) { if (d > 0) await walk(f.id, dir ? `${dir}/${f.name}` : f.name, d - 1); }
+      else out.push({ path: f.id, name: isGoogleDoc(f.mimeType) ? `${f.name}.pdf` : f.name, dir, size: +(f.size ?? 0), date: f.modifiedTime, source: "drive" });
+    }
+  };
+  await walk(process.env.DRIVE_FOLDER_ID!, "", depth);
+  return out;
+}
+
+/** Download a file, only if it sits under the Hangar folder. */
+export async function driveFile(id: string, allow: (dirs: string[]) => boolean = () => true): Promise<{ body: ReadableStream; name: string } | null> {
+  if (!/^[\w-]+$/.test(id)) return null;
+  const t = await token();
+  const m = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=name,mimeType,parents&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` } });
+  if (!m.ok) return null;
+  const meta = (await m.json()) as { name: string; mimeType: string; parents?: string[] };
+  // walk up to the Hangar root (max 6 levels)
+  let p = meta.parents?.[0], ok = false;
+  const dirs: string[] = [];
+  for (let i = 0; p && i < 6; i++) {
+    if (p === process.env.DRIVE_FOLDER_ID) { ok = true; break; }
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${p}?fields=name,parents&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` } });
+    const f = r.ok ? ((await r.json()) as { name?: string; parents?: string[] }) : {};
+    if (f.name) dirs.unshift(f.name);
+    p = f.parents?.[0];
+  }
+  // folders reserved to some levels (lib/hangar.ts)
+  if (!ok || !allow(dirs)) return null;
+  const url = isGoogleDoc(meta.mimeType)
+    ? `https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=application/pdf`
+    : `https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`;
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${t}` } });
+  if (!r.ok || !r.body) return null;
+  return { body: r.body, name: isGoogleDoc(meta.mimeType) ? `${meta.name}.pdf` : meta.name };
+}

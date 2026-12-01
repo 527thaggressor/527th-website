@@ -1,0 +1,76 @@
+import { notFound } from "next/navigation";
+import { EVENTS, findEvent } from "@/lib/data";
+import { formatPosition } from "@/lib/callsign";
+import { t, isLang, LANGS, type Lang } from "@/lib/i18n";
+import { EventIcon, slotCount } from "@/components/EventCard";
+import { When } from "@/components/When";
+
+export function generateStaticParams() {
+  return LANGS.flatMap((lang) => EVENTS.map((e) => ({ lang, id: e.id })));
+}
+
+export const revalidate = 600;   // DKS ops appear and change on their own
+
+export default async function EventPage({ params }: { params: Promise<{ lang: string; id: string }> }) {
+  const { lang: l, id } = await params;
+  const lang = (isLang(l) ? l : "it") as Lang;
+  const e = await findEvent(id);
+  if (!e) notFound();
+  const d = t(lang);
+  const { taken, total } = slotCount(e);
+  return (
+    <section className="band">
+      <div className="in">
+        <div className="evh">
+          <div className="ico big"><EventIcon e={e} /></div>
+          <div>
+            <span className={`tag t-${e.type}`}>{d.types[e.type]}</span>
+            <span className="meta"><When iso={e.date} lang={lang} /> · {e.theatre} · {taken}/{total} {d.ev.slots}</span>
+            <h1 className="disp page">{e.title}</h1>
+            <p className="meta">{e.mode === "dynamic" ? d.ev.dynamic : d.ev.fixed}</p>
+          </div>
+        </div>
+        {e.image && <figure className="evimg"><img src={e.image} alt={e.title} /></figure>}
+        {e.brief && <p className="lead brief">{e.brief}</p>}
+        <div className="ato">
+          <div className="hd"><b>{d.sections.flights}</b><span><When iso={e.date} lang={lang} /></span></div>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>{d.ev.flight}</th><th>{d.ev.aircraft}</th><th>{d.ev.task}</th><th>{d.ev.pilots}</th></tr></thead>
+              <tbody>
+                {e.flights.map((f) => (
+                  <tr key={`${f.name}${f.number}`}>
+                    <td><b>{f.name} {f.number}</b></td>
+                    <td>{f.aircraft}</td>
+                    <td>{f.task}</td>
+                    <td>
+                      {Array.from({ length: f.size }, (_, i) => (
+                        <span key={i} className={f.pilots[i] ? "slot" : "slot free"}>
+                          <small>{formatPosition(f.name, f.number, i + 1)}</small> {f.pilots[i] ?? d.ev.free}
+                        </span>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {e.dksOp ? (
+            <div className="actions">
+              <a className="btn s" href={e.dksOp} target="_blank" rel="noopener noreferrer">{d.ev.onDks} ↗</a>
+              {e.dks && <a className="btn s o" href={e.dks} target="_blank" rel="noopener noreferrer">{d.ev.dks} ↗</a>}
+              {e.rsvp && <span className="meta">{e.rsvp.yes.length} {d.ev.yes} · {e.rsvp.maybe.length} {d.ev.maybe}{e.dksFrom ? ` · ${e.dksFrom}` : ""}</span>}
+              <p className="meta">{d.ev.dksManaged}</p>
+            </div>
+          ) : (
+            <div className="actions">
+              <span className="btn s soon">{d.ev.signup}</span>
+              {e.dks && <a className="btn s o" href={e.dks} target="_blank" rel="noopener noreferrer">{d.ev.dks} ↗</a>}
+              <span className="meta">{d.ev.fromDiscord}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
