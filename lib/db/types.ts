@@ -110,6 +110,40 @@ export interface SyncRunsTable {
   message: string | null;
 }
 
+export interface EventSignupsTable {
+  event_id: string;
+  discord_id: string;
+  name: string;
+  rsvp: string;           // "yes" | "maybe" | "no" | "" (no answer yet)
+  reserve: number;        // 0/1
+  flight: string | null;  // "b0", "b1"... the event's own flights, or an event_flights.fkey
+  slot: number | null;    // 0 = lead
+  aircraft: string | null;
+  updated_at: string;
+}
+
+/** Flights opened by members in dynamic-slot events. */
+export interface EventFlightsTable {
+  event_id: string;
+  fkey: string;
+  name: string;
+  number: number;
+  aircraft: string;
+  task: string;
+  size: number;
+  by_id: string;
+  at: string;
+}
+
+/** Captions of the site's pictures (public/liveries, public/livree), by path. */
+export interface MediaCaptionsTable {
+  file_id: string;        // e.g. "/liveries/F-16C/tramonto.png"
+  caption: string | null;
+  featured: number;       // 0/1: shown first on the Media page
+  by_name: string | null;
+  updated_at: string;
+}
+
 export interface Database {
   pilots: PilotsTable;
   profiles: ProfilesTable;
@@ -122,7 +156,10 @@ export interface Database {
   file_log: FileLogTable;
   snapshots: SnapshotsTable;
   sync_runs: SyncRunsTable;
+  event_signups: EventSignupsTable;
+  event_flights: EventFlightsTable;
+  media_captions: MediaCaptionsTable;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions"] as const;
 export type TableName = (typeof TABLES)[number];

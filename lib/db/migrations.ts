@@ -126,6 +126,49 @@ const MIGRATIONS: Record<string, Migration> = {
       for (const t of ["sync_runs", "snapshots", "file_log", "file_requests", "file_owners", "event_files", "events", "permissions", "module_checks", "profiles", "pilots"]) await k.schema.dropTable(t).ifExists().execute();
     },
   },
+  // Sign-ups and flights made on the site, photo captions from the admin panel (2/12/2026).
+  "2026-12-02-01-signups-media": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("event_signups")
+        .addColumn("event_id", ID, (c) => c.notNull())
+        .addColumn("discord_id", ID, (c) => c.notNull())
+        .addColumn("name", "varchar(100)", (c) => c.notNull())
+        .addColumn("rsvp", "varchar(8)", (c) => c.notNull())
+        .addColumn("reserve", "integer", (c) => c.notNull())
+        .addColumn("flight", ID)
+        .addColumn("slot", "integer")
+        .addColumn("aircraft", "varchar(40)")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .addPrimaryKeyConstraint("event_signups_pk", ["event_id", "discord_id"])
+        .execute();
+      // One pilot per slot: two members taking the same slot at once, the second gets an error.
+      await k.schema.createIndex("event_signups_slot").on("event_signups").columns(["event_id", "flight", "slot"]).unique().execute();
+
+      await k.schema.createTable("event_flights")
+        .addColumn("event_id", ID, (c) => c.notNull())
+        .addColumn("fkey", ID, (c) => c.notNull())
+        .addColumn("name", "varchar(40)", (c) => c.notNull())
+        .addColumn("number", "integer", (c) => c.notNull())
+        .addColumn("aircraft", "varchar(40)", (c) => c.notNull())
+        .addColumn("task", "varchar(40)", (c) => c.notNull())
+        .addColumn("size", "integer", (c) => c.notNull())
+        .addColumn("by_id", ID, (c) => c.notNull())
+        .addColumn("at", T, (c) => c.notNull())
+        .addPrimaryKeyConstraint("event_flights_pk", ["event_id", "fkey"])
+        .execute();
+
+      await k.schema.createTable("media_captions")
+        .addColumn("file_id", "varchar(255)", (c) => c.primaryKey())   // the picture's path under public/
+        .addColumn("caption", "varchar(300)")
+        .addColumn("featured", "integer", (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+    },
+    async down(k: Kysely<any>) {
+      for (const t of ["media_captions", "event_flights", "event_signups"]) await k.schema.dropTable(t).ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

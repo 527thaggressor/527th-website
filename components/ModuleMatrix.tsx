@@ -4,30 +4,31 @@ import type { MatrixRow, Section } from "@/lib/module-matrix";
 import { useMe } from "./Zone";
 
 // The squadron's module table, like the sheet: one row per pilot, one column
-// per module grouped by type, totals per pilot and per module. Your own row
-// follows what you tick in your profile.
-export const MINE_KEY = "527th_modules";
+// per module grouped by type, totals per pilot and per module. Read from the
+// database: what anyone ticks in their profile shows here for everyone.
+// Ticks saved on the device before the database (sent once from the profile).
+const MINE_KEY = "527th_modules";
 export function readMine(): string[] | null {
   try { const v = localStorage.getItem(MINE_KEY); return v ? JSON.parse(v) : null; } catch { return null; }
 }
+export function clearMine() { try { localStorage.removeItem(MINE_KEY); } catch {} }
 
+/** The table: undefined while loading, null if the database doesn't answer. */
 export function useMatrix(preset?: MatrixRow[]) {
-  const [rows, setRows] = useState<MatrixRow[] | null>(preset ?? null);
+  const [rows, setRows] = useState<MatrixRow[] | null | undefined>(preset);
   useEffect(() => {
     if (preset) return;
-    fetch("/api/zone/modules").then((r) => (r.ok ? r.json() : null)).then(setRows).catch(() => setRows(null));
+    fetch("/api/zone/modules", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setRows).catch(() => setRows(null));
   }, [preset]);
   return rows;
 }
 
-export function ModuleMatrix({ sections, groups, data, avatars, lang, t }: { sections: Section[]; groups: string[][]; data?: MatrixRow[]; avatars: Record<string, string>; lang: string; t: { pilot: string; total: string; perModule: string } }) {
+export function ModuleMatrix({ sections, groups, data, avatars, lang, t }: { sections: Section[]; groups: string[][]; data?: MatrixRow[]; avatars: Record<string, string>; lang: string; t: { pilot: string; total: string; perModule: string; db: { noDb: string } } }) {
   const me = useMe();
-  const base = useMatrix(data);
-  const [mine, setMine] = useState<string[] | null>(null);
-  useEffect(() => { setMine(readMine()); }, []);
-  if (!base) return <p className="meta">…</p>;
-  const isMe = (r: MatrixRow) => !!me && (r.modex === me.modex || r.name.toLowerCase() === me.name.toLowerCase());
-  const rows = base.map((r) => (isMe(r) && mine ? { ...r, has: mine } : r));
+  const rows = useMatrix(data);
+  if (rows === undefined) return <p className="meta">…</p>;
+  if (rows === null) return <p className="warn">{t.db.noDb}</p>;
+  const isMe = (r: MatrixRow) => !!me && (r.id ? r.id === me.id : r.modex === me.modex || r.name.toLowerCase() === me.name.toLowerCase());
   const n = rows.length;
   // One table per group of sections, so each fits the page without scrolling sideways.
   return (

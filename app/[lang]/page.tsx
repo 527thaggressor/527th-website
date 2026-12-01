@@ -10,7 +10,7 @@ import { HeroReel } from "@/components/HeroReel";
 import { CalendarStrip } from "@/components/CalendarStrip";
 import { Liveries } from "@/components/Liveries";
 import { ModuleStats } from "@/components/ModuleStats";
-import { LIVERIES, LIVERY_AIRCRAFT } from "@/lib/media";
+import { liveriesView } from "@/lib/media-view";
 import { When } from "@/components/When";
 
 export const revalidate = 600;
@@ -24,7 +24,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
   const h = d.home;
   const ps = await pilots();
   const jatf = await upcomingJatf();
-  const evs = await events();
+  const [evs, liv] = await Promise.all([events(), liveriesView()]);
   const cal = calendar(jatf, evs);
   const flying = ps.filter((p) => p.level !== "cadet");
   const next = nextEvent(evs);
@@ -100,7 +100,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
             ))}
           </div>
           <h3 className="sub">{h.fly}</h3>
-          <Liveries aircraft={LIVERY_AIRCRAFT} liveries={LIVERIES} all={h.all} empty={h.liveriesEmpty} />
+          <Liveries aircraft={liv.aircraft} liveries={liv.liveries} all={h.all} empty={h.liveriesEmpty} />
           <ModuleStats title={h.hangarT} lead={h.hangarD} aircraft={h.hangarA} maps={h.hangarM} />
         </div>
       </section>
