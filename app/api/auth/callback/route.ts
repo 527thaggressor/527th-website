@@ -1,0 +1,41 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { sign, COOKIE } from "@/lib/session";
+import { fromRoles, GUEST_ROLES, avatarUrl, type Member } from "@/lib/discord";
+import { parseNickname } from "@/lib/nickname";
+import { pilots } from "@/lib/data";
+
+// Discord sends the user back here. Only members of the squadron server with a
+// squadron role (Officer, Warrant Officer, Aggressor, Cadetto) get a session.
+export async function GET(req: NextRequest) {
+  const { DISCORD_CLIENT_ID: id, DISCORD_CLIENT_SECRET: secret, DISCORD_BOT_TOKEN: bot, DISCORD_GUILD_ID: guild, AUTH_SECRET: key } = process.env;
+  const fail = (why: string) => NextResponse.redirect(new URL(`/?login=${why}`, req.nextUrl.origin));
+  if (!id || !secret || !bot || !guild || !key) return fail("config");
+  let saved: { state?: string; back?: string } = {};
+  try { saved = JSON.parse(req.cookies.get("527th_oauth")?.value ?? "{}"); } catch {}
+  const code = req.nextUrl.searchParams.get("code");
+  if (!code || !saved.state || saved.state !== req.nextUrl.searchParams.get("state")) return fail("state");
+  const tok = await fetch("https://discord.com/api/v10/oauth2/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: "authorization_code", code, redirect_uri: `${req.nextUrl.origin}/api/auth/callback` }),
+  });
+  if (!tok.ok) return fail("discord");
+  const { access_token } = (await tok.json()) as { access_token: string };
+  const me = await fetch("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bearer ${access_token}` } });
+  if (!me.ok) return fail("discord");
+  const user = (await me.json()) as Member["user"];
+  // Roles and server nickname, read with the squadron bot.
+  const mr = await fetch(`https://discord.com/api/v10/guilds/${guild}/members/${user.id}`, { headers: { Authorization: `Bot ${bot}` } });
+  if (!mr.ok) return fail("member");
+  const member = (await mr.json()) as Member;
+  // Squadron members by level; allied groups sign in as guests, for events only.
+  const level = fromRoles(member.roles).level ?? (member.roles?.some((r) => GUEST_ROLES.includes(r)) ? "guest" : undefined);
+  if (!level) return fail("member");
+  // Signed in under the squadron callsign (from the sheet) even if the Discord name differs.
+  const nick = parseNickname(member.nick || user.global_name || user.username);
+  const known = level === "guest" ? undefined : (await pilots().catch(() => [])).find((p) => p.discordId === user.id);
+  const name = known?.callsign ?? nick.callsign, modex = known?.modex ?? nick.modex ?? undefined;
+  const res = NextResponse.redirect(new URL(saved.back ?? "/", req.nextUrl.origin));
+  res.cookies.set(COOKIE, sign({ id: user.id, name, modex, avatar: avatarUrl(member, guild, 128), level, iat: Date.now(), exp: Date.now() + 30 * 864e5 }, key), { httpOnly: true, secure: true, sameSite: "lax", maxAge: 30 * 86400, path: "/" });
+  res.cookies.delete("527th_oauth");
+  return res;
+}

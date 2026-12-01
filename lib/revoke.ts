@@ -1,0 +1,46 @@
+// "Sign everybody out" for officers (Tommy, 1/12/2026): sessions signed in
+// before a cutoff time stop working. The cutoff lives in a Vercel Edge Config
+// (no database needed): read with EDGE_CONFIG, written through the Vercel API
+// with VERCEL_API_TOKEN. Without them the button says it is not set up.
+import type { NextRequest } from "next/server";
+import { verify, COOKIE, type Session } from "./session.ts";
+
+const ITEM = "sessionsValidAfter";
+
+/** Parses EDGE_CONFIG ("https://edge-config.vercel.com/<id>?token=<token>"). */
+function edge(): { id: string; token: string } | null {
+  const c = process.env.EDGE_CONFIG;
+  if (!c) return null;
+  try { const u = new URL(c); const id = u.pathname.replace(/\//g, ""); const token = u.searchParams.get("token"); return id && token ? { id, token } : null; } catch { return null; }
+}
+
+export async function cutoff(): Promise<number> {
+  const e = edge();
+  if (!e) return 0;
+  try {
+    const r = await fetch(`https://edge-config.vercel.com/${e.id}/item/${ITEM}?token=${e.token}`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    return r.ok ? Number(await r.json()) || 0 : 0;
+  } catch { return 0; }
+}
+
+/** The signed-in session, unless it was issued before the last "sign everybody out". */
+export async function readSession(req: NextRequest): Promise<Session | null> {
+  const s = verify(req.cookies.get(COOKIE)?.value, process.env.AUTH_SECRET ?? "");
+  if (!s) return null;
+  const after = await cutoff();
+  return after && (s.iat ?? 0) < after ? null : s;
+}
+
+export const canRevoke = () => !!(edge() && process.env.VERCEL_API_TOKEN);
+
+/** Sets the cutoff to now: every session issued before this moment is signed out. */
+export async function revokeAll(): Promise<boolean> {
+  const e = edge(), token = process.env.VERCEL_API_TOKEN;
+  if (!e || !token) return false;
+  const team = process.env.VERCEL_TEAM_ID ? `?teamId=${process.env.VERCEL_TEAM_ID}` : "";
+  const r = await fetch(`https://api.vercel.com/v1/edge-config/${e.id}/items${team}`, {
+    method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ items: [{ operation: "upsert", key: ITEM, value: Date.now() }] }),
+  });
+  return r.ok;
+}
