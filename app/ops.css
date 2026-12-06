@@ -318,6 +318,12 @@
 .bzlist{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .bzlist li{background:var(--bg3);padding:6px 10px;border-radius:2px;font-size:14px;border-left:3px solid #2e9d5f}
 .bzlist li.neg{border-left-color:var(--red)}
+.dayintel{list-style:none;margin:10px 0;padding:0;display:grid;gap:4px}
+.dayintel li{background:var(--bg3);padding:7px 10px;border-radius:2px;font-size:14px;cursor:pointer;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dayintel li.sel{outline:1px solid var(--red)}
+.dayintel li.st-destroyed{opacity:.7}
+.dayintel .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.dayintel .wrow{width:100%}
 .debform{gap:16px}
 .debform section{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .debform label{display:grid;gap:4px;font-size:13px;color:var(--mute)}

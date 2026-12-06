@@ -130,7 +130,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
 
   // ——— files ———
   const files = op.files;
-  const visible = (f: EvFile) => canOpen(f, myCoal, over, staff);
+  const visible = (f: EvFile) => canOpen(f, myCoal, over, staff && !myCoal);   // signed up on one side: the other side stays classified, staff too
   const tile = (f: EvFile) => (
     <button type="button" key={f.id} className={`ftile v-${f.vis}${f.slot ? " slot" : ""}`} onClick={() => (viewable(f.name) ? setView(f) : (location.href = fileUrl(f, false)))} disabled={!me}>
       <span className="fx" aria-hidden>{ext(f.name).toUpperCase()}</span>
