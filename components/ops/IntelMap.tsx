@@ -1,0 +1,226 @@
+"use client";
+// Intel map (design 6/12/2026, tried by Tommy in the admin lab, then moved into the campaign Intel): the whole DCS map of the
+// theatre with its edge drawn, the game's airfields, relief (500 m and 125 m images, then computed
+// live from real elevations down to ~15 m), points coloured by whoever adds them.
+// Filled-edge diamond = position from coordinates; dashed = approximate (clicked on the map);
+// "?" = unconfirmed; grey = destroyed. Drawn in the theatre's own projection, like the F10 map.
+import { useEffect, useRef, useState } from "react";
+import type { Lang } from "@/lib/i18n";
+import { formatCoord, toMgrs, type CoordFormat } from "@/lib/coords";
+import { fromDcs, insideMap, toDcs, type Theatre } from "@/lib/dcs-maps";
+
+export type MapPoint = { id: string; lat: number; lon: number; label: string; color: string; approx?: boolean; state: "active" | "unconfirmed" | "destroyed" };
+type Geo = { land: string; bd: string; ap: [string, number, number][] };
+type VB = { x: number; y: number; w: number; h: number };
+
+const TX = {
+  it: { simple: "Semplice", relief: "Rilievo", ap: "Aeroporti", bd: "Confini", grid: "Griglia", st: { active: "Confermati", unconfirmed: "Non confermati", destroyed: "Distrutti" }, edge: "LIMITE MAPPA DCS", move: "Muovi il mouse sulla mappa", out: "fuori mappa", pick: "Clicca sulla mappa dove si trova, più o meno", home: "Tutta la mappa", zin: "Zoom avanti", zout: "Zoom indietro", lCoord: "Posizione da coordinate", lApprox: "Posizione approssimata", lUnc: "Non confermato", lDes: "Distrutto", lEdge: "Limite mappa DCS", help: "Rotellina o + / − per lo zoom, trascina per spostarti", map: "Mappa Intel" },
+  en: { simple: "Plain", relief: "Relief", ap: "Airfields", bd: "Borders", grid: "Grid", st: { active: "Confirmed", unconfirmed: "Unconfirmed", destroyed: "Destroyed" }, edge: "DCS MAP EDGE", move: "Move the mouse over the map", out: "off the map", pick: "Click on the map where it roughly is", home: "Whole map", zin: "Zoom in", zout: "Zoom out", lCoord: "Position from coordinates", lApprox: "Approximate position", lUnc: "Unconfirmed", lDes: "Destroyed", lEdge: "DCS map edge", help: "Wheel or + / − to zoom, drag to move", map: "Intel map" },
+};
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const pad = (v: number, n: number) => String(v).padStart(n, "0");
+const R = Math.PI / 180;
+
+export function diamond(c: string, approx: boolean | undefined, st: MapPoint["state"], r = 6.5) {
+  if (st === "destroyed") c = "#80858e";
+  return `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" transform="rotate(45)" fill="${c}" fill-opacity="${st === "destroyed" ? 0.22 : 0.32}" stroke="${c}" stroke-width="2.2"${approx ? ' stroke-dasharray="3.2 2.2"' : ""}/>`
+    + (st === "destroyed" ? `<path d="M-4-4L4 4M4-4L-4 4" stroke="#80858e" stroke-width="1.6"/>` : "")
+    + (st === "unconfirmed" ? `<text y="4" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="Chakra Petch,sans-serif">?</text>` : "");
+}
+export function Diamond({ color, approx, state, size = 16 }: { color: string; approx?: boolean; state: MapPoint["state"]; size?: number }) {
+  return <svg width={size} height={size} viewBox="-9 -9 18 18" aria-hidden dangerouslySetInnerHTML={{ __html: diamond(color, approx, state, 5.5) }} />;
+}
+
+export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang }: {
+  theatre: Theatre; points: MapPoint[]; selected?: string | null; onSelect?: (id: string | null) => void;
+  onPick?: (lat: number, lon: number) => void; pickAt?: [number, number] | null; fmt: CoordFormat; lang: Lang;
+}) {
+  const L = TX[lang];
+  const svg = useRef<SVGSVGElement>(null), ro = useRef<HTMLDivElement>(null);
+  const [geo, setGeo] = useState<Geo | null>(null);
+  const [lay, setLay] = useState({ r: true, a: true, b: true, g: true });
+  const [hide, setHide] = useState<Record<string, boolean>>({});
+  const FULL: VB = { x: T.bounds.w / 100, y: -T.bounds.n / 100, w: (T.bounds.e - T.bounds.w) / 100, h: (T.bounds.n - T.bounds.s) / 100 };
+  const home = (): VB => ({ x: FULL.x - FULL.w * 0.03, y: FULL.y - FULL.h * 0.09, w: FULL.w * 1.06, h: FULL.h * 1.17 });
+  const st = useRef({ vb: home(), live: null as null | { url: string; v: VB }, seq: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, tiles: new Map<string, Promise<Float32Array | null>>(), land: "", bd: "" });
+  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick });
+  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick };
+
+  useEffect(() => { fetch(`/maps/${T.id}/geo.json`).then((r) => r.json()).then(setGeo).catch(() => {}); }, [T.id]);
+  useEffect(() => {
+    if (!geo) return;
+    const path = (s: string, close: boolean) => s.split(";").map((r) => "M" + r.replace(/ /g, "L") + (close ? "Z" : "")).join("");
+    st.current.land = path(geo.land, true); st.current.bd = path(geo.bd, false);
+  }, [geo]);
+
+  const px = (lat: number, lon: number) => { const d = toDcs(T, lat, lon); return [d.y / 100, -d.x / 100]; };
+  const ll = (X: number, Y: number) => fromDcs(T, -Y * 100, X * 100);
+
+  // ---------- drawing ----------
+  function draw() {
+    const el = svg.current; if (!el || !geo) return;
+    const W = el.clientWidth, H = el.clientHeight; if (!W) return;
+    const S = st.current, P = props.current; let vb = S.vb;
+    const asp = W / H;
+    if (vb.w / vb.h > asp) { const nh = vb.w / asp; vb = { ...vb, y: vb.y - (nh - vb.h) / 2, h: nh }; } else { const nw = vb.h * asp; vb = { ...vb, x: vb.x - (nw - vb.w) / 2, w: nw }; }
+    S.vb = vb; el.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    const s = vb.w / W;
+    let h = `<defs><pattern id="hat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${s})"><path d="M0 0V14" stroke="#000" stroke-opacity=".35" stroke-width="6"/></pattern></defs>`;
+    h += `<rect x="${vb.x - 1e4}" y="${vb.y - 1e4}" width="${vb.w + 2e4}" height="${vb.h + 2e4}" fill="#13243a"/>`;
+    if (P.lay.r) {
+      const lo = T.relief.lo; h += `<image href="/maps/${T.id}/rilievo.webp" x="${lo.x / 100}" y="${-lo.y / 100}" width="${lo.w / 100}" height="${lo.h / 100}" preserveAspectRatio="none"/>`;
+      if (s <= 4) { const hi = T.relief.hi, u = hi.ch * hi.res / 100, X0 = hi.x0 / 100, Y0 = -hi.y1 / 100;
+        for (const [r, c, w, hh] of hi.tiles) { const x = X0 + c * u, y = Y0 + r * u, Wt = w * hi.res / 100, Ht = hh * hi.res / 100;
+          if (x > vb.x + vb.w || x + Wt < vb.x || y > vb.y + vb.h || y + Ht < vb.y) continue;
+          h += `<image href="/maps/${T.id}/ril/r${r}c${c}.webp" x="${x}" y="${y}" width="${Wt}" height="${Ht}" preserveAspectRatio="none"/>`; } }
+      if (S.live) h += `<image href="${S.live.url}" x="${S.live.v.x}" y="${S.live.v.y}" width="${S.live.v.w}" height="${S.live.v.h}" preserveAspectRatio="none"/>`;
+    } else h += `<path d="${S.land}" fill="#25272c" stroke="#454952" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    if (P.lay.b) h += `<path d="${S.bd}" fill="none" stroke="#868b95" stroke-width="1.2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
+    if (P.lay.g) h += grid(vb, s);
+    const out = `M${vb.x - 1e4} ${vb.y - 1e4}h${vb.w + 2e4}v${vb.h + 2e4}h${-(vb.w + 2e4)}Z M${FULL.x} ${FULL.y}v${FULL.h}h${FULL.w}v${-FULL.h}Z`;
+    h += `<path d="${out}" fill="#07080a" fill-opacity=".72" fill-rule="evenodd"/><path d="${out}" fill="url(#hat)" fill-rule="evenodd"/>`;
+    h += `<rect x="${FULL.x}" y="${FULL.y}" width="${FULL.w}" height="${FULL.h}" fill="none" stroke="#f3b223" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    h += `<text x="${FULL.x + FULL.w / 2}" y="${FULL.y + FULL.h + 16 * s}" text-anchor="middle" font-size="${11 * s}" font-weight="700" fill="#f3b223" font-family="Chakra Petch,sans-serif" letter-spacing=".08em">${L.edge}</text>`;
+    if (P.lay.a) for (const [n, x, y] of geo.ap) h += `<g transform="translate(${y / 100} ${-x / 100}) scale(${s})"><title>${esc(n)}</title><circle r="5" fill="#141518" stroke="#c9ced6" stroke-width="1.5"/><path d="M-3 0H3M0-3V3" stroke="#c9ced6" stroke-width="1.2"/>${vb.w < 3200 ? `<text x="8" y="4" font-size="11" fill="#c9ced6" font-family="Saira,sans-serif" paint-order="stroke" stroke="#13243a" stroke-width="3">${esc(n)}</text>` : ""}</g>`;
+    for (const p of P.points) {
+      if (P.hide[p.state]) continue;
+      const [x, y] = px(p.lat, p.lon), on = P.selected === p.id;
+      h += `<g transform="translate(${x} ${y}) scale(${s})" data-id="${esc(p.id)}" style="cursor:pointer"><circle r="14" fill="transparent"/>${on ? '<circle r="16" fill="none" stroke="#f3b223" stroke-width="2"/>' : ""}${diamond(p.color, p.approx, p.state)}<text y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff" font-family="Chakra Petch,sans-serif" paint-order="stroke" stroke="#000" stroke-width="3">${esc(p.label)}</text></g>`;
+    }
+    if (P.pickAt) { const [x, y] = px(P.pickAt[0], P.pickAt[1]); h += `<g transform="translate(${x} ${y}) scale(${s})" pointer-events="none"><circle r="20" fill="none" stroke="#fff" stroke-opacity=".5" stroke-dasharray="2 3"/>${diamond("#f3b223", true, "active")}</g>`; }
+    const nm = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100].find((v) => v * 18.52 / s > 70) ?? 100, Lb = nm * 18.52, x0 = vb.x + vb.w - Lb - 58 * s, y0 = vb.y + vb.h - 14 * s;
+    h += `<g><rect x="${x0 - 6 * s}" y="${y0 - 16 * s}" width="${Lb + 12 * s}" height="${24 * s}" fill="#0a0b0d" fill-opacity=".85"/><path d="M${x0} ${y0 - 4 * s}V${y0}H${x0 + Lb}V${y0 - 4 * s}" fill="none" stroke="#eceef1" stroke-width="1.5" vector-effect="non-scaling-stroke"/><text x="${x0 + Lb / 2}" y="${y0 - 6 * s}" text-anchor="middle" font-size="${10.5 * s}" fill="#eceef1" font-family="Chakra Petch,sans-serif">${nm} NM</text></g>`;
+    el.innerHTML = h;
+    scheduleLive();
+  }
+  function grid(vb: VB, s: number) {
+    const stp = vb.w > 3000 ? 1 : vb.w > 900 ? 0.5 : vb.w > 300 ? 1 / 6 : vb.w > 60 ? 1 / 12 : 1 / 60;
+    const lab = (v: number, isLat: boolean) => { let d = Math.floor(v + 1e-9), m = Math.round((v - d) * 60); if (m === 60) { d++; m = 0; } return `${isLat ? "N" : "E"}${pad(d, isLat ? 2 : 3)}°${m ? pad(m, 2) + "'" : ""}`; };
+    const [la0, lo0] = ll(vb.x, vb.y + vb.h), [la1, lo1] = ll(vb.x + vb.w, vb.y);
+    const A0 = Math.max(T.dem.lat[0], Math.min(la0, la1) - 1), A1 = Math.min(T.dem.lat[1], Math.max(la0, la1) + 1), O0 = Math.max(T.dem.lon[0], Math.min(lo0, lo1) - 1), O1 = Math.min(T.dem.lon[1], Math.max(lo0, lo1) + 1);
+    const ds = Math.max(stp / 4, 0.02); let g = "";
+    for (let lo = Math.ceil(O0 / stp) * stp; lo <= O1; lo += stp) { let d = ""; for (let la = A0; la <= A1 + 1e-9; la += ds) { const [x, y] = px(la, lo); d += (d ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1); }
+      const [tx] = px(ll(vb.x, vb.y + vb.h)[0], lo); g += `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".07" vector-effect="non-scaling-stroke"/><text x="${tx + 3 * s}" y="${vb.y + vb.h - 24 * s}" font-size="${10 * s}" fill="#7f8590" font-family="Chakra Petch,sans-serif">${lab(lo, false)}</text>`; }
+    for (let la = Math.ceil(A0 / stp) * stp; la <= A1; la += stp) { let d = ""; for (let lo = O0; lo <= O1 + 1e-9; lo += ds) { const [x, y] = px(la, lo); d += (d ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1); }
+      const [, ty] = px(la, ll(vb.x, vb.y)[1]); g += `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".07" vector-effect="non-scaling-stroke"/><text x="${vb.x + 6 * s}" y="${ty - 3 * s}" font-size="${10 * s}" fill="#7f8590" font-family="Chakra Petch,sans-serif">${lab(la, true)}</text>`; }
+    return g;
+  }
+
+  // ---------- live relief: real elevations for the current view ----------
+  function demTile(z: number, x: number, y: number) {
+    const S = st.current, k = `${z}/${x}/${y}`;
+    let p = S.tiles.get(k);
+    if (!p) {
+      p = new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(im, 0, 0);
+        const d = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536); for (let i = 0; i < 65536; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; res(e); }; im.onerror = () => res(null); im.src = `/api/map/dem/${k}`; });
+      S.tiles.set(k, p); if (S.tiles.size > 600) S.tiles.delete(S.tiles.keys().next().value!);
+    }
+    return p;
+  }
+  function scheduleLive() { const S = st.current, el = svg.current; clearTimeout(S.timer); if (!el || !props.current.lay.r || S.vb.w * 100 / el.clientWidth > 300) return; S.timer = setTimeout(renderLive, 220); }
+  async function renderLive() {
+    const S = st.current, el = svg.current; if (!el) return;
+    const seq = ++S.seq, v = { ...S.vb }, dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(el.clientWidth * dpr), H = Math.round(el.clientHeight * dpr), mpp = v.w * 100 / W;
+    const G = 16, gw = Math.ceil(W / G) + 1, gh = Math.ceil(H / G) + 1, FX = new Float64Array(gw * gh), FY = new Float64Array(gw * gh);
+    const [lac] = ll(v.x + v.w / 2, v.y + v.h / 2), z = Math.max(5, Math.min(13, Math.ceil(Math.log2(156543.03 * Math.cos(lac * R) / mpp)))), n = 2 ** z * 256;
+    let x0 = 1e12, x1 = -1e12, y0 = 1e12, y1 = -1e12;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const [la, lo] = ll(v.x + Math.min(i * G, W) * v.w / W, v.y + Math.min(j * G, H) * v.h / H), r = la * R;
+      const fx = (lo + 180) / 360 * n, fy = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n, k = j * gw + i; FX[k] = fx; FY[k] = fy;
+      x0 = Math.min(x0, fx); x1 = Math.max(x1, fx); y0 = Math.min(y0, fy); y1 = Math.max(y1, fy); }
+    const tx0 = Math.floor(x0 / 256), tx1 = Math.floor(x1 / 256), ty0 = Math.floor(y0 / 256), ty1 = Math.floor(y1 / 256), TW = tx1 - tx0 + 1;
+    if (TW * (ty1 - ty0 + 1) > 120) return;
+    const list: Promise<Float32Array | null>[] = []; for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) list.push(demTile(z, tx, ty));
+    const TL = await Promise.all(list); if (seq !== S.seq) return;
+    const at = (X: number, Y: number) => { const t = TL[(Math.floor(Y / 256) - ty0) * TW + Math.floor(X / 256) - tx0]; return t ? t[(Y & 255) * 256 + (X & 255)] : 0; };
+    const E = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) { const gj = Math.min(gh - 2, Math.floor(y / G)), by = (y - gj * G) / G;
+      for (let x = 0; x < W; x++) { const gi = Math.min(gw - 2, Math.floor(x / G)), bx = (x - gi * G) / G, k = gj * gw + gi;
+        let fx = (FX[k] * (1 - bx) + FX[k + 1] * bx) * (1 - by) + (FX[k + gw] * (1 - bx) + FX[k + gw + 1] * bx) * by - 0.5;
+        let fy = (FY[k] * (1 - bx) + FY[k + 1] * bx) * (1 - by) + (FY[k + gw] * (1 - bx) + FY[k + gw + 1] * bx) * by - 0.5;
+        const ix = Math.floor(fx), iy = Math.floor(fy); fx -= ix; fy -= iy;
+        E[y * W + x] = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy; } }
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d")!, img = g.createImageData(W, H), d = img.data;
+    const alt = 40 * R, az = 315 * R, sa = Math.sin(alt), ca = Math.cos(alt), ex = Math.max(1.1, Math.min(2.4, mpp / 45)), L4 = Math.log1p(4000);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, e = E[i], o = i * 4; d[o + 3] = 255;
+      if (e <= 0.5) { const t = Math.min(1, -e / 120); d[o] = 19 - 5 * t; d[o + 1] = 36 - 9 * t; d[o + 2] = 58 - 13 * t; continue; }
+      const gx = (E[y * W + Math.min(W - 1, x + 1)] - E[y * W + Math.max(0, x - 1)]) / (2 * mpp), gy = (E[Math.max(0, y - 1) * W + x] - E[Math.min(H - 1, y + 1) * W + x]) / (2 * mpp);
+      const sl = Math.atan(ex * Math.hypot(gx, gy)), as = Math.atan2(-gx, gy), hs = Math.max(0, Math.min(1, sa * Math.cos(sl) + ca * Math.sin(sl) * Math.cos(az - as)));
+      const hh = Math.min(1, Math.log1p(e) / L4), f = 1 + (hs - sa) * 1.5; d[o] = (37 + 25 * hh) * f; d[o + 1] = (39 + 26 * hh) * f; d[o + 2] = (44 + 28 * hh) * f; }
+    g.putImageData(img, 0, 0);
+    c.toBlob((b) => { if (!b || seq !== S.seq) return; if (S.live) URL.revokeObjectURL(S.live.url); S.live = { url: URL.createObjectURL(b), v }; draw(); clearTimeout(S.timer); }, "image/jpeg", 0.9);
+  }
+
+  // ---------- interaction ----------
+  useEffect(() => { draw(); });   // every render (points, selection, layers)
+  useEffect(() => {
+    const el = svg.current; if (!el) return;
+    const obs = new ResizeObserver(() => draw()); obs.observe(el);
+    const toSvg = (e: { clientX: number; clientY: number }) => { const r = el.getBoundingClientRect(), v = st.current.vb, s = v.w / el.clientWidth; return [v.x + (e.clientX - r.left) * s, v.y + (e.clientY - r.top) * s]; };
+    const wheel = (e: WheelEvent) => { e.preventDefault(); const [x, y] = toSvg(e); zoom(e.deltaY > 0 ? 1.25 : 0.8, x, y); };
+    let dr: null | { x: number; y: number; vx: number; vy: number; mv: boolean; t: Element } = null;
+    const down = (e: PointerEvent) => { dr = { x: e.clientX, y: e.clientY, vx: st.current.vb.x, vy: st.current.vb.y, mv: false, t: e.target as Element }; el.setPointerCapture(e.pointerId); };
+    const move = (e: PointerEvent) => {
+      const [x, y] = toSvg(e), [la, lo] = ll(x, y), P = props.current;
+      if (ro.current) ro.current.innerHTML = `${esc(formatCoord({ lat: la, lon: lo }, P.fmt === "mgrs" ? "dms" : P.fmt))}<br><span>MGRS</span> ${esc(toMgrs({ lat: la, lon: lo }))}${insideMap(T, la, lo) ? "" : ` <span style="color:#f3b223">· ${L.out}</span>`}`;
+      if (!dr) return; const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) dr.mv = true;
+      if (dr.mv) { const s = st.current.vb.w / el.clientWidth; st.current.vb = { ...st.current.vb, x: dr.vx - dx * s, y: dr.vy - dy * s }; draw(); }
+    };
+    const up = (e: PointerEvent) => {
+      if (dr && !dr.mv) { const P = props.current, g = dr.t.closest?.("[data-id]");
+        if (g && P.onSelect) P.onSelect(g.getAttribute("data-id"));
+        else if (P.onPick) { const [x, y] = toSvg(e), [la, lo] = ll(x, y); if (insideMap(T, la, lo)) P.onPick(la, lo); }
+        else P.onSelect?.(null); }
+      dr = null;
+    };
+    el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
+    return () => { obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geo]);
+  function zoom(f: number, cx?: number, cy?: number) {
+    const v = st.current.vb; if (cx === undefined || cy === undefined) { cx = v.x + v.w / 2; cy = v.y + v.h / 2; }
+    const nw = Math.min(FULL.w * 1.6, Math.max(3, v.w * f)), k = nw / v.w;
+    st.current.vb = { x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k, w: v.w * k, h: v.h * k }; draw();
+  }
+  // Centre on the selected point when it changes from outside (a card clicked).
+  const lastSel = useRef<string | null | undefined>(null);
+  useEffect(() => {
+    if (!selected || selected === lastSel.current) { lastSel.current = selected; return; }
+    lastSel.current = selected;
+    const p = points.find((q) => q.id === selected); if (!p) return;
+    const [x, y] = px(p.lat, p.lon), v = st.current.vb;
+    if (x < v.x || x > v.x + v.w || y < v.y || y > v.y + v.h) { const w = Math.min(v.w, 900), h = v.h * w / v.w; st.current.vb = { x: x - w / 2, y: y - h / 2, w, h }; draw(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
+
+  const chip = (on: boolean) => `chip${on ? " on" : ""}`;
+  return (
+    <div className="imap">
+      <div className={`imapbox${onPick ? " pick" : ""}`}>
+        <svg ref={svg} role="img" aria-label={L.map} />
+        <div className="imaplay">
+          <span className="seg"><button type="button" className={chip(!lay.r)} onClick={() => setLay({ ...lay, r: false })}>{L.simple}</button><button type="button" className={chip(lay.r)} onClick={() => setLay({ ...lay, r: true })}>{L.relief}</button></span>
+          <button type="button" className={chip(lay.a)} onClick={() => setLay({ ...lay, a: !lay.a })}>✈ {L.ap}</button>
+          <button type="button" className={chip(lay.b)} onClick={() => setLay({ ...lay, b: !lay.b })}>{L.bd}</button>
+          <button type="button" className={chip(lay.g)} onClick={() => setLay({ ...lay, g: !lay.g })}>{L.grid}</button>
+          {!onPick && (["active", "unconfirmed", "destroyed"] as const).map((k) => <button type="button" key={k} className={chip(!hide[k])} onClick={() => setHide({ ...hide, [k]: !hide[k] })}>{{ active: "◆", unconfirmed: "?", destroyed: "✕" }[k]} {L.st[k]}</button>)}
+        </div>
+        <div className="imapctl">
+          <button type="button" aria-label={L.zin} onClick={() => zoom(0.6)}>+</button>
+          <button type="button" aria-label={L.zout} onClick={() => zoom(1.6)}>−</button>
+          <button type="button" aria-label={L.home} title={L.home} onClick={() => { st.current.vb = home(); draw(); }}>⌂</button>
+        </div>
+        {onPick && <div className="imappick">{L.pick}</div>}
+        <div className="imapro" ref={ro}>{L.move}</div>
+      </div>
+      <div className="imapleg">
+        <span><Diamond color="#e5202e" state="active" />{L.lCoord}</span>
+        <span><Diamond color="#e5202e" approx state="active" />{L.lApprox}</span>
+        <span><Diamond color="#e5202e" state="unconfirmed" />{L.lUnc}</span>
+        <span><Diamond color="#e5202e" state="destroyed" />{L.lDes}</span>
+        <span><svg width="26" height="10" aria-hidden><path d="M1 5H25" stroke="#f3b223" strokeWidth="2" /></svg>{L.lEdge}</span>
+        <span className="meta">{L.help}</span>
+      </div>
+    </div>
+  );
+}

@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const all = (await it.itemsOf<Intel>(days.map((d) => d.id), ["intel"])).map((i) => ({ id: i.id, at: i.at, ...i.data }));
   const intel = all.filter((x) => !pvp || ended || staff || x.coal === mine);
   return NextResponse.json({
-    name, pvp, ended, hidden: all.length - intel.length, staff,
+    name, theatre: days[0].event.theatre, pvp, ended, hidden: all.length - intel.length, staff,
     days: days.map((d) => ({ id: d.id, day: d.event.op!.campaign!.day, date: d.event.date, title: d.event.title, over: isOver(d.event.date, d.event.op!.hours) })),
     intel,
   }, { headers: { "Cache-Control": "private, no-store" } });
