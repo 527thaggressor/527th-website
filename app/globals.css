@@ -948,3 +948,6 @@ dialog.login .lnote a{color:var(--ink)}
 .hlist li.hdir button{background:none;border:0;padding:0;text-align:left;color:var(--ink);cursor:pointer;font:inherit}
 .hlist li.hdir button:hover b{color:var(--red)}
 @media (max-width:640px){.hlist li{grid-template-columns:1fr auto auto}.hlist li>span:last-child{display:none}}
+.mxedit{margin:0 0 18px;padding:12px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:3px}
+.mxedit select{margin-left:8px;background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:5px 8px}
+.mxedit .picker{margin-top:12px}

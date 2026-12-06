@@ -63,6 +63,13 @@ export async function listDrive(depth = 3): Promise<HangarFile[]> {
   return out;
 }
 
+/** A file's bytes by id, for files the site itself reads (e.g. the module sheet); never for visitors. */
+export async function driveDownload(id: string): Promise<Buffer | null> {
+  if (!/^[\w-]+$/.test(id)) return null;
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${await token()}` } });
+  return r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+}
+
 /** Download a file, only if it sits under the Hangar folder. */
 export async function driveFile(id: string, allow: (dirs: string[]) => boolean = () => true): Promise<{ body: ReadableStream; name: string } | null> {
   if (!/^[\w-]+$/.test(id)) return null;
