@@ -40,7 +40,7 @@ const TX = {
 };
 type Me = { id: string; name: string; level: string; modules: string[] };
 type State = OpState & { me?: Me };
-const hm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const hm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const ext = (n: string) => (n.split(".").pop() ?? "").toLowerCase();
 const viewable = (n: string) => ["png", "jpg", "jpeg", "webp", "gif", "pdf"].includes(ext(n));
 const icon = (n: string) => ({ pdf: "📄", miz: "🗺️", zip: "🗜️", png: "🖼️", jpg: "🖼️", jpeg: "🖼️", webp: "🖼️", acmi: "📈", trk: "🎞️" })[ext(n)] ?? "📎";

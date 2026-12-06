@@ -141,6 +141,8 @@ export function eventFolder(title: string, campaign?: { name: string; day: numbe
   const clean = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Evento";
   return `Operazioni/${campaign ? `${clean(campaign.name)} - Day ${campaign.day}` : clean(title)}`;
 }
+/** Meeting documents: Riunioni/<date> <meeting> (Tommy 6/12). */
+export const meetingFolder = (title: string, date: string) => `Riunioni/${date.slice(0, 10)} ${title.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Riunione"}`;
 export const SUBFOLDER = { file: "File", debrief: "File debrief", post: "", intel: "Intel" } as const;
 
 /** Mission kind follows the coalitions (red added → PvP; PvE drops red). Returns the new values and why, for the red ⚠ note. */
