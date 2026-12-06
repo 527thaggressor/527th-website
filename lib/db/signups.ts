@@ -43,3 +43,9 @@ export async function yesCounts(events: string[]): Promise<Record<string, number
     .where("event_id", "in", events).where("rsvp", "=", "yes").groupBy("event_id").execute();
   return Object.fromEntries(rows.map((r) => [r.event_id, Number(r.n)]));
 }
+
+/** Events someone said "yes" to (site and Discord sign-ups). */
+export async function myYes(discordId: string): Promise<string[]> {
+  const k = await db();
+  return (await k.selectFrom("event_signups").select("event_id").where("discord_id", "=", discordId).where("rsvp", "=", "yes").execute()).map((r) => r.event_id);
+}

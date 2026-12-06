@@ -21,9 +21,12 @@ export function fold(line: string): string {
   return out.join("\r\n ");
 }
 
+export const REMINDER_MIN = 15;   // personal feed and "Aggiungi al calendario": reminder before the start
+
 export type IcsItem = {
   uid: string; title: string; start: string; minutes: number; url?: string;
   location?: string; description?: string; cancelled?: boolean; updated?: string; category?: string;
+  alarm?: number;   // minutes before the start for a reminder; none when absent
 };
 
 const TYPE: Record<string, [string, string]> = { training: ["Training", "Training"], operation: ["Operazione", "Operation"], campaign: ["Campagna", "Campaign"] };
@@ -67,8 +70,8 @@ export function toIcs(items: IcsItem[], o: { name: string; now?: Date; method?: 
       ...(it.url ? [`URL:${it.url}`] : []),
       ...(it.category ? [`CATEGORIES:${esc(it.category)}`] : []),
       `STATUS:${it.cancelled ? "CANCELLED" : "CONFIRMED"}`,
-      // A reminder one hour before, like the Discord muster.
-      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(it.title)}`, "TRIGGER:-PT1H", "END:VALARM",
+      // Reminder only where asked (personal feed: the events you signed up for).
+      ...(it.alarm ? ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(it.title)}`, `TRIGGER:-PT${it.alarm}M`, "END:VALARM"] : []),
       "END:VEVENT",
     );
   }
@@ -88,3 +91,4 @@ export function subscribeLinks(site: string, path = "/calendario.ics") {
   const https = `${site}${path}`, webcal = https.replace(/^https?:/, "webcal:");
   return { https, webcal, google: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`, outlook: `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(https)}&name=527th` };
 }
+

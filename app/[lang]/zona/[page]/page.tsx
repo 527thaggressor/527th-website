@@ -9,6 +9,7 @@ import { ModulePicker } from "@/components/ModulePicker";
 import { Signup } from "@/components/Signup";
 import { DiscordEmbed } from "@/components/DiscordEmbed";
 import { TimeZonePicker } from "@/components/TimeZonePicker";
+import { CalendarSubscribe } from "@/components/CalendarSubscribe";
 import { MottoField } from "@/components/MottoField";
 import { eventEmbed } from "@/lib/embed";
 import { localTime, zulu } from "@/lib/time";
@@ -62,6 +63,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi"}>
           {page === "profilo" && <MottoField label={t.motto} hint={t.mottoHint} saved={t.mottoNote} save={t.mottoSave} done={t.mottoDone} local={t.mottoLocal} />}
           {page === "profilo" && <TopModules options={SECTIONS.filter((s) => s.id !== "map" && s.id !== "addon").flatMap((s) => s.cols)} t={t.top} />}
+          {page === "profilo" && <CalendarSubscribe site={SITE} lang={lang} t={dict(lang).ev.sub} open />}
           {page === "profilo" && <TimeZonePicker label={t.tz} auto={t.tzAuto} note={t.tzNote} lang={lang} />}
           {page === "profilo" && <ModulePicker sections={SECTIONS} data={PRESET} lang={lang} t={t.db} owned={t.owned} />}
           {page === "moduli" && <ModuleMatrix sections={SECTIONS} groups={[["jet", "fc"], ["helo", "ww2", "mod"], ["map", "addon"]]} data={PRESET} avatars={avatars} lang={lang} t={t} />}
