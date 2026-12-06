@@ -276,7 +276,9 @@ async function siteEvents(): Promise<SquadEvent[]> {
   if (!process.env.DATABASE_URL) return [];
   try {
     const { listEvents } = await import("./db/events.ts");
-    return (await listEvents()).filter((e) => e.published).map((e) => {
+    const now = Date.now();
+    // Scheduled ones appear at their time (pages refresh every 10 minutes).
+    return (await listEvents()).filter((e) => e.published && !(e.event.op?.publishAt && Date.parse(e.event.op.publishAt) > now)).map((e) => {
       const img = typeof e.draft.image === "string" && e.draft.image.startsWith("data:");
       return { ...e.event, image: img ? `/api/events/${e.id}/image?v=${Date.parse(e.at)}` : e.event.image };
     });

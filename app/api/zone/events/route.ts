@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       return e ? NextResponse.json(e, { headers: NO_STORE }) : NextResponse.json({ error: "not-found" }, { status: 404 });
     }
     // The list without pictures, which can be big.
-    const all = (await m.listEvents()).map((e) => ({ id: e.id, published: e.published, cancelled: !!e.event.cancelled, title: e.event.title, date: e.event.date, type: e.event.type, by: e.by, at: e.at }));
+    const all = (await m.listEvents()).map((e) => ({ id: e.id, published: e.published, cancelled: !!e.event.cancelled, title: e.event.title, date: e.event.date, type: e.event.type, kind: e.event.op?.kind, campaign: e.event.op?.campaign, by: e.by, at: e.at }));
     return NextResponse.json(all, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const text = await req.text();
   if (text.length > MAX) return NextResponse.json({ error: "too-big" }, { status: 413 });
-  let b: { id?: unknown; published?: unknown; draft?: unknown; event?: Partial<SquadEvent> };
+  let b: { id?: unknown; published?: unknown; draft?: unknown; event?: Partial<SquadEvent>; change?: unknown };
   try { b = JSON.parse(text); } catch { return NextResponse.json({ error: "bad" }, { status: 400 }); }
   const ev = b.event;
   if (!ev || typeof ev.title !== "string" || typeof ev.date !== "string" || isNaN(Date.parse(ev.date)) || !Array.isArray(ev.flights) || typeof b.draft !== "object" || !b.draft)
@@ -53,10 +53,29 @@ export async function POST(req: NextRequest) {
   id ||= `${slug(ev.title)}-${newId().slice(-5)}`;
   try {
     const was = await m.getEvent(id);
+    // v2: an edit of a published event keeps the changelog line (public, "Aggiornato") and tells who's concerned.
+    let notify: null | { kinds: import("@/lib/ops").Notice[]; touched: string[]; text: string } = null;
+    if (ev.op) {
+      const ops = await import("@/lib/ops");
+      const before = was?.event.op;
+      ev.op.changes = before?.changes ?? [];
+      ev.op.editor = before?.editor ?? s.id;   // who made it: can edit it, gets the ratings
+      const text = typeof b.change === "string" ? b.change.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 300) : "";
+      if (was?.published && b.published === true && before) {
+        if (!text) return NextResponse.json({ error: "change" }, { status: 400 });
+        const kinds = ops.noticesFor({ date: was.event.date, data: before }, { date: ev.date, data: ev.op });
+        ev.op.changes = [...ev.op.changes, { at: new Date().toISOString(), by: s.name, text, kinds }];
+        notify = { kinds, touched: ops.flightsTouched(before.fixed, ev.op.fixed), text };
+      }
+    }
     await m.saveEvent({ id, published: b.published === true, draft: b.draft as Record<string, unknown>, event: ev as SquadEvent }, s.name);
     // Published (or edited while published): the Discord post goes out or follows; back to draft: it goes away.
     if (b.published === true || was?.published) await afterChange(id);
     else revalidatePath("/", "layout");
+    if (notify) {
+      const n = notify, full = { ...(ev as SquadEvent), id };
+      after(async () => { try { await (await import("@/lib/notify")).notifyChange(full, n.kinds, n.touched, n.text); } catch { /* bot down */ } });
+    }
     return NextResponse.json({ id }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }
@@ -74,6 +93,8 @@ export async function PATCH(req: NextRequest) {
     const event = { ...e.event, cancelled: b.cancelled === true || undefined };
     await m.saveEvent({ id: e.id, published: e.published, draft: e.draft, event }, s.name);
     await afterChange(e.id);
+    // Cancelled: a message to everyone signed up and to the editor (Tommy 6/12).
+    if (event.cancelled && !e.event.cancelled) after(async () => { try { await (await import("@/lib/notify")).notifyCancel(event, event.op?.editor ?? null); } catch { /* bot down */ } });
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }

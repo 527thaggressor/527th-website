@@ -19,6 +19,9 @@ const GREY = 0x6b6b6b;
 /** Posts go out at most this many days ahead: a repeated series doesn't flood the channel, the sync posts the rest in time. */
 export const ANNOUNCE_DAYS = 10;
 
+/** Published and past its scheduled publication time (Crea evento > Pubblica > Programmata). */
+export const isLive = (e: { published: boolean; event: SquadEvent }, now = Date.now()) => e.published && !(e.event.op?.publishAt && Date.parse(e.event.op.publishAt) > now);
+
 /** The event as it stands with the sign-ups made on the site and on Discord. */
 export function withSignups(ev: SquadEvent, st: SignupState): SquadEvent {
   const { flights, rsvp, reserves } = compose(ev, st);
@@ -97,6 +100,8 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   const ev = { ...stored.event, image: imageFor(stored) };
   // Unpublished (back to draft): the post and the server event go away.
   if (!stored.published) { await withdraw(id, meta); return { posted: false }; }
+  // Scheduled publication not reached yet: nothing on Discord until then (the sync posts it).
+  if (!isLive(stored)) return { posted: false };
   const msg = announcement(ev, await readSignups(id));
   let posted = false, error: string | undefined;
   if (meta.message && meta.channel) {
@@ -157,6 +162,13 @@ export async function sendReminders(now = Date.now()): Promise<number> {
   let sent = 0;
   for (const e of await listEvents()) {
     const start = Date.parse(e.event.date), left = (start - now) / 60_000;
+    if (!isLive(e)) continue;
+    // DM 15 minutes before to who said yes (each can switch it off in the profile); the sync runs every 10 minutes.
+    if (e.published && !e.event.cancelled && !e.meta.dm15 && left > 0 && left <= 25) {
+      await setEventMeta(e.id, { dm15: new Date(now).toISOString() });
+      const st = await readSignups(e.id);
+      try { await (await import("./notify.ts")).notifyReminder(st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id), e.event); } catch { /* bot down */ }
+    }
     // Its turn to be announced (published long in advance, or part of a series).
     if (e.published && !e.event.cancelled && !e.meta.message && left > 0 && left < ANNOUNCE_DAYS * 1440) {
       await refreshAnnouncement(e.id);

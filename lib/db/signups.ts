@@ -2,8 +2,8 @@
 // and the flights members open in dynamic-slot events.
 import { db, now } from "./index.ts";
 
-export type SignupRow = { id: string; name: string; rsvp: string; reserve: boolean; flight: string | null; slot: number | null; aircraft: string | null };
-export type ExtraFlight = { key: string; name: string; number: number; aircraft: string; task: string; size: number; by: string };
+export type SignupRow = { id: string; name: string; rsvp: string; reserve: boolean; flight: string | null; slot: number | null; aircraft: string | null; coal?: string | null };
+export type ExtraFlight = { key: string; name: string; number: number; aircraft: string; task: string; size: number; by: string; coal?: string; objective?: string };
 export type SignupState = { rows: SignupRow[]; flights: ExtraFlight[] };
 
 export async function readSignups(event: string): Promise<SignupState> {
@@ -13,8 +13,8 @@ export async function readSignups(event: string): Promise<SignupState> {
     k.selectFrom("event_flights").selectAll().where("event_id", "=", event).orderBy("at").execute(),
   ]);
   return {
-    rows: rows.map((r) => ({ id: r.discord_id, name: r.name, rsvp: r.rsvp, reserve: Number(r.reserve) === 1, flight: r.flight, slot: r.slot == null ? null : Number(r.slot), aircraft: r.aircraft })),
-    flights: flights.map((f) => ({ key: f.fkey, name: f.name, number: Number(f.number), aircraft: f.aircraft, task: f.task, size: Number(f.size), by: f.by_id })),
+    rows: rows.map((r) => ({ id: r.discord_id, name: r.name, rsvp: r.rsvp, reserve: Number(r.reserve) === 1, flight: r.flight, slot: r.slot == null ? null : Number(r.slot), aircraft: r.aircraft, coal: r.coal ?? null })),
+    flights: flights.map((f) => ({ key: f.fkey, name: f.name, number: Number(f.number), aircraft: f.aircraft, task: f.task, size: Number(f.size), by: f.by_id, coal: f.coal ?? undefined, objective: f.objective ?? undefined })),
   };
 }
 
@@ -23,9 +23,9 @@ export async function writeSignup(event: string, r: SignupRow, flight?: ExtraFli
   const k = await db();
   const at = now();
   await k.transaction().execute(async (t) => {
-    if (flight) await t.insertInto("event_flights").values({ event_id: event, fkey: flight.key, name: flight.name, number: flight.number, aircraft: flight.aircraft, task: flight.task, size: flight.size, by_id: flight.by, at }).execute();
+    if (flight) await t.insertInto("event_flights").values({ event_id: event, fkey: flight.key, name: flight.name, number: flight.number, aircraft: flight.aircraft, task: flight.task, size: flight.size, by_id: flight.by, at, coal: flight.coal ?? null, objective: flight.objective ?? null }).execute();
     await t.deleteFrom("event_signups").where("event_id", "=", event).where("discord_id", "=", r.id).execute();
-    await t.insertInto("event_signups").values({ event_id: event, discord_id: r.id, name: r.name, rsvp: r.rsvp, reserve: r.reserve ? 1 : 0, flight: r.flight, slot: r.slot, aircraft: r.aircraft, updated_at: at }).execute();
+    await t.insertInto("event_signups").values({ event_id: event, discord_id: r.id, name: r.name, rsvp: r.rsvp, reserve: r.reserve ? 1 : 0, flight: r.flight, slot: r.slot, aircraft: r.aircraft, coal: r.coal ?? null, updated_at: at }).execute();
     // A flight opened on the site and now empty goes away.
     const mine = await t.selectFrom("event_flights").select("fkey").where("event_id", "=", event).execute();
     for (const f of mine) {
