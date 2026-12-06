@@ -14,7 +14,7 @@ import type { YearRow, SectionStats } from "@/lib/squad-stats";
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type Row = { id: string; name: string; modex: string | null; level: string; quals: string[]; joined: string | null; avatar: string | null };
 type Perm = { level: string | null; blocked: boolean; note: string | null; by: string | null; at: string };
-type Data = { bot: boolean; joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; members: Row[]; perms: Record<string, Perm> };
+type Data = { bot: boolean; joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; members: Row[]; perms: Record<string, Perm>; superAdmin?: boolean; supers?: string[] };
 const SECTIONS_ = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "media", "integrazioni", "sicurezza"] as const;
 type Sec = (typeof SECTIONS_)[number];
 const SELF: Sec[] = ["file", "gestione", "integrazioni", "media"];   // sections that load their own data
@@ -74,7 +74,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
         {sec === "file" && <FtpBrowser t={a.ftp} lang={lang} />}
         {data && sec === "permessi" && <>
           <input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />
-          <Permissions t={t.db} members={data.members} perms={data.perms ?? {}} levelNames={levelNames} me={me!.id} officer={ADMIN.includes(me!.level)} q={q} />
+          <Permissions t={t.db} members={data.members} perms={data.perms ?? {}} levelNames={levelNames} me={me!.id} superAdmin={!!data.superAdmin} supers={data.supers ?? []} q={q} />
         </>}
         {sec === "media" && <MediaAdmin t={t.db} />}
         {sec === "sicurezza" && <LogoutAll lang={lang === "en" ? "en" : "it"} />}

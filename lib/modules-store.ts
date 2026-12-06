@@ -41,19 +41,20 @@ export async function saveModules(id: string, modules: string[], by: string | nu
   revalidateTag(MODULES_TAG);
 }
 
-/** Copies "527th Moduli.xlsx" from Drive into the database, for every roster pilot whose
- *  ticks haven't been changed on the site (by the pilot or an officer). Run by the sync. */
-export async function importFromDrive(): Promise<number> {
+/** Recovery (Tommy, 6/12/2026): copies "527th Moduli.xlsx" from Drive into the database.
+ *  The site and its database are the reference; the Excel file stays as a backup. By
+ *  default only pilots with nothing saved on the site; with all = true, everyone. */
+export async function importFromDrive(all = false): Promise<{ imported: string[]; skipped: string[] }> {
   const [{ driveReady, driveDownload }, { readXlsx }, sheet, dbm] = await Promise.all([
     import("./gdrive.ts"), import("./xlsx.ts"), import("./module-sheet.ts"), import("./db/modules.ts"),
   ]);
-  if (!driveReady()) return 0;
+  if (!driveReady()) throw new Error("drive");
   const buf = await driveDownload(sheet.MODULES_FILE_ID());
   if (!buf) throw new Error("Foglio moduli non leggibile: condividi \"527th Moduli.xlsx\" con l'account di servizio (lettore)");
   const rows = sheet.parseModuleSheet(readXlsx(buf));
   const [list, sources] = await Promise.all([pilots(), dbm.checkSources()]);
   const lc = (s: string) => s.toLowerCase().trim();
-  let n = 0;
+  const imported: string[] = [], skipped: string[] = [];
   for (const p of list) {
     const id = realId(p);
     if (!id) continue;
@@ -63,12 +64,12 @@ export async function importFromDrive(): Promise<number> {
     const row = byName ?? (byModex.length === 1 ? byModex[0] : undefined);
     if (!row) continue;
     const src = sources.get(id);
-    if (src && src.some((b) => b !== sheet.DRIVE_TAG)) continue;   // changed on the site: the site wins
+    if (!all && src && src.some((b) => b !== sheet.DRIVE_TAG)) { skipped.push(p.callsign); continue; }   // saved on the site: the site wins
     await dbm.writeChecks(id, row.has, sheet.DRIVE_TAG);
-    n++;
+    imported.push(p.callsign);
   }
   revalidateTag(MODULES_TAG);
-  return n;
+  return { imported, skipped };
 }
 
 /** One-time import of the old table (name, modex, modules): matched to the roster by modex, then callsign. */

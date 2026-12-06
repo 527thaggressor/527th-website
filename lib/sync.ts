@@ -56,11 +56,6 @@ JOBS.push(
     },
   },
   {
-    // "527th Moduli.xlsx" on Drive → module ticks of whoever hasn't changed them on the site.
-    source: "drive.modules", tags: ["modules"],
-    async run() { return (await import("./modules-store.ts")).importFromDrive(); },
-  },
-  {
     source: "jatf.bookings",
     async run() {
       const r = await fetch(JATF_API, { cache: "no-store", signal: AbortSignal.timeout(10000) });
