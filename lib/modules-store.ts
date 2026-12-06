@@ -5,6 +5,8 @@ import { dbReady } from "./db/index.ts";
 import { ALL_MODULES, type MatrixRow } from "./module-matrix.ts";
 import { pilots } from "./data.ts";
 import { DISCORD_IDS } from "./pilot-ids.ts";
+import { currentLevels } from "./members.ts";
+import { permissions } from "./permissions.ts";
 
 export const MODULES_TAG = "modules";
 async function read(): Promise<Record<string, string[]>> {
@@ -25,11 +27,16 @@ export async function modulesOf(p: { discordId?: string; callsign: string }): Pr
 }
 
 /** One row per pilot who has ticked something, in roster order. */
+// Only squadron members (Tommy, 6/12/2026): who loses the Aggressor or Cadet role
+// leaves the table within 10 minutes (Discord copy of the sync); the ticks stay in
+// the database until deleted in Pannello admin > Gestione dati.
+const SQUADRON = ["officer", "warrant", "aggressor", "cadet"];
 export async function matrixRows(): Promise<MatrixRow[]> {
-  const [checks, list] = await Promise.all([moduleChecks(), pilots()]);
+  const [checks, list, levels, perms] = await Promise.all([moduleChecks(), pilots(), currentLevels(), permissions().catch(() => ({} as Awaited<ReturnType<typeof permissions>>))]);
+  const inSquadron = (id: string) => !levels || SQUADRON.includes(perms[id]?.level ?? levels[id] ?? "");
   return list.flatMap((p) => {
     const id = realId(p);
-    return id && checks[id]?.length ? [{ id, name: p.callsign, modex: p.modex ?? "", has: checks[id] }] : [];
+    return id && checks[id]?.length && inSquadron(id) ? [{ id, name: p.callsign, modex: p.modex ?? "", has: checks[id] }] : [];
   });
 }
 

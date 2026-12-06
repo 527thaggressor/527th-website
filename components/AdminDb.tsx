@@ -143,13 +143,20 @@ function RoleLog({ t, levelNames, list }: { t: DbT; levelNames: Record<string, s
   );
 }
 
-type Former = { id: string; name: string; level: string | null; at: string | null; modules: number; profile: boolean; permission: boolean; signups: number };
+type Former = {
+  id: string; name: string; level: string | null; at: string | null;
+  modules: string[]; profile: { motto: string | null; top: string | null } | null;
+  permission: { level: string | null; blocked: boolean; note: string | null } | null;
+  future: { title: string; at: string }[]; savedName: boolean; past: number; files: number; onDiscord: boolean; inSheet: boolean;
+};
 
-/** Pannello admin > Gestione dati (Tommy, 6/12/2026): former members, two buttons each. */
+/** Pannello admin > Gestione dati (Tommy, 6/12/2026): former members, what the site
+ *  keeps about each one (under the arrow), and two buttons, off when there is nothing to delete. */
 export function DataManager({ t, levelNames, lang }: { t: DbT; levelNames: Record<string, string>; lang: string }) {
   const [list, setList] = useState<Former[] | null>(null);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const load = () => fetch("/api/zone/admin/data").then(async (r) => {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setErr(j.error === "discord" ? t.discordErr : t.saveErr); setList([]); return; }
@@ -164,28 +171,51 @@ export function DataManager({ t, levelNames, lang }: { t: DbT; levelNames: Recor
     if (r?.ok) load();
   };
   const day = (d: string) => new Date(d).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "long", year: "numeric" });
+  const top = (v: string | null) => { if (!v) return "—"; if (v === "auto") return t.topAuto; try { return (JSON.parse(v) as string[]).join(", "); } catch { return v; } };
   if (!list) return <p className="meta">…</p>;
   return (
     <>
       <p className="meta">{t.dataLead}</p>
       {err && <p className="warn">{err}</p>}
       {!err && !list.length && <p className="meta">{t.dataNone}</p>}
-      <ul className="mcards data">{list.map((f) => (
-        <li key={f.id}>
-          <span className="who"><i /><span><b>{f.name === f.id ? t.noName : f.name}</b><small className="did">ID Discord {f.id}</small><small>{f.level && f.at ? t.leftAs.replace("{lvl}", levelNames[f.level] ?? f.level).replace("{date}", day(f.at)) : t.leftUnknown}</small></span></span>
-          <span className="qs">
-            {f.modules > 0 && <em>{f.modules === 1 ? t.hasMod1 : t.hasMods.replace("{n}", String(f.modules))}</em>}
-            {f.profile && <em>{t.hasProfile}</em>}
-            {f.permission && <em>{t.hasPerm}</em>}
-            {f.signups > 0 && <em>{f.signups === 1 ? t.hasSign1 : t.hasSign.replace("{n}", String(f.signups))}</em>}
-          </span>
-          <span>
-            <button type="button" className="btn s o" onClick={() => del(f, "modules")}>{t.delMods}</button>{" "}
-            <button type="button" className="btn s" onClick={() => del(f, "all")}>{t.delAll}</button>
-          </span>
-          {msg[f.id] && <small className="meta" aria-live="polite">{msg[f.id]}</small>}
-        </li>
-      ))}</ul>
+      <ul className="mcards data">{list.map((f) => {
+        const rest = !!f.profile || !!f.permission || f.future.length > 0 || f.savedName;
+        const kinds = [f.profile && t.kProfile, f.permission && t.kPerm, f.future.length > 0 && t.kFuture, f.savedName && t.kName].filter(Boolean).join(", ");
+        return (
+          <li key={f.id}>
+            <span className="who"><i /><span><b>{f.name === f.id ? t.noName : f.name}</b><small className="did">ID Discord {f.id}</small><small>{f.level && f.at ? t.leftAs.replace("{lvl}", levelNames[f.level] ?? f.level).replace("{date}", day(f.at)) : t.leftUnknown}</small></span></span>
+            <span className="qs">
+              <em className={f.modules.length ? "" : "none"}>{t.sumMods}: {f.modules.length || t.nothing}</em>
+              <em className={rest ? "" : "none"}>{t.sumRest}: {rest ? kinds : t.nothing}</em>
+            </span>
+            <span>
+              <button type="button" className="btn s o" disabled={!f.modules.length} onClick={() => del(f, "modules")}>{t.delMods}</button>{" "}
+              <button type="button" className="btn s" disabled={!f.modules.length && !rest} onClick={() => del(f, "all")}>{t.delAll}</button>
+            </span>
+            <button type="button" className={`dmore${open[f.id] ? " on" : ""}`} aria-expanded={!!open[f.id]} onClick={() => setOpen((x) => ({ ...x, [f.id]: !x[f.id] }))}>
+              <span aria-hidden>▸</span> {t.whatSaved}
+            </button>
+            {open[f.id] && <div className="ddetail">
+              <h4>{t.dDel}</h4>
+              <dl>
+                <dt>{t.kMods}</dt><dd>{f.modules.length ? f.modules.join(", ") : t.nothing}</dd>
+                <dt>{t.kProfile}</dt><dd>{f.profile ? <>{t.motto}: {f.profile.motto || "—"} · {t.favs}: {top(f.profile.top)}</> : t.nothing}</dd>
+                <dt>{t.kPerm}</dt><dd>{f.permission ? [f.permission.level && `${t.lvl}: ${levelNames[f.permission.level] ?? f.permission.level}`, f.permission.blocked && t.isBlocked, f.permission.note && `${t.note}: ${f.permission.note}`].filter(Boolean).join(" · ") : t.nothing}</dd>
+                <dt>{t.kFuture}</dt><dd>{f.future.length ? f.future.map((e) => `${e.title} (${day(e.at)})`).join(", ") : t.nothing}</dd>
+                <dt>{t.kName}</dt><dd>{f.savedName ? f.name : t.nothing}</dd>
+              </dl>
+              <h4>{t.dKeep}</h4>
+              <dl>
+                <dt>{t.kPast}</dt><dd>{f.past || t.nothing}</dd>
+                <dt>{t.kFiles}</dt><dd>{f.files || t.nothing}</dd>
+                <dt>{t.kSheet}</dt><dd>{f.inSheet ? t.inSheet : t.notInSheet}</dd>
+                <dt>{t.kDiscord}</dt><dd>{f.onDiscord ? t.onDiscord : t.offDiscord}</dd>
+              </dl>
+            </div>}
+            {msg[f.id] && <small className="meta" aria-live="polite">{msg[f.id]}</small>}
+          </li>
+        );
+      })}</ul>
     </>
   );
 }
