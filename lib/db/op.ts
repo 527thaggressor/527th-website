@@ -44,3 +44,28 @@ export async function applyOp(ev: SquadEvent, who: { id: string; name: string },
   }
   return { ok: true as const, hold };
 }
+
+/** Seats taken per coalition, for the Operazioni list (one query for all events). */
+export async function takenByCoal(ids: string[]): Promise<Record<string, { blue: number; red: number }>> {
+  if (!ids.length) return {};
+  const { db } = await import("./index.ts");
+  const k = await db();
+  const rows = await k.selectFrom("event_signups").select(["event_id", "coal"]).where("event_id", "in", ids).where("flight", "is not", null).execute();
+  const out: Record<string, { blue: number; red: number }> = {};
+  for (const r of rows) { const o = (out[r.event_id] ??= { blue: 0, red: 0 }); o[r.coal === "red" ? "red" : "blue"]++; }
+  return out;
+}
+
+/** The events a member is in: seat, reserve or "maybe" (the list's badges). */
+export async function myStatus(id: string): Promise<Record<string, "in" | "reserve" | "maybe">> {
+  const { db } = await import("./index.ts");
+  const k = await db();
+  const [rows, res] = await Promise.all([
+    k.selectFrom("event_signups").select(["event_id", "rsvp", "flight"]).where("discord_id", "=", id).execute(),
+    k.selectFrom("event_items").select(["event_id"]).where("owner", "=", id).where("kind", "in", ["reserve", "hold"]).execute(),
+  ]);
+  const out: Record<string, "in" | "reserve" | "maybe"> = {};
+  for (const r of rows) if (r.flight || r.rsvp === "yes") out[r.event_id] = "in"; else if (r.rsvp === "maybe") out[r.event_id] = "maybe";
+  for (const r of res) if (!out[r.event_id] || out[r.event_id] === "maybe") out[r.event_id] = "reserve";
+  return out;
+}
