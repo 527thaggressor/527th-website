@@ -14,7 +14,8 @@ const Who = ({ m }: { m: Member }) => (
 );
 
 /** Pannello admin > Permessi: level by hand, block, note (saved in the database). */
-export function Permissions({ t, members, perms, levelNames, me, superAdmin, supers, q }: { t: DbT; members: Member[]; perms: Record<string, Perm>; levelNames: Record<string, string>; me: string; superAdmin: boolean; supers: string[]; q: string }) {
+export function Permissions({ t, members, perms, levelNames, me, officer, supers, q }: { t: DbT; members: Member[]; perms: Record<string, Perm>; levelNames: Record<string, string>; me: string; officer: boolean; supers: string[]; q: string }) {
+  const [reload, setReload] = useState(0);
   const [all, setAll] = useState(perms);
   const [msg, setMsg] = useState<Record<string, string>>({});
   const rows = members.filter((m) => !q || `${m.name} ${m.modex ?? ""}`.toLowerCase().includes(q.toLowerCase()));
@@ -23,13 +24,21 @@ export function Permissions({ t, members, perms, levelNames, me, superAdmin, sup
     const p = { level: (f.get("level") as string) || null, blocked: f.get("blocked") === "on", note: ((f.get("note") as string) || "").trim() || null };
     setMsg((x) => ({ ...x, [m.id]: "…" }));
     const r = await fetch("/api/zone/admin/permissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, ...p }) }).catch(() => null);
-    const err = r?.ok ? "" : r?.status === 403 ? t.superOnly : t.saveErr;
+    const j = (await r?.json().catch(() => null)) as { pending?: string; sent?: boolean; error?: string } | null;
+    // Officers and warrant officers wait for a confirmation (lib/role-requests.ts).
+    if (r?.ok && j?.pending) {
+      setMsg((x) => ({ ...x, [m.id]: j.pending === "mail" ? (j.sent ? t.pendMail : t.pendMailFail) : j.sent ? t.pendDiscord : t.pendNoCh }));
+      setReload((n) => n + 1);
+      return;
+    }
+    const err = r?.ok ? "" : j?.error === "mail-off" ? t.mailOff : j?.error === "above" ? t.above : r?.status === 403 ? t.superOnly : t.saveErr;
     if (!err) setAll((x) => ({ ...x, [m.id]: { ...p, by: null, at: new Date().toISOString() } }));
     setMsg((x) => ({ ...x, [m.id]: err || t.done }));
   };
   return (
     <>
       <p className="meta">{t.permLead}</p>
+      {officer && <RoleRequests t={t} me={me} levelNames={levelNames} reload={reload} />}
       <ul className="mcards perms">{rows.map((m) => {
         const p = all[m.id];
         return (
@@ -39,7 +48,7 @@ export function Permissions({ t, members, perms, levelNames, me, superAdmin, sup
             <span className="qs">{p?.level && <em>{t.changed}</em>}{p?.blocked && <em className="warn">{t.isBlocked}</em>}</span>
             {m.id === me ? <small className="meta">{t.self}</small> : supers.includes(m.id) ? <small className="meta">{t.isSuper}</small> : (
               <form className="medit" onSubmit={(e) => { e.preventDefault(); save(m, e.currentTarget); }}>
-                <label>{t.lvl}<select name="level" defaultValue={p?.level ?? ""} disabled={!superAdmin}>
+                <label>{t.lvl}<select name="level" defaultValue={p?.level ?? ""} disabled={!officer}>
                   <option value="">{t.fromDiscord} ({levelNames[m.level] ?? m.level})</option>
                   {Object.entries(levelNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   <option value="guest">Guest</option>
@@ -53,6 +62,92 @@ export function Permissions({ t, members, perms, levelNames, me, superAdmin, sup
           </li>
         );
       })}</ul>
+    </>
+  );
+}
+
+type RoleReq = { id: string; targetName: string; from: string | null; to: string | null; blocked: boolean; via: string; by: string; byId: string; at: string; state: string; who: string | null };
+
+/** Requests for officers and warrant officers: waiting ones first, with Conferma/Rifiuta
+ *  for those that another officer confirms; the mail ones are confirmed from the mailbox. */
+function RoleRequests({ t, me, levelNames, reload }: { t: DbT; me: string; levelNames: Record<string, string>; reload: number }) {
+  const [list, setList] = useState<RoleReq[] | null>(null);
+  const [msg, setMsg] = useState("");
+  const load = () => fetch("/api/zone/admin/roles").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => setList(j.requests)).catch(() => setList([]));
+  useEffect(() => { load(); }, [reload]);
+  if (!list) return null;
+  const name = (l: string | null) => (l ? levelNames[l] ?? (l === "guest" ? "Guest" : l) : t.noRole);
+  const decide = async (r: RoleReq, approve: boolean) => {
+    setMsg("…");
+    const res = await fetch("/api/zone/admin/roles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, approve }) }).catch(() => null);
+    const j = (await res?.json().catch(() => null)) as { error?: string } | null;
+    setMsg(res?.ok ? t.done : j?.error === "self" ? t.selfReq : t.saveErr);
+    load();
+  };
+  const shown = list.filter((r) => r.state === "pending").concat(list.filter((r) => r.state !== "pending").slice(0, 10));
+  return (
+    <section className="rreqs">
+      <h3 className="disp">{t.reqs}</h3>
+      {!shown.length && <p className="meta">{t.reqsNone}</p>}
+      <ul className="mcards">{shown.map((r) => (
+        <li key={r.id}>
+          <span>{(r.from !== r.to ? t.reqAsk : t.reqBlock).replace("{by}", r.by).replace("{who}", r.targetName).replace("{from}", name(r.from)).replace("{to}", name(r.to)).replace("{what}", r.blocked ? t.blockW : t.unblockW)}</span>
+          <small className="meta">{new Date(r.at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })} · {r.via === "mail" ? t.viaMail : t.viaDiscord}</small>
+          <span className={`qs`}><em className={r.state === "pending" ? "warn" : ""}>{t.st[r.state as keyof typeof t.st] ?? r.state}{r.who ? ` · ${r.who}` : ""}</em></span>
+          {r.state === "pending" && r.via === "discord" && r.byId !== me && <span>
+            <button type="button" className="btn s" onClick={() => decide(r, true)}>{t.confirm}</button>{" "}
+            <button type="button" className="btn s o" onClick={() => decide(r, false)}>{t.reject}</button>
+          </span>}
+        </li>
+      ))}</ul>
+      {msg && <small className="meta" aria-live="polite">{msg}</small>}
+    </section>
+  );
+}
+
+type Former = { id: string; name: string; level: string | null; at: string | null; modules: number; profile: boolean; permission: boolean; signups: number };
+
+/** Pannello admin > Gestione dati (Tommy, 6/12/2026): former members, two buttons each. */
+export function DataManager({ t, levelNames, lang }: { t: DbT; levelNames: Record<string, string>; lang: string }) {
+  const [list, setList] = useState<Former[] | null>(null);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState<Record<string, string>>({});
+  const load = () => fetch("/api/zone/admin/data").then(async (r) => {
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setErr(j.error === "discord" ? t.discordErr : t.saveErr); setList([]); return; }
+    setErr(""); setList(j.former);
+  }).catch(() => { setErr(t.saveErr); setList([]); });
+  useEffect(() => { load(); }, []);
+  const del = async (f: Former, what: "modules" | "all") => {
+    if (!confirm(`${what === "all" ? t.delAll : t.delMods} · ${f.name}\n${t.delSure}`)) return;
+    setMsg((x) => ({ ...x, [f.id]: "…" }));
+    const r = await fetch("/api/zone/admin/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: f.id, what }) }).catch(() => null);
+    setMsg((x) => ({ ...x, [f.id]: r?.ok ? t.delDone : r?.status === 409 ? t.stillMember : t.saveErr }));
+    if (r?.ok) load();
+  };
+  const day = (d: string) => new Date(d).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "long", year: "numeric" });
+  if (!list) return <p className="meta">…</p>;
+  return (
+    <>
+      <p className="meta">{t.dataLead}</p>
+      {err && <p className="warn">{err}</p>}
+      {!err && !list.length && <p className="meta">{t.dataNone}</p>}
+      <ul className="mcards data">{list.map((f) => (
+        <li key={f.id}>
+          <span className="who"><i /><span><b>{f.name}</b><small>{f.level && f.at ? t.leftAs.replace("{lvl}", levelNames[f.level] ?? f.level).replace("{date}", day(f.at)) : t.leftUnknown}</small></span></span>
+          <span className="qs">
+            {f.modules > 0 && <em>{f.modules === 1 ? t.hasMod1 : t.hasMods.replace("{n}", String(f.modules))}</em>}
+            {f.profile && <em>{t.hasProfile}</em>}
+            {f.permission && <em>{t.hasPerm}</em>}
+            {f.signups > 0 && <em>{f.signups === 1 ? t.hasSign1 : t.hasSign.replace("{n}", String(f.signups))}</em>}
+          </span>
+          <span>
+            <button type="button" className="btn s o" onClick={() => del(f, "modules")}>{t.delMods}</button>{" "}
+            <button type="button" className="btn s" onClick={() => del(f, "all")}>{t.delAll}</button>
+          </span>
+          {msg[f.id] && <small className="meta" aria-live="polite">{msg[f.id]}</small>}
+        </li>
+      ))}</ul>
     </>
   );
 }

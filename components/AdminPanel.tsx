@@ -8,16 +8,16 @@ import { FileRequests } from "./FileRequests";
 import { Integrations } from "./Integrations";
 import { ADMIN } from "@/lib/hangar";
 import { SECTIONS as MOD_SECTIONS } from "@/lib/module-matrix";
-import { Permissions, MemberModules, MediaAdmin } from "./AdminDb";
+import { Permissions, MemberModules, MediaAdmin, DataManager } from "./AdminDb";
 import type { YearRow, SectionStats } from "@/lib/squad-stats";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type Row = { id: string; name: string; modex: string | null; level: string; quals: string[]; joined: string | null; avatar: string | null };
 type Perm = { level: string | null; blocked: boolean; note: string | null; by: string | null; at: string };
 type Data = { bot: boolean; joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; members: Row[]; perms: Record<string, Perm>; superAdmin?: boolean; supers?: string[] };
-const SECTIONS_ = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "media", "integrazioni", "sicurezza"] as const;
+const SECTIONS_ = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "dati", "media", "integrazioni", "sicurezza"] as const;
 type Sec = (typeof SECTIONS_)[number];
-const SELF: Sec[] = ["file", "gestione", "integrazioni", "media"];   // sections that load their own data
+const SELF: Sec[] = ["file", "gestione", "integrazioni", "media", "dati"];   // sections that load their own data
 
 // Admin panel for officers: sections on the left, the chosen one on the right
 // (the address keeps it, e.g. #membri). Data only from /api/zone/admin.
@@ -74,9 +74,10 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
         {sec === "file" && <FtpBrowser t={a.ftp} lang={lang} />}
         {data && sec === "permessi" && <>
           <input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />
-          <Permissions t={t.db} members={data.members} perms={data.perms ?? {}} levelNames={levelNames} me={me!.id} superAdmin={!!data.superAdmin} supers={data.supers ?? []} q={q} />
+          <Permissions t={t.db} members={data.members} perms={data.perms ?? {}} levelNames={levelNames} me={me!.id} officer={ADMIN.includes(me!.level)} supers={data.supers ?? []} q={q} />
         </>}
         {sec === "media" && <MediaAdmin t={t.db} />}
+        {sec === "dati" && <DataManager t={t.db} levelNames={levelNames} lang={lang} />}
         {sec === "sicurezza" && <LogoutAll lang={lang === "en" ? "en" : "it"} />}
         {data && sec === "moduli" && <MemberModules t={t.db} members={data.members} sections={MOD_SECTIONS} lang={lang} owned={t.owned} officer={ADMIN.includes(me!.level)} />}
       </div>
