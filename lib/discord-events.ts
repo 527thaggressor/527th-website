@@ -10,7 +10,7 @@
 import type { SquadEvent } from "./data.ts";
 import type { SignupState } from "./db/signups.ts";
 import { compose } from "./signup-view.ts";
-import { eventEmbed, type Embed } from "./embed.ts";
+import { eventEmbed, opEmbed, type Embed } from "./embed.ts";
 import { formatPosition } from "./callsign.ts";
 
 const API = "https://discord.com/api/v10";
@@ -42,6 +42,7 @@ const L = {
 
 /** Embed + buttons for the announcement. A cancelled or past event keeps the embed, without buttons. */
 export function announcement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now()): { embeds: Embed[]; components: Row[] } {
+  if (ev.op) return opAnnouncement(ev, st, lang, now);
   const t = L[lang];
   const full = withSignups(ev, st);
   const embed = eventEmbed(full, SITE(), lang);
@@ -64,6 +65,32 @@ export function announcement(ev: SquadEvent, st: SignupState, lang: "it" | "en" 
   }]))).slice(0, 24);
   if (free.length) rows.push({ type: 1, components: [{ type: 3, custom_id: `ev:seat:${ev.id}`, placeholder: t.seat, options: [...free, { label: t.leave, value: "leave" }] }] });
   return { embeds: [embed], components: rows };
+}
+
+/** v2 events: seats are taken only on the site (Tommy 6/12): three answer buttons, then links
+ *  to choose the seat, add this event to the calendar and open the mission files. */
+const L2 = {
+  it: { seat: "Scegli il posto", cal: "Aggiungi al calendario", files: "File di missione", agenda: "Ordine del giorno" },
+  en: { seat: "Choose your seat", cal: "Add to calendar", files: "Mission files", agenda: "Agenda" },
+};
+/** Aircraft emoji of the bot (application emoji "<:name:id>"), from DISCORD_AIRCRAFT_EMOJI as JSON {"F-16C":"<:f16:123>"}: without them the name is written. */
+const aircraftEmoji = (): Record<string, string> => { try { return JSON.parse(process.env.DISCORD_AIRCRAFT_EMOJI ?? "{}"); } catch { return {}; } };
+export function opAnnouncement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now()): { embeds: Embed[]; components: Row[] } {
+  const t = L[lang], t2 = L2[lang];
+  const embed = opEmbed(ev, st, SITE(), lang, aircraftEmoji());
+  const url = `${SITE()}/${lang}/operazioni/${ev.id}`;
+  if (ev.cancelled) return { embeds: [{ ...embed, title: `❌ ${t.cancelled} · ${ev.title}`, color: GREY }], components: [] };
+  const end = Date.parse(ev.date) + (ev.op!.hours ?? 6) * 3600_000;
+  const links: Button[] = [
+    { type: 2, style: 5, label: ev.op!.kind === "meeting" ? t2.agenda : t2.seat, url: `${url}#voli` },
+    { type: 2, style: 5, label: t2.cal, url: `${SITE()}/api/events/${ev.id}/ics?lang=${lang}` },
+    ...(ev.op!.files.length ? [{ type: 2 as const, style: 5 as const, label: t2.files, url: `${url}#file` }] : []),
+  ];
+  if (end < now) return { embeds: [embed], components: [{ type: 1, components: [{ type: 2, style: 5, label: t.site, url }] }] };
+  return { embeds: [embed], components: [
+    { type: 1, components: [{ type: 2, style: 3, label: t.yes, custom_id: `ev:yes:${ev.id}` }, { type: 2, style: 2, label: t.maybe, custom_id: `ev:maybe:${ev.id}` }, { type: 2, style: 4, label: t.no, custom_id: `ev:no:${ev.id}` }] },
+    { type: 1, components: links },
+  ] };
 }
 
 // ——— Discord REST ———
@@ -172,6 +199,20 @@ export async function sendReminders(now = Date.now()): Promise<number> {
     // Its turn to be announced (published long in advance, or part of a series).
     if (e.published && !e.event.cancelled && !e.meta.message && left > 0 && left < ANNOUNCE_DAYS * 1440) {
       await refreshAnnouncement(e.id);
+    }
+    // Over, debrief on: one DM to the pilots of each flight without a debrief (each can switch it off).
+    if (e.published && e.event.op?.debrief && !e.meta.debriefDm && start + (e.event.op.hours ?? 6) * 3600_000 < now && now - start < 3 * 864e5) {
+      await setEventMeta(e.id, { debriefDm: new Date(now).toISOString() });
+      try {
+        const [{ items }, notify, { flightName }] = await Promise.all([import("./db/items.ts"), import("./notify.ts"), import("./ops.ts")]);
+        const st = await readSignups(e.id);
+        const done = (await items(e.id, ["debrief"])).map((d) => d.ref);
+        for (const f of [...e.event.op.fixed.map((x) => ({ key: x.id, label: flightName(x) })), ...st.flights.map((x) => ({ key: x.key, label: flightName(x) }))]) {
+          if (done.includes(f.key)) continue;
+          const ids = st.rows.filter((r) => r.flight === f.key).map((r) => r.id);
+          if (ids.length) await notify.notifyDebrief(ids, e.event, f.label);
+        }
+      } catch { /* bot down */ }
     }
     // Over: the post loses its buttons (once).
     if (e.published && e.meta.message && !e.meta.closed && start + (e.event.minutes ?? 120) * 60_000 < now) {

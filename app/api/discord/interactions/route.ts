@@ -79,7 +79,11 @@ export async function POST(req: Request) {
   } else if (["yes", "maybe", "no"].includes(action)) act = { act: "rsvp", rsvp: action };
   else return ephemeral(t.bad);
 
-  const res = await applySignup(ev, { id: m.user.id, name }, act).catch(() => ({ ok: false as const, error: "bad" as const }));
+  // v2 events: only the answer from Discord, the seat is chosen on the site (Tommy 6/12).
+  if (ev.op && act.act !== "rsvp") return ephemeral(t.bad);
+  const res = ev.op
+    ? await (await import("@/lib/db/op")).applyOp(ev, { id: m.user.id, name }, { act: "rsvp", rsvp: act.rsvp }).then((r) => (r.ok ? r : { ok: false as const, error: r.error === "closed" ? "closed" as const : r.error === "taken" ? "taken" as const : "bad" as const })).catch(() => ({ ok: false as const, error: "bad" as const }))
+    : await applySignup(ev, { id: m.user.id, name }, act).catch(() => ({ ok: false as const, error: "bad" as const }));
   if (!res.ok) return ephemeral(res.error === "closed" ? t.closed : res.error === "taken" ? t.taken : t.bad);
   after(() => revalidatePath("/", "layout"));   // event page and calendar show the new names
   // Answer by redrawing the announcement with the new sign-up.
