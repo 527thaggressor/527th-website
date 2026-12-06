@@ -5,6 +5,9 @@ import { CalendarCard } from "@/components/EventCard";
 import { MonthCalendar } from "@/components/MonthCalendar";
 import { NewEventButton } from "@/components/EventWizard";
 import { zt } from "@/lib/zone";
+import { CalendarSubscribe } from "@/components/CalendarSubscribe";
+
+const SITE = process.env.SITE_URL ?? "https://527th.it";
 
 export const revalidate = 600;
 
@@ -16,7 +19,7 @@ export default async function Events({ params }: { params: Promise<{ lang: strin
   return (
     <section className="band">
       <div className="in">
-        <div className="phead"><h1 className="disp page">{d.sections.upcoming}</h1><NewEventButton lang={lang} label={zt(lang).newEv} /></div>
+        <div className="phead"><h1 className="disp page">{d.sections.upcoming}</h1><div className="phead-act"><CalendarSubscribe site={SITE} lang={lang} t={d.ev.sub} /><NewEventButton lang={lang} label={zt(lang).newEv} /></div></div>
         <MonthCalendar items={cal} lang={lang} base={`/${lang}/operazioni`} />
         <p className="meta">{d.ev.calNote}</p>
         <div className="grid2 evlist">{cal.map((c) => <CalendarCard key={c.e.id} item={c} lang={lang} />)}</div>
