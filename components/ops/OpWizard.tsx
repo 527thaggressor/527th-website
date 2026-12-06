@@ -63,6 +63,21 @@ export function toEventV2(d: Draft): SquadEvent {
   };
 }
 
+/** Back from a saved event to the wizard, when its draft is missing (old or hand-made events). */
+export function fromEvent(e: SquadEvent): Partial<Draft> {
+  const op = e.op; if (!op) return {};
+  const tz = "Europe/Rome", at = new Date(e.date);
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+  const title = op.campaign ? e.title.replace(`${op.campaign.name} - Day ${op.campaign.day}`, "").replace(/^ · /, "") : e.title;
+  return {
+    v: 2, kind: op.kind, title, desc: e.brief ?? "", access: e.access?.length ? e.access : SQUAD_ONLY, campaign: op.campaign ?? { name: "", day: 1 },
+    date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
+    fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
+    holdMin: op.holdMin, debrief: op.debrief, publish: "now", ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
+  };
+}
+
 /** A picture made smaller in the browser (longest side 1600 px, WebP) before it goes to the database. */
 function shrink(f: File): Promise<string> {
   return new Promise((ok, ko) => {
@@ -105,7 +120,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     if (q) {
       fetch(`/api/zone/events?id=${encodeURIComponent(q)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject()))
         .then((e: { id: string; published: boolean; draft: Partial<Draft>; event: SquadEvent }) => {
-          setD({ ...EMPTY, ...(e.draft.v === 2 ? e.draft : {}) }); setId(e.id); setPub(e.published);
+          setD({ ...EMPTY, ...(e.draft.v === 2 ? e.draft : fromEvent(e.event)) }); setId(e.id); setPub(e.published);
           if (e.event.op) setOrig({ date: e.event.date, op: e.event.op });
         }).catch(() => {});
       return;
@@ -146,7 +161,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     const r = await fetch(`/api/zone/events?id=${encodeURIComponent(from)}`, { cache: "no-store" }).catch(() => null);
     if (!r?.ok) return;
     const e = (await r.json()) as { draft: Partial<Draft>; event: SquadEvent };
-    if (e.draft.v !== 2) return;
+    if (e.draft.v !== 2) { e.draft = fromEvent(e.event); if (e.draft.v !== 2) return; }
     const keep = { date: d.date, time: d.time, campaign: d.kind === "campaign" ? { ...d.campaign } : e.draft.campaign ?? d.campaign, publish: d.publish, publishAt: "", repeat: EMPTY.repeat };
     set({ ...EMPTY, ...e.draft, ...keep, files: [], imported: from, fixed: (e.draft.fixed ?? []).map((f) => ({ ...f, id: newId("f") })) });
   };
