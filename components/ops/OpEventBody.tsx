@@ -8,7 +8,7 @@ import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { opsT } from "@/lib/ops-text";
 import { endsAt, canOpen, ownsAircraft, seats, taskText, flightName, type Coal, type EvFile, type OpFlight, type Vis } from "@/lib/ops";
-import { liveHolds, supportKey, type OpState } from "@/lib/op-signup";
+import { liveHolds, supportKey, seatsOf, type OpState } from "@/lib/op-signup";
 import { dcsDefaults } from "@/lib/callsigns";
 import { useMe, useLogin } from "../Zone";
 import { CallsignMenu } from "./CallsignMenu";
@@ -26,7 +26,7 @@ const TX = {
     err: { taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
     yourCoal: "La tua coalizione:", objectiveL: "Obiettivo",
     you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
-    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.",
+    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.",
     filter: "Filtra", jets: "Aerei", helos: "Elicotteri", all: "tutti", onlyFree: "Solo posti liberi", modsFrom: "I tuoi moduli vengono dal profilo", haveSeat: "{n} con un posto", allowedMine: "solo quelli ammessi, prima i tuoi",
   },
   en: {
@@ -40,7 +40,7 @@ const TX = {
     err: { taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
     yourCoal: "Your coalition:", objectiveL: "Objective",
     you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
-    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.",
+    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.",
     filter: "Filter", jets: "Aircraft", helos: "Helicopters", all: "all", onlyFree: "Only open seats", modsFrom: "Your modules come from your profile", haveSeat: "{n} with a seat", allowedMine: "only the allowed ones, yours first",
   },
 };
@@ -75,6 +75,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const [cat, setCat] = useState<"" | "jet" | "helo">("");
   const [onlyFree, setOnlyFree] = useState(false);
   const [repost, setRepost] = useState<"" | "busy" | "ok" | "err">("");
+  const [moveTo, setMoveTo] = useState<Record<string, string>>({});
   const [form, setForm] = useState<null | { coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective: string; pos: number }>(null);
   const end = endsAt(ev.date, op.hours);
   const [over, setOver] = useState(() => Date.now() >= end);
@@ -270,6 +271,18 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       {canEdit && <p className="opedit"><a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
         <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>
         <span className="meta">{repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>}
+      {canEdit && !over && (() => {
+        // Editor, officers and warrants: move or remove anyone who answered (Tommy 6/12).
+        const seats = seatsOf(op, st);
+        const label = (key: string | null, slot: number | null) => { const x = seats.find((y) => y.key === key); return x ? (x.size > 1 ? `${x.label}-${(slot ?? 0) + 1}` : x.label) : L.noSeat; };
+        const free = seats.flatMap((x) => Array.from({ length: x.size }, (_, i) => i).filter((i) => !st.rows.some((r) => r.flight === x.key && r.slot === i)).map((i) => ({ v: `${x.key}|${i}`, t: `${pvp ? `${T.coal[x.coal]} · ` : ""}${x.size > 1 ? `${x.label}-${i + 1}` : x.label}` })));
+        const people = st.rows.filter((r) => r.flight || r.rsvp === "yes" || r.rsvp === "maybe");
+        return people.length > 0 && <details className="opmanage"><summary>⇄ {L.manage} ({people.length})</summary><p className="meta">{L.manageD}</p>
+          <ul>{people.map((r) => <li key={r.id}><b>{r.name}</b> <span className="meta">{r.coal && pvp ? `${T.coal[r.coal as Coal]} · ` : ""}{label(r.flight, r.slot)}</span>
+            <span className="wrow"><select value={moveTo[r.id] ?? ""} onChange={(e) => setMoveTo({ ...moveTo, [r.id]: e.target.value })}><option value="">{L.moveTo}</option>{free.map((f) => <option key={f.v} value={f.v}>{f.t}</option>)}</select>
+              <button type="button" className="btn s" disabled={busy || !moveTo[r.id]} onClick={() => { const [flight, slot] = moveTo[r.id].split("|"); send({ act: "take", as: r.id, flight, slot: Number(slot) }); setMoveTo({ ...moveTo, [r.id]: "" }); }}>{L.move}</button>
+              {r.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => send({ act: "leave", as: r.id })}>{L.remove}</button>}</span></li>)}</ul></details>;
+      })()}
       </div>}
 
       {files.length > 0 && <section className="opfiles-sec" id="file">

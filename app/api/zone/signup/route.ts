@@ -43,9 +43,26 @@ export async function POST(req: NextRequest) {
     const { mayJoin } = await import("@/lib/op-signup");
     if (!mayJoin(ev, s.level)) return NextResponse.json({ error: "access" }, { status: 403 });
     const db = await import("@/lib/db/op");
-    const r = await db.applyOp(ev, { id: s.id, name: s.name }, b as import("@/lib/op-signup").OpAction);
+    // The editor, officers and warrants can move or remove someone else ({ as: <user id>, act: "take" | "leave" }),
+    // also to the other coalition in PvP (Tommy 6/12). Only people who already answered the event.
+    const as = typeof (b as { as?: unknown }).as === "string" ? (b as { as: string }).as : "";
+    let who = { id: s.id, name: s.name }, admin = false;
+    if (as && as !== s.id) {
+      if (!(["officer", "warrant"].includes(s.level) || ev.op.editor === s.id)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+      if (!["take", "leave"].includes(String(b.act))) return NextResponse.json({ error: "bad" }, { status: 400 });
+      const row = (await db.readOpState(ev.id)).rows.find((r) => r.id === as);
+      if (!row) return NextResponse.json({ error: "not-found" }, { status: 404 });
+      who = { id: row.id, name: row.name }; admin = true;
+    }
+    const r = await db.applyOp(ev, who, b as import("@/lib/op-signup").OpAction, admin);
     const state = await db.readOpState(ev.id);
     if (r.ok) after(() => refreshAnnouncement(ev.id).catch(() => {}));
+    if (r.ok && admin) {
+      const { seatsOf } = await import("@/lib/op-signup");
+      const row = state.rows.find((x) => x.id === who.id), seat = row?.flight ? seatsOf(ev.op, state).find((x) => x.key === row.flight) : undefined;
+      const label = seat ? (seat.size > 1 ? `${seat.label}-${(row!.slot ?? 0) + 1}` : seat.label) : null;
+      after(async () => { try { await (await import("@/lib/notify")).notifyMoved(who.id, ev, s.name, label); } catch { /* bot down */ } });
+    }
     return NextResponse.json(r.ok ? state : { error: r.error, ...state }, { status: r.ok ? 200 : r.error === "bad" ? 400 : 409, headers: NO_STORE });
   }
   const r = await applySignup(ev, { id: s.id, name: s.name }, b);

@@ -13,11 +13,11 @@ export async function readOpState(event: string): Promise<OpState> {
   };
 }
 
-export async function applyOp(ev: SquadEvent, who: { id: string; name: string }, b: OpAction) {
+export async function applyOp(ev: SquadEvent, who: { id: string; name: string }, b: OpAction, admin = false) {
   const { planOp, holdUntil } = await import("../op-signup.ts");
   const { writeSignup } = await import("./signups.ts");
   const st = await readOpState(ev.id);
-  const p = planOp(ev, st, who, b);
+  const p = planOp(ev, st, who, b, Date.now(), admin);
   if (!p.ok) return p;
   try { await writeSignup(ev.id, p.row, p.flight); } catch { return { ok: false as const, error: "taken" as const }; }
   const all = await items(ev.id, ["reserve", "hold"]);
