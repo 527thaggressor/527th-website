@@ -15,6 +15,10 @@ export async function GET(req: NextRequest) {
   if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const event = req.nextUrl.searchParams.get("event") ?? "";
+  if (req.nextUrl.searchParams.get("mine") === "1") {
+    try { return NextResponse.json(await (await import("@/lib/db/op")).myStatus(s.id), { headers: NO_STORE }); }
+    catch { return NextResponse.json({}, { headers: NO_STORE }); }
+  }
   if (req.nextUrl.searchParams.get("op") === "1") {
     try {
       const [state, mods] = await Promise.all([(await import("@/lib/db/op")).readOpState(event), (await import("@/lib/modules-store")).modulesOf({ discordId: s.id, callsign: s.name })]);
