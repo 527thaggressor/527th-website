@@ -965,3 +965,5 @@ h2.sub{margin:34px 0 10px;font-size:22px}
 .evpast a:hover{border-color:var(--red)}
 .evpast .ico img{width:28px;height:28px}
 .evpast b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calsub-body.inline{position:static;width:auto;max-width:640px;box-shadow:none}
+.calsub-tips{margin:0;padding-left:18px;font-size:13px;color:var(--grey)}

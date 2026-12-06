@@ -32,3 +32,15 @@ test("Google and webcal links", () => {
   assert.equal(s.webcal, "webcal://527th.it/calendario.ics");
   assert.match(s.google, /cid=webcal%3A%2F%2F527th\.it%2Fcalendario\.ics/);
 });
+
+test("personal feed tokens can't be forged and the reminder is only where asked", async () => {
+  const { personalToken, readPersonalToken } = await import("./ical-token.ts");
+  const tok = personalToken("123456789012345678", "s");
+  assert.equal(readPersonalToken(tok, "s"), "123456789012345678");
+  assert.equal(readPersonalToken(tok.replace(/^1/, "9"), "s"), null);
+  assert.equal(readPersonalToken(tok, "other"), null);
+  const plain = toIcs([fromSquadEvent(ev, "https://527th.it")], { name: "x" });
+  const mine = toIcs([{ ...fromSquadEvent(ev, "https://527th.it"), alarm: 15 }], { name: "x" });
+  assert.doesNotMatch(plain, /VALARM/);
+  assert.match(mine, /TRIGGER:-PT15M/);
+});
