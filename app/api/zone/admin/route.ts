@@ -7,6 +7,7 @@ import { matrixRows } from "@/lib/modules-store";
 import { permissions, isSuper, superAdmins } from "@/lib/permissions";
 import { joinsByYear, levels, sectionStats } from "@/lib/squad-stats";
 import { ADMIN } from "@/lib/hangar";
+import { canLab } from "@/lib/lab/access";
 
 export const dynamic = "force-dynamic";
 // Admin panel data (Zona Aggressors > Pannello admin): officers only, never in the page HTML.
@@ -27,6 +28,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     bot: members.length > 0,
     joins: joinsByYear(members), levels: levels(members), sections: sectionStats(SECTIONS, matrix), pilots: matrix.length,
-    members: squad, perms, matrix, superAdmin: isSuper(s.id), supers: superAdmins(),
+    members: squad, perms, matrix, superAdmin: isSuper(s.id), supers: superAdmins(), lab: canLab(s.id),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

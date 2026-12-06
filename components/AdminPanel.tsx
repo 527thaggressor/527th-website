@@ -14,10 +14,10 @@ import type { YearRow, SectionStats } from "@/lib/squad-stats";
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type Row = { id: string; name: string; modex: string | null; level: string; quals: string[]; joined: string | null; avatar: string | null };
 type Perm = { level: string | null; blocked: boolean; note: string | null; by: string | null; at: string };
-type Data = { bot: boolean; joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; members: Row[]; perms: Record<string, Perm>; superAdmin?: boolean; supers?: string[] };
-const SECTIONS_ = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "dati", "media", "integrazioni", "sicurezza"] as const;
+type Data = { bot: boolean; joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; members: Row[]; perms: Record<string, Perm>; superAdmin?: boolean; supers?: string[]; lab?: boolean };
+const SECTIONS_ = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "dati", "media", "integrazioni", "sicurezza", "laboratorio"] as const;
 type Sec = (typeof SECTIONS_)[number];
-const SELF: Sec[] = ["file", "gestione", "integrazioni", "media", "dati"];   // sections that load their own data
+const SELF: Sec[] = ["file", "gestione", "integrazioni", "media", "dati", "laboratorio"];   // sections that load their own data
 
 // Admin panel for officers: sections on the left, the chosen one on the right
 // (the address keeps it, e.g. #membri). Data only from /api/zone/admin.
@@ -31,7 +31,8 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
   const ok = !!me && ADMIN.includes(me.level);
   useEffect(() => {
     const h = location.hash.slice(1) as Sec;
-    if (SECTIONS_.includes(h)) setSec(h);
+    if (SECTIONS_.includes(h) && h !== "laboratorio") setSec(h);
+    if (h === "laboratorio") setSec(h);   // shown only if the API says so (see below)
   }, []);
   useEffect(() => {
     if (!ok) return;
@@ -45,7 +46,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
   return (
     <div className="admin">
       <nav className="admnav" aria-label={a.title}>
-        {SECTIONS_.map((s) => <button type="button" key={s} className={sec === s ? "on" : ""} aria-current={sec === s ? "page" : undefined} onClick={() => go(s)}>{a.secs[s]}</button>)}
+        {SECTIONS_.filter((s) => s !== "laboratorio" || data?.lab).map((s) => <button type="button" key={s} className={sec === s ? "on" : ""} aria-current={sec === s ? "page" : undefined} onClick={() => go(s)}>{a.secs[s]}</button>)}
       </nav>
       <div className="admbody">
         <h2 className="disp">{a.secs[sec]}</h2>
@@ -78,6 +79,11 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
         {sec === "media" && <MediaAdmin t={t.db} />}
         {sec === "dati" && <DataManager t={t.db} levelNames={levelNames} lang={lang} />}
         {sec === "sicurezza" && <LogoutAll lang={lang === "en" ? "en" : "it"} />}
+        {/* Laboratorio: only for LAB_USERS (lib/lab/access.ts); the page itself is served by /api/zone/lab. */}
+        {sec === "laboratorio" && (data?.lab ? <>
+          <p className="meta">{a.lab.lead} <a href="/api/zone/lab" target="_blank" rel="noopener">{a.lab.open} ↗</a></p>
+          <iframe className="labframe" src="/api/zone/lab" title={a.lab.map} />
+        </> : data && <p className="meta">{a.only}</p>)}
         {data && sec === "moduli" && <MemberModules t={t.db} members={data.members} sections={MOD_SECTIONS} lang={lang} owned={t.owned} officer={ADMIN.includes(me!.level)} />}
       </div>
     </div>
