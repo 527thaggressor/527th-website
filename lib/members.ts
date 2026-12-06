@@ -21,6 +21,11 @@ async function read(): Promise<Record<string, string> | null> {
 }
 const cached = unstable_cache(read, ["discord-levels"], { revalidate: 120, tags: [MEMBERS_TAG] });
 
+/** id → Discord level of everyone with one now (null when unknown). */
+export async function currentLevels(): Promise<Record<string, string> | null> {
+  try { return await cached(); } catch { return null; }
+}
+
 /** The Discord level of a member now: a string, "" if they have none any more,
  *  or undefined when it can't be known (then the level of the sign-in stays). */
 export async function discordLevel(id: string): Promise<string | undefined> {

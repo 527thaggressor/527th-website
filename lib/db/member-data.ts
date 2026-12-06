@@ -30,20 +30,34 @@ export async function rememberNames(names: { id: string; name: string }[]) {
   });
 }
 
-export type FormerMember = { id: string; name: string; level: string | null; at: string | null; modules: number; profile: boolean; permission: boolean; signups: number };
+/** What the site keeps about a former member, shown under the arrow in Gestione dati. */
+export type FormerMember = {
+  id: string; name: string; level: string | null; at: string | null;
+  modules: string[];                                          // deletable
+  profile: { motto: string | null; top: string | null } | null; // deletable
+  permission: { level: string | null; blocked: boolean; note: string | null } | null; // deletable
+  future: { title: string; at: string }[];                    // sign-ups to future events, deletable
+  savedName: boolean;                                         // last Discord name kept by the site, deletable
+  past: number;                                               // sign-ups to past events: kept with the name
+  files: number;                                              // Hangar files they uploaded: kept
+  onDiscord: boolean;                                         // name and avatar still come live from Discord
+  inSheet: boolean;                                           // attendance and medals: in the Google sheet
+};
 
-/** Everyone with data on the site who has no squadron role now: those seen
+/** Everyone with data to delete who has no squadron role now: those seen
  *  leaving (with the date) and those who left before the site watched. */
 export async function formerMembers(current: Set<string>, names: Map<string, string>): Promise<FormerMember[]> {
   const k = await db();
-  const [deps, mods, profs, perms, sign, pilots, seen] = await Promise.all([
+  const at = now();
+  const [deps, mods, profs, perms, sign, pilots, seen, files] = await Promise.all([
     k.selectFrom("member_departures").selectAll().execute(),
     k.selectFrom("module_checks").select(["discord_id", "module"]).execute(),
-    k.selectFrom("profiles").select("discord_id").execute(),
-    k.selectFrom("permissions").select(["discord_id", "level"]).execute(),
-    k.selectFrom("event_signups").innerJoin("events", "events.id", "event_signups.event_id").select(["event_signups.discord_id", "event_signups.name"]).where("events.starts_at", ">", now()).execute(),
+    k.selectFrom("profiles").select(["discord_id", "motto", "top"]).execute(),
+    k.selectFrom("permissions").select(["discord_id", "level", "blocked", "note"]).execute(),
+    k.selectFrom("event_signups").innerJoin("events", "events.id", "event_signups.event_id").select(["event_signups.discord_id", "event_signups.name", "events.title", "events.starts_at"]).execute(),
     k.selectFrom("pilots").select(["discord_id", "name"]).where("discord_id", "is not", null).execute(),
     k.selectFrom("member_names").select(["discord_id", "name"]).execute(),
+    k.selectFrom("file_owners").select("owner_id").execute(),
   ]);
   // Names: Discord if still on the server, else the last name seen there, else
   // the one saved when they left, else the medals sheet, else a sign-up.
@@ -52,21 +66,27 @@ export async function formerMembers(current: Set<string>, names: Map<string, str
   for (const n of seen) fill(n.discord_id, n.name);
   for (const d of deps) fill(d.discord_id, d.name);
   for (const p of pilots) fill(p.discord_id, p.name);
+  for (const s of sign) fill(s.discord_id, s.name);
   const out = new Map<string, FormerMember>();
   const get = (id: string) => {
     let r = out.get(id);
-    if (!r) out.set(id, (r = { id, name: known.get(id) ?? id, level: null, at: null, modules: 0, profile: false, permission: false, signups: 0 }));
+    if (!r) out.set(id, (r = { id, name: known.get(id) ?? id, level: null, at: null, modules: [], profile: null, permission: null, future: [], savedName: false, past: 0, files: 0, onDiscord: names.has(id), inSheet: false }));
     return r;
   };
-  for (const d of deps) Object.assign(get(d.discord_id), { level: d.level, at: d.left_at });
-  for (const m of mods) if (m.module !== "-") get(m.discord_id).modules++;
-  for (const p of profs) get(p.discord_id).profile = true;
-  for (const p of perms) get(p.discord_id).permission = true;
-  for (const s of sign) { const r = get(s.discord_id); r.signups++; if (r.name === r.id) r.name = s.name; }
+  for (const d of deps) Object.assign(get(d.discord_id), { level: d.level, at: d.left_at, savedName: true });
+  for (const n of seen) get(n.discord_id).savedName = true;
+  for (const m of mods) if (m.module !== "-") get(m.discord_id).modules.push(m.module);
+  for (const p of profs) get(p.discord_id).profile = { motto: p.motto, top: p.top };
+  for (const p of perms) get(p.discord_id).permission = { level: p.level, blocked: Number(p.blocked) === 1, note: p.note };
+  for (const s of sign) { const r = get(s.discord_id); if (s.starts_at > at) r.future.push({ title: s.title, at: s.starts_at }); else r.past++; }
+  for (const f of files) get(f.owner_id).files++;
+  for (const p of pilots) if (p.discord_id) get(p.discord_id).inSheet = true;
   // A member given a level by hand in the admin panel is still in, even without the Discord role.
   const handLevel = new Set(perms.filter((p) => p.level && p.level !== "guest").map((p) => p.discord_id));
+  const deletable = (r: FormerMember) => r.modules.length > 0 || !!r.profile || !!r.permission || r.future.length > 0 || r.savedName;
   return [...out.values()]
-    .filter((r) => !current.has(r.id) && !handLevel.has(r.id))
+    .filter((r) => !current.has(r.id) && !handLevel.has(r.id) && deletable(r))
+    .map((r) => ({ ...r, modules: r.modules.sort((a, b) => a.localeCompare(b)) }))
     .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "") || Number(a.name === a.id) - Number(b.name === b.id) || a.name.localeCompare(b.name));
 }
 

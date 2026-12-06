@@ -963,3 +963,15 @@ dialog.login .lnote a{color:var(--ink)}
 .rlog .st-pending{color:var(--yel)}
 @media (max-width:700px){.rlog thead{display:none}.rlog tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.rlog td{display:block;border:0;padding:2px 0}}
 .rlog td small{display:block;margin-top:4px;font-size:12px}
+.mcards.data .qs em.none{opacity:.55}
+.mcards.data .btn:disabled{opacity:.35;cursor:not-allowed}
+.dmore{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--grey);font:600 14px var(--display);cursor:pointer;padding:4px 0}
+.dmore span{display:inline-block;transition:transform .15s}
+.dmore.on span{transform:rotate(90deg)}
+.ddetail{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px}
+.ddetail h4{margin:8px 0 6px;font:600 13px var(--display);text-transform:uppercase;letter-spacing:.5px;color:var(--grey)}
+.ddetail dl{display:grid;grid-template-columns:minmax(140px,max-content) 1fr;gap:4px 14px;margin:0 0 8px;font-size:14px}
+.ddetail dt{color:var(--mute)}
+.ddetail dd{margin:0}
+@media (max-width:600px){.ddetail dl{grid-template-columns:1fr}.ddetail dd{margin-bottom:6px}}
+.ddetail dt::first-letter{text-transform:uppercase}
