@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { opsT } from "@/lib/ops-text";
-import { COAL_COLORS, endsAt, canOpen, ownsAircraft, seats, seatLabel, taskText, flightName, type Coal, type EvFile, type OpFlight, type Vis } from "@/lib/ops";
+import { endsAt, canOpen, ownsAircraft, seats, taskText, flightName, type Coal, type EvFile, type OpFlight, type Vis } from "@/lib/ops";
 import { liveHolds, supportKey, type OpState } from "@/lib/op-signup";
 import { dcsDefaults } from "@/lib/callsigns";
 import { useMe, useLogin } from "../Zone";
@@ -16,26 +16,32 @@ import { TaskPicker } from "./TaskPicker";
 
 const TX = {
   it: {
-    files: "File della missione", forAll: "Per tutti", only: "Solo coalizione {c}", classified: "CLASSIFIED", soloBand: "CLASSIFIED // SOLO COALIZIONE {C}", opensIn: "Si apre a fine missione:", open: "Apri", download: "Scarica", newTab: "Apri in una nuova scheda", close: "Chiudi", noFiles: "Nessun file.",
+    files: "File della missione", forAll: "Per tutti", only: "Solo coalizione {c}", classified: "CLASSIFIED", soloBand: "CLASSIFIED // SOLO COALIZIONE {C}", opensIn: "Declassificato tra", open: "Apri", download: "Scarica", newTab: "Apri in una nuova scheda", close: "Chiudi", noFiles: "Nessun file.",
     flights: "Voli e ruoli", seats: "posti", support: "Ruoli di supporto", free: "Libero", take: "Prendi", leave: "Lascia", lead: "capo volo", reserve: "Riserva", inReserve: "In riserva ✓", reserveD: "Se si libera un posto, il primo in riserva ha {h} per confermarlo.",
     held: "Tenuto per {n} fino alle {t}", heldMine: "Tenuto per te fino alle {t}", confirmSeat: "Conferma il posto", owned: "✓ IN HANGAR", notOwned: "✕ NON POSSEDUTO", onlyOwned: "Solo aerei che possiedo", allRoles: "Tutti i ruoli",
     rsvp: ["Ci sono", "Forse", "Non ci sono"], answered: "Chi ha risposto", login: "Accedi con Discord per iscriverti",
     coalT: "Conferma la coalizione", coalQ: "Stai scegliendo il ruolo {r} per la coalizione {c}. Confermi?", coalNote: "Una volta scelta la coalizione non potrai più passare all'altra.", yes: "Confermo", no: "Annulla",
     leaveT: "Lasci il posto?", leaveQ: "C'è qualcuno in riserva su {f}: il posto passa a lui e perderai la priorità.", leaveOk: "Lascia il posto",
-    dyn: "Voli dinamici", openFl: "Apri un volo", openD: "Scegli aereo e callsign: gli altri si uniscono ai posti liberi.", aircraft: "Aereo", callsign: "Callsign", number: "N°", size: "Aerei", task: "Ruolo", objective: "Obiettivo (facoltativo)", pos: "Il tuo posto", create: "Apri il volo", maxReached: "Numero massimo di voli raggiunto.", noLimit: "senza limite",
+    dyn: "Voli dinamici", openFl: "Apri un volo", openD: "Scegli aereo e callsign: gli altri si uniscono ai posti liberi.", aircraft: "Aereo", callsign: "Callsign", number: "N°", size: "Aerei", task: "Ruolo", objective: "Obiettivo (facoltativo)", pos: "Il tuo posto", create: "Apri e prendi il posto {p}", maxReached: "Numero massimo di voli raggiunto.", noLimit: "senza limite",
     err: { taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
     yourCoal: "La tua coalizione:", objectiveL: "Obiettivo",
+    you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
+    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant",
+    filter: "Filtra", jets: "Aerei", helos: "Elicotteri", all: "tutti", onlyFree: "Solo posti liberi", modsFrom: "I tuoi moduli vengono dal profilo", haveSeat: "{n} con un posto", allowedMine: "solo quelli ammessi, prima i tuoi",
   },
   en: {
-    files: "Mission files", forAll: "For everyone", only: "{c} coalition only", classified: "CLASSIFIED", soloBand: "CLASSIFIED // {C} COALITION ONLY", opensIn: "Opens when the mission ends:", open: "Open", download: "Download", newTab: "Open in a new tab", close: "Close", noFiles: "No files.",
+    files: "Mission files", forAll: "For everyone", only: "{c} coalition only", classified: "CLASSIFIED", soloBand: "CLASSIFIED // {C} COALITION ONLY", opensIn: "Declassified in", open: "Open", download: "Download", newTab: "Open in a new tab", close: "Close", noFiles: "No files.",
     flights: "Flights and roles", seats: "seats", support: "Support roles", free: "Open", take: "Take", leave: "Leave", lead: "flight lead", reserve: "Reserve", inReserve: "In reserve ✓", reserveD: "When a seat frees up, the first reserve has {h} to confirm it.",
     held: "Held for {n} until {t}", heldMine: "Held for you until {t}", confirmSeat: "Confirm the seat", owned: "✓ IN HANGAR", notOwned: "✕ NOT OWNED", onlyOwned: "Only aircraft I own", allRoles: "All roles",
     rsvp: ["Attending", "Maybe", "Not attending"], answered: "Who answered", login: "Sign in with Discord to sign up",
     coalT: "Confirm the coalition", coalQ: "You're picking {r} for the {c} coalition. Confirm?", coalNote: "Once you pick a coalition you can't move to the other one.", yes: "Confirm", no: "Cancel",
     leaveT: "Leave the seat?", leaveQ: "Someone is in reserve on {f}: the seat goes to them and you lose your priority.", leaveOk: "Leave the seat",
-    dyn: "Dynamic flights", openFl: "Open a flight", openD: "Pick aircraft and callsign: the others join the open seats.", aircraft: "Aircraft", callsign: "Callsign", number: "No.", size: "Aircraft", task: "Role", objective: "Objective (optional)", pos: "Your seat", create: "Open the flight", maxReached: "Most flights already open.", noLimit: "no limit",
+    dyn: "Dynamic flights", openFl: "Open a flight", openD: "Pick aircraft and callsign: the others join the open seats.", aircraft: "Aircraft", callsign: "Callsign", number: "No.", size: "Aircraft", task: "Role", objective: "Objective (optional)", pos: "Your seat", create: "Open and take seat {p}", maxReached: "Most flights already open.", noLimit: "no limit",
     err: { taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
     yourCoal: "Your coalition:", objectiveL: "Objective",
+    you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
+    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants",
+    filter: "Filter", jets: "Aircraft", helos: "Helicopters", all: "all", onlyFree: "Only open seats", modsFrom: "Your modules come from your profile", haveSeat: "{n} with a seat", allowedMine: "only the allowed ones, yours first",
   },
 };
 type Me = { id: string; name: string; level: string; modules: string[] };
@@ -43,13 +49,13 @@ type State = OpState & { me?: Me };
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const ext = (n: string) => (n.split(".").pop() ?? "").toLowerCase();
 const viewable = (n: string) => ["png", "jpg", "jpeg", "webp", "gif", "pdf"].includes(ext(n));
-const icon = (n: string) => ({ pdf: "📄", miz: "🗺️", zip: "🗜️", png: "🖼️", jpg: "🖼️", jpeg: "🖼️", webp: "🖼️", acmi: "📈", trk: "🎞️" })[ext(n)] ?? "📎";
 
-function Countdown({ to, lang }: { to: number; lang: Lang }) {
+function Countdown({ to, lang, words }: { to: number; lang: Lang; words?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const s = Math.max(0, Math.floor((to - now) / 1000));
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  if (words) return <b className="cdown" suppressHydrationWarning>{d ? `${d} ${lang === "en" ? "D" : "G"} ` : ""}{String(h).padStart(2, "0")} H {String(m).padStart(2, "0")} MIN</b>;
   return <b className="cdown" suppressHydrationWarning>{d ? `${d}${lang === "en" ? "d" : "g"} ` : ""}{String(h).padStart(2, "0")}:{String(m).padStart(2, "0")}:{String(x).padStart(2, "0")}</b>;
 }
 
@@ -66,6 +72,8 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const [tab, setTab] = useState<Coal>("blue");
   const [onlyOwned, setOnlyOwned] = useState(false);
   const [role, setRole] = useState("");
+  const [cat, setCat] = useState<"" | "jet" | "helo">("");
+  const [onlyFree, setOnlyFree] = useState(false);
   const [form, setForm] = useState<null | { coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective: string; pos: number }>(null);
   const end = endsAt(ev.date, op.hours);
   const [over, setOver] = useState(() => Date.now() >= end);
@@ -124,7 +132,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const visible = (f: EvFile) => canOpen(f, myCoal, over, staff);
   const tile = (f: EvFile) => (
     <button type="button" key={f.id} className={`ftile v-${f.vis}${f.slot ? " slot" : ""}`} onClick={() => (viewable(f.name) ? setView(f) : (location.href = fileUrl(f, false)))} disabled={!me}>
-      <span className="fi" aria-hidden>{icon(f.name)}</span>
+      <span className="fx" aria-hidden>{ext(f.name).toUpperCase()}</span>
       <span className="fn">{f.slot ? <b className={`s-${f.slot}`}>{T.slot[f.slot]}</b> : null}{f.name}</span>
       <small className="meta">{f.size ? `${(f.size / 1e6).toFixed(1)} MB · ` : ""}{viewable(f.name) ? L.open : L.download}</small>
     </button>
@@ -137,9 +145,8 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       <div className="classified">
         <div className="band-r">{L.soloBand.replace("{C}", T.coal[c].toUpperCase())}</div>
         <div className="folder">
-          <span className="stamp">{L.classified}</span>
-          <div className="ftiles blur" aria-hidden>{list.map((f) => <span key={f.id} className="ftile"><span className="fi">{icon(f.name)}</span><span className="fn">█████ ███</span></span>)}</div>
-          <p className="cd">{L.opensIn} <Countdown to={end} lang={lang} /></p>
+          <div className="ftiles blur" aria-hidden>{list.map((f) => <span key={f.id} className="ftile"><span className="fx">{ext(f.name).toUpperCase()}</span><span className="fn">{f.name}</span><small className="meta">{f.size ? `${(f.size / 1e6).toFixed(1)} MB` : ""}</small></span>)}</div>
+          <div className="stamp"><b>— {L.classified} —</b><span>{L.opensIn} <Countdown to={end} lang={lang} words /></span></div>
         </div>
         <div className="band-r">{L.soloBand.replace("{C}", T.coal[c].toUpperCase())}</div>
       </div>
@@ -147,119 +154,174 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     return list.length ? <div className="ftiles">{list.map(tile)}</div> : <p className="meta">{L.noFiles}</p>;
   };
 
-  // ——— flights ———
+  // ——— flights (layout of the approved preview pagina-evento-v2) ———
+  const byName = (id: string) => st.rows.find((r) => r.id === id)?.name ?? "";
+  const isHelo = (a: string) => /AH-64|UH-1|CH-47|Mi-8|Mi-24|Ka-50|SA342|OH-58|UH-60|Gazelle/i.test(a);
+  const canAct = (coal: Coal) => open && (!pvp || !myCoal || myCoal === coal);
+  const takeBtn = (key: string, slot: number, coal: Coal, roleName: string, mineHold: boolean) =>
+    <button type="button" className="btn s" disabled={busy} onClick={() => guard(coal, roleName, () => (mine?.flight ? leaveGuard(() => send({ act: "take", flight: key, slot })) : send({ act: "take", flight: key, slot })))}>{mineHold ? L.confirmSeat : L.take}</button>;
   const seatRow = (key: string, slot: number, coal: Coal, name: string, roleName: string) => {
     const r = who(key, slot);
     const h = holds.find((x) => x.target === key && x.slot === slot);
-    const isMe = r && r.id === me?.id;
-    const mineHold = h && h.user === me?.id;
+    const isMe = !!r && r.id === me?.id;
+    const mineHold = !!h && h.user === me?.id;
     return (
-      <div key={slot} className={`sl${isMe ? " mine" : r ? "" : " free"}${h && !r ? " held" : ""}`}>
-        <span className="n">{name}</span>
-        <span className="who">{r ? r.name : h ? (mineHold ? L.heldMine : L.held).replace("{n}", st.reserves.find((x) => x.user === h.user)?.name ?? "—").replace("{t}", hm(h.until)) : L.free}{slot === 0 && !key.startsWith("s:") && <em> {L.lead}</em>}</span>
-        {open && (isMe
-          ? <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>
-          : !r && (!h || mineHold) && (!pvp || !myCoal || myCoal === coal) && <button type="button" className="btn s" disabled={busy} onClick={() => guard(coal, roleName, () => (mine?.flight ? leaveGuard(() => send({ act: "take", flight: key, slot })) : send({ act: "take", flight: key, slot })))}>{mineHold ? L.confirmSeat : L.take}</button>)}
+      <div key={slot} className={`sl${isMe ? " you" : r ? "" : " free"}${h && !r ? " held" : ""}`}>
+        <span>{name}</span>
+        <b>{isMe ? L.you : r ? r.name : h ? (mineHold ? L.heldMine : L.held).replace("{n}", st.reserves.find((x) => x.user === h.user)?.name ?? "—").replace("{t}", hm(h.until)) : L.free.toLowerCase()}</b>
+        {canAct(coal) && !isMe && !r && (!h || mineHold) && takeBtn(key, slot, coal, roleName, mineHold)}
       </div>
     );
   };
-  const reserveBtn = (key: string, coal: Coal, full: boolean) => {
-    if (!open || (pvp && myCoal && myCoal !== coal)) return null;
-    const on = st.reserves.some((r) => r.target === key && r.user === me?.id);
-    const n = st.reserves.filter((r) => r.target === key).length;
-    if (!full && !on) return null;
-    return <button type="button" className={`btn s o resv${on ? " on" : ""}`} disabled={busy} title={L.reserveD.replace("{h}", `${Math.round(op.holdMin / 6) / 10} h`)} onClick={() => guard(coal, label(key), () => send({ act: "reserve", target: key, on: !on }))}>{on ? L.inReserve : L.reserve}{n ? ` · ${n}` : ""}</button>;
+  const reserveLine = (key: string, coal: Coal, full: boolean) => {
+    const list = st.reserves.filter((r) => r.target === key);
+    const on = list.some((r) => r.user === me?.id);
+    if (!full && !list.length) return null;
+    const txt = list.length ? `${full ? L.full + " · " : ""}${list.length} ${L.inRes} (${list.map((r) => r.name).join(", ")})` : L.full;
+    return (
+      <div className="res"><span>{txt}</span>
+        {canAct(coal) && <button type="button" className={`btn s o${on ? " on" : ""}`} disabled={busy} title={L.reserveD.replace("{h}", `${Math.round(op.holdMin / 6) / 10} h`)} onClick={() => guard(coal, label(key), () => send({ act: "reserve", target: key, on: !on }))}>{on ? L.inReserve : L.reserve}</button>}
+      </div>
+    );
   };
-  const flightCard = (f: OpFlight & { key: string; opened: boolean }) => {
+  type Fl = OpFlight & { key: string; opened: boolean };
+  const flightCard = (f: Fl) => {
     const has = ownsAircraft(f.aircraft, modules);
     const full = Array.from({ length: f.size }).every((_, i) => who(f.key, i));
+    const mineHere = mine?.flight === f.key;
+    const by = f.opened ? st.flights.find((x) => x.key === f.key)?.by : undefined;
     return (
-      <article key={f.key} className={`opfcard c-${f.coal}${f.opened ? " dyn" : ""}`}>
-        <header>
-          <b>{flightName(f)}</b>
-          <span className="ac">{f.aircraft}</span>
-          {me && st.me && <span className={has ? "own yes" : "own no"}>{has ? L.owned : L.notOwned}</span>}
-          <span className="task" title={taskText(f.task, lang)}>{f.task}</span>
-        </header>
-        {f.objective && <p className="obj"><span className="meta">{L.objectiveL}:</span> {f.objective}</p>}
+      <article key={f.key} className={`flc${mineHere ? " mine" : ""}${onlyOwned && !has ? " dim" : ""}`}>
+        <h4><span>{flightName(f)}</span>{me && st.me && <span className={has ? "own" : "own no"}>{has ? L.owned : L.notOwned}</span>}</h4>
+        <p className="ac">{f.aircraft} · <span title={taskText(f.task, lang)}>{f.task}</span>{by ? ` · ${L.openedBy} ${byName(by)}` : ""}</p>
+        {f.objective && <p className="obj">{L.objectiveL}: {f.objective}</p>}
         {Array.from({ length: f.size }, (_, i) => seatRow(f.key, i, f.coal, `${flightName(f)}-${i + 1}`, `${flightName(f)}-${i + 1}`))}
-        {reserveBtn(f.key, f.coal, full)}
+        {reserveLine(f.key, f.coal, full)}
       </article>
     );
   };
   const roles = [...new Set(allFlights.map((f) => f.task))];
+  const shown = (f: Fl) => (!cat || (cat === "helo") === isHelo(f.aircraft)) && (!role || f.task === role) && (!onlyFree || Array.from({ length: f.size }).some((_, i) => !who(f.key, i)));
   const coalCol = (c: Coal) => {
-    const fl = allFlights.filter((f) => f.coal === c && (!onlyOwned || ownsAircraft(f.aircraft, modules)) && (!role || f.task === role));
+    const fixed = allFlights.filter((f) => f.coal === c && !f.opened && shown(f));
+    const dynFl = allFlights.filter((f) => f.coal === c && f.opened && shown(f));
     const rule = op.dyn.find((r) => r.coal === c);
+    const nOpen = st.flights.filter((f) => (f.coal ?? "blue") === c).length;
     const taken = st.rows.filter((r) => r.flight && (allFlights.find((f) => f.key === r.flight)?.coal ?? op.support.find((s) => supportKey(s.id) === r.flight)?.coal) === c).length;
     const s = seats(op, c, st.flights.map((f) => ({ ...f, id: f.key, coal: (f.coal as Coal) ?? "blue", by: f.by })), taken);
+    const supTotal = op.support.filter((x) => x.coal === c).length;
+    const label2 = s.total ? `${taken} / ${s.total + supTotal}` : `${taken}`;
+    const nRes = st.reserves.filter((r) => (allFlights.find((f) => f.key === r.target)?.coal ?? op.support.find((x) => supportKey(x.id) === r.target)?.coal) === c).length;
     const sup = op.support.filter((x) => x.coal === c);
-    const canOpenFl = open && rule && (rule.max == null || st.flights.filter((f) => (f.coal ?? "blue") === c).length < rule.max) && (!pvp || !myCoal || myCoal === c);
+    const canOpenFl = canAct(c) && rule && (rule.max == null || nOpen < rule.max);
+    const other = pvp && myCoal && myCoal !== c;
     return (
-      <div key={c} className={`opcol c-${c}`}>
-        <h3 style={{ color: pvp ? COAL_COLORS[c] : undefined }}>{pvp ? T.coalLong[c] : L.flights} <span className="seats">{seatLabel(s)} {L.seats}</span></h3>
-        {fl.map(flightCard)}
-        {rule && <div className="opdynbox">
-          <p className="meta">{L.dyn}: {rule.max == null ? L.noLimit : `${st.flights.filter((f) => (f.coal ?? "blue") === c).length}/${rule.max}`} · {rule.perFlight} {L.size.toLowerCase()}{rule.aircraft.length ? ` · ${rule.aircraft.join(", ")}` : ""}</p>
-          {canOpenFl && !form && <button type="button" className="btn s" onClick={() => { const a = rule.aircraft[0] ?? "F/A-18C"; setForm({ coal: c, aircraft: a, name: dcsDefaults(a)[0], number: 1, size: rule.perFlight, task: "CAS", objective: "", pos: 1 }); }}>+ {L.openFl}</button>}
-          {!canOpenFl && open && rule.max != null && <p className="meta">{L.maxReached}</p>}
-          {form && form.coal === c && <div className="newfl opopen">
-            <b>{L.openFl}</b><p className="meta">{L.openD}</p>
-            <label>{L.aircraft}<select value={form.aircraft} onChange={(e) => setForm({ ...form, aircraft: e.target.value, name: dcsDefaults(e.target.value)[0] })}>{(rule.aircraft.length ? rule.aircraft : modules.length ? modules : ["F/A-18C", "F-16C", "A-10C II", "AH-64D"]).map((a) => <option key={a}>{a}</option>)}</select></label>
-            <label>{L.callsign}<CallsignMenu aircraft={form.aircraft} access={ev.access ?? []} value={form.name} lang={lang} used={allFlights.map((f) => f.name)} onChange={(name) => setForm({ ...form, name })} /></label>
-            <label>{L.number}<select value={form.number} onChange={(e) => setForm({ ...form, number: +e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} disabled={allFlights.some((f) => f.name === form.name && f.number === n)}>{n}</option>)}</select></label>
-            <label>{L.size}<select value={form.size} onChange={(e) => setForm({ ...form, size: +e.target.value, pos: Math.min(form.pos, +e.target.value) })}>{Array.from({ length: rule.perFlight }, (_, i) => <option key={i}>{i + 1}</option>)}</select></label>
-            <label>{L.task}<TaskPicker value={form.task} lang={lang} onChange={(task) => setForm({ ...form, task })} /></label>
-            <label>{L.objective}<input value={form.objective} onChange={(e) => setForm({ ...form, objective: e.target.value })} /></label>
-            <label>{L.pos}<select value={form.pos} onChange={(e) => setForm({ ...form, pos: +e.target.value })}>{Array.from({ length: form.size }, (_, i) => <option key={i} value={i + 1}>-{i + 1}</option>)}</select></label>
-            <span className="wrow"><button type="button" className="btn s o" onClick={() => setForm(null)}>{L.no}</button>
-            <button type="button" className="btn s" disabled={busy} onClick={() => guard(c, `${form.name} ${form.number}`, () => { send({ act: "open", coal: c, open: form }); setForm(null); })}>{L.create}</button></span>
-          </div>}
-        </div>}
-        {sup.length > 0 && <>
-          <p className="wlab">{L.support}</p>
-          {sup.map((x) => (
-            <article key={x.id} className={`opfcard sup c-${c}`}>
-              <header><b>{x.role}</b><span className="ac">{x.callsign}{x.number ? ` ${x.number}` : ""}</span>{x.station && <span className="task">{x.station}</span>}</header>
-              {seatRow(supportKey(x.id), 0, c, `${x.role} ${x.callsign}`.trim(), `${x.role} ${x.callsign}`.trim())}
-              {reserveBtn(supportKey(x.id), c, !!who(supportKey(x.id), 0))}
-            </article>
-          ))}
+      <div key={c} className={`oside ${c === "blue" ? "b" : "r"}`}>
+        <h3><span>{pvp && <span className={`opl ${c === "blue" ? "b" : "r"}`}>{T.coal[c].toUpperCase()}</span>} {pvp ? T.coalLong[c] : L.flights}</span><small>{label2} {L.seats}{nRes ? ` · ${nRes} ${L.inRes}` : ""}</small></h3>
+        {fixed.length > 0 && <div className="fl">{fixed.map(flightCard)}</div>}
+        {rule && <>
+          <div className="dynh"><b>{L.dyn} · {rule.max == null ? `${nOpen} ${nOpen === 1 ? L.opened1 : L.opened} · ${L.noLimit}` : (nOpen === 1 ? L.nOf1 : L.nOf).replace("{n}", String(nOpen)).replace("{m}", String(rule.max))}</b><span className="meta">{rule.aircraft.length ? `${L.allowed}: ${rule.aircraft.join(", ")}` : L.anyAc} · {rule.perFlight} {L.size.toLowerCase()}</span></div>
+          <div className="fl">
+            {dynFl.map(flightCard)}
+            {canOpenFl ? <button type="button" className="openf" onClick={() => { const a = rule.aircraft.find((x) => ownsAircraft(x, modules)) ?? rule.aircraft[0] ?? "F/A-18C"; setForm({ coal: c, aircraft: a, name: dcsDefaults(a)[0], number: 1, size: rule.perFlight, task: "CAS", objective: "", pos: 1 }); }}>
+              <span className="plus">+</span><span className="btn s">{L.openFl}</span><span>{L.openD}{rule.max != null ? <><br />{L.left.replace("{n}", String(rule.max - nOpen))}</> : null}</span>
+            </button> : open && rule.max != null && nOpen >= rule.max ? <p className="openf">{L.maxReached}</p> : null}
+          </div>
         </>}
+        {other && <p className="meta hint">{L.otherSide.replace("{c}", T.coal[myCoal!])}</p>}
+        {sup.length > 0 && <div className="roles">
+          <p className="dynh"><b>{L.support}</b></p>
+          {sup.map((x) => {
+            const key = supportKey(x.id), r = who(key, 0), isMe = r?.id === me?.id;
+            const h = holds.find((y) => y.target === key);
+            const nr = st.reserves.filter((y) => y.target === key);
+            const onR = nr.some((y) => y.user === me?.id);
+            return (
+              <div key={x.id} className={`rr${isMe ? " you" : ""}`}>
+                <span>{x.role}</span>
+                <span><b>{x.callsign}{x.number ? ` ${x.number}` : ""}</b>{x.station && <span className="st"> · {x.station}</span>}</span>
+                <span className={r ? "" : "free"}>{isMe ? L.you : r ? r.name : L.free.toLowerCase()}{nr.length ? <small className="rq"> · {nr.length} {L.inRes}</small> : null}</span>
+                <span>{canAct(c) && !isMe && (!r ? (!h || h.user === me?.id) && takeBtn(key, 0, c, `${x.role} ${x.callsign}`, h?.user === me?.id)
+                  : <button type="button" className={`btn s o${onR ? " on" : ""}`} disabled={busy} onClick={() => guard(c, `${x.role} ${x.callsign}`, () => send({ act: "reserve", target: key, on: !onR }))}>{onR ? L.inReserve : L.reserve}</button>)}</span>
+              </div>
+            );
+          })}
+        </div>}
       </div>
     );
   };
 
   const rsvp = (["yes", "maybe", "no"] as const).map((k, i) => ({ k, label: L.rsvp[i], names: st.rows.filter((r) => r.rsvp === k).map((r) => r.name) }));
+  const myFl = mine?.flight ? allFlights.find((f) => f.key === mine.flight) : undefined;
+  const mySup = mine?.flight ? op.support.find((x) => supportKey(x.id) === mine.flight) : undefined;
+  const myRes = st.reserves.filter((r) => r.user === me?.id);
+  const canEdit = !!me && (staff || op.editor === me.id);
+  const formRule = form ? op.dyn.find((r) => r.coal === form.coal) : undefined;
   return (
     <>
+      {((mine?.flight || myRes.length > 0) || canEdit) && <div className="opbar">
+      {(mine?.flight || myRes.length > 0) && <div className={`opme c-${myCoal ?? "blue"}`}>
+        {pvp && myCoal && <span className={`opl ${myCoal === "blue" ? "b" : "r"}`}>{T.coal[myCoal].toUpperCase()}</span>}
+        <span>{mine?.flight ? <>{L.signedAs} <b>{myFl ? `${flightName(myFl)}-${(mine.slot ?? 0) + 1} · ${myFl.aircraft} · ${myFl.task}` : mySup ? `${mySup.role} ${mySup.callsign}${mySup.number ? ` ${mySup.number}` : ""}` : label(mine.flight)}</b></> : null}
+          {myRes.length > 0 && <>{mine?.flight ? " · " : ""}{L.resOn} <b>{myRes.map((r) => label(r.target)).join(", ")}</b></>}</span>
+        {open && <span className="wrow"><a className="btn s o" href="#voli">{L.change}</a>{mine?.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>}</span>}
+      </div>}
+      {canEdit && <p className="opedit"><a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a><span className="meta">{L.editNote}</span></p>}
+      </div>}
+
       {files.length > 0 && <section className="opfiles-sec" id="file">
         <h2 className="disp sub">{L.files}</h2>
         {files.some((f) => f.vis === "all") && <><p className="wlab">{L.forAll}</p><div className="ftiles">{files.filter((f) => f.vis === "all").map(tile)}</div></>}
         {pvp && files.some((f) => f.vis !== "all") && <>
-          <div className="optabs" role="tablist">{op.coals.map((c) => <button type="button" role="tab" key={c} aria-selected={tab === c} className={`pill c-${c}${tab === c ? " on" : ""}`} onClick={() => setTab(c)}>{L.only.replace("{c}", T.coal[c])}</button>)}</div>
+          <div className="ctabs" role="tablist">{op.coals.map((c) => <button type="button" role="tab" key={c} aria-selected={tab === c} className={`c-${c}${tab === c ? " on" : ""}`} onClick={() => setTab(c)}>{T.coal[c]} · {files.filter((f) => f.vis === c).length} file</button>)}</div>
           {coalTab(tab)}
         </>}
       </section>}
 
       <section className="opboard" id="voli">
+        <h2 className="disp sub">{L.flights}</h2>
         <div className="oprsvp">
           {rsvp.map((x) => <button type="button" key={x.k} className={`${x.k}${mine?.rsvp === x.k ? " on" : ""}`} disabled={!open || busy} onClick={() => send({ act: "rsvp", rsvp: x.k })}>{x.label} <b>{x.names.length}</b></button>)}
-          {pvp && myCoal && <span className={`pill sm c-${myCoal} on`}>{L.yourCoal} {T.coal[myCoal]}</span>}
           {me === null && !ev.cancelled && !over && <button type="button" className="btn s" onClick={() => login(`/${lang}/operazioni/${ev.id}`)}>{L.login}</button>}
         </div>
-        <div className="opfilter">
-          {me && <label className="wopt"><input type="checkbox" checked={onlyOwned} onChange={(e) => setOnlyOwned(e.target.checked)} /> {L.onlyOwned}</label>}
-          {roles.length > 1 && <select value={role} onChange={(e) => setRole(e.target.value)} aria-label={L.task}><option value="">{L.allRoles}</option>{roles.map((r) => <option key={r}>{r}</option>)}</select>}
+        <div className="filt">
+          <span className="lbl">{L.filter}</span>
+          {me && <button type="button" className={`chip${onlyOwned ? " on" : ""}`} onClick={() => setOnlyOwned(!onlyOwned)}>{onlyOwned ? "✓ " : ""}{L.onlyOwned}</button>}
+          <button type="button" className={`chip${cat === "jet" ? " on" : ""}`} onClick={() => setCat(cat === "jet" ? "" : "jet")}>{L.jets}</button>
+          <button type="button" className={`chip${cat === "helo" ? " on" : ""}`} onClick={() => setCat(cat === "helo" ? "" : "helo")}>{L.helos}</button>
+          {roles.length > 1 && <select className="chip" value={role} onChange={(e) => setRole(e.target.value)} aria-label={L.task}><option value="">{L.task}: {L.all}</option>{roles.map((r) => <option key={r}>{r}</option>)}</select>}
+          <button type="button" className={`chip${onlyFree ? " on" : ""}`} onClick={() => setOnlyFree(!onlyFree)}>{L.onlyFree}</button>
+          {me && <span className="meta fr">{L.modsFrom}</span>}
         </div>
         {err && <p className="warn">{err}</p>}
-        <div className={`opcols${pvp ? " pvp" : ""}`}>{op.coals.map(coalCol)}</div>
-        <details className="opanswered">
-          <summary>{L.answered} ({st.rows.filter((r) => r.rsvp).length})</summary>
-          {rsvp.map((x) => <p key={x.k}><b>{x.label}:</b> {x.names.join(", ") || "—"}</p>)}
-        </details>
+        <div className={`sides${pvp ? "" : " one"}`}>{op.coals.map(coalCol)}</div>
+        <h2 className="disp sub">{L.answered}</h2>
+        <div className="opwho">
+          {rsvp.map((x) => <div key={x.k} className={x.k}><b>{x.label} · {x.names.length}</b>{x.k === "yes" ? L.haveSeat.replace("{n}", String(st.rows.filter((r) => r.rsvp === "yes" && r.flight).length)) + (x.names.length ? `: ${x.names.join(", ")}` : "") : x.names.join(", ") || "—"}</div>)}
+        </div>
       </section>
 
+      {form && formRule && (
+        <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setForm(null)}>
+          <div className="opmodal-box opopen">
+            <h3>{L.openFl}{pvp ? ` · ${T.coalLong[form.coal].toLowerCase()}` : ""}</h3>
+            <p className="meta">{L.openD}</p>
+            <div className="fld"><span>{L.aircraft} <small className="meta">({L.allowedMine})</small></span>
+              <div className="acs">{[...(formRule.aircraft.length ? formRule.aircraft : modules.length ? modules : ["F/A-18C", "F-16C", "A-10C II", "AH-64D"])].sort((x, y) => Number(ownsAircraft(y, modules)) - Number(ownsAircraft(x, modules))).map((a) =>
+                <button type="button" key={a} className={`chip${form.aircraft === a ? " on" : ""}`} onClick={() => setForm({ ...form, aircraft: a, name: dcsDefaults(a)[0] })}>{a}{ownsAircraft(a, modules) ? " ✓" : ""}</button>)}</div></div>
+            <div className="wgrid2">
+              <label>{L.callsign}<CallsignMenu aircraft={form.aircraft} access={ev.access ?? []} value={form.name} lang={lang} used={allFlights.map((f) => f.name)} onChange={(name) => setForm({ ...form, name })} /></label>
+              <label>{L.number}<select value={form.number} onChange={(e) => setForm({ ...form, number: +e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} disabled={allFlights.some((f) => f.name === form.name && f.number === n)}>{n}</option>)}</select></label>
+              <label>{L.task}<TaskPicker value={form.task} lang={lang} onChange={(task) => setForm({ ...form, task })} /></label>
+              <label>{L.size}<select value={form.size} onChange={(e) => setForm({ ...form, size: +e.target.value, pos: Math.min(form.pos, +e.target.value) })}>{Array.from({ length: formRule.perFlight }, (_, i) => <option key={i}>{i + 1}</option>)}</select></label>
+              <label>{L.objective}<input value={form.objective} onChange={(e) => setForm({ ...form, objective: e.target.value })} /></label>
+              <label>{L.pos}<select value={form.pos} onChange={(e) => setForm({ ...form, pos: +e.target.value })}>{Array.from({ length: form.size }, (_, i) => <option key={i} value={i + 1}>{form.name} {form.number}-{i + 1}</option>)}</select></label>
+            </div>
+            <div className="wrow"><button type="button" className="btn s o" onClick={() => setForm(null)}>{L.no}</button>
+              <button type="button" className="btn s" disabled={busy} onClick={() => guard(form.coal, `${form.name} ${form.number}`, () => { send({ act: "open", coal: form.coal, open: form }); setForm(null); })}>{L.create.replace("{p}", String(form.pos))}</button></div>
+          </div>
+        </div>
+      )}
       {view && (
         <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setView(null)}>
           <div className="opmodal-box wide viewer">

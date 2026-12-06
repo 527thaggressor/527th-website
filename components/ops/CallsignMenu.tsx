@@ -27,6 +27,7 @@ export function CallsignMenu({ aircraft, access, value, onChange, lang, used = [
       <button type="button" className="csm-btn" onClick={() => setOpen(!open)} aria-expanded={open}>{value || "—"} <span aria-hidden>▾</span></button>
       {open && (
         <div className="csm-pop" role="dialog">
+          <p className="sheet-h"><b>Callsign</b><button type="button" className="x" aria-label="×" onClick={() => setOpen(false)}>×</button></p>
           <input className="csm-q" autoFocus value={q} placeholder={L.search} onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (q.trim()) pick(q.trim().replace(/^./, (c) => c.toUpperCase())); } if (e.key === "Escape") setOpen(false); }} />
           {!q && <div className="csm-tabs" role="tablist">{tabs.map((t) => <button type="button" role="tab" key={t.id} aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>{L[t.id].replace("{a}", aircraft)}</button>)}</div>}
