@@ -11,7 +11,7 @@ import { eventEmbed } from "@/lib/embed";
 import { dcsDefaults } from "@/lib/callsigns";
 import { opsT } from "@/lib/ops-text";
 import {
-  WX, KIND_COLORS, COAL_COLORS, SUPPORT_ROLES, SITUATION_ROOM, coalRule, missionRule, eventFolder, SUBFOLDER, noticesFor, newId,
+  WX, KIND_COLORS, COAL_COLORS, SUPPORT_ROLES, SITUATION_ROOM, coalRule, missionRule, eventFolder, meetingFolder, SUBFOLDER, noticesFor, newId,
   type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Slot, type Vis, type Meeting, type AgendaItem,
 } from "@/lib/ops";
 import { useMe } from "../Zone";
@@ -117,7 +117,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const ev = useMemo(() => toEventV2(d), [d]);
   const meeting = d.kind === "meeting";
   const steps = meeting ? w.stepsMeet : w.steps;
-  const folder = eventFolder(d.title || ev.title, d.kind === "campaign" && d.campaign.name ? d.campaign : undefined);
+  const folder = meeting ? meetingFolder(d.title, d.date || ev.date) : eventFolder(d.title || ev.title, d.kind === "campaign" && d.campaign.name ? d.campaign : undefined);
   const ok = !!((d.title || (d.kind === "campaign" && d.campaign.name)) && d.date && d.time);
   if (me && !STAFF.includes(me.level)) return <p className="meta">{labels.staffOnly}</p>;
 
