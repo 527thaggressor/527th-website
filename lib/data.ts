@@ -96,6 +96,8 @@ const QUAL_BY_RIBBON: Record<string, Qualification> = {
   "expert-helo": "helo-expert", "expert-helo-instructor": "helo-instructor",
   "master-aa": "a2a-expert", "master-ag": "a2g-expert",
 };
+// The medal behind each qualification badge (for the badge's tooltip).
+export const MEDAL_BY_QUAL = Object.fromEntries(Object.entries(QUAL_BY_RIBBON).map(([m, q]) => [q, m])) as Partial<Record<Qualification, string>>;
 
 // Example aircraft from the qualifications, shown until the sheet has a
 // "Combat Ready" column (or the Discord roles carry them).

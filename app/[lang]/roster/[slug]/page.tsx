@@ -1,12 +1,12 @@
 import { Avatar } from "@/components/Avatar";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { pilots, pilotBySlug, medal } from "@/lib/data";
+import { pilots, pilotBySlug, medal, MEDAL_BY_QUAL } from "@/lib/data";
 import { t, formatMonth, formatMonthShort, isLang, LANGS, type Lang } from "@/lib/i18n";
 import { Modex } from "@/components/PilotChip";
 import { MedalBoard } from "@/components/MedalBoard";
 import { capped, serviceTime } from "@/lib/stats";
-import { isCampaign } from "@/lib/awards";
+import { isCampaign, CATALOG } from "@/lib/awards";
 import { PATCHES, patchPairs } from "@/lib/patches";
 import { ww2Sides } from "@/lib/module-matrix";
 import { modulesOf } from "@/lib/modules-store";
@@ -56,7 +56,7 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
             {p.level === "cadet"
               ? <Image className="wing cadet" src="/img/wing_cadet.webp" alt="527th cadet wing" width={300} height={126} />
               : <Image className="wing" src="/img/wing.webp" alt="527th wings" width={340} height={118} />}
-            <div className="quals">{founder && <span className="q f">Founder</span>}{p.qualifications.map((q) => <span key={q} className={q.endsWith("instructor") ? "q i" : "q"}>{d.quals[q]}</span>)}</div>
+            <div className="quals">{founder && <QualTip cls="q f" label="Founder" medal="founder" en={lang === "en"} />}{p.qualifications.map((q) => <QualTip key={q} cls={q.endsWith("instructor") ? "q i" : "q"} label={d.quals[q]} medal={MEDAL_BY_QUAL[q]} en={lang === "en"} />)}</div>
           </div>
         </div>
       </section>
@@ -87,11 +87,23 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
             <p className="note">{d.pilot.source}</p>
           </div>
           <div>
-            <h2 className="disp">{d.sections.medals}</h2>
+            <h2 className="disp" id="medagliere">{d.sections.medals}</h2>
             <MedalBoard items={items} empty={d.pilot.noMedals} hint={d.pilot.openCase} awarded={d.pilot.awarded} close={d.pilot.close} views={d.pilot.views} file={p.callsign.toLowerCase()} download={lang === "en" ? "Download PNG" : "Scarica PNG"} box={box} />
           </div>
         </div>
       </section>
     </>
+  );
+}
+
+// Qualification badge with a text-only bubble: medal name, its description and
+// a pointer to the Medagliere below (Tommy 6/12).
+function QualTip({ cls, label, medal, en }: { cls: string; label: string; medal?: string; en: boolean }) {
+  const m = medal ? CATALOG.find((c) => c.id === medal) : undefined;
+  if (!m) return <span className={cls}>{label}</span>;
+  return (
+    <span className={cls + " qt"} tabIndex={0}>{label}
+      <span className="qtip" role="tooltip"><b>{m.name}</b>{m.description}<a href="#medagliere">{en ? "All the details: click (tap) the medal in the Medal case below" : "Tutti i dettagli: clicca (tocca) la medaglia nel Medagliere qui sotto"}</a></span>
+    </span>
   );
 }
