@@ -59,7 +59,7 @@ function shrink(f: File): Promise<string> {
   });
 }
 
-type SiteEv = { id: string; published: boolean; title: string; date: string; by: string | null };
+type SiteEv = { id: string; published: boolean; cancelled?: boolean; title: string; date: string; by: string | null };
 type DbT = T["db"];
 /** Events made on the site, drafts too (officers and warrants, in Iscrizioni agli eventi). */
 export function SiteEvents({ t, lang }: { t: DbT; lang: string }) {
@@ -69,6 +69,10 @@ export function SiteEvents({ t, lang }: { t: DbT; lang: string }) {
   const load = () => fetch("/api/zone/events", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then(setList).catch(() => setList([]));
   useEffect(() => { if (staff) load(); }, [staff]);
   if (!staff || !list) return null;
+  const cancel = async (id: string, cancelled: boolean) => {
+    await fetch("/api/zone/events", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, cancelled }) });
+    load();
+  };
   const del = async (id: string) => {
     if (!confirm(t.evDelSure)) return;
     await fetch(`/api/zone/events?id=${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -80,9 +84,10 @@ export function SiteEvents({ t, lang }: { t: DbT; lang: string }) {
       {!list.length && <p className="meta">{t.evNone}</p>}
       <ul>{list.map((e) => (
         <li key={e.id}>
-          <span className={e.published ? "tag yes" : "tag"}>{e.published ? t.evPub : t.evDraft}</span>
+          <span className={e.cancelled ? "tag no" : e.published ? "tag yes" : "tag"}>{e.cancelled ? t.evCancelled : e.published ? t.evPub : t.evDraft}</span>
           <b>{e.title}</b> <When iso={e.date} lang={lang} />{e.by && <small className="meta"> · {e.by}</small>}
           <Link className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(e.id)}`}>{t.evEdit}</Link>
+          {e.published && <button type="button" className="btn s o" onClick={() => cancel(e.id, !e.cancelled)}>{e.cancelled ? t.evRestore : t.evCancel}</button>}
           <button type="button" className="btn s o" onClick={() => del(e.id)}>{t.evDel}</button>
         </li>
       ))}</ul>
@@ -101,6 +106,7 @@ export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en";
   const [id, setId] = useState("");
   const [pub, setPub] = useState(false);
   const [dks, setDks] = useState({ link: "", state: "" as "" | "busy" | "ok" | "bad" | "err" });
+  const [rep, setRep] = useState({ every: 0, count: 4 });   // repeat on publish: every N weeks, N times in all
   const [ops, setOps] = useState<{ dksId: string; title: string; date: string }[]>([]);
   useEffect(() => { fetch("/api/zone/planner?ops=1").then((r) => (r.ok ? r.json() : [])).then(setOps).catch(() => {}); }, []);
   useEffect(() => {
@@ -138,6 +144,15 @@ export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en";
       const r = await fetch("/api/zone/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id || undefined, published, draft: d, event: toEvent(d) }) });
       if (!r.ok) return setSaved(r.status === 413 ? "big" : "err");
       const j = (await r.json()) as { id: string };
+      // First publication with "Ripeti": the next ones are separate events, same time in the event's time zone.
+      if (published && !id && rep.every && d.date) {
+        for (let k = 1; k < rep.count; k++) {
+          const day = new Date(`${d.date}T12:00Z`);
+          day.setUTCDate(day.getUTCDate() + 7 * rep.every * k);
+          const dk = { ...d, date: day.toISOString().slice(0, 10) };
+          await fetch("/api/zone/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ published: true, draft: dk, event: toEvent(dk) }) });
+        }
+      }
       setId(j.id); setPub(published); setSaved(published ? "pub" : "draft");
       history.replaceState(null, "", `?id=${encodeURIComponent(j.id)}`);
       try { localStorage.removeItem(DRAFT); } catch {}
@@ -264,6 +279,12 @@ export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en";
         <p className="meta">{w.summary}</p>
         {!ok && <p className="warn">{w.missing}</p>}
         <DiscordEmbed embed={eventEmbed(ev, site, lang)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={{ copy: t.copy, copied: t.copied, post: t.post, note: t.embedNote }} />
+        {!id && <div className="wrow wrep">
+          <label>{w.repeat}<select name="repeat" value={rep.every} onChange={(e) => setRep({ ...rep, every: +e.target.value })}>
+            <option value={0}>{w.repNo}</option><option value={1}>{w.rep1}</option><option value={2}>{w.rep2}</option>
+          </select></label>
+          {rep.every > 0 && <label>{w.repCount}<input type="number" name="repcount" min={2} max={12} value={rep.count} onChange={(e) => setRep({ ...rep, count: Math.min(12, Math.max(2, +e.target.value || 2)) })} /></label>}
+        </div>}
         <div className="wrow">
           <button type="button" className="btn s o" data-draft disabled={saved === "busy"} onClick={() => save(false)}>{pub ? t.db.unpublish : w.draft}</button>
           <button type="button" className="btn s" disabled={!ok || saved === "busy"} onClick={() => save(true)}>{w.publish}</button>

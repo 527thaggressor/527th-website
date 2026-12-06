@@ -34,3 +34,12 @@ export async function writeSignup(event: string, r: SignupRow, flight?: ExtraFli
     }
   });
 }
+
+/** How many pilots said "yes" to each event (for the archive of past events). */
+export async function yesCounts(events: string[]): Promise<Record<string, number>> {
+  if (!events.length) return {};
+  const k = await db();
+  const rows = await k.selectFrom("event_signups").select(["event_id"]).select((eb) => eb.fn.countAll<number>().as("n"))
+    .where("event_id", "in", events).where("rsvp", "=", "yes").groupBy("event_id").execute();
+  return Object.fromEntries(rows.map((r) => [r.event_id, Number(r.n)]));
+}

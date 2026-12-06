@@ -42,13 +42,13 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
             <h1 className="disp gname">527<sup>th</sup> <span>aggressor</span> squadron</h1>
             <p className="lead">{h.tagline}</p>
             <div className="acts">
-              <Link className="btn" href={`/${lang}/operazioni/${next.id}`}>{h.nextOp}</Link>
+              <Link className="btn" href={next ? `/${lang}/operazioni/${next.id}` : `/${lang}/operazioni`}>{h.nextOp}</Link>
               <Link className="btn o" href={`/${lang}/arruolamento`}>{h.join}</Link>
             </div>
-            <Link className="next" href={`/${lang}/operazioni/${next.id}`}>
+            {next && <Link className="next" href={`/${lang}/operazioni/${next.id}`}>
               <span className="meta">{h.nextOp}</span><br />
               <b>{next.title}</b> · <When iso={next.date} lang={lang} /> · {next.theatre}
-            </Link>
+            </Link>}
           </div>
           <Image className="patch" src="/img/patch_emb.webp" alt="527th Aggressor Squadron" width={460} height={460} quality={92} sizes="(max-width: 820px) 300px, 460px" priority />
         </div>

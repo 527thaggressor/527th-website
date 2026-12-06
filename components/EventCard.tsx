@@ -20,12 +20,12 @@ export function EventCard({ e, lang }: { e: SquadEvent; lang: Lang }) {
   const d = t(lang);
   const { taken, total } = slotCount(e);
   return (
-    <div className="ev">
+    <div className={e.cancelled ? "ev off" : "ev"}>
       <div className="ico"><EventIcon e={e} /></div>
       <div>
         <span className={`tag t-${e.type}`}>{d.types[e.type]}</span>
         <span className="meta"><When iso={e.date} lang={lang} /> · {e.theatre}</span>
-        <h3>{e.title}</h3>
+        <h3>{e.cancelled && <span className="tag no">{d.ev.cancelled}</span>} {e.title}</h3>
         <div className="fill"><i style={{ width: `${(taken / Math.max(total, 1)) * 100}%` }} /></div>
         <span className="meta">{taken}/{total} {d.ev.slots}</span>
       </div>
