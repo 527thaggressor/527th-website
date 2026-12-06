@@ -28,7 +28,14 @@ const expired = (r: { state: string; at: string }) => r.state === "pending" && D
 
 export async function listRequests(): Promise<RoleRequest[]> {
   const k = await db();
-  return (await k.selectFrom("role_requests").selectAll().orderBy("at", "desc").limit(100).execute()).map(row);
+  return (await k.selectFrom("role_requests").selectAll().orderBy("at", "desc").limit(300).execute()).map(row);
+}
+
+/** Register line for a change made at once (no confirmation needed), so the
+ *  register shows everything that happened and who did it. */
+export async function logDirect(target: { id: string; name: string }, from: string | null, to: string | null, c: Change, by: { id: string; name: string }) {
+  const k = await db(), at = now();
+  await k.insertInto("role_requests").values({ id: newId(), target_id: target.id, target_name: target.name, from_level: from, to_level: to, level: c.level, blocked: c.blocked ? 1 : 0, note: c.note, via: "direct", token_hash: null, by_id: by.id, by_name: by.name, at, state: "applied", who_name: by.name, done_at: at }).execute();
 }
 
 async function toOfficers(body: object): Promise<boolean> {

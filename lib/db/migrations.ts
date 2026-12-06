@@ -202,6 +202,19 @@ const MIGRATIONS: Record<string, Migration> = {
       for (const t of ["role_requests", "member_departures"]) await k.schema.dropTable(t).ifExists().execute();
     },
   },
+  // The last name each member had on Discord, so former members keep it (Tommy, 6/12/2026).
+  "2026-12-06-02-member-names": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("member_names")
+        .addColumn("discord_id", ID, (c) => c.primaryKey())
+        .addColumn("name", "varchar(100)", (c) => c.notNull())
+        .addColumn("seen_at", T, (c) => c.notNull())
+        .execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.dropTable("member_names").ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

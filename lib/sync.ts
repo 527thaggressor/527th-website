@@ -9,9 +9,9 @@ import { db, dbReady, newId, now } from "./db/index.ts";
 import { migrate } from "./db/migrations.ts";
 import { replaceSheetPilots } from "./db/pilots.ts";
 import { saveSnapshot, readSnapshot } from "./db/snapshots.ts";
-import { recordDepartures } from "./db/member-data.ts";
+import { recordDepartures, rememberNames } from "./db/member-data.ts";
 import { MEMBERS_TAG } from "./members.ts";
-import { departures } from "./departures.ts";
+import { departures, levelOf, nameOf } from "./departures.ts";
 import { PILOTS_TAG } from "./db/cached.ts";
 import { fetchSheet } from "./sheet.ts";
 import { ftpReady } from "./ftp.ts";
@@ -61,6 +61,7 @@ JOBS.push(
         const { left, back } = departures(JSON.parse(last.data) as Member[], members, now());
         await recordDepartures(left, back);
       }
+      await rememberNames(members.filter((m) => levelOf(m)).map((m) => ({ id: m.user.id, name: nameOf(m) })));
       await saveSnapshot("discord.members", JSON.stringify(members));
       return members.length;
     },

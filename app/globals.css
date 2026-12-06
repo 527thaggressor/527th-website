@@ -951,3 +951,15 @@ dialog.login .lnote a{color:var(--ink)}
 .mxedit{margin:0 0 18px;padding:12px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:3px}
 .mxedit select{margin-left:8px;background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:5px 8px}
 .mxedit .picker{margin-top:12px}
+/* Gestione dati and the role register (6/12/2026) */
+.mcards.data .who small{display:block}
+.mcards .who .did{font-size:11px;opacity:.8;font-family:ui-monospace,monospace}
+.rlog{width:100%;border-collapse:collapse;font-size:14px}
+.rlog th{text-align:left;color:var(--grey);font:600 13px var(--display);text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.rlog td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.rlog .st{font-style:normal;font-size:12px;padding:2px 7px;border:1px solid var(--line);border-radius:2px;white-space:nowrap}
+.rlog .st-approved,.rlog .st-applied{color:#7fd18b}
+.rlog .st-denied,.rlog .st-expired{color:var(--red)}
+.rlog .st-pending{color:var(--yel)}
+@media (max-width:700px){.rlog thead{display:none}.rlog tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.rlog td{display:block;border:0;padding:2px 0}}
+.rlog td small{display:block;margin-top:4px;font-size:12px}
