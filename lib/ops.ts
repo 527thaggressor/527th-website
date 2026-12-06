@@ -160,3 +160,16 @@ export function missionRule(mk: MissionKind, coals: Coal[]): { coals: Coal[]; wh
   if ((mk === "PvP" || mk === "PvPvE") && !coals.includes("red")) return { coals: ["blue", "red"], why: "addRed" };
   return { coals };
 }
+
+/** Does a pilot own this aircraft? Module names (profile ticks) and aircraft names (DCS list) are written differently. */
+const norm = (s: string) => s.toLowerCase().replace(/\(mod\)/g, "").replace(/[^a-z0-9]/g, "");
+const ALIASES: Record<string, string[]> = { "F-14A/B": ["F-14A", "F-14B"], "Su-27 (J-11A)": ["Su-27", "J-11A"], "F14BU": ["F-14B"], "MiG-29 FC": ["MiG-29S", "MiG-29G"] };
+export function ownsAircraft(aircraft: string, modules: string[]): boolean {
+  const a = norm(aircraft), words = aircraft.toLowerCase().split(/[\s]+/).map(norm);
+  return modules.some((m) => (ALIASES[m] ?? [m]).some((x) => {
+    const n = norm(x);
+    if (!n) return false;
+    if (n === a || words.includes(n)) return true;
+    return a.startsWith(n) && /[a-z]/.test(a[n.length] ?? "");   // MiG-21 → MiG-21bis, UH-1 → UH-1H, never F1 → F-14A
+  }));
+}
