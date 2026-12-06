@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { TASKS, taskText } from "@/lib/ops";
 import type { Lang } from "@/lib/i18n";
 
-const GROUPS = { it: { type: "Scrivi il ruolo", other2: "Altro…" }, en: { type: "Type the role", other2: "Other…" } };
+const GROUPS = { it: { type: "Scrivi il ruolo", other2: "Altro…", title: "Ruolo" }, en: { type: "Type the role", other2: "Other…", title: "Role" } };
 
 /** Role (task) menu, one list in the OM order (not grouped, Tommy 6/12), with a short description of each one on hover (Tommy 6/12), plus "Altro…" typed by hand. */
 export function TaskPicker({ value, onChange, lang }: { value: string; onChange: (v: string) => void; lang: Lang }) {
@@ -30,10 +30,11 @@ export function TaskPicker({ value, onChange, lang }: { value: string; onChange:
       <button type="button" className="csm-btn" title={taskText(value, lang)} onClick={() => setOpen(!open)} aria-expanded={open}>{value || "—"} <span aria-hidden>▾</span></button>
       {open && (
         <div className="tsk-pop" role="listbox">
+          <p className="sheet-h"><b>{G.title}</b><button type="button" className="x" aria-label="×" onClick={() => setOpen(false)}>×</button></p>
           <div className="tsk-list">
             {TASKS.map((t) => (
               <button type="button" role="option" aria-selected={t.id === value} key={t.id} className={t.id === value ? "on" : ""} title={lang === "en" ? t.en : t.it}
-                onMouseEnter={() => setHover(t.id)} onFocus={() => setHover(t.id)} onClick={() => { onChange(t.id); setOpen(false); }}>{t.id}</button>
+                onMouseEnter={() => setHover(t.id)} onFocus={() => setHover(t.id)} onClick={() => { onChange(t.id); setOpen(false); }}>{t.id}<small>{lang === "en" ? t.en : t.it}</small></button>
             ))}
             <button type="button" className="tsk-other" onClick={() => { setFree(true); setOpen(false); onChange(""); }}>{G.other2}</button>
           </div>

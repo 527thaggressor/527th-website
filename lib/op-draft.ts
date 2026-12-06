@@ -1,0 +1,64 @@
+// The wizard's draft and how it becomes the stored event (and back). Shared by the
+// Crea evento page and by scripts, so every event has exactly the same shape.
+import type { SquadEvent } from "./data.ts";
+import { SQUAD_ONLY } from "./dcs.ts";
+import { zonedIso } from "./time.ts";
+import { dcsDefaults } from "./callsigns.ts";
+import { SITUATION_ROOM, newId, type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Meeting } from "./ops.ts";
+
+export const ALL = "all";   // "Tutti": anyone on the Discord with a role
+export const DRAFT = "527th-event-draft-v2";
+export const HELO = /AH-64|UH-1|UH-60|AH-6|MH-6|Ka-50|Mi-24|Mi-8|Gazelle|OH-58|CH-47/;
+
+export type Draft = {
+  v: 2; kind: Kind; title: string; image: string; desc: string; access: string[]; campaign: { name: string; day: number };
+  date: string; time: string; tz: string; hours: number | null; theatre: string; missionKind: MissionKind; era: Era; coals: Coal[]; inTime: string; wx: Wx[];
+  fixed: OpFlight[]; dynOn: Record<Coal, boolean>; dyn: DynRule[]; support: Support[]; files: EvFile[]; mods: Mod[]; holdMin: number; debrief: boolean;
+  publish: "draft" | "now" | "later"; publishAt: string; repeat: { mode: "no" | "days" | "weeks" | "dates"; every: number; count: number; dates: string[] };
+  meeting: Meeting; imported?: string;
+};
+export const flight = (coal: Coal, aircraft = "F/A-18C"): OpFlight => ({ id: newId("f"), coal, aircraft, name: dcsDefaults(aircraft)[0], number: 1, size: 4, task: "BARCAP" });
+export const EMPTY: Draft = {
+  v: 2, kind: "training", title: "", image: "", desc: "", access: SQUAD_ONLY, campaign: { name: "", day: 1 },
+  date: "", time: "21:00", tz: "Europe/Rome", hours: 2, theatre: "Caucaso", missionKind: "Training", era: "modern", coals: ["blue"], inTime: "", wx: [],
+  fixed: [flight("blue")], dynOn: { blue: false, red: false }, dyn: [], support: [], files: [], mods: [], holdMin: 120, debrief: false,
+  publish: "now", publishAt: "", repeat: { mode: "no", every: 1, count: 4, dates: [] },
+  meeting: { place: { kind: "discord", channel: SITUATION_ROOM }, presence: "free", agenda: [], proposals: true },
+};
+
+/** The draft as the event the pages read: the v2 data in `op`, plus the old fields the calendar, iCal and Discord still use. */
+export function toEventV2(d: Draft): SquadEvent {
+  const date = d.date ? zonedIso(d.date, d.time || "21:00", d.tz) : new Date().toISOString();
+  const meeting = d.kind === "meeting";
+  const dyn = meeting ? [] : d.dyn.filter((r) => d.dynOn[r.coal] && d.coals.includes(r.coal));
+  const fixed = meeting ? [] : d.fixed.filter((f) => d.coals.includes(f.coal));
+  const op: OpData = {
+    v: 2, kind: d.kind, missionKind: meeting ? undefined : d.missionKind, era: meeting ? undefined : d.era, coals: meeting ? ["blue"] : d.coals,
+    campaign: d.kind === "campaign" && d.campaign.name ? d.campaign : undefined, hours: d.hours, inTime: d.inTime || undefined, wx: d.wx.length ? d.wx : undefined,
+    fixed, dyn, support: meeting ? [] : d.support.filter((s) => d.coals.includes(s.coal)), files: d.files, mods: meeting ? [] : d.mods, holdMin: d.holdMin, debrief: !meeting && d.debrief,
+    publishAt: d.publish === "later" && d.publishAt ? new Date(d.publishAt).toISOString() : undefined, changes: [], meeting: meeting ? d.meeting : undefined, imported: d.imported,
+  };
+  const title = d.kind === "campaign" && d.campaign.name ? `${d.campaign.name} - Day ${d.campaign.day}${d.title ? ` · ${d.title}` : ""}` : d.title || "—";
+  return {
+    id: "", title, type: d.kind, date, theatre: meeting ? "" : d.theatre, mode: dyn.length ? "dynamic" : "fixed", mixed: false,
+    flights: fixed.map((f) => ({ name: f.name, number: f.number, aircraft: f.aircraft, task: f.task, size: f.size, pilots: [] })),
+    image: d.image || undefined, brief: d.desc || undefined, minutes: d.hours ? d.hours * 60 : undefined, mission: op.missionKind, era: op.era,
+    side: d.coals.length > 1 ? "both" : "blue", weather: d.wx.length ? d.wx.join(", ") : undefined, access: d.access.includes(ALL) ? [] : d.access, op,
+  };
+}
+
+/** Back from a saved event to the wizard, when its draft is missing (old or hand-made events). */
+export function fromEvent(e: SquadEvent): Partial<Draft> {
+  const op = e.op; if (!op) return {};
+  const tz = "Europe/Rome", at = new Date(e.date);
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+  const title = op.campaign ? e.title.replace(`${op.campaign.name} - Day ${op.campaign.day}`, "").replace(/^ · /, "") : e.title;
+  return {
+    v: 2, kind: op.kind, title, desc: e.brief ?? "", access: e.access?.length ? e.access : SQUAD_ONLY, campaign: op.campaign ?? { name: "", day: 1 },
+    date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
+    fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
+    holdMin: op.holdMin, debrief: op.debrief, publish: "now", ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
+  };
+}
+

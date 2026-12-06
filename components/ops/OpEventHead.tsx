@@ -9,8 +9,8 @@ import { When } from "../When";
 import { CoverZoom } from "./CoverZoom";
 
 const TX = {
-  it: { mods: "Mod in uso", updated: "Aggiornato", ago: "", cancelled: "ANNULLATO", addCal: "Aggiungi al calendario", meetPlace: "Dove", duration: "Durata", none: "non specificata", camp: "Campagna", intel: "Intel della campagna", done: "Missione conclusa" },
-  en: { mods: "Mods in use", updated: "Updated", ago: "", cancelled: "CANCELLED", addCal: "Add to calendar", meetPlace: "Where", duration: "Duration", none: "not given", camp: "Campaign", intel: "Campaign Intel", done: "Mission over" },
+  it: { mods: "Mod in uso", updated: "Aggiornato", ago: "", cancelled: "ANNULLATO", addCal: "Aggiungi al calendario", meetPlace: "Dove", duration: "Durata", none: "non specificata", camp: "Campagna", intel: "Intel della campagna", done: "Missione conclusa", inTime: "IN MISSIONE" },
+  en: { mods: "Mods in use", updated: "Updated", ago: "", cancelled: "CANCELLED", addCal: "Add to calendar", meetPlace: "Where", duration: "Duration", none: "not given", camp: "Campaign", intel: "Campaign Intel", done: "Mission over", inTime: "MISSION TIME" },
 };
 
 export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lang; google: string; ics: string }) {
@@ -19,22 +19,23 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
   const last = [...op.changes].reverse()[0];
   const recent = last && Date.now() - Date.parse(last.at) < 48 * 3600_000;
   const over = Date.now() >= endsAt(e.date, op.hours);
-  const facts = [
-    e.theatre, op.missionKind, op.era ? T.era[op.era] : "", op.inTime ? `🕓 ${op.inTime}` : "", ...(op.wx ?? []).map((w) => T.wx[w]),
-    `${L.duration} ${op.hours ? `${String(op.hours).replace(".5", ",5")} h` : L.none}`,
-  ].filter(Boolean);
+  const dur = `${op.hours ? `${String(op.hours).replace(".5", ",5")} h` : `${L.duration.toLowerCase()} ${L.none}`}`;
+  const pill = (t: string, c = "a") => <span key={t} className={`opl ${c}`}>{t.toUpperCase()}</span>;
   return (
     <header className="ophead">
       <div className="ophead-txt">
         <p className="opkind">
           <span className="tag" style={{ background: KIND_COLORS[op.kind], color: "#111" }}>{T.kinds[op.kind]}</span>
           {op.campaign && <a className="tag o" href={`/${lang}/operazioni/intel/${encodeURIComponent(op.campaign.name)}`}>{op.campaign.name} · Day {op.campaign.day}</a>}
-          {op.coals.length > 1 && op.coals.map((c) => <span key={c} className={`pill sm c-${c} on`}>{T.coal[c]}</span>)}
           {op.mods.length > 0 && <span className="modtag" tabIndex={0}>{L.mods} ({op.mods.length})<span className="modpop">{op.mods.map((m) => <span key={m.name}>{m.name}{m.info ? ` · ${m.info}` : ""}</span>)}</span></span>}
         </p>
         <h1 className="disp page">{e.cancelled && <span className="tag no">{L.cancelled}</span>} {e.title}</h1>
-        <p className="opwhen"><When iso={e.date} lang={lang} />{over && !e.cancelled ? <span className="tag done">{L.done}</span> : null}</p>
-        <p className="meta">{facts.join(" · ")}</p>
+        <p className="opwhen"><When iso={e.date} lang={lang} /> · {dur}{e.theatre ? ` · ${e.theatre}` : ""}{over && !e.cancelled ? <span className="tag done">{L.done}</span> : null}</p>
+        {op.kind !== "meeting" && <p className="opl-row">
+          {op.coals.length > 1 ? <>{pill(T.coal.blue, "b")}<span className="vs">vs</span>{pill(T.coal.red, "r")}</> : pill(T.coal.blue, "b")}
+          {op.missionKind && pill(op.missionKind)}{op.era && pill(T.era[op.era])}{(op.wx ?? []).map((w) => pill(T.wx[w]))}
+          {op.inTime && <span className="opl a">🕓 {op.inTime} {L.inTime}</span>}
+        </p>}
         {e.brief && <p className="lead brief">{e.brief}</p>}
         {op.mods.length > 0 && <div className="modbox"><b>{L.mods}</b><ul>{op.mods.map((m) => <li key={m.name}>{m.name}{m.info && <> · {/^https?:\/\//.test(m.info) ? <a href={m.info} target="_blank" rel="noopener noreferrer">{m.info}</a> : <span className="meta">{m.info}</span>}</>}</li>)}</ul></div>}
         {recent && <p className="opupd"><b>{L.updated}</b> · {new Date(last.at).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })} · {last.text}</p>}
