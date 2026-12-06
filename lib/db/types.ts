@@ -139,7 +139,7 @@ export interface EventFlightsTable {
 export interface MediaCaptionsTable {
   file_id: string;        // e.g. "/liveries/F-16C/tramonto.png"
   caption: string | null;
-  featured: number;       // 0/1: shown first on the Media page
+  featured: number;       // 0 = not featured; 1, 2, 3… = place among the featured ones (shown first, then the rest)
   by_name: string | null;
   updated_at: string;
 }

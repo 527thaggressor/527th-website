@@ -995,3 +995,21 @@ dialog.login .lnote a{color:var(--ink)}
 .mx.narrow{width:auto;min-width:0}
 .mx-wrap.narrow{width:fit-content;max-width:100%}.mx.narrow td:not(.tot){min-width:46px}
 .mx.narrow .p{width:auto}
+/* Pannello admin > Foto e livree: featured pictures (only the admin sees which ones they are). */
+.medgrid li.on{border-color:var(--yel)}
+.medrow{display:flex;align-items:center;gap:8px}
+.medrow .chk{margin:0}
+.medgrid .ord{margin-left:auto;display:inline-flex;align-items:center;gap:4px}
+.medgrid .ord b{color:var(--yel);font-family:var(--display);min-width:1.4em;text-align:center}
+.medgrid .ord button{background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:2px;width:26px;height:24px;cursor:pointer;font:inherit;line-height:1}
+.medgrid .ord button:disabled{opacity:.35;cursor:default}
+/* Media page cover: featured pictures first, then the others, every 6 s. */
+.mcover{position:relative;isolation:isolate;min-height:clamp(220px,30vw,340px);display:flex;align-items:flex-end;margin-bottom:28px;border-radius:3px;overflow:hidden;background:#141414}
+.mcimgs{position:absolute;inset:0;z-index:-1}
+.mcimgs img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s ease}
+.mcimgs img.on{opacity:.6}
+.mcimgs::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(20,20,20,.9) 0,rgba(20,20,20,.25) 60%,transparent),linear-gradient(90deg,rgba(20,20,20,.6),transparent 70%)}
+.mctext{padding:clamp(18px,3vw,32px)}
+.mctext h1.page{margin-bottom:8px}
+.mctext .lead{margin:0;color:var(--grey);max-width:36em}
+@media (prefers-reduced-motion: reduce){.mcimgs img{transition:none}}
