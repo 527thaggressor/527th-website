@@ -14,6 +14,8 @@ import {
   WX, KIND_COLORS, COAL_COLORS, SUPPORT_ROLES, SITUATION_ROOM, coalRule, missionRule, eventFolder, meetingFolder, SUBFOLDER, noticesFor, newId,
   type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Slot, type Vis, type Meeting, type AgendaItem,
 } from "@/lib/ops";
+import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, type Draft } from "@/lib/op-draft";
+export { toEventV2, fromEvent, EMPTY, type Draft };
 import { useMe } from "../Zone";
 import { DiscordEmbed } from "../DiscordEmbed";
 import { AircraftOptions } from "../AircraftOptions";
@@ -22,47 +24,6 @@ import { TaskPicker } from "./TaskPicker";
 import { uploadFile } from "./upload";
 
 const STAFF = ["officer", "warrant"];
-const ALL = "all";   // "Tutti": anyone on the Discord with a role
-const DRAFT = "527th-event-draft-v2";
-const HELO = /AH-64|UH-1|UH-60|AH-6|MH-6|Ka-50|Mi-24|Mi-8|Gazelle|OH-58|CH-47/;
-
-export type Draft = {
-  v: 2; kind: Kind; title: string; image: string; desc: string; access: string[]; campaign: { name: string; day: number };
-  date: string; time: string; tz: string; hours: number | null; theatre: string; missionKind: MissionKind; era: Era; coals: Coal[]; inTime: string; wx: Wx[];
-  fixed: OpFlight[]; dynOn: Record<Coal, boolean>; dyn: DynRule[]; support: Support[]; files: EvFile[]; mods: Mod[]; holdMin: number; debrief: boolean;
-  publish: "draft" | "now" | "later"; publishAt: string; repeat: { mode: "no" | "days" | "weeks" | "dates"; every: number; count: number; dates: string[] };
-  meeting: Meeting; imported?: string;
-};
-const flight = (coal: Coal, aircraft = "F/A-18C"): OpFlight => ({ id: newId("f"), coal, aircraft, name: dcsDefaults(aircraft)[0], number: 1, size: 4, task: "BARCAP" });
-export const EMPTY: Draft = {
-  v: 2, kind: "training", title: "", image: "", desc: "", access: SQUAD_ONLY, campaign: { name: "", day: 1 },
-  date: "", time: "21:00", tz: "Europe/Rome", hours: 2, theatre: "Caucaso", missionKind: "Training", era: "modern", coals: ["blue"], inTime: "", wx: [],
-  fixed: [flight("blue")], dynOn: { blue: false, red: false }, dyn: [], support: [], files: [], mods: [], holdMin: 120, debrief: false,
-  publish: "now", publishAt: "", repeat: { mode: "no", every: 1, count: 4, dates: [] },
-  meeting: { place: { kind: "discord", channel: SITUATION_ROOM }, presence: "free", agenda: [], proposals: true },
-};
-
-/** The draft as the event the pages read: the v2 data in `op`, plus the old fields the calendar, iCal and Discord still use. */
-export function toEventV2(d: Draft): SquadEvent {
-  const date = d.date ? zonedIso(d.date, d.time || "21:00", d.tz) : new Date().toISOString();
-  const meeting = d.kind === "meeting";
-  const dyn = meeting ? [] : d.dyn.filter((r) => d.dynOn[r.coal] && d.coals.includes(r.coal));
-  const fixed = meeting ? [] : d.fixed.filter((f) => d.coals.includes(f.coal));
-  const op: OpData = {
-    v: 2, kind: d.kind, missionKind: meeting ? undefined : d.missionKind, era: meeting ? undefined : d.era, coals: meeting ? ["blue"] : d.coals,
-    campaign: d.kind === "campaign" && d.campaign.name ? d.campaign : undefined, hours: d.hours, inTime: d.inTime || undefined, wx: d.wx.length ? d.wx : undefined,
-    fixed, dyn, support: meeting ? [] : d.support.filter((s) => d.coals.includes(s.coal)), files: d.files, mods: meeting ? [] : d.mods, holdMin: d.holdMin, debrief: !meeting && d.debrief,
-    publishAt: d.publish === "later" && d.publishAt ? new Date(d.publishAt).toISOString() : undefined, changes: [], meeting: meeting ? d.meeting : undefined, imported: d.imported,
-  };
-  const title = d.kind === "campaign" && d.campaign.name ? `${d.campaign.name} - Day ${d.campaign.day}${d.title ? ` · ${d.title}` : ""}` : d.title || "—";
-  return {
-    id: "", title, type: d.kind, date, theatre: meeting ? "" : d.theatre, mode: dyn.length ? "dynamic" : "fixed", mixed: false,
-    flights: fixed.map((f) => ({ name: f.name, number: f.number, aircraft: f.aircraft, task: f.task, size: f.size, pilots: [] })),
-    image: d.image || undefined, brief: d.desc || undefined, minutes: d.hours ? d.hours * 60 : undefined, mission: op.missionKind, era: op.era,
-    side: d.coals.length > 1 ? "both" : "blue", weather: d.wx.length ? d.wx.join(", ") : undefined, access: d.access.includes(ALL) ? [] : d.access, op,
-  };
-}
-
 /** A picture made smaller in the browser (longest side 1600 px, WebP) before it goes to the database. */
 function shrink(f: File): Promise<string> {
   return new Promise((ok, ko) => {
@@ -105,7 +66,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     if (q) {
       fetch(`/api/zone/events?id=${encodeURIComponent(q)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject()))
         .then((e: { id: string; published: boolean; draft: Partial<Draft>; event: SquadEvent }) => {
-          setD({ ...EMPTY, ...(e.draft.v === 2 ? e.draft : {}) }); setId(e.id); setPub(e.published);
+          setD({ ...EMPTY, ...(e.draft.v === 2 ? e.draft : fromEvent(e.event)) }); setId(e.id); setPub(e.published);
           if (e.event.op) setOrig({ date: e.event.date, op: e.event.op });
         }).catch(() => {});
       return;
@@ -146,7 +107,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     const r = await fetch(`/api/zone/events?id=${encodeURIComponent(from)}`, { cache: "no-store" }).catch(() => null);
     if (!r?.ok) return;
     const e = (await r.json()) as { draft: Partial<Draft>; event: SquadEvent };
-    if (e.draft.v !== 2) return;
+    if (e.draft.v !== 2) { e.draft = fromEvent(e.event); if (e.draft.v !== 2) return; }
     const keep = { date: d.date, time: d.time, campaign: d.kind === "campaign" ? { ...d.campaign } : e.draft.campaign ?? d.campaign, publish: d.publish, publishAt: "", repeat: EMPTY.repeat };
     set({ ...EMPTY, ...e.draft, ...keep, files: [], imported: from, fixed: (e.draft.fixed ?? []).map((f) => ({ ...f, id: newId("f") })) });
   };

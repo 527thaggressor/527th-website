@@ -1,5 +1,6 @@
 import type { SquadEvent } from "./data.ts";
 import { ERAS, TIMES_OF_DAY, SIDES, PARTICIPANT_ROLES } from "./dcs.ts";
+import { opsT } from "./ops-text.ts";
 import type { Coal } from "./ops.ts";
 // Discord embed for an event, in the style of the DKS announcements: when,
 // server, seats, one inline field per flight with its positions, then the
@@ -82,7 +83,7 @@ export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, s
     { name: t.dur, value: op.hours ? dur(op.hours * 60) : "—", inline: true },
   ];
   if (op.kind === "meeting") fields.push({ name: o.place, value: op.meeting?.place.kind === "discord" ? o.room : "🔒", inline: true });
-  else fields.push({ name: t.mission, value: [o.kinds[op.kind], op.missionKind, e.theatre, op.wx?.join(", ")].filter(Boolean).join(" · "), inline: true });
+  else fields.push({ name: t.mission, value: [o.kinds[op.kind], op.missionKind, e.theatre, op.wx?.map((w) => opsT(lang).wx[w]).join(", ")].filter(Boolean).join(" · "), inline: true });
   for (const c of op.coals as Coal[]) {
     if (op.kind === "meeting") break;
     const fl = [...op.fixed.filter((f) => f.coal === c).map((f) => ({ ...f, key: f.id })), ...st.flights.filter((f) => (f.coal ?? "blue") === c).map((f) => ({ ...f, id: f.key }))];
