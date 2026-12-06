@@ -65,6 +65,11 @@ export async function notifyFreed(user: string, ev: SquadEvent, seat: string, un
   await dmMany([user], "freed", { title: `🟢 Posto libero · ${ev.title}`, text: `Si è liberato **${seat}**. È tenuto per te fino alle ${new Date(until).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}: confermalo sul sito, poi è libero per tutti.`, url: url(ev, "#voli"), color: GREEN, button: "Conferma il posto" });
 }
 
+/** The editor (or an officer/warrant) moved or removed you (Tommy 6/12). */
+export async function notifyMoved(user: string, ev: SquadEvent, by: string, seat: string | null) {
+  await dmMany([user], "updated", { title: `🔀 Posto cambiato · ${ev.title}`, text: seat ? `${by} ti ha spostato in **${seat}**.` : `${by} ti ha tolto dal tuo posto (resti tra chi ha risposto).`, url: url(ev, "#voli"), color: YEL });
+}
+
 export async function notifyReminder(users: string[], ev: SquadEvent) {
   await dmMany(users, "remind", { title: `⏰ Tra 15 minuti · ${ev.title}`, text: `${when(ev.date)}${ev.theatre ? ` · ${ev.theatre}` : ""}`, url: url(ev), color: RED });
 }
