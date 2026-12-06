@@ -28,7 +28,9 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
   const d = t(lang);
   const prof = (await profiles())[p.discordId] ?? {};
   const motto = prof.motto !== undefined ? prof.motto : p.motto;
-  const fav = Array.isArray(prof.top) ? prof.top : [];
+  const fav0 = Array.isArray(prof.top) ? prof.top : [];
+  // Same aircraft as Combat Ready: shown once (Tommy, 3/12/2026).
+  const fav = fav0.length && fav0.every((x) => p.combatReady.includes(x)) && fav0.length === p.combatReady.length ? [] : fav0;
   const en = lang === "en";
   const items = p.medals.flatMap((a) => {
     const m = medal(a.medal);

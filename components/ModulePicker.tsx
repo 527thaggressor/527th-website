@@ -9,7 +9,9 @@ type DbT = ReturnType<typeof import("@/lib/zone").zt>["db"];
 // Profile: tick the modules you own, same columns as the squadron table. Saved in
 // the database at every tick. Officers and warrants use it from the admin panel
 // for another member (who = their Discord id).
-export function ModulePicker({ sections, data, lang, t, owned, who }: { sections: Section[]; data?: MatrixRow[]; lang: string; t: DbT; owned: string; who?: { id: string; name: string } }) {
+const abc = (a: string, b: string) => a.localeCompare(b, "it", { numeric: true, sensitivity: "base" });
+
+export function ModulePicker({ sections, data, lang, t, owned, who, onSaved }: { sections: Section[]; data?: MatrixRow[]; lang: string; t: DbT; owned: string; who?: { id: string; name: string }; onSaved?: (list: string[]) => void }) {
   const me = useMe();
   const rows = useMatrix(data);
   const [have, setHave] = useState<string[] | null>(null);
@@ -23,6 +25,7 @@ export function ModulePicker({ sections, data, lang, t, owned, who }: { sections
     try {
       const r = await fetch("/api/zone/modules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: target, modules: list }) });
       if (n === seq.current) setState(r.ok ? "ok" : "err");
+      if (r.ok) onSaved?.(list);
       return r.ok;
     } catch { if (n === seq.current) setState("err"); return false; }
   };
@@ -47,7 +50,7 @@ export function ModulePicker({ sections, data, lang, t, owned, who }: { sections
       {sections.map((g) => (
         <fieldset key={g.id}>
           <legend>{lang === "en" ? g.en : g.it} <small>{g.cols.filter((m) => list.includes(m)).length}/{g.cols.length} {owned}</small></legend>
-          <div className="chips">{g.cols.map((m) => (
+          <div className="chips">{[...g.cols].sort(abc).map((m) => (
             <label key={m} className={list.includes(m) ? "chip on" : "chip"}><input type="checkbox" checked={list.includes(m)} disabled={have === null} onChange={() => flip(m)} />{m}</label>
           ))}</div>
         </fieldset>

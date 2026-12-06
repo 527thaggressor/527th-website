@@ -41,6 +41,36 @@ export async function saveModules(id: string, modules: string[], by: string | nu
   revalidateTag(MODULES_TAG);
 }
 
+/** Copies "527th Moduli.xlsx" from Drive into the database, for every roster pilot whose
+ *  ticks haven't been changed on the site (by the pilot or an officer). Run by the sync. */
+export async function importFromDrive(): Promise<number> {
+  const [{ driveReady, driveDownload }, { readXlsx }, sheet, dbm] = await Promise.all([
+    import("./gdrive.ts"), import("./xlsx.ts"), import("./module-sheet.ts"), import("./db/modules.ts"),
+  ]);
+  if (!driveReady()) return 0;
+  const buf = await driveDownload(sheet.MODULES_FILE_ID());
+  if (!buf) throw new Error("Foglio moduli non leggibile: condividi \"527th Moduli.xlsx\" con l'account di servizio (lettore)");
+  const rows = sheet.parseModuleSheet(readXlsx(buf));
+  const [list, sources] = await Promise.all([pilots(), dbm.checkSources()]);
+  const lc = (s: string) => s.toLowerCase().trim();
+  let n = 0;
+  for (const p of list) {
+    const id = realId(p);
+    if (!id) continue;
+    // Same callsign first ("Ludo/Luthor" counts as both), then the modex if only one row has it.
+    const byName = rows.find((r) => r.name.split("/").some((x) => lc(x) === lc(p.callsign)));
+    const byModex = rows.filter((r) => p.modex && r.modex === p.modex);
+    const row = byName ?? (byModex.length === 1 ? byModex[0] : undefined);
+    if (!row) continue;
+    const src = sources.get(id);
+    if (src && src.some((b) => b !== sheet.DRIVE_TAG)) continue;   // changed on the site: the site wins
+    await dbm.writeChecks(id, row.has, sheet.DRIVE_TAG);
+    n++;
+  }
+  revalidateTag(MODULES_TAG);
+  return n;
+}
+
 /** One-time import of the old table (name, modex, modules): matched to the roster by modex, then callsign. */
 export async function importMatrix(rows: { name?: unknown; modex?: unknown; has?: unknown }[], by: string): Promise<{ imported: string[]; unmatched: string[] }> {
   const list = await pilots();
