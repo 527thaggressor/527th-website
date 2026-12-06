@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
     const p = safePath(q.get("path") ?? "");
     if (!p) return NextResponse.json({ error: "bad path" }, { status: 400 });
     if (!canSee(dirsOf((q.get("path") ?? "").split("/").slice(0, -1).join("/")), s.level)) return NextResponse.json({ error: "not found" }, { status: 404 });
+    if ((await (await import("@/lib/db/locked")).lockedPaths(s.level)).has((q.get("path") ?? "").replace(/^\/+/, ""))) return NextResponse.json({ error: "classified" }, { status: 403 });
     return send(await fileStream(p), p.split("/").pop() ?? "file");
   } catch {
     return NextResponse.json({ error: "source" }, { status: 502 });

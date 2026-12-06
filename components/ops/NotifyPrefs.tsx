@@ -1,0 +1,24 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { Prefs } from "@/lib/db/items";
+
+const TX = {
+  it: { t: "Notifiche Discord", d: "Messaggi privati del bot del 527th. Spegni quelli che non vuoi.", remind: "Promemoria 15 minuti prima degli eventi a cui hai detto «Ci sono»", freed: "Si è liberato un posto su cui sei in riserva", updated: "Un evento a cui sei iscritto è stato aggiornato (con il motivo)", cancelled: "Un evento a cui sei iscritto è stato cancellato", debrief: "Debrief del tuo volo ancora da completare", feedback: "Voti e commenti alle missioni che hai creato", off: "Le impostazioni si salvano quando il database è collegato." },
+  en: { t: "Discord notifications", d: "Direct messages from the 527th bot. Switch off the ones you don't want.", remind: "Reminder 15 minutes before events you said «Attending» to", freed: "A seat you're in reserve for has freed up", updated: "An event you signed up for changed (with the reason)", cancelled: "An event you signed up for was cancelled", debrief: "Your flight's debrief still to do", feedback: "Ratings and comments on missions you made", off: "Settings are saved once the database is connected." },
+};
+const KEYS = ["remind", "freed", "updated", "cancelled", "debrief", "feedback"] as const;
+export function NotifyPrefs({ lang }: { lang: "it" | "en" }) {
+  const L = TX[lang];
+  const [p, setP] = useState<Prefs | null>(null);
+  const [off, setOff] = useState(false);
+  useEffect(() => { fetch("/api/zone/prefs", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then(setP).catch(() => setOff(true)); }, []);
+  const flip = (k: (typeof KEYS)[number]) => { if (!p) return; const n = { ...p, [k]: !p[k] }; setP(n); fetch("/api/zone/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(n) }).catch(() => {}); };
+  return (
+    <section className="nprefs">
+      <h2 className="disp sub">{L.t}</h2>
+      <p className="meta">{L.d}</p>
+      {KEYS.map((k) => <label key={k} className="nrow"><span>{L[k]}</span><button type="button" role="switch" aria-checked={p?.[k] ?? true} className={`sw${p?.[k] ?? true ? " on" : ""}`} disabled={!p} onClick={() => flip(k)}><i /></button></label>)}
+      {off && <p className="meta">{L.off}</p>}
+    </section>
+  );
+}

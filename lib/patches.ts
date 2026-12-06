@@ -12,7 +12,7 @@ export const PATCHES: Record<PatchId, { src: string; name: string; it: string; e
   jatf: { src: "/img/jatf.webp", name: "Joint Air Task Force", it: "Patch per gli Aggressor abilitati alle missioni JATF.", en: "Patch for Aggressors qualified for JATF missions." },
   council: { src: "/img/jatf_council.webp", name: "JATF Board of Directors", it: "Patch per gli Aggressor membri del Board of Directors di JATF.", en: "Patch for Aggressors on the JATF Board of Directors." },
   ambassador: { src: "/img/jatf_ambassador.webp", name: "JATF Ambassador", it: "Patch per l'ambasciatore del 527th nella community JATF.", en: "Patch for the 527th ambassador to the JATF community." },
-  cyber: { src: "/img/jatf_cyber.webp", name: "JATF Cyber Operations", it: "Patch per chi gestisce i sistemi informatici di JATF.", en: "Patch for those who run the JATF IT systems." },
+  cyber: { src: "/img/jatf_cyber.webp", name: "JATF Cyber Operations", it: "Patch per chi fa parte del team che gestisce i sistemi informatici di JATF.", en: "Patch for members of the team that runs the JATF IT systems." },
   coin: { src: "/img/coin.webp", name: "527th Challenge Coin", it: "La challenge coin del 527th.", en: "The 527th challenge coin." },
 };
 
