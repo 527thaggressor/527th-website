@@ -22,11 +22,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { canOpen, isOver } = await import("@/lib/ops");
   const staff = ["officer", "warrant"].includes(s.level);
   let coal: "blue" | "red" | null = null;
-  if (f.vis !== "all" && !staff) {
+  if (f.vis !== "all") {
     const row = (await (await import("@/lib/db/signups")).readSignups(id)).rows.find((r) => r.id === s.id);
     coal = (row?.coal as "blue" | "red" | null) ?? null;
   }
-  if (!canOpen(f, coal, isOver(stored.event.date, op.hours), staff)) return NextResponse.json({ error: "classified" }, { status: 403 });
+  // Officers and warrants see every file only while they are not in a coalition: once signed up
+  // on one side, the other side's files stay classified for them too until the end (Tommy 6/12).
+  if (!canOpen(f, coal, isOver(stored.event.date, op.hours), staff && !coal)) return NextResponse.json({ error: "classified" }, { status: 403 });
   const { ftpReady, fileStream, safePath } = await import("@/lib/ftp");
   if (!ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const p = safePath(f.path);
