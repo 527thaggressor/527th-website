@@ -14,7 +14,7 @@ const Who = ({ m }: { m: Member }) => (
 );
 
 /** Pannello admin > Permessi: level by hand, block, note (saved in the database). */
-export function Permissions({ t, members, perms, levelNames, me, officer, q }: { t: DbT; members: Member[]; perms: Record<string, Perm>; levelNames: Record<string, string>; me: string; officer: boolean; q: string }) {
+export function Permissions({ t, members, perms, levelNames, me, superAdmin, supers, q }: { t: DbT; members: Member[]; perms: Record<string, Perm>; levelNames: Record<string, string>; me: string; superAdmin: boolean; supers: string[]; q: string }) {
   const [all, setAll] = useState(perms);
   const [msg, setMsg] = useState<Record<string, string>>({});
   const rows = members.filter((m) => !q || `${m.name} ${m.modex ?? ""}`.toLowerCase().includes(q.toLowerCase()));
@@ -23,7 +23,7 @@ export function Permissions({ t, members, perms, levelNames, me, officer, q }: {
     const p = { level: (f.get("level") as string) || null, blocked: f.get("blocked") === "on", note: ((f.get("note") as string) || "").trim() || null };
     setMsg((x) => ({ ...x, [m.id]: "…" }));
     const r = await fetch("/api/zone/admin/permissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, ...p }) }).catch(() => null);
-    const err = r?.ok ? "" : r?.status === 403 ? t.officersOnly : t.saveErr;
+    const err = r?.ok ? "" : r?.status === 403 ? t.superOnly : t.saveErr;
     if (!err) setAll((x) => ({ ...x, [m.id]: { ...p, by: null, at: new Date().toISOString() } }));
     setMsg((x) => ({ ...x, [m.id]: err || t.done }));
   };
@@ -37,9 +37,9 @@ export function Permissions({ t, members, perms, levelNames, me, officer, q }: {
             <Who m={m} />
             <span className={`lvl lv-${p?.level ?? m.level}`}>{levelNames[p?.level ?? m.level] ?? p?.level ?? m.level}</span>
             <span className="qs">{p?.level && <em>{t.changed}</em>}{p?.blocked && <em className="warn">{t.isBlocked}</em>}</span>
-            {m.id === me ? <small className="meta">{t.self}</small> : (
+            {m.id === me ? <small className="meta">{t.self}</small> : supers.includes(m.id) ? <small className="meta">{t.isSuper}</small> : (
               <form className="medit" onSubmit={(e) => { e.preventDefault(); save(m, e.currentTarget); }}>
-                <label>{t.lvl}<select name="level" defaultValue={p?.level ?? ""} disabled={!officer}>
+                <label>{t.lvl}<select name="level" defaultValue={p?.level ?? ""} disabled={!superAdmin}>
                   <option value="">{t.fromDiscord} ({levelNames[m.level] ?? m.level})</option>
                   {Object.entries(levelNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   <option value="guest">Guest</option>
@@ -62,6 +62,16 @@ export function MemberModules({ t, members, sections, lang, owned, officer }: { 
   const [who, setWho] = useState("");
   const [res, setRes] = useState("");
   const m = members.find((x) => x.id === who);
+  const [all, setAll] = useState(false);
+  const fromDrive = async () => {
+    if (all && !confirm(t.driveAllSure)) return;
+    setRes("…");
+    try {
+      const r = await fetch(`/api/zone/modules/import?from=drive${all ? "&all=1" : ""}`, { method: "POST" });
+      const j = (await r.json()) as { imported?: string[]; skipped?: string[]; error?: string };
+      setRes(r.ok ? `${t.imported}: ${j.imported?.length ?? 0}. ${j.skipped?.length ? `${t.kept}: ${j.skipped.length}` : ""}` : j.error === "drive" ? t.mediaOff : `${t.saveErr} ${j.error ?? ""}`);
+    } catch { setRes(t.saveErr); }
+  };
   const upload = async (f?: File) => {
     if (!f) return;
     setRes("…");
@@ -82,6 +92,9 @@ export function MemberModules({ t, members, sections, lang, owned, officer }: { 
       {officer && (
         <details className="admimport">
           <summary>{t.importT}</summary>
+          <p className="meta">{t.driveD}</p>
+          <p><label className="chk"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t.driveAll}</label></p>
+          <button type="button" className="btn s o" onClick={fromDrive}>{t.driveBtn}</button>
           <p className="meta">{t.importD}</p>
           <label className="btn s o">{t.importBtn}<input type="file" accept=".json,application/json" hidden onChange={(e) => upload(e.target.files?.[0])} /></label>
           {res && <p className="meta" aria-live="polite">{res}</p>}

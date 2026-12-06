@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
 import { ADMIN, STAFF } from "@/lib/hangar";
-import { LEVELS, permissions, savePermission } from "@/lib/permissions";
+import { LEVELS, permissions, savePermission, isSuper } from "@/lib/permissions";
 import { guildMembers, fromRoles } from "@/lib/discord";
 
 export const dynamic = "force-dynamic";
@@ -30,12 +30,18 @@ export async function POST(req: NextRequest) {
   const blocked = b.blocked === true;
   const note = typeof b.note === "string" ? b.note.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 200) || null : null;
   const before = (await permissions())[id];
-  if (!ADMIN.includes(s.level)) {
-    // Warrants: the level stays as it was; only aggressors and cadets can be blocked.
-    if (level !== (before?.level ?? null)) return NextResponse.json({ error: "officers-only" }, { status: 403 });
+  // Who can do what (Tommy, 6/12/2026):
+  //   super admin: everything, on anyone but another super admin;
+  //   officers: block or let back in warrants, aggressors and cadets;
+  //   warrants: block or let back in aggressors and cadets.
+  // Levels are changed by hand only by the super admin.
+  if (isSuper(id)) return NextResponse.json({ error: "super" }, { status: 403 });
+  if (!isSuper(s.id)) {
+    if (level !== (before?.level ?? null)) return NextResponse.json({ error: "super-only" }, { status: 403 });
     const m = (await guildMembers()).members.find((x) => x.user.id === id);
     const theirs = before?.level ?? (m ? fromRoles(m.roles).level : undefined);
-    if (theirs && STAFF.includes(theirs)) return NextResponse.json({ error: "officers-only" }, { status: 403 });
+    const shield = ADMIN.includes(s.level) ? ["officer"] : STAFF;
+    if (theirs && shield.includes(theirs)) return NextResponse.json({ error: "above" }, { status: 403 });
   }
   try {
     await savePermission(id, { level, blocked, note }, s.name);
