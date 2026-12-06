@@ -169,6 +169,20 @@ const MIGRATIONS: Record<string, Migration> = {
       for (const t of ["media_captions", "event_flights", "event_signups"]) await k.schema.dropTable(t).ifExists().execute();
     },
   },
+  "2026-12-06-01-settings": {
+    // Site settings kept in the database (e.g. the DKS session, encrypted), editable from the admin panel.
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("settings")
+        .addColumn("key", ID, (c) => c.primaryKey())
+        .addColumn("value", "text", (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.dropTable("settings").ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

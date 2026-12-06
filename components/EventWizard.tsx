@@ -18,8 +18,8 @@ const HELO = /AH-64|UH-1|UH-60|AH-6|MH-6|Ka-50|Mi-24|Mi-8|Gazelle|OH-58|CH-47/;
 const DRAFT = "527th-event-draft";
 export const STAFF = ["officer", "warrant"];
 type Fl = { name: string; aircraft: string; task: string; size: number; number?: number; pilots?: string[] };   // number and pilots come from a DKS import
-type Draft = { type: EventType; title: string; image: string; date: string; time: string; tz: string; minutes: number; theatre: string; server: string; mode: "fixed" | "dynamic"; mixed: boolean; flights: Fl[]; brief: string; dks: string; mission: string; era: string; side: string; tod: string; weather: string; access: string[]; srs: string; muster: number; controllers: Controller[]; notes: string; files: string[] };
-const EMPTY: Draft = { type: "training", title: "", image: "", date: "", time: "21:00", tz: "Europe/Rome", minutes: 120, theatre: "Caucaso", server: "527th Training Server", mode: "fixed", mixed: false, flights: [{ name: "", aircraft: "F/A-18C", task: "CAP", size: 4 }], brief: "", dks: "", mission: "PvE", era: "modern", side: "blue", tod: "day", weather: "", access: SQUAD_ONLY, srs: "", muster: 15, controllers: [], notes: "", files: [] };
+type Draft = { type: EventType; title: string; image: string; date: string; time: string; tz: string; minutes: number; theatre: string; server: string; mode: "fixed" | "dynamic"; mixed: boolean; flights: Fl[]; brief: string; dks: string; dksId: string; mission: string; era: string; side: string; tod: string; weather: string; access: string[]; srs: string; muster: number; controllers: Controller[]; notes: string; files: string[] };
+const EMPTY: Draft = { type: "training", title: "", image: "", date: "", time: "21:00", tz: "Europe/Rome", minutes: 120, theatre: "Caucaso", server: "527th Training Server", mode: "fixed", mixed: false, flights: [{ name: "", aircraft: "F/A-18C", task: "CAP", size: 4 }], brief: "", dks: "", dksId: "", mission: "PvE", era: "modern", side: "blue", tod: "day", weather: "", access: SQUAD_ONLY, srs: "", muster: 15, controllers: [], notes: "", files: [] };
 const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || "evento";
 
 /** Draft as a squadron event: flight numbers by the squadron rules, empty callsigns drawn in order from the aircraft's list. */
@@ -32,7 +32,7 @@ export function toEvent(d: Draft): SquadEvent {
     return { name, number, aircraft: f.aircraft, task: f.task, size: f.size, pilots: (f.pilots ?? []).slice(0, f.size) };
   });
   const date = d.date ? zonedIso(d.date, d.time || "21:00", d.tz) : new Date().toISOString();
-  return { id: slug(d.title), title: d.title || "—", type: d.type, date, theatre: d.theatre, mode: d.mode, mixed: d.mixed, flights, image: d.image || undefined, brief: d.brief || undefined, server: d.server, minutes: d.minutes, dks: d.dks || undefined, mission: d.mission, era: d.era, side: d.side, tod: d.tod, weather: d.weather || undefined, access: d.access, srs: d.srs || undefined, muster: d.muster || undefined, controllers: d.controllers.length ? d.controllers : undefined, notes: d.notes || undefined, files: d.files.length ? d.files : undefined };
+  return { id: slug(d.title), title: d.title || "—", type: d.type, date, theatre: d.theatre, mode: d.mode, mixed: d.mixed, flights, image: d.image || undefined, brief: d.brief || undefined, server: d.server, minutes: d.minutes, dks: d.dks || undefined, dksId: d.dksId || undefined, mission: d.mission, era: d.era, side: d.side, tod: d.tod, weather: d.weather || undefined, access: d.access, srs: d.srs || undefined, muster: d.muster || undefined, controllers: d.controllers.length ? d.controllers : undefined, notes: d.notes || undefined, files: d.files.length ? d.files : undefined };
 }
 
 /** Button to the wizard, shown only to officers and warrants (Operazioni and Zona Aggressors). */
@@ -101,6 +101,8 @@ export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en";
   const [id, setId] = useState("");
   const [pub, setPub] = useState(false);
   const [dks, setDks] = useState({ link: "", state: "" as "" | "busy" | "ok" | "bad" | "err" });
+  const [ops, setOps] = useState<{ dksId: string; title: string; date: string }[]>([]);
+  useEffect(() => { fetch("/api/zone/planner?ops=1").then((r) => (r.ok ? r.json() : [])).then(setOps).catch(() => {}); }, []);
   useEffect(() => {
     // ?id=… opens an event saved on the site; otherwise the draft left on this device, if any.
     const q = new URLSearchParams(location.search).get("id");
@@ -243,6 +245,11 @@ export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en";
       </>)}
       {pane(3, <>
         <p className="meta">{w.briefD}</p>
+        {(ops.length > 0 || d.dksId) && <label>{w.dksOp}<select name="dksop" value={d.dksId} onChange={(e) => set({ dksId: e.target.value })}>
+          <option value="">{w.dksNone}</option>
+          {d.dksId && !ops.some((o) => o.dksId === d.dksId) && <option value={d.dksId}>{d.dksId}</option>}
+          {ops.map((o) => <option key={o.dksId} value={o.dksId}>{new Date(o.date).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short" })} · {o.title}</option>)}
+        </select><small>{w.dksOpD}</small></label>}
         <label>{w.dks}<input name="dks" type="url" value={d.dks} placeholder="https://" onChange={(e) => set({ dks: e.target.value })} /></label>
         <label>{w.files}<input type="file" name="files" multiple accept=".pdf,.miz,.zip,.png,.jpg,.jpeg,.webp,.trk,.acmi,.txt,.docx,.pptx" onChange={(e) => set({ files: [...d.files, ...[...(e.target.files ?? [])].map((f) => f.name)] })} /><small>{w.filesHint}</small></label>
         {d.files.length > 0 && <ul className="wfiles">{d.files.map((f, i) => <li key={f + i}>{f} <button type="button" className="x" onClick={() => set({ files: d.files.filter((_, j) => j !== i) })} aria-label={w.rmFl}>×</button></li>)}</ul>}
