@@ -1,0 +1,161 @@
+// Operazioni v2 (design decided with Tommy on 6/12/2026): the event model the
+// wizard writes and the pages read, plus the rules that don't need the database
+// (seats, file visibility, when an event is over, what an edit notifies).
+import type { Lang } from "./i18n.ts";
+
+export type Coal = "blue" | "red";
+export type Kind = "training" | "operation" | "campaign" | "meeting";
+export type MissionKind = "PvE" | "PvP" | "PvPvE" | "Training";
+export type Era = "ww2" | "ecw" | "lcw" | "modern";
+export type Wx = "clear" | "cloudy" | "rain" | "snow" | "fog" | "dust";
+
+/** A flight the editor builds (fixed seats). */
+export type OpFlight = { id: string; coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective?: string };
+/** Dynamic flights of one coalition: up to `max` flights (null = no limit), `perFlight` aircraft each, from the allowed list. */
+export type DynRule = { coal: Coal; max: number | null; perFlight: number; aircraft: string[] };
+/** A flight opened by a pilot in a dynamic event (stored with the sign-ups). */
+export type OpenFlight = OpFlight & { by: string };
+/** Support role (Commander, AWACS, ATC, JTAC, Istruttore…). */
+export type Support = { id: string; coal: Coal; role: string; callsign: string; number?: number; station: string };
+/** A file of the event: briefing slots first, then the rest; who can open it before the end. */
+export type Vis = "all" | Coal;
+export type Slot = "brief" | "brief-blue" | "brief-red";
+export type EvFile = { id: string; name: string; vis: Vis; slot?: Slot; src: "ftp" | "drive" | "db"; path: string; size?: number; folder?: "file" | "debrief" | "post" | "intel"; by?: string; at?: string };
+export type Mod = { name: string; info?: string };
+export type Change = { at: string; by: string; text: string; kinds: Notice[] };
+export type Notice = "brief" | "brief-blue" | "brief-red" | "time" | "flight" | "cancel";
+
+/** Meeting (Riunione): place, who's welcome, agenda. */
+export type Place = { kind: "discord" | "dinner" | "link"; channel?: string; address?: string; maps?: string; url?: string };
+export type AgendaItem = { id: string; text: string; by?: string; min?: number; state?: "ok" | "proposed" | "rejected"; at?: string };
+export type Meeting = { place: Place; presence: "free" | "important" | "mandatory"; agenda: AgendaItem[]; proposals: boolean };
+
+/** The extra fields of an event made with the v2 wizard (kept in events.data with the rest). */
+export type OpData = {
+  v: 2;
+  kind: Kind;
+  missionKind?: MissionKind;
+  era?: Era;
+  coals: Coal[];                 // ["blue"] or ["blue","red"]
+  campaign?: { name: string; day: number };
+  hours?: number | null;         // duration; null = not given (files open 6 h after the start)
+  inTime?: string; wx?: Wx[];
+  fixed: OpFlight[];
+  dyn: DynRule[];
+  support: Support[];
+  files: EvFile[];
+  mods: Mod[];
+  holdMin: number;               // how long a freed seat is held for the first reserve
+  debrief: boolean;
+  publishAt?: string;            // scheduled publication
+  changes: Change[];
+  meeting?: Meeting;
+  imported?: string;             // id of the event it was imported from
+};
+
+export const SITUATION_ROOM = "996848559490089051";
+export const KIND_COLORS: Record<Kind | "jatf" | "allies", string> = { campaign: "#ec1b30", operation: "#f28a1c", training: "#f3b223", meeting: "#a77bf3", jatf: "#3a6fd8", allies: "#3fbf6a" };
+export const COAL_COLORS: Record<Coal, string> = { blue: "#4f8dff", red: "#ff5a64" };
+export const WX: Wx[] = ["clear", "cloudy", "rain", "snow", "fog", "dust"];
+
+/** Mission tasks: from the OMs (527th §2.7.1/§2.8.2, JATF A/A and A/G), then the ones added on 6/12. Each with a short description for the menu. */
+export type Task = { id: string; group: "aa" | "ag" | "sup" | "other"; it: string; en: string };
+export const TASKS: Task[] = [
+  { id: "BARCAP", group: "aa", it: "Combat air patrol: pattuglia che fa da barriera tra una zona e gli aerei ostili.", en: "Combat air patrol: a barrier between an area and hostile aircraft." },
+  { id: "DCA", group: "aa", it: "Defensive counter air: come la CAP, ma difende risorse alleate alle spalle in una zona assegnata.", en: "Defensive counter air: like CAP, defending friendly assets behind you in an assigned area." },
+  { id: "HAVCAP", group: "aa", it: "High value CAP: il successo dipende dalla sopravvivenza della risorsa protetta (AWACS, tanker…).", en: "High value CAP: success depends on the protected asset (AWACS, tanker…) surviving." },
+  { id: "TARCAP", group: "aa", it: "Target CAP: difende una zona mentre altri voli la attaccano.", en: "Target CAP: protects an area while other flights strike it." },
+  { id: "RESCAP", group: "aa", it: "Rescue CAP: protegge un velivolo di soccorso mentre lavora.", en: "Rescue CAP: protects a rescue aircraft while it works." },
+  { id: "AMBUSHCAP", group: "aa", it: "CAP nascosta, di solito bassa dietro le montagne, per sorprendere il nemico.", en: "Hidden CAP, usually low behind terrain, to surprise the enemy." },
+  { id: "SWEEP", group: "aa", it: "CAP aggressiva: abbattere più aerei nemici possibile senza perdite.", en: "Aggressive CAP: shoot down as many enemy aircraft as possible without losses." },
+  { id: "INTERCEPT", group: "aa", it: "Intercettare e distruggere un velivolo nemico (anche farlo rinunciare è un successo).", en: "Intercept and destroy an enemy aircraft (making it turn back also counts)." },
+  { id: "ESCORT", group: "aa", it: "Scorta a un pacchetto: restare vicini e abbattere chi lo attacca, senza inseguire.", en: "Escort a package: stay close and kill whoever attacks it, no chasing." },
+  { id: "SEAD", group: "ag", it: "Soppressione delle difese aeree nemiche per aprire la strada ad altri voli (Wild Weasel).", en: "Suppression of enemy air defences to open the way for other flights (Wild Weasel)." },
+  { id: "DEAD", group: "ag", it: "Distruzione completa dei siti di difesa aerea nemici.", en: "Destruction of enemy air defence sites." },
+  { id: "STRIKE", group: "ag", it: "Attacco al suolo generico.", en: "Generic ground attack." },
+  { id: "BAI", group: "ag", it: "Battlefield air interdiction: colpire forze di terra oltre la prima linea, non a contatto con gli alleati.", en: "Battlefield air interdiction: ground forces beyond the front line, not in contact with friendlies." },
+  { id: "CAS", group: "ag", it: "Close air support: supporto diretto alle truppe vicino al fronte, con il JTAC.", en: "Close air support: direct support to troops near the front, with a JTAC." },
+  { id: "OCA", group: "ag", it: "Offensive counter air: attacco ad aeroporti, edifici e aerei a terra.", en: "Offensive counter air: airfields, their buildings and aircraft on the ground." },
+  { id: "TASMO", group: "ag", it: "Supporto aereo tattico a operazioni navali: attacco a forze navali nemiche.", en: "Tactical air support for maritime operations: attacking enemy naval forces." },
+  { id: "RECON", group: "ag", it: "Ricognizione: raccogliere informazioni su forze e posizioni nemiche (pod, foto).", en: "Reconnaissance: gather information on enemy forces and positions (pods, photos)." },
+  { id: "SCAR", group: "ag", it: "Strike coordination and reconnaissance: cercare e assegnare bersagli in una zona.", en: "Strike coordination and reconnaissance: find and hand out targets in an area." },
+  { id: "Runway attack", group: "ag", it: "Rendere inutilizzabili le piste di un aeroporto.", en: "Make an airfield's runways unusable." },
+  { id: "Anti-ship", group: "ag", it: "Attacco a navi con missili o bombe.", en: "Attack ships with missiles or bombs." },
+  { id: "FAC(A)", group: "sup", it: "Controllore aereo avanzato in volo: guida gli attacchi degli altri.", en: "Airborne forward air controller: talks other flights onto targets." },
+  { id: "CSAR", group: "sup", it: "Ricerca e soccorso in combattimento di piloti abbattuti.", en: "Combat search and rescue of downed pilots." },
+  { id: "Transport", group: "sup", it: "Trasporto di truppe o materiale.", en: "Moving troops or cargo." },
+  { id: "Air assault", group: "sup", it: "Inserimento di truppe con elicotteri in zona ostile.", en: "Inserting troops by helicopter into a hostile area." },
+  { id: "MEDEVAC", group: "sup", it: "Evacuazione medica di feriti.", en: "Medical evacuation of casualties." },
+  { id: "Tanker", group: "sup", it: "Rifornimento in volo.", en: "Air-to-air refuelling." },
+  { id: "AWACS", group: "sup", it: "Controllo e quadro radar dal cielo.", en: "Airborne radar picture and control." },
+  { id: "Red Air", group: "other", it: "Aggressor: fare da nemico per l'addestramento degli altri.", en: "Aggressor: play the enemy to train the others." },
+  { id: "BFM/ACM", group: "other", it: "Combattimento manovrato aria-aria (dogfight) per addestramento.", en: "Dogfight training." },
+  { id: "Ferry", group: "other", it: "Trasferimento di aerei da una base all'altra.", en: "Moving aircraft from one base to another." },
+  { id: "Training", group: "other", it: "Volo di addestramento.", en: "Training flight." },
+];
+export const taskText = (id: string, lang: Lang) => { const t = TASKS.find((x) => x.id === id); return t ? (lang === "en" ? t.en : t.it) : ""; };
+export const SUPPORT_ROLES = ["Commander", "AWACS", "GCI", "ATC", "JTAC", "Istruttore", "LSO", "Tanker"];
+
+/** Seats of one coalition: fixed seats are counted; dynamic flights add max × perFlight, or make it unlimited. */
+export type Seats = { taken: number; total: number | null; fixedTotal: number; dynFlights: number; dynMax: number | null };
+export function seats(d: Pick<OpData, "fixed" | "dyn">, coal: Coal, open: OpenFlight[], taken: number): Seats {
+  const fixedTotal = d.fixed.filter((f) => f.coal === coal).reduce((n, f) => n + f.size, 0);
+  const rule = d.dyn.find((r) => r.coal === coal);
+  const dynFlights = open.filter((f) => f.coal === coal).length;
+  const dynMax = rule ? rule.max : 0;
+  const total = !rule ? fixedTotal : rule.max == null ? null : fixedTotal + rule.max * rule.perFlight;
+  return { taken, total, fixedTotal, dynFlights, dynMax };
+}
+/** "7/12" with a limit, just "7" without one. */
+export const seatLabel = (s: Seats) => (s.total == null ? String(s.taken) : `${s.taken}/${s.total}`);
+
+/** When the mission is over: start + duration, or + 6 h when the duration isn't given. */
+export const endsAt = (startIso: string, hours: number | null | undefined) => Date.parse(startIso) + (hours ?? 6) * 3600_000;
+export const isOver = (startIso: string, hours: number | null | undefined, now = Date.now()) => now >= endsAt(startIso, hours);
+
+/** Can this person open the file now? Everyone after the end; before, coalition files only for that coalition (staff always). */
+export function canOpen(f: EvFile, my: Coal | null, over: boolean, staff: boolean) {
+  if (over || staff || f.vis === "all") return true;
+  return f.vis === my;
+}
+
+/** What an edit changes for the people signed up (Tommy 6/12: briefings, date/time, your flight). */
+export function noticesFor(before: { date: string; data: OpData }, after: { date: string; data: OpData }): Notice[] {
+  const out: Notice[] = [];
+  const brief = (d: OpData, s: Slot) => JSON.stringify(d.files.filter((f) => f.slot === s).map((f) => [f.id, f.name, f.size]));
+  for (const s of ["brief", "brief-blue", "brief-red"] as Slot[]) if (brief(before.data, s) !== brief(after.data, s)) out.push(s);
+  if (before.date !== after.date || (before.data.hours ?? null) !== (after.data.hours ?? null)) out.push("time");
+  const fl = (d: OpData) => JSON.stringify(d.fixed.map((f) => [f.id, f.coal, f.aircraft, f.name, f.number, f.size, f.task]));
+  if (fl(before.data) !== fl(after.data)) out.push("flight");
+  return out;
+}
+/** Flights changed or removed by an edit (ids), to warn only who is on them. */
+export function flightsTouched(before: OpFlight[], after: OpFlight[]): string[] {
+  const key = (f: OpFlight) => JSON.stringify([f.coal, f.aircraft, f.name, f.number, f.size, f.task]);
+  return before.filter((b) => { const a = after.find((x) => x.id === b.id); return !a || key(a) !== key(b); }).map((b) => b.id);
+}
+
+/** Folder of the event in the Hangar: Operazioni/<name>, campaign days "<name> - Day N"; subfolders for the files. */
+export function eventFolder(title: string, campaign?: { name: string; day: number }) {
+  const clean = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Evento";
+  return `Operazioni/${campaign ? `${clean(campaign.name)} - Day ${campaign.day}` : clean(title)}`;
+}
+export const SUBFOLDER = { file: "File", debrief: "File debrief", post: "", intel: "Intel" } as const;
+
+/** Mission kind follows the coalitions (red added → PvP; PvE drops red). Returns the new values and why, for the red ⚠ note. */
+export function coalRule(kind: Kind, coals: Coal[], mk: MissionKind | undefined): { coals: Coal[]; missionKind: MissionKind | undefined; why?: "pvp" | "pve" } {
+  if (kind === "training" || kind === "meeting") return { coals, missionKind: kind === "training" ? "Training" : undefined };
+  if (coals.includes("red") && (mk === "PvE" || !mk)) return { coals, missionKind: "PvP", why: "pvp" };
+  if (!coals.includes("red") && (mk === "PvP" || mk === "PvPvE")) return { coals, missionKind: "PvE", why: "pve" };
+  return { coals, missionKind: mk };
+}
+
+/** Flight label: "Uzi 3". */
+export const flightName = (f: { name: string; number: number }) => `${f.name} ${f.number}`;
+export const newId = (p = "") => p + Math.random().toString(36).slice(2, 9);
+/** Picking the mission kind moves the coalitions too: PvE drops red, PvP/PvPvE add it. */
+export function missionRule(mk: MissionKind, coals: Coal[]): { coals: Coal[]; why?: "dropRed" | "addRed" } {
+  if (mk === "PvE" && coals.includes("red")) return { coals: ["blue"], why: "dropRed" };
+  if ((mk === "PvP" || mk === "PvPvE") && !coals.includes("red")) return { coals: ["blue", "red"], why: "addRed" };
+  return { coals };
+}

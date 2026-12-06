@@ -207,7 +207,7 @@ export const medal = (id: string) => MEDALS.find((m) => m.id === id);
 export { ALL_AIRCRAFT as AIRCRAFT } from "./dcs.ts";
 import type { Controller } from "./dcs.ts";
 
-export type EventType = "training" | "operation" | "campaign";
+export type EventType = "training" | "operation" | "campaign" | "meeting";
 export type Flight = { name: string; number: number; aircraft: string; task: string; size: number; pilots: string[] };
 export type SquadEvent = {
   id: string; title: string; type: EventType; date: string; theatre: string;
@@ -223,6 +223,7 @@ export type SquadEvent = {
   dksId?: string;     // id of the op on the DKS ATO (set by the ATO import, or by "Collega op DKS" in the wizard)
   dksOp?: string;     // the op is on the DKS ATO: sign-ups happen there (link to the board)
   dksFrom?: string;   // who posted it on DKS (squadron · coalition)
+  op?: import("./ops.ts").OpData;   // v2 wizard (6/12/2026): coalitions, flights, support roles, files, mods, meeting
 };
 /** Flight callsigns drawn at random for new flights (Tommy's list to come). */
 /** Flight number: 6 commander, 7 instructors/training, 8 helicopters/CSAR, 9 never drawn, 1-5 at random (unused for that callsign). */
