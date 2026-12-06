@@ -51,6 +51,7 @@ export type OpData = {
   changes: Change[];
   meeting?: Meeting;
   imported?: string;             // id of the event it was imported from
+  editor?: string;               // Discord id of who made it (ratings, cancel notice)
 };
 
 export const SITUATION_ROOM = "996848559490089051";

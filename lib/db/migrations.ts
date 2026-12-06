@@ -222,6 +222,8 @@ const MIGRATIONS: Record<string, Migration> = {
   "2026-12-06-03-event-items": {
     async up(k: Kysely<any>) {
       await k.schema.alterTable("event_signups").addColumn("coal", "varchar(8)").execute();
+      await k.schema.alterTable("event_flights").addColumn("coal", "varchar(8)").execute();
+      await k.schema.alterTable("event_flights").addColumn("objective", "varchar(200)").execute();
       await k.schema.createTable("event_items")
         .addColumn("id", ID, (c) => c.primaryKey())
         .addColumn("event_id", ID, (c) => c.notNull())
@@ -237,6 +239,8 @@ const MIGRATIONS: Record<string, Migration> = {
     async down(k: Kysely<any>) {
       await k.schema.dropTable("event_items").ifExists().execute();
       await k.schema.alterTable("event_signups").dropColumn("coal").execute();
+      await k.schema.alterTable("event_flights").dropColumn("coal").execute();
+      await k.schema.alterTable("event_flights").dropColumn("objective").execute();
     },
   },
 };

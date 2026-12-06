@@ -5,7 +5,7 @@ import type { SquadEvent } from "../data.ts";
 import { db, now, json, parse } from "./index.ts";
 
 /** Where the event lives on Discord: the announcement, the server event, the reminder already sent. */
-export type EventMeta = { channel?: string; message?: string; guildEvent?: string; reminded?: string; closed?: string };
+export type EventMeta = { channel?: string; message?: string; guildEvent?: string; reminded?: string; closed?: string; dm15?: string };
 export type StoredEvent = { id: string; published: boolean; draft: Record<string, unknown>; event: SquadEvent; meta: EventMeta; by: string | null; at: string };
 type Data = { published?: boolean; draft?: Record<string, unknown>; event?: SquadEvent; meta?: EventMeta };
 

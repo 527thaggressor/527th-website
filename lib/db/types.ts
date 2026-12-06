@@ -145,6 +145,8 @@ export interface EventFlightsTable {
   size: number;
   by_id: string;
   at: string;
+  coal: string | null;
+  objective: string | null;
 }
 
 /** Captions of the site's pictures (public/liveries, public/livree), by path. */

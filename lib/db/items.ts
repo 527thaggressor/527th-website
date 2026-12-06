@@ -66,8 +66,15 @@ export async function getItem<D = Record<string, unknown>>(id: string): Promise<
 /** Notification settings of a member (event "-"), all on by default. */
 export type Prefs = { remind: boolean; freed: boolean; updated: boolean; cancelled: boolean; debrief: boolean; feedback: boolean };
 export const DEFAULT_PREFS: Prefs = { remind: true, freed: true, updated: true, cancelled: true, debrief: true, feedback: true };
-export async function prefsOf(owner: string): Promise<Prefs> {
+export async function myPrefs(owner: string): Promise<Prefs> {
   const it = (await itemsBy<Partial<Prefs>>(owner, ["prefs"]))[0];
   return { ...DEFAULT_PREFS, ...(it?.data ?? {}) };
+}
+/** Settings of many members at once (for the DMs). */
+export async function prefsOf(owners: string[]): Promise<Record<string, Prefs>> {
+  if (!owners.length) return {};
+  const k = await db();
+  const rows = await k.selectFrom("event_items").selectAll().where("event_id", "=", "-").where("kind", "=", "prefs").where("owner", "in", owners).execute();
+  return Object.fromEntries(owners.map((o) => [o, { ...DEFAULT_PREFS, ...parse<Partial<Prefs>>(rows.find((r) => r.owner === o)?.data, {}) }]));
 }
 export const setPrefs = (owner: string, p: Prefs) => putOwn("-", "prefs", owner, p);
