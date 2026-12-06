@@ -12,7 +12,10 @@ import type { OpState } from "@/lib/op-signup";
 import type { LatLon } from "@/lib/coords";
 import { useMe } from "../Zone";
 import { uploadFile } from "./upload";
-import { CoordInput } from "./CoordInput";
+import { CoordInput, useCoordFormat } from "./CoordInput";
+import { IntelMap } from "./IntelMap";
+import { INTEL_PALETTE, theatreOf } from "@/lib/dcs-maps";
+import { formatCoord } from "@/lib/coords";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null };
 const TX = {
@@ -24,7 +27,7 @@ const TX = {
     s3: "3 · Debrief del volo", recon: "Ricostruzione (obbligatoria)", reconHint: "Cosa è successo dal decollo all'atterraggio: ingresso, attacco, minacce, uscita.", points: "Punti chiave (facoltativi)", effect: "Esito", cause: "Causa", fix: "Correzione", addPoint: "Aggiungi punto", objective: "Obiettivo",
     s4: "4 · Feedback per il mission editor", vote: "Voto alla missione", comment: "Commento", commentNeed: "Con un voto fino a 7 serve due righe di commento: cosa non ha funzionato?",
     s5: "5 · Bravo Zulu", pos: "Positivo", neg: "Negativo", who: "A chi", reason: "Motivo (facoltativo)", addBz: "Aggiungi",
-    s6: "6 · Intel", intelD: "Solo l'essenziale: posizioni SAM, schermate del TGP… Finisce nell'Intel della campagna.", type: "Tipo", what: "Cosa", desc: "Breve descrizione", coords: "Coordinate", alt: "Quota (ft)", photos: "Foto", addIntel: "Aggiungi voce", state: { active: "Attivo", unconfirmed: "Non confermato", destroyed: "Distrutto" },
+    s6: "6 · Intel", intelD: "Solo l'essenziale: posizioni SAM, schermate del TGP… Finisce nell'Intel della campagna.", type: "Tipo", what: "Cosa", desc: "Breve descrizione", coords: "Coordinate", alt: "Quota (ft)", photos: "Foto", addIntel: "Aggiungi voce", side: "Fazione", enemy: "Nemico", friendly: "Alleato", color: "Colore", otherColor: "Altro colore", onMap: "Non ho le coordinate: indica sulla mappa", mapHint: "Clicca dove si trova, più o meno: il segnalino sarà tratteggiato (posizione approssimata).", useHere: "Usa questo punto", approxPos: "Posizione approssimata dalla mappa", moveMap: "Sposta sulla mappa", state: { active: "Attivo", unconfirmed: "Non confermato", destroyed: "Distrutto" },
     s7: "7 · File", send: "Invia il debrief", sending: "Invio…", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", reconMissing: "Scrivi la ricostruzione.", voteMissing: "Dai un voto da 1 a 10.", tacUp: "Caricamento del Tacview…", tacBad: "Non riesco a leggere questo file Tacview.",
   },
   en: {
@@ -35,7 +38,7 @@ const TX = {
     s3: "3 · Flight debrief", recon: "Reconstruction (required)", reconHint: "What happened from take-off to landing: ingress, attack, threats, egress.", points: "Key points (optional)", effect: "Outcome", cause: "Cause", fix: "Correction", addPoint: "Add point", objective: "Objective",
     s4: "4 · Feedback for the mission editor", vote: "Rating", comment: "Comment", commentNeed: "With a rating of 7 or less, give two lines: what didn't work?",
     s5: "5 · Bravo Zulu", pos: "Positive", neg: "Negative", who: "To", reason: "Why (optional)", addBz: "Add",
-    s6: "6 · Intel", intelD: "Just the essentials: SAM positions, TGP shots… It goes to the campaign Intel.", type: "Type", what: "What", desc: "Short description", coords: "Coordinates", alt: "Altitude (ft)", photos: "Photos", addIntel: "Add entry", state: { active: "Active", unconfirmed: "Unconfirmed", destroyed: "Destroyed" },
+    s6: "6 · Intel", intelD: "Just the essentials: SAM positions, TGP shots… It goes to the campaign Intel.", type: "Type", what: "What", desc: "Short description", coords: "Coordinates", alt: "Altitude (ft)", photos: "Photos", addIntel: "Add entry", side: "Side", enemy: "Enemy", friendly: "Friendly", color: "Colour", otherColor: "Other colour", onMap: "No coordinates: show it on the map", mapHint: "Click roughly where it is: the marker will be dashed (approximate position).", useHere: "Use this point", approxPos: "Approximate position from the map", moveMap: "Move on the map", state: { active: "Active", unconfirmed: "Unconfirmed", destroyed: "Destroyed" },
     s7: "7 · Files", send: "Send the debrief", sending: "Sending…", cancel: "Close", err: "Couldn't save: try again.", reconMissing: "Write the reconstruction.", voteMissing: "Give a rating from 1 to 10.", tacUp: "Uploading the Tacview…", tacBad: "Can't read this Tacview file.",
   },
 };
@@ -177,7 +180,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   );
 }
 
-type IntelDraft = { id: string; type: string; what: string; desc: string; pos: LatLon | null; alt: string; state: Intel["state"]; photos: EvFile[] };
+type IntelDraft = { id: string; type: string; what: string; desc: string; pos: LatLon | null; approx: boolean; side: "e" | "a"; color: string; alt: string; state: Intel["state"]; photos: EvFile[] };
 function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onClose, onDone, onTac }: { L: L; lang: Lang; ev: SquadEvent; flightKey: string; flight: { name: string; number: number; aircraft: string; task: string; coal: "blue" | "red"; objective?: string }; people: { id: string; name: string }[]; tac: boolean; folder: string; onClose: () => void; onDone: () => void; onTac: (f?: File) => void }) {
   const op = ev.op!;
   const [outcome, setOutcome] = useState<Outcome>("success");
@@ -190,6 +193,9 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
   const [needComment, setNeedComment] = useState(false);
   const [bz, setBz] = useState<{ to: string; kind: "pos" | "neg"; reason: string }[]>([]);
   const [intel, setIntel] = useState<IntelDraft[]>([]);
+  const [onMap, setOnMap] = useState<{ id: string; at: [number, number] | null } | null>(null);
+  const [fmt] = useCoordFormat();
+  const T = theatreOf(ev.theatre);
   const [files, setFiles] = useState<EvFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -208,7 +214,7 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
       data: { outcome, outcomeNote: note, stats, recon, points, files },
       feedback: { vote, comment },
       bz: bz.filter((b) => b.to).map((b) => ({ ...b, toName: people.find((p) => p.id === b.to)?.name })),
-      intel: intel.filter((x) => x.what).map((x) => ({ type: x.type, what: x.what, desc: x.desc, lat: x.pos?.lat, lon: x.pos?.lon, alt: x.alt, state: x.state, coal: flight.coal, photos: x.photos })),
+      intel: intel.filter((x) => x.what).map((x) => ({ type: x.type, what: x.what, desc: x.desc, lat: x.pos?.lat, lon: x.pos?.lon, approx: !!x.pos && x.approx, side: x.side, color: x.color, alt: x.alt, state: x.state, coal: flight.coal, photos: x.photos })),
     }) }).catch(() => null);
     setBusy(false);
     const j = await r?.json().catch(() => null);
@@ -252,18 +258,29 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
               <label>{L.alt}<input type="number" value={x.alt} onChange={(e) => setI(x.id, { alt: e.target.value })} /></label>
             </div>
             <label>{L.desc}<input value={x.desc} onChange={(e) => setI(x.id, { desc: e.target.value })} /></label>
-            <label>{L.coords}<CoordInput value={x.pos} lang={lang} onChange={(pos) => setI(x.id, { pos })} /></label>
+            <div className="wrow"><span className="wlab sm">{L.side}</span>{(["e", "a"] as const).map((k) => <button type="button" key={k} className={`chip ${x.side === k ? "on" : ""}`} onClick={() => setI(x.id, { side: k, color: INTEL_PALETTE[k][0][0] })}>{k === "e" ? L.enemy : L.friendly}</button>)}
+              <span className="swatches" role="radiogroup" aria-label={L.color}>{INTEL_PALETTE[x.side].map(([c, it, en]) => <button type="button" key={c} role="radio" aria-checked={x.color === c} title={lang === "en" ? en : it} className={x.color === c ? "on" : ""} style={{ background: c }} onClick={() => setI(x.id, { color: c })} />)}
+                <label className={`swfree${INTEL_PALETTE[x.side].some(([c]) => c === x.color) ? "" : " on"}`} title={L.otherColor}><input type="color" value={x.color} onChange={(e) => setI(x.id, { color: e.target.value })} aria-label={L.otherColor} /></label></span></div>
+            {x.approx && x.pos ? <p className="approxpos"><span>{L.approxPos}: {formatCoord(x.pos, fmt)}</span>{T && <button type="button" className="btn s o" onClick={() => setOnMap({ id: x.id, at: [x.pos!.lat, x.pos!.lon] })}>{L.moveMap}</button>}<button type="button" className="x" onClick={() => setI(x.id, { pos: null, approx: false })}>×</button></p>
+              : <label>{L.coords}<CoordInput value={x.pos} lang={lang} onChange={(pos) => setI(x.id, { pos, approx: false })} /></label>}
+            {T && !x.pos && <button type="button" className="btn s o" onClick={() => setOnMap({ id: x.id, at: null })}>◇ {L.onMap}</button>}
             <div className="wrow">{(["active", "unconfirmed", "destroyed"] as const).map((k) => <button type="button" key={k} className={`chip ${x.state === k ? "on" : ""}`} onClick={() => setI(x.id, { state: k })}>{L.state[k]}</button>)}
               <label className="btn s o opick">{L.photos}{x.photos.length ? ` (${x.photos.length})` : ""}<input type="file" accept="image/*" multiple hidden onChange={(e) => up(e.target.files, SUBFOLDER.intel, (f) => setI(x.id, { photos: [...x.photos, ...f] }))} /></label>
               <button type="button" className="x" onClick={() => setIntel(intel.filter((y) => y.id !== x.id))}>×</button></div>
           </div>)}
-          <button type="button" className="btn s o" onClick={() => setIntel([...intel, { id: newId("i"), type: "SAM", what: "", desc: "", pos: null, alt: "", state: "active", photos: [] }])}>+ {L.addIntel}</button></section>
+          <button type="button" className="btn s o" onClick={() => setIntel([...intel, { id: newId("i"), type: "SAM", what: "", desc: "", pos: null, approx: false, side: "e", color: INTEL_PALETTE.e[0][0], alt: "", state: "active", photos: [] }])}>+ {L.addIntel}</button></section>
         <section><p className="wlab">{L.s7}</p>
           <ul className="opfiles">{files.map((f) => <li key={f.id} className="opfile"><span className="nm">{f.name}</span><button type="button" className="x" onClick={() => setFiles(files.filter((x) => x.id !== f.id))}>×</button></li>)}</ul>
           <label className="btn s o opick">{L.addFiles}<input type="file" multiple hidden onChange={(e) => up(e.target.files, SUBFOLDER.debrief, (f) => setFiles([...files, ...f]))} /></label></section>
         {err && <p className="warn">{err}</p>}
         <div className="wrow"><button type="button" className="btn s o" onClick={onClose}>{L.cancel}</button><button type="button" className="btn s" disabled={busy} onClick={send}>{busy ? L.sending : L.send}</button></div>
       </div>
+      {onMap && T && (() => { const x = intel.find((y) => y.id === onMap.id); return x && <div className="opmodal" role="dialog" aria-modal onClick={(e) => { if (e.target === e.currentTarget) setOnMap(null); }}>
+        <div className="opmodal-box wide mappick">
+          <p className="wlab">{x.what || L.s6}</p><p className="meta">{L.mapHint}</p>
+          <IntelMap theatre={T} points={[]} pickAt={onMap.at} onPick={(lat, lon) => setOnMap({ ...onMap, at: [lat, lon] })} fmt={fmt} lang={lang} />
+          <div className="wrow"><button type="button" className="btn s o" onClick={() => setOnMap(null)}>{L.cancel}</button><button type="button" className="btn s" disabled={!onMap.at} onClick={() => { setI(x.id, { pos: { lat: onMap.at![0], lon: onMap.at![1] }, approx: true }); setOnMap(null); }}>{L.useHere}</button></div>
+        </div></div>; })()}
     </div>
   );
 }
