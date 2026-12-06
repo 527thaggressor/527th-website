@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { readSession } from "@/lib/revoke";
 import { dbReady, newId } from "@/lib/db";
@@ -52,8 +52,11 @@ export async function POST(req: NextRequest) {
   if (id && !(await m.getEvent(id))) id = "";
   id ||= `${slug(ev.title)}-${newId().slice(-5)}`;
   try {
+    const was = await m.getEvent(id);
     await m.saveEvent({ id, published: b.published === true, draft: b.draft as Record<string, unknown>, event: ev as SquadEvent }, s.name);
-    revalidatePath("/", "layout");   // calendar, home and event pages
+    // Published (or edited while published): the Discord post goes out or follows; back to draft: it goes away.
+    if (b.published === true || was?.published) await afterChange(id);
+    else revalidatePath("/", "layout");
     return NextResponse.json({ id }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }
@@ -70,14 +73,15 @@ export async function PATCH(req: NextRequest) {
   try {
     const event = { ...e.event, cancelled: b.cancelled === true || undefined };
     await m.saveEvent({ id: e.id, published: e.published, draft: e.draft, event }, s.name);
-    await afterChange(e.id, req.nextUrl.origin);
+    await afterChange(e.id);
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }
 
-// After an event changes: pages refresh (the Discord announcement will follow here).
-async function afterChange(_id: string, _origin: string) {
-  revalidatePath("/", "layout");
+// After an event changes: pages refresh, and the Discord post (and server event) follow, after the answer.
+async function afterChange(id: string) {
+  revalidatePath("/", "layout");   // calendar, home and event pages
+  after(async () => { try { await (await import("@/lib/discord-events")).refreshAnnouncement(id); } catch { /* Discord down: next change retries */ } });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -85,7 +89,10 @@ export async function DELETE(req: NextRequest) {
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const id = req.nextUrl.searchParams.get("id") ?? "";
   try {
-    await (await import("@/lib/db/events")).deleteEvent(id);
+    const m = await import("@/lib/db/events");
+    const old = await m.getEvent(id);
+    if (old) await (await import("@/lib/discord-events")).withdraw(id, old.meta).catch(() => {});
+    await m.deleteEvent(id);
     revalidatePath("/", "layout");   // calendar, home and event pages
     return NextResponse.json({ ok: true });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }

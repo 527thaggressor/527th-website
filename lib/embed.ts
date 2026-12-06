@@ -22,7 +22,7 @@ const pick = (rows: [string, string, string][], id: string | undefined, lang: st
 export function eventEmbed(e: SquadEvent, site: string, lang: "it" | "en" = "it"): Embed {
   const t = L[lang];
   const unix = Math.floor(new Date(e.date).getTime() / 1000);
-  const taken = e.flights.reduce((n, f) => n + f.pilots.length, 0);
+  const taken = e.flights.reduce((n, f) => n + f.pilots.filter(Boolean).length, 0);
   const total = e.flights.reduce((n, f) => n + f.size, 0);
   const r = e.rsvp ?? { yes: [], maybe: [], no: [] };
   const url = `${site}/${lang}/operazioni/${e.id}`;
@@ -43,8 +43,8 @@ export function eventEmbed(e: SquadEvent, site: string, lang: "it" | "en" = "it"
       ...(e.controllers?.length ? [{ name: t.ctl, value: e.controllers.map((c) => `\`${c.role}\` ${c.callsign || "—"}${c.position ? ` · ${c.position}` : ""}${c.base ? ` · ${c.base}` : ""}`).join("\n") }] : []),
       ...(e.srs || e.muster ? [{ name: t.srs, value: [e.srs, e.muster ? `${t.muster}: ${e.muster} ${t.before}` : ""].filter(Boolean).join("\n") }] : []),
       ...e.flights.map((f) => ({
-        name: `${f.name} ${f.number} · ${f.pilots.length}/${f.size}`,
-        value: [`*${f.aircraft} · ${f.task}*`, ...Array.from({ length: f.size }, (_, i) => `\`${i + 1}\` ${f.pilots[i] ?? `*${t.open}*`}`)].join("\n"),
+        name: `${f.name} ${f.number} · ${f.pilots.filter(Boolean).length}/${f.size}`,
+        value: [`*${f.aircraft} · ${f.task}*`, ...Array.from({ length: f.size }, (_, i) => `\`${i + 1}\` ${f.pilots[i] || `*${t.open}*`}`)].join("\n"),
         inline: true,
       })),
       ...(e.mode === "dynamic" ? [{ name: "​", value: `*${t.dyn}*` }] : []),

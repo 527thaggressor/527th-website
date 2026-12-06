@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { ConnectorStatus } from "@/lib/connectors";
+import { DiscordButtons } from "./DiscordButtons";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>["adm"]["int"];
 const ORDER: ConnectorStatus["kind"][] = ["data", "planner", "files", "infra"];
@@ -24,6 +25,7 @@ export function Integrations({ t, lang, err }: { t: T; lang: string; err: string
         {data && <small className="meta">{t.checked} {time(data.at)}</small>}
       </p>
       {state === "err" && <p className="warn">{err}</p>}
+      <DiscordButtons t={t.dc} />
       {data && ORDER.map((k) => {
         const list = data.services.filter((s) => s.kind === k);
         if (!list.length) return null;

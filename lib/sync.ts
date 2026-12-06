@@ -67,6 +67,15 @@ JOBS.push(
   },
 );
 
+// Discord: reminder an hour before each event, buttons off once it's over.
+JOBS.push({
+  source: "discord.events",
+  async run() {
+    const { sendReminders } = await import("./discord-events.ts");
+    return sendReminders();
+  },
+});
+
 const connectorJob = (c: Connector): SyncJob => ({
   source: c.id,
   async run() {

@@ -1,0 +1,186 @@
+// Our events on Discord, in the shape of the DKS bot announcements the Flying
+// Donkeys use (Tommy, 6/12/2026): the embed of lib/embed.ts plus buttons to
+// answer (Ci sono / Forse / Non ci sono) and a menu to take a seat, all
+// handled by /api/discord/interactions with no bot running all the time.
+//
+// The post goes out when an event is published and is edited at every sign-up
+// (site or Discord), change or cancellation. The same event also appears in the
+// server's Events tab (Discord scheduled event), and the sync sends a reminder
+// before the muster. Channel: DISCORD_EVENTS_CHANNEL_ID; bot: DISCORD_BOT_TOKEN.
+import type { SquadEvent } from "./data.ts";
+import type { SignupState } from "./db/signups.ts";
+import { compose } from "./signup-view.ts";
+import { eventEmbed, type Embed } from "./embed.ts";
+import { formatPosition } from "./callsign.ts";
+
+const API = "https://discord.com/api/v10";
+const SITE = () => process.env.SITE_URL ?? "https://527th.it";
+const GREY = 0x6b6b6b;
+/** Posts go out at most this many days ahead: a repeated series doesn't flood the channel, the sync posts the rest in time. */
+export const ANNOUNCE_DAYS = 10;
+
+/** The event as it stands with the sign-ups made on the site and on Discord. */
+export function withSignups(ev: SquadEvent, st: SignupState): SquadEvent {
+  const { flights, rsvp, reserves } = compose(ev, st);
+  return {
+    ...ev, rsvp, reserves,
+    flights: flights.map((f) => ({ name: f.name, number: f.number, aircraft: f.aircraft, task: f.task, size: f.size, pilots: f.slots.map((s) => (s.pilot ? (s.aircraft && s.aircraft !== f.aircraft ? `${s.pilot} (${s.aircraft})` : s.pilot) : "")) })),
+  };
+}
+
+type Button = { type: 2; style: 1 | 2 | 3 | 4 | 5; label: string; custom_id?: string; url?: string; emoji?: { name: string } };
+type Select = { type: 3; custom_id: string; placeholder: string; options: { label: string; value: string; description?: string }[] };
+export type Row = { type: 1; components: (Button | Select)[] };
+
+const L = {
+  it: { yes: "Ci sono", maybe: "Forse", no: "Non ci sono", site: "Apri sul sito", seat: "Prendi un posto in un volo…", leave: "Lascia il posto", dynamic: "Apri un volo sul sito", cancelled: "ANNULLATO" },
+  en: { yes: "Attending", maybe: "Maybe", no: "Not attending", site: "Open on the site", seat: "Take a seat in a flight…", leave: "Leave my seat", dynamic: "Open a flight on the site", cancelled: "CANCELLED" },
+};
+
+/** Embed + buttons for the announcement. A cancelled or past event keeps the embed, without buttons. */
+export function announcement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now()): { embeds: Embed[]; components: Row[] } {
+  const t = L[lang];
+  const full = withSignups(ev, st);
+  const embed = eventEmbed(full, SITE(), lang);
+  embed.fields = embed.fields.slice(0, 25).map((f) => ({ ...f, value: f.value.length > 1024 ? `${f.value.slice(0, 1020)}…` : f.value }));
+  const url = `${SITE()}/${lang}/operazioni/${ev.id}`;
+  if (ev.cancelled) return { embeds: [{ ...embed, title: `❌ ${t.cancelled} · ${ev.title}`, color: GREY }], components: [] };
+  if (Date.parse(ev.date) + (ev.minutes ?? 120) * 60_000 < now) return { embeds: [embed], components: [{ type: 1, components: [{ type: 2, style: 5, label: t.site, url }] }] };
+  const rows: Row[] = [{
+    type: 1, components: [
+      { type: 2, style: 3, label: t.yes, custom_id: `ev:yes:${ev.id}` },
+      { type: 2, style: 2, label: t.maybe, custom_id: `ev:maybe:${ev.id}` },
+      { type: 2, style: 4, label: t.no, custom_id: `ev:no:${ev.id}` },
+      { type: 2, style: 5, label: ev.mode === "dynamic" ? t.dynamic : t.site, url },
+    ],
+  }];
+  // Free seats, up to Discord's 25 options (24 + "leave").
+  const { flights } = compose(ev, st);
+  const free = flights.flatMap((f) => f.slots.flatMap((s, i) => (s.pilot ? [] : [{
+    label: `${formatPosition(f.name, f.number, i + 1)} · ${f.aircraft}`.slice(0, 100), value: `${f.key}:${i}`, description: f.task.slice(0, 100),
+  }]))).slice(0, 24);
+  if (free.length) rows.push({ type: 1, components: [{ type: 3, custom_id: `ev:seat:${ev.id}`, placeholder: t.seat, options: [...free, { label: t.leave, value: "leave" }] }] });
+  return { embeds: [embed], components: rows };
+}
+
+// ——— Discord REST ———
+
+async function bot(path: string, method: string, body?: unknown): Promise<Response | null> {
+  const token = process.env.DISCORD_BOT_TOKEN;
+  if (!token) return null;
+  try {
+    return await fetch(`${API}${path}`, { method, headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(8_000) });
+  } catch { return null; }
+}
+
+const imageUrl = (ev: SquadEvent) => (ev.image ? (/^https?:/.test(ev.image) ? ev.image : `${SITE()}${ev.image}`) : undefined);
+
+/** The server's Events tab: an "external" event with the server as place. Needs the bot's Manage Events permission. */
+function guildEventBody(ev: SquadEvent) {
+  const start = new Date(ev.date), end = new Date(+start + (ev.minutes ?? 120) * 60_000);
+  return {
+    name: ev.title.slice(0, 100), privacy_level: 2, entity_type: 3,
+    entity_metadata: { location: (ev.server || "DCS World").slice(0, 100) },
+    scheduled_start_time: start.toISOString(), scheduled_end_time: end.toISOString(),
+    description: [ev.brief, `${SITE()}/it/operazioni/${ev.id}`].filter(Boolean).join("\n\n").slice(0, 1000),
+  };
+}
+
+/** Posts or edits the announcement (and the server event) of a site event. Quiet when Discord isn't set up. */
+export async function refreshAnnouncement(id: string, o: { force?: boolean } = {}): Promise<{ posted: boolean; error?: string }> {
+  const channel = process.env.DISCORD_EVENTS_CHANNEL_ID, guild = process.env.DISCORD_GUILD_ID;
+  if (!channel || !process.env.DISCORD_BOT_TOKEN || !process.env.DATABASE_URL) return { posted: false, error: "not-configured" };
+  const [{ getEvent, setEventMeta }, { readSignups }] = await Promise.all([import("./db/events.ts"), import("./db/signups.ts")]);
+  const stored = await getEvent(id);
+  if (!stored) return { posted: false, error: "not-found" };
+  const { meta } = stored;
+  const ev = { ...stored.event, image: imageFor(stored) };
+  // Unpublished (back to draft): the post and the server event go away.
+  if (!stored.published) { await withdraw(id, meta); return { posted: false }; }
+  const msg = announcement(ev, await readSignups(id));
+  let posted = false, error: string | undefined;
+  if (meta.message && meta.channel) {
+    const r = await bot(`/channels/${meta.channel}/messages/${meta.message}`, "PATCH", msg);
+    if (r?.ok) posted = true;
+    else if (r?.status !== 404) error = `edit ${r?.status ?? "network"}`;
+  }
+  const tooEarly = !o.force && Date.parse(ev.date) - Date.now() > ANNOUNCE_DAYS * 864e5;
+  if (!posted && !error && !tooEarly) {
+    const r = await bot(`/channels/${channel}/messages`, "POST", { ...msg, allowed_mentions: { parse: [] } });
+    if (r?.ok) { const j = (await r.json()) as { id: string }; await setEventMeta(id, { channel, message: j.id }); posted = true; }
+    else error = `post ${r?.status ?? "network"}`;
+  }
+  // Server Events tab: created once, then kept in step; cancelled with the event.
+  if (guild && Date.parse(ev.date) > Date.now()) {
+    if (meta.guildEvent) {
+      await bot(`/guilds/${guild}/scheduled-events/${meta.guildEvent}`, "PATCH", ev.cancelled ? { status: 4 } : guildEventBody(ev));
+    } else if (!ev.cancelled) {
+      const img = await imageData(ev);
+      const r = await bot(`/guilds/${guild}/scheduled-events`, "POST", { ...guildEventBody(ev), ...(img ? { image: img } : {}) });
+      if (r?.ok) await setEventMeta(id, { guildEvent: ((await r.json()) as { id: string }).id });
+    }
+  }
+  return { posted, error };
+}
+
+/** Removes the post and the server event (event deleted or back to draft). */
+export async function withdraw(id: string, meta?: { channel?: string; message?: string; guildEvent?: string }) {
+  const guild = process.env.DISCORD_GUILD_ID;
+  if (meta?.message && meta.channel) await bot(`/channels/${meta.channel}/messages/${meta.message}`, "DELETE");
+  if (meta?.guildEvent && guild) await bot(`/guilds/${guild}/scheduled-events/${meta.guildEvent}`, "DELETE");
+  if (process.env.DATABASE_URL) {
+    try { await (await import("./db/events.ts")).setEventMeta(id, { channel: undefined, message: undefined, guildEvent: undefined }); } catch { /* deleted already */ }
+  }
+}
+
+// The wizard's picture is kept in the draft and served by /api/events/<id>/image.
+const imageFor = (s: { id: string; draft: Record<string, unknown>; event: SquadEvent; at: string }) =>
+  typeof s.draft.image === "string" && s.draft.image.startsWith("data:") ? `/api/events/${s.id}/image?v=${Date.parse(s.at)}` : s.event.image;
+
+async function imageData(ev: SquadEvent): Promise<string | null> {
+  const url = imageUrl(ev);
+  if (!url) return null;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(6_000) });
+    const type = r.headers.get("content-type") ?? "";
+    if (!r.ok || !/^image\/(png|jpe?g|gif|webp)/.test(type)) return null;
+    const buf = Buffer.from(await r.arrayBuffer());
+    return buf.length < 7_000_000 ? `data:${type};base64,${buf.toString("base64")}` : null;
+  } catch { return null; }
+}
+
+/** Sync job: one reminder per event, an hour before the start (with the muster time), tagging who said yes. */
+export async function sendReminders(now = Date.now()): Promise<number> {
+  const channel = process.env.DISCORD_EVENTS_CHANNEL_ID;
+  if (!channel || !process.env.DISCORD_BOT_TOKEN) return 0;
+  const [{ listEvents, setEventMeta }, { readSignups }] = await Promise.all([import("./db/events.ts"), import("./db/signups.ts")]);
+  let sent = 0;
+  for (const e of await listEvents()) {
+    const start = Date.parse(e.event.date), left = (start - now) / 60_000;
+    // Its turn to be announced (published long in advance, or part of a series).
+    if (e.published && !e.event.cancelled && !e.meta.message && left > 0 && left < ANNOUNCE_DAYS * 1440) {
+      await refreshAnnouncement(e.id);
+    }
+    // Over: the post loses its buttons (once).
+    if (e.published && e.meta.message && !e.meta.closed && start + (e.event.minutes ?? 120) * 60_000 < now) {
+      await refreshAnnouncement(e.id);
+      await setEventMeta(e.id, { closed: new Date(now).toISOString() });
+      continue;
+    }
+    if (!e.published || e.event.cancelled || e.meta.reminded || left <= 0 || left > 60) continue;
+    const st = await readSignups(e.id);
+    const ids = st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id);
+    const unix = Math.floor(start / 1000);
+    const content = [
+      `⏰ **${e.event.title}** <t:${unix}:R>${e.event.server ? ` · ${e.event.server}` : ""}`,
+      e.event.muster ? `Ritrovo su Discord ${e.event.muster} minuti prima (<t:${unix - e.event.muster * 60}:t>).` : "",
+      ids.map((id) => `<@${id}>`).join(" "),
+    ].filter(Boolean).join("\n");
+    const r = await bot(`/channels/${e.meta.channel ?? channel}/messages`, "POST", {
+      content, allowed_mentions: { users: ids.slice(0, 100) },
+      ...(e.meta.message ? { message_reference: { message_id: e.meta.message, fail_if_not_exists: false } } : {}),
+    });
+    if (r?.ok) { await setEventMeta(e.id, { reminded: new Date(now).toISOString() }); sent++; }
+  }
+  return sent;
+}
