@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import { ALL_AIRCRAFT, MAPS, PARTICIPANT_ROLES, SQUAD_ONLY } from "@/lib/dcs";
 import { ZONES, localTime, offsetLabel, zonedIso, zulu } from "@/lib/time";
-import { eventEmbed } from "@/lib/embed";
+import { opEmbed } from "@/lib/embed";
 import { dcsDefaults } from "@/lib/callsigns";
 import { opsT } from "@/lib/ops-text";
 import {
@@ -458,7 +458,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const stepPublish = <>
     {!ok && <p className="warn">{w.missing}</p>}
     <p className="wlab">{w.preview}</p>
-    <DiscordEmbed embed={eventEmbed({ ...ev, id: id || "nuovo" }, site, lang)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={labels} />
+    <DiscordEmbed embed={opEmbed({ ...ev, id: id || "nuovo" }, { rows: [], flights: [] }, site, lang)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={labels} />
     <p className="wlab">{w.publish}</p>
     {chips(["draft", "now", "later"] as const, (k) => d.publish === k, (publish) => set({ publish }), (k) => ({ draft: w.draft, now: w.now, later: w.later })[k])}
     {d.publish === "later" && <label>{w.at}<input type="datetime-local" value={d.publishAt} onChange={(e) => set({ publishAt: e.target.value })} /></label>}
