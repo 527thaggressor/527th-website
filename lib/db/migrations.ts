@@ -169,6 +169,39 @@ const MIGRATIONS: Record<string, Migration> = {
       for (const t of ["media_captions", "event_flights", "event_signups"]) await k.schema.dropTable(t).ifExists().execute();
     },
   },
+  // Members who left the squadron (for Gestione dati) and role changes waiting
+  // for a confirmation by mail or by another officer (Tommy, 6/12/2026).
+  "2026-12-06-01-departures-role-requests": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("member_departures")
+        .addColumn("discord_id", ID, (c) => c.primaryKey())
+        .addColumn("name", "varchar(100)", (c) => c.notNull())
+        .addColumn("level", "varchar(16)", (c) => c.notNull())
+        .addColumn("left_at", T, (c) => c.notNull())
+        .execute();
+      await k.schema.createTable("role_requests")
+        .addColumn("id", ID, (c) => c.primaryKey())
+        .addColumn("target_id", ID, (c) => c.notNull())
+        .addColumn("target_name", "varchar(100)", (c) => c.notNull())
+        .addColumn("from_level", "varchar(16)")
+        .addColumn("to_level", "varchar(16)")
+        .addColumn("level", "varchar(16)")
+        .addColumn("blocked", "integer", (c) => c.notNull())
+        .addColumn("note", "varchar(200)")
+        .addColumn("via", "varchar(8)", (c) => c.notNull())
+        .addColumn("token_hash", "varchar(64)")
+        .addColumn("by_id", ID, (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)", (c) => c.notNull())
+        .addColumn("at", T, (c) => c.notNull())
+        .addColumn("state", "varchar(10)", (c) => c.notNull())
+        .addColumn("who_name", "varchar(100)")
+        .addColumn("done_at", T)
+        .execute();
+    },
+    async down(k: Kysely<any>) {
+      for (const t of ["role_requests", "member_departures"]) await k.schema.dropTable(t).ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

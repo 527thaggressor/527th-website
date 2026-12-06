@@ -6,11 +6,7 @@ import type { Permission } from "./db/permissions.ts";
 import type { Session } from "./session.ts";
 
 export const LEVELS = ["officer", "warrant", "aggressor", "cadet", "guest"];
-// Super admin (Tommy, 6/12/2026): above the officers. Only a super admin changes
-// levels by hand, and nobody can block or change a super admin. Discord ids,
-// comma-separated, in SUPER_ADMINS; ienatom by default.
-export const superAdmins = () => (process.env.SUPER_ADMINS || "695641692111503461").split(",").map((x) => x.trim()).filter(Boolean);
-export const isSuper = (id: string) => superAdmins().includes(id);
+export { superAdmins, isSuper } from "./role-policy.ts";
 export const PERMISSIONS_TAG = "permissions";
 
 async function read(): Promise<Record<string, Permission>> {

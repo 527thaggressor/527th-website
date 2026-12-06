@@ -5,6 +5,7 @@
 import type { NextRequest } from "next/server";
 import { verify, COOKIE, type Session } from "./session.ts";
 import { applyPermissions } from "./permissions.ts";
+import { discordLevel } from "./members.ts";
 
 const ITEM = "sessionsValidAfter";
 
@@ -25,13 +26,18 @@ export async function cutoff(): Promise<number> {
 }
 
 /** The signed-in session, unless it was issued before the last "sign everybody out".
- *  The level is the one set in the admin panel when there is one; blocked members get none. */
+ *  The level is the one set in the admin panel when there is one, else the Discord one
+ *  of the last sync; blocked members and members with no role any more get none. */
 export async function readSession(req: NextRequest): Promise<Session | null> {
   const s = verify(req.cookies.get(COOKIE)?.value, process.env.AUTH_SECRET ?? "");
   if (!s) return null;
   const after = await cutoff();
   if (after && (s.iat ?? 0) < after) return null;
-  return applyPermissions(s);
+  // The level of the sign-in is checked again on the Discord copy (10 minutes old at most):
+  // a role taken away signs the member out, a new role counts at once.
+  const now = await discordLevel(s.id);
+  const out = await applyPermissions(now === undefined ? s : { ...s, level: now });
+  return out?.level ? out : null;
 }
 
 export const canRevoke = () => !!(edge() && process.env.VERCEL_API_TOKEN);

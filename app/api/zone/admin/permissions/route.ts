@@ -1,15 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
-import { ADMIN, STAFF } from "@/lib/hangar";
-import { LEVELS, permissions, savePermission, isSuper } from "@/lib/permissions";
-import { guildMembers, fromRoles } from "@/lib/discord";
+import { STAFF } from "@/lib/hangar";
+import { LEVELS, permissions, savePermission } from "@/lib/permissions";
+import { guildMembers } from "@/lib/discord";
+import { levelOf, nameOf } from "@/lib/members";
+import { policy, createRequest } from "@/lib/role-requests";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
-// Overrides of the Discord level (Tommy, 1/12/2026): officers change levels and
-// block anyone; warrants only block or let back in aggressors and cadets.
+// Overrides of the Discord level (Tommy, 1/12 and 6/12/2026): officers change
+// levels and block, with a confirmation for officers and warrant officers;
+// warrants only block or let back in aggressors and cadets.
 export async function GET(req: NextRequest) {
   const s = await readSession(req);
   if (!s || !STAFF.includes(s.level)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -30,18 +33,20 @@ export async function POST(req: NextRequest) {
   const blocked = b.blocked === true;
   const note = typeof b.note === "string" ? b.note.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 200) || null : null;
   const before = (await permissions())[id];
-  // Who can do what (Tommy, 6/12/2026):
-  //   super admin: everything, on anyone but another super admin;
-  //   officers: block or let back in warrants, aggressors and cadets;
-  //   warrants: block or let back in aggressors and cadets.
-  // Levels are changed by hand only by the super admin.
-  if (isSuper(id)) return NextResponse.json({ error: "super" }, { status: 403 });
-  if (!isSuper(s.id)) {
-    if (level !== (before?.level ?? null)) return NextResponse.json({ error: "super-only" }, { status: 403 });
-    const m = (await guildMembers()).members.find((x) => x.user.id === id);
-    const theirs = before?.level ?? (m ? fromRoles(m.roles).level : undefined);
-    const shield = ADMIN.includes(s.level) ? ["officer"] : STAFF;
-    if (theirs && shield.includes(theirs)) return NextResponse.json({ error: "above" }, { status: 403 });
+  const m = (await guildMembers()).members.find((x) => x.user.id === id);
+  const discord = levelOf(m);
+  // Who can do what (Tommy, 6/12/2026), see lib/role-requests.ts: officers and
+  // blocks of officers by mail, warrant officers by another officer in
+  // Oberkommando, the rest at once; warrants only block aggressors and cadets.
+  const via = policy(s, id, discord, before, { level, blocked, note });
+  if (via === "super" || via === "above" || via === "level") return NextResponse.json({ error: via === "level" ? "super-only" : via }, { status: 403 });
+  if (via !== "direct") {
+    const from = before?.level ?? discord ?? null, to = level ?? discord ?? null;
+    try {
+      const r = await createRequest(via, { id, name: m ? nameOf(m) : id }, from, to, { level, blocked, note }, { id: s.id, name: s.name }, process.env.SITE_URL ?? req.nextUrl.origin);
+      if (r === "mail-off") return NextResponse.json({ error: "mail-off" }, { status: 503 });
+      return NextResponse.json({ ok: true, pending: via, sent: r.sent }, { headers: NO_STORE });
+    } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
   }
   try {
     await savePermission(id, { level, blocked, note }, s.name);
