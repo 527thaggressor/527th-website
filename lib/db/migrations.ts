@@ -215,6 +215,34 @@ const MIGRATIONS: Record<string, Migration> = {
       await k.schema.dropTable("member_names").ifExists().execute();
     },
   },
+  // Operazioni v2 (6/12/2026): the coalition of each sign-up, and one table for
+  // everything else that hangs off an event: reserves, debriefs, Bravo Zulu,
+  // Intel, meeting proposals, polls, ideas and votes, the Tacview name matches,
+  // notification settings. `data` is JSON; `ref` is the flight, poll or idea it belongs to.
+  "2026-12-06-03-event-items": {
+    async up(k: Kysely<any>) {
+      await k.schema.alterTable("event_signups").addColumn("coal", "varchar(8)").execute();
+      await k.schema.alterTable("event_flights").addColumn("coal", "varchar(8)").execute();
+      await k.schema.alterTable("event_flights").addColumn("objective", "varchar(200)").execute();
+      await k.schema.createTable("event_items")
+        .addColumn("id", ID, (c) => c.primaryKey())
+        .addColumn("event_id", ID, (c) => c.notNull())
+        .addColumn("kind", "varchar(16)", (c) => c.notNull())
+        .addColumn("owner", ID)
+        .addColumn("ref", ID)
+        .addColumn("data", "text", (c) => c.notNull())
+        .addColumn("at", T, (c) => c.notNull())
+        .execute();
+      await k.schema.createIndex("event_items_ek").on("event_items").columns(["event_id", "kind"]).execute();
+      await k.schema.createIndex("event_items_owner").on("event_items").columns(["owner", "kind"]).execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.dropTable("event_items").ifExists().execute();
+      await k.schema.alterTable("event_signups").dropColumn("coal").execute();
+      await k.schema.alterTable("event_flights").dropColumn("coal").execute();
+      await k.schema.alterTable("event_flights").dropColumn("objective").execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

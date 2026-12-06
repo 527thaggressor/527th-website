@@ -1,5 +1,6 @@
 import type { SquadEvent } from "./data.ts";
 import { ERAS, TIMES_OF_DAY, SIDES, PARTICIPANT_ROLES } from "./dcs.ts";
+import type { Coal } from "./ops.ts";
 // Discord embed for an event, in the style of the DKS announcements: when,
 // server, seats, one inline field per flight with its positions, then the
 // attendance columns and the event artwork. Discord shows <t:...> timestamps
@@ -22,7 +23,7 @@ const pick = (rows: [string, string, string][], id: string | undefined, lang: st
 export function eventEmbed(e: SquadEvent, site: string, lang: "it" | "en" = "it"): Embed {
   const t = L[lang];
   const unix = Math.floor(new Date(e.date).getTime() / 1000);
-  const taken = e.flights.reduce((n, f) => n + f.pilots.length, 0);
+  const taken = e.flights.reduce((n, f) => n + f.pilots.filter(Boolean).length, 0);
   const total = e.flights.reduce((n, f) => n + f.size, 0);
   const r = e.rsvp ?? { yes: [], maybe: [], no: [] };
   const url = `${site}/${lang}/operazioni/${e.id}`;
@@ -43,8 +44,8 @@ export function eventEmbed(e: SquadEvent, site: string, lang: "it" | "en" = "it"
       ...(e.controllers?.length ? [{ name: t.ctl, value: e.controllers.map((c) => `\`${c.role}\` ${c.callsign || "—"}${c.position ? ` · ${c.position}` : ""}${c.base ? ` · ${c.base}` : ""}`).join("\n") }] : []),
       ...(e.srs || e.muster ? [{ name: t.srs, value: [e.srs, e.muster ? `${t.muster}: ${e.muster} ${t.before}` : ""].filter(Boolean).join("\n") }] : []),
       ...e.flights.map((f) => ({
-        name: `${f.name} ${f.number} · ${f.pilots.length}/${f.size}`,
-        value: [`*${f.aircraft} · ${f.task}*`, ...Array.from({ length: f.size }, (_, i) => `\`${i + 1}\` ${f.pilots[i] ?? `*${t.open}*`}`)].join("\n"),
+        name: `${f.name} ${f.number} · ${f.pilots.filter(Boolean).length}/${f.size}`,
+        value: [`*${f.aircraft} · ${f.task}*`, ...Array.from({ length: f.size }, (_, i) => `\`${i + 1}\` ${f.pilots[i] || `*${t.open}*`}`)].join("\n"),
         inline: true,
       })),
       ...(e.mode === "dynamic" ? [{ name: "​", value: `*${t.dyn}*` }] : []),
@@ -54,6 +55,57 @@ export function eventEmbed(e: SquadEvent, site: string, lang: "it" | "en" = "it"
       { name: `${t.maybe} · ${r.maybe.length}`, value: list(r.maybe), inline: true },
       { name: `${t.no} · ${r.no.length}`, value: list(r.no), inline: true },
     ],
+    image: e.image ? { url: /^(https?:|data:)/.test(e.image) ? e.image : site + e.image } : undefined,
+    footer: { text: "527th Aggressor Squadron" },
+  };
+}
+
+// ——— v2 events (Tommy 6/12/2026) ———
+// No SRS, no controllers; seats split by coalition, at most 5 flights each (then a
+// "+ N more · See all" link to the page); mods in use; Ci sono / Forse / Non ci sono columns.
+type Row = { id: string; name: string; rsvp: string; flight: string | null; slot: number | null; coal?: string | null };
+type Opened = { key: string; name: string; number: number; aircraft: string; task: string; size: number; coal?: string };
+const OPL = {
+  it: { kinds: { training: "Training", operation: "Operazione", campaign: "Campagna", meeting: "Riunione" }, coal: { blue: "🟦 Coalizione blu", red: "🟥 Coalizione rossa" }, flights: "Voli", more: "+ altri {n} voli · [Vedi tutti ↗]({u})", support: "Ruoli di supporto", mods: "Mod in uso", nolimit: "senza limite", dyn: "Voli dinamici", place: "Dove", room: "🔊 Situation Room" },
+  en: { kinds: { training: "Training", operation: "Operation", campaign: "Campaign", meeting: "Meeting" }, coal: { blue: "🟦 Blue coalition", red: "🟥 Red coalition" }, flights: "Flights", more: "+ {n} more flights · [See all ↗]({u})", support: "Support roles", mods: "Mods in use", nolimit: "no limit", dyn: "Dynamic flights", place: "Where", room: "🔊 Situation Room" },
+};
+export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, site: string, lang: "it" | "en" = "it", emoji: Record<string, string> = {}): Embed {
+  const op = e.op!;
+  const t = L[lang], o = OPL[lang];
+  const unix = Math.floor(new Date(e.date).getTime() / 1000);
+  const url = `${site}/${lang}/operazioni/${e.id}`;
+  const logo = op.kind === "training" ? "/img/embed-school.png" : "/img/embed-527th.png";
+  const by = (k: string) => st.rows.filter((r) => r.rsvp === k).map((r) => r.name);
+  const who = (key: string, i: number) => st.rows.find((r) => r.flight === key && r.slot === i)?.name;
+  const fields: Embed["fields"] = [
+    { name: t.when, value: `<t:${unix}:F> (<t:${unix}:R>)` },
+    { name: t.dur, value: op.hours ? dur(op.hours * 60) : "—", inline: true },
+  ];
+  if (op.kind === "meeting") fields.push({ name: o.place, value: op.meeting?.place.kind === "discord" ? o.room : "🔒", inline: true });
+  else fields.push({ name: t.mission, value: [o.kinds[op.kind], op.missionKind, e.theatre, op.wx?.join(", ")].filter(Boolean).join(" · "), inline: true });
+  for (const c of op.coals as Coal[]) {
+    if (op.kind === "meeting") break;
+    const fl = [...op.fixed.filter((f) => f.coal === c).map((f) => ({ ...f, key: f.id })), ...st.flights.filter((f) => (f.coal ?? "blue") === c).map((f) => ({ ...f, id: f.key }))];
+    const rule = op.dyn.find((r) => r.coal === c);
+    const taken = st.rows.filter((r) => r.flight && (fl.some((f) => f.key === r.flight) || op.support.some((s) => `s:${s.id}` === r.flight && s.coal === c))).length;
+    const total = rule ? (rule.max == null ? null : fl.filter((f) => op.fixed.some((x) => x.id === f.key)).reduce((n, f) => n + f.size, 0) + rule.max * rule.perFlight) : fl.reduce((n, f) => n + f.size, 0);
+    fields.push({ name: `${op.coals.length > 1 ? o.coal[c] : o.flights} · ${total == null ? taken : `${taken}/${total}`} ${t.seats.toLowerCase()}`, value: rule ? `*${o.dyn}: ${rule.max == null ? o.nolimit : `max ${rule.max}`}*` : "​" });
+    for (const f of fl.slice(0, 5)) fields.push({
+      name: `${f.name} ${f.number} · ${Array.from({ length: f.size }, (_, i) => who(f.key, i)).filter(Boolean).length}/${f.size}`,
+      value: [`*${emoji[f.aircraft] ? `${emoji[f.aircraft]} ` : ""}${f.aircraft} · ${f.task}*`, ...Array.from({ length: f.size }, (_, i) => `\`${i + 1}\` ${who(f.key, i) ?? `*${t.open}*`}`)].join("\n"), inline: true,
+    });
+    if (fl.length > 5) fields.push({ name: "​", value: o.more.replace("{n}", String(fl.length - 5)).replace("{u}", `${url}?coal=${c}#voli`) });
+    const sup = op.support.filter((s) => s.coal === c);
+    if (sup.length) fields.push({ name: o.support, value: sup.map((s) => `\`${s.role}\` ${s.callsign}${s.number ? ` ${s.number}` : ""}${s.station ? ` · ${s.station}` : ""} — ${who(`s:${s.id}`, 0) ?? `*${t.open}*`}`).join("\n") });
+  }
+  if (op.mods.length) fields.push({ name: o.mods, value: op.mods.map((m) => `• ${m.name}${m.info ? ` · ${m.info}` : ""}`).join("\n") });
+  const r = { yes: by("yes"), maybe: by("maybe"), no: by("no") };
+  fields.push({ name: `${t.yes} · ${r.yes.length}`, value: list(r.yes), inline: true }, { name: `${t.maybe} · ${r.maybe.length}`, value: list(r.maybe), inline: true }, { name: `${t.no} · ${r.no.length}`, value: list(r.no), inline: true });
+  return {
+    author: { name: op.kind === "training" ? "527th Tactical School" : "527th Aggressor Squadron", url: `${site}/${lang}`, icon_url: `${site}${logo}` },
+    thumbnail: { url: `${site}${logo}` }, title: e.title, url, color: RED,
+    description: e.brief || undefined,
+    fields: fields.slice(0, 25).map((f) => ({ ...f, value: f.value.length > 1024 ? `${f.value.slice(0, 1020)}…` : f.value })),
     image: e.image ? { url: /^(https?:|data:)/.test(e.image) ? e.image : site + e.image } : undefined,
     footer: { text: "527th Aggressor Squadron" },
   };

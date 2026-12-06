@@ -9,6 +9,7 @@ import { ModulePicker } from "@/components/ModulePicker";
 import { Signup } from "@/components/Signup";
 import { DiscordEmbed } from "@/components/DiscordEmbed";
 import { TimeZonePicker } from "@/components/TimeZonePicker";
+import { CalendarSubscribe } from "@/components/CalendarSubscribe";
 import { MottoField } from "@/components/MottoField";
 import { eventEmbed } from "@/lib/embed";
 import { localTime, zulu } from "@/lib/time";
@@ -23,6 +24,7 @@ import { RequestDialog } from "@/components/FileRequests";
 import { HangarManage } from "@/components/FtpBrowser";
 import { EventWizard, NewEventButton, SiteEvents } from "@/components/EventWizard";
 import { t as dict } from "@/lib/i18n";
+import { NotifyPrefs } from "@/components/ops/NotifyPrefs";
 
 export function generateStaticParams() {
   return LANGS.flatMap((lang) => ZONE_PAGES.map((page) => ({ lang, page })));
@@ -62,6 +64,8 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi"}>
           {page === "profilo" && <MottoField label={t.motto} hint={t.mottoHint} saved={t.mottoNote} save={t.mottoSave} done={t.mottoDone} local={t.mottoLocal} />}
           {page === "profilo" && <TopModules options={SECTIONS.filter((s) => s.id !== "map" && s.id !== "addon").flatMap((s) => s.cols)} t={t.top} />}
+          {page === "profilo" && <CalendarSubscribe site={SITE} lang={lang} t={dict(lang).ev.sub} open />}
+          {page === "profilo" && <NotifyPrefs lang={lang} />}
           {page === "profilo" && <TimeZonePicker label={t.tz} auto={t.tzAuto} note={t.tzNote} lang={lang} />}
           {page === "profilo" && <ModulePicker sections={SECTIONS} data={PRESET} lang={lang} t={t.db} owned={t.owned} />}
           {page === "moduli" && <ModuleMatrix sections={SECTIONS} groups={[["jet", "fc"], ["helo", "ww2", "mod"], ["map", "addon"]]} data={PRESET} avatars={avatars} lang={lang} t={t} />}
@@ -73,8 +77,8 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
             <article key={e.id} className="zev">
               <h3>{e.title}</h3>
               <p className="meta"><When iso={e.date} lang={lang} /> · {e.theatre}</p>
-              <Signup ev={e} t={t} aircraft={AIRCRAFT} />
-              {!e.dksOp && <details className="embed">
+              {e.op ? <a className="btn s" href={`/${lang}/operazioni/${e.id}#voli`}>{lang === "en" ? "Sign up on the event page" : "Iscriviti nella pagina dell'evento"} →</a> : <Signup ev={e} t={t} aircraft={AIRCRAFT} />}
+              {!e.dksOp && !e.op && <details className="embed">
                 <summary>{t.embedT}</summary>
                 <DiscordEmbed embed={eventEmbed(e, SITE, lang)} when={`${localTime(e.date, lang, "Europe/Rome")} (${zulu(e.date)})`} labels={{ copy: t.copy, copied: t.copied, post: t.post, note: t.embedNote }} />
               </details>}

@@ -282,15 +282,36 @@ export function MediaAdmin({ t }: { t: DbT }) {
     setMsg((x) => ({ ...x, [p.id]: "…" }));
     const r = await fetch("/api/zone/admin/media", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id, caption: f.get("caption"), featured: f.get("featured") === "on" }) }).catch(() => null);
     setMsg((x) => ({ ...x, [p.id]: r?.ok ? t.done : t.saveErr }));
+    if (r?.ok && (f.get("featured") === "on") !== p.featured) load();   // the tick moves the picture (featured first; one cover per livery)
   };
-  const grid = (list: Pic[], featured: boolean) => (
+  // Arrows: swap a featured photo with the one before or after it.
+  const top = d.photos.filter((p) => p.featured);
+  const move = async (p: Pic, by: number) => {
+    const i = top.indexOf(p), j = i + by;
+    if (j < 0 || j >= top.length) return;
+    const ids = top.map((x) => x.id);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    setD({ ...d, photos: [...ids.map((id) => top.find((x) => x.id === id)!), ...d.photos.filter((x) => !x.featured)] });
+    const r = await fetch("/api/zone/admin/media", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order: ids }) }).catch(() => null);
+    if (!r?.ok) { setMsg((x) => ({ ...x, [p.id]: t.saveErr })); load(); }
+  };
+  const grid = (list: Pic[], photos: boolean) => (
     <ul className="medgrid">{list.map((p) => (
-      <li key={p.id}>
+      <li key={`${p.id}${p.featured ? "*" : ""}`} className={p.featured ? "on" : ""}>
         <a href={p.src} target="_blank" rel="noopener noreferrer">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={p.thumb} alt="" loading="lazy" /></a>
         <small className="meta">{p.module}{p.livery ? ` · ${p.livery}` : ""} · {p.name}</small>
         <form onSubmit={(e) => { e.preventDefault(); save(p, e.currentTarget); }}>
           <input name="caption" defaultValue={p.caption ?? ""} placeholder={t.caption} maxLength={300} />
-          {featured && <label className="chk"><input type="checkbox" name="featured" defaultChecked={p.featured} /> {t.featured}</label>}
+          <div className="medrow">
+            <label className="chk"><input type="checkbox" name="featured" defaultChecked={p.featured} /> {photos ? t.featured : t.cover}</label>
+            {photos && p.featured && (
+              <span className="ord">
+                <button type="button" aria-label={t.up} title={t.up} disabled={top.indexOf(p) === 0} onClick={() => move(p, -1)}>↑</button>
+                <b>{top.indexOf(p) + 1}</b>
+                <button type="button" aria-label={t.down} title={t.down} disabled={top.indexOf(p) === top.length - 1} onClick={() => move(p, 1)}>↓</button>
+              </span>
+            )}
+          </div>
           <button className="btn s">{t.save}</button>
           {msg[p.id] && <small className="meta">{msg[p.id]}</small>}
         </form>

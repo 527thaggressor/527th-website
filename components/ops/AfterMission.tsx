@@ -1,0 +1,269 @@
+"use client";
+// "Post missione e debrief" (design v2 of 6/12/2026), on top of the page once the
+// mission is over: the red call to write the debrief, the official Tacview and the
+// editor's files, Tacview names matched to members (attendance comes from there),
+// who flew with the debrief status of each flight, Bravo Zulu.
+import { useEffect, useState } from "react";
+import type { SquadEvent } from "@/lib/data";
+import type { Lang } from "@/lib/i18n";
+import { endsAt, eventFolder, flightName, SUBFOLDER, newId, taskText, type EvFile } from "@/lib/ops";
+import { tacviewPilots, guessUser, INTEL_TYPES, INTEL_TYPES_EN, type Debrief, type Feedback, type BravoZulu, type Intel, type Post, type TacMap, type KeyPoint, type Outcome } from "@/lib/debrief";
+import type { OpState } from "@/lib/op-signup";
+import type { LatLon } from "@/lib/coords";
+import { useMe } from "../Zone";
+import { uploadFile } from "./upload";
+import { CoordInput } from "./CoordInput";
+
+type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null };
+const TX = {
+  it: {
+    title: "Post missione e debrief", must: "Devi ancora completare il debrief di {f}", mustD: "Basta che lo faccia uno del volo: clicca qui per compilarlo.", tacview: "Tacview ufficiale", noTac: "Nessun Tacview ancora.", upTac: "Carica il Tacview", files: "File e video dopo la missione", addFiles: "Aggiungi file", addLink: "Aggiungi link (video, foto…)", save: "Salva",
+    match: "Abbinamento nomi Tacview", matchD: "Solo i velivoli con pilota umano. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente.", nobody: "— nessuno —", flew: "Chi ha volato", present: "presente", absent: "assente", done: "Debrief completato ✓", missing: "Debrief mancante ✕", read: "Leggi", by: "di", bz: "Bravo Zulu", bzNeg: "Da migliorare", votes: "Voti all'editor",
+    outcomes: { success: "Successo", partial: "Parziale", fail: "Fallita" } as Record<Outcome, string>,
+    form: "Debrief", s1: "1 · Esito", s2: "2 · Statistiche", s2tac: "Statistiche dal Tacview ufficiale: si possono correggere.", s2man: "Nessun Tacview ufficiale: inseriscile a mano o carica il tuo Tacview (diventa quello di tutti).", aa: "Abbattimenti A/A", ag: "Bersagli a terra", losses: "Perdite", ej: "Eiezioni",
+    s3: "3 · Debrief del volo", recon: "Ricostruzione (obbligatoria)", reconHint: "Cosa è successo dal decollo all'atterraggio: ingresso, attacco, minacce, uscita.", points: "Punti chiave (facoltativi)", effect: "Esito", cause: "Causa", fix: "Correzione", addPoint: "Aggiungi punto", objective: "Obiettivo",
+    s4: "4 · Feedback per il mission editor", vote: "Voto alla missione", comment: "Commento", commentNeed: "Con un voto fino a 7 serve due righe di commento: cosa non ha funzionato?",
+    s5: "5 · Bravo Zulu", pos: "Positivo", neg: "Negativo", who: "A chi", reason: "Motivo (facoltativo)", addBz: "Aggiungi",
+    s6: "6 · Intel", intelD: "Solo l'essenziale: posizioni SAM, schermate del TGP… Finisce nell'Intel della campagna.", type: "Tipo", what: "Cosa", desc: "Breve descrizione", coords: "Coordinate", alt: "Quota (ft)", photos: "Foto", addIntel: "Aggiungi voce", state: { active: "Attivo", unconfirmed: "Non confermato", destroyed: "Distrutto" },
+    s7: "7 · File", send: "Invia il debrief", sending: "Invio…", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", reconMissing: "Scrivi la ricostruzione.", voteMissing: "Dai un voto da 1 a 10.", tacUp: "Caricamento del Tacview…", tacBad: "Non riesco a leggere questo file Tacview.",
+  },
+  en: {
+    title: "After the mission and debrief", must: "You still have to complete the debrief of {f}", mustD: "One pilot of the flight is enough: click here to fill it in.", tacview: "Official Tacview", noTac: "No Tacview yet.", upTac: "Upload the Tacview", files: "Files and videos after the mission", addFiles: "Add files", addLink: "Add a link (video, photos…)", save: "Save",
+    match: "Tacview name matching", matchD: "Only aircraft with a human pilot. Attendance comes from here: signed up but not in the Tacview counts as absent.", nobody: "— nobody —", flew: "Who flew", present: "present", absent: "absent", done: "Debrief done ✓", missing: "Debrief missing ✕", read: "Read", by: "by", bz: "Bravo Zulu", bzNeg: "To improve", votes: "Ratings for the editor",
+    outcomes: { success: "Success", partial: "Partial", fail: "Failed" } as Record<Outcome, string>,
+    form: "Debrief", s1: "1 · Outcome", s2: "2 · Numbers", s2tac: "Numbers from the official Tacview: you can correct them.", s2man: "No official Tacview: type them in or upload your Tacview (it becomes everyone's).", aa: "A/A kills", ag: "Ground targets", losses: "Losses", ej: "Ejections",
+    s3: "3 · Flight debrief", recon: "Reconstruction (required)", reconHint: "What happened from take-off to landing: ingress, attack, threats, egress.", points: "Key points (optional)", effect: "Outcome", cause: "Cause", fix: "Correction", addPoint: "Add point", objective: "Objective",
+    s4: "4 · Feedback for the mission editor", vote: "Rating", comment: "Comment", commentNeed: "With a rating of 7 or less, give two lines: what didn't work?",
+    s5: "5 · Bravo Zulu", pos: "Positive", neg: "Negative", who: "To", reason: "Why (optional)", addBz: "Add",
+    s6: "6 · Intel", intelD: "Just the essentials: SAM positions, TGP shots… It goes to the campaign Intel.", type: "Type", what: "What", desc: "Short description", coords: "Coordinates", alt: "Altitude (ft)", photos: "Photos", addIntel: "Add entry", state: { active: "Active", unconfirmed: "Unconfirmed", destroyed: "Destroyed" },
+    s7: "7 · Files", send: "Send the debrief", sending: "Sending…", cancel: "Close", err: "Couldn't save: try again.", reconMissing: "Write the reconstruction.", voteMissing: "Give a rating from 1 to 10.", tacUp: "Uploading the Tacview…", tacBad: "Can't read this Tacview file.",
+  },
+};
+type L = (typeof TX)["it"];
+
+/** Text of a Tacview file: plain .acmi or zipped (first entry, deflate). */
+export async function readAcmi(f: File): Promise<string> {
+  const buf = new Uint8Array(await f.arrayBuffer());
+  if (buf[0] !== 0x50 || buf[1] !== 0x4b) return new TextDecoder().decode(buf.slice(0, 40_000_000));
+  const dv = new DataView(buf.buffer);
+  const method = dv.getUint16(8, true), csize = dv.getUint32(18, true), nlen = dv.getUint16(26, true), xlen = dv.getUint16(28, true);
+  const start = 30 + nlen + xlen;
+  const data = buf.slice(start, csize ? start + csize : undefined);
+  if (method === 0) return new TextDecoder().decode(data);
+  const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return await new Response(ds).text();
+}
+
+export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
+  const L = TX[lang];
+  const op = ev.op!;
+  const me = useMe();
+  const [d, setD] = useState<Data | null>(null);
+  const [st, setSt] = useState<OpState | null>(null);
+  const [form, setForm] = useState<string | null>(null);
+  const [readOne, setReadOne] = useState<Data["debriefs"][number] | null>(null);
+  const [post, setPost] = useState<Post | null>(null);
+  const [tm, setTm] = useState<TacMap | null>(null);
+  const [msg, setMsg] = useState("");
+  const [link, setLink] = useState("");
+  const over = Date.now() >= endsAt(ev.date, op.hours);
+  const folder = eventFolder(ev.title.replace(/ - Day \d+.*$/, ""), op.campaign);
+  const load = () => {
+    fetch(`/api/zone/debrief?event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j: Data | null) => { if (j) { setD(j); setPost(j.post); setTm(j.tacmap); } }).catch(() => {});
+    fetch(`/api/zone/signup?op=1&event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setSt(j)).catch(() => {});
+  };
+  useEffect(() => { if (me && over) load(); }, [me, over]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!over || ev.cancelled || !me || !d || !st) return null;
+  const flights = [...op.fixed.map((f) => ({ key: f.id, f })), ...st.flights.map((f) => ({ key: f.key, f: { ...f, id: f.key, coal: (f.coal ?? "blue") as "blue" | "red" } }))];
+  const deb = (key: string) => d.debriefs.find((x) => x.flight === key);
+  const mine = op.debrief ? st.rows.filter((r) => r.id === me.id && r.flight && !r.flight.startsWith("s:") && !deb(r.flight)).map((r) => r.flight!) : [];
+  const present = (id: string) => !tm || Object.values(tm.map).includes(id);
+  const savePost = async (p: Post) => { setPost(p); await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "post", post: p }) }); };
+  const upTac = async (f?: File) => {
+    if (!f) return;
+    setMsg(L.tacUp);
+    try {
+      const pilots = tacviewPilots(await readAcmi(f));
+      const path = await uploadFile(folder, f);
+      const file: EvFile = { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" };
+      await savePost({ ...(post ?? { files: [], links: [] }), tacview: file });
+      const users = st.rows.map((r) => ({ id: r.id, name: r.name }));
+      const map = Object.fromEntries(pilots.map((p) => [p.name, guessUser(p.name, users)]));
+      const t = { pilots, map };
+      setTm(t);
+      await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t }) });
+      setMsg("");
+    } catch { setMsg(L.tacBad); }
+  };
+  const upFiles = async (list: FileList | null) => {
+    if (!list) return;
+    const added: EvFile[] = [];
+    for (const f of [...list]) { try { added.push({ id: newId("p"), name: f.name, path: await uploadFile(folder, f), size: f.size, vis: "all", src: "ftp", folder: "post" }); } catch { setMsg(L.err); } }
+    await savePost({ ...(post ?? { files: [], links: [] }), files: [...(post?.files ?? []), ...added] });
+  };
+  const fileUrl = (f: EvFile) => `/api/events/${ev.id}/file?f=${encodeURIComponent(f.id)}`;
+  const people = st.rows.filter((r) => r.flight);
+  return (
+    <section className="after" id="debrief">
+      <h2 className="disp sub">{L.title}</h2>
+      {mine.map((k) => { const f = flights.find((x) => x.key === k)?.f; return f && (
+        <button type="button" key={k} className="debcall" onClick={() => setForm(k)}><b>⚠ {L.must.replace("{f}", flightName(f))}</b><span>{L.mustD}</span></button>
+      ); })}
+      <div className="aftgrid">
+        <div className="aftbox">
+          <p className="wlab">{L.tacview}</p>
+          {post?.tacview ? <a className="ftile" href={fileUrl(post.tacview)}><span className="fi">📈</span><span className="fn">{post.tacview.name}</span><small className="meta">{((post.tacview.size ?? 0) / 1e6).toFixed(1)} MB</small></a> : <p className="meta">{L.noTac}</p>}
+          {(d.editor || !post?.tacview) && <label className="btn s o opick">{L.upTac}<input type="file" accept=".acmi,.zip" hidden onChange={(e) => upTac(e.target.files?.[0])} /></label>}
+          {msg && <p className="meta">{msg}</p>}
+        </div>
+        <div className="aftbox">
+          <p className="wlab">{L.files}</p>
+          <div className="ftiles">{post?.files.map((f) => <a key={f.id} className="ftile" href={fileUrl(f)}><span className="fi">📎</span><span className="fn">{f.name}</span></a>)}
+            {post?.links.map((l) => <a key={l.url} className="ftile" href={l.url} target="_blank" rel="noopener noreferrer"><span className="fi">🎬</span><span className="fn">{l.label ?? l.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}</span></a>)}</div>
+          {d.editor && <div className="wrow">
+            <label className="btn s o opick">{L.addFiles}<input type="file" multiple hidden onChange={(e) => upFiles(e.target.files)} /></label>
+            <input className="aftlink" value={link} placeholder={L.addLink} onChange={(e) => setLink(e.target.value)} />
+            <button type="button" className="btn s o" disabled={!/^https?:\/\//.test(link)} onClick={() => { savePost({ ...(post ?? { files: [], links: [] }), links: [...(post?.links ?? []), { url: link }] }); setLink(""); }}>+</button>
+          </div>}
+        </div>
+      </div>
+      {d.editor && tm && tm.pilots.length > 0 && <details className="tacmatch">
+        <summary>{L.match} ({tm.pilots.length})</summary>
+        <p className="meta">{L.matchD}</p>
+        <div className="tmrows">{tm.pilots.map((p) => (
+          <label key={p.name}><span><b>{p.name}</b> <small className="meta">{p.aircraft}</small></span>
+            <select value={tm.map[p.name] ?? ""} onChange={(e) => setTm({ ...tm, map: { ...tm.map, [p.name]: e.target.value } })}><option value="">{L.nobody}</option>{st.rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        ))}</div>
+        <button type="button" className="btn s" onClick={() => fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: tm }) })}>{L.save}</button>
+      </details>}
+      <p className="wlab">{L.flew}</p>
+      <div className="flew">
+        {flights.map(({ key, f }) => {
+          const pilots = people.filter((r) => r.flight === key);
+          if (!pilots.length) return null;
+          const x = deb(key);
+          return (
+            <article key={key} className={`flewcard c-${f.coal}`}>
+              <header><b>{flightName(f)}</b> <span className="meta">{f.aircraft} · {f.task}</span></header>
+              <ul>{pilots.sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((r) => <li key={r.id} className={present(r.id) ? "" : "abs"}>{r.name} <small>{present(r.id) ? L.present : L.absent}</small></li>)}</ul>
+              {op.debrief && (x
+                ? <button type="button" className="debstate ok" onClick={() => setReadOne(x)}>{L.done} <small>{L.by} {x.byName} · {L.read}</small></button>
+                : <button type="button" className="debstate no" disabled={!pilots.some((p) => p.id === me.id)} onClick={() => setForm(key)}>{L.missing}</button>)}
+            </article>
+          );
+        })}
+      </div>
+      {d.bz.length > 0 && <>
+        <p className="wlab">{L.bz}</p>
+        <ul className="bzlist">{d.bz.map((b) => <li key={b.id} className={b.kind}><b>{b.kind === "pos" ? "👍" : "👎"} {b.toName}</b>{b.reason && <> · {b.reason}</>}{b.byName && <small className="meta"> · {b.byName}</small>}</li>)}</ul>
+      </>}
+      {d.editor && d.feedback.length > 0 && <>
+        <p className="wlab">{L.votes}</p>
+        <ul className="bzlist">{d.feedback.map((f) => <li key={f.id}><b>{f.vote}/10</b> · {f.label}{f.comment && <> · {f.comment}</>} <small className="meta">· {f.byName}</small></li>)}</ul>
+      </>}
+      {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={st.rows.filter((r) => r.flight && r.id !== me.id)} tac={!!post?.tacview} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}
+      {readOne && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setReadOne(null)}>
+        <div className="opmodal-box wide debread">
+          <h3>{L.form} · {readOne.label}</h3>
+          <p className="meta">{readOne.aircraft} · {readOne.task}{op.campaign ? ` · Day ${op.campaign.day}` : ""} · {L.by} {readOne.byName}</p>
+          <p><span className={`outc ${readOne.outcome}`}>{L.outcomes[readOne.outcome]}</span> {readOne.outcomeNote}</p>
+          <p className="meta">{L.aa} {readOne.stats.aa} · {L.ag} {readOne.stats.ag} · {L.losses} {readOne.stats.losses} · {L.ej} {readOne.stats.ejections}</p>
+          <p className="wlab">{L.recon.replace(/ \(.*\)/, "")}</p><p className="pre">{readOne.recon}</p>
+          {readOne.points.length > 0 && <table className="kp"><thead><tr><th>{L.effect}</th><th>{L.cause}</th><th>{L.fix}</th></tr></thead><tbody>{readOne.points.map((p, i) => <tr key={i}><td>{p.effect}</td><td>{p.cause}</td><td>{p.fix}</td></tr>)}</tbody></table>}
+          <div className="wrow"><button type="button" className="btn s o" onClick={() => setReadOne(null)}>{L.cancel}</button></div>
+        </div>
+      </div>}
+    </section>
+  );
+}
+
+type IntelDraft = { id: string; type: string; what: string; desc: string; pos: LatLon | null; alt: string; state: Intel["state"]; photos: EvFile[] };
+function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onClose, onDone, onTac }: { L: L; lang: Lang; ev: SquadEvent; flightKey: string; flight: { name: string; number: number; aircraft: string; task: string; coal: "blue" | "red"; objective?: string }; people: { id: string; name: string }[]; tac: boolean; folder: string; onClose: () => void; onDone: () => void; onTac: (f?: File) => void }) {
+  const op = ev.op!;
+  const [outcome, setOutcome] = useState<Outcome>("success");
+  const [note, setNote] = useState("");
+  const [stats, setStats] = useState({ aa: 0, ag: 0, losses: 0, ejections: 0 });
+  const [recon, setRecon] = useState("");
+  const [points, setPoints] = useState<KeyPoint[]>([]);
+  const [vote, setVote] = useState(0);
+  const [comment, setComment] = useState("");
+  const [needComment, setNeedComment] = useState(false);
+  const [bz, setBz] = useState<{ to: string; kind: "pos" | "neg"; reason: string }[]>([]);
+  const [intel, setIntel] = useState<IntelDraft[]>([]);
+  const [files, setFiles] = useState<EvFile[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const up = async (list: FileList | null, sub: string, then: (f: EvFile[]) => void) => {
+    if (!list) return;
+    const out: EvFile[] = [];
+    for (const f of [...list]) { try { out.push({ id: newId("d"), name: f.name, path: await uploadFile(`${folder}/${sub}`, f), size: f.size, vis: "all", src: "ftp", folder: "debrief" }); } catch { setErr(L.err); } }
+    then(out);
+  };
+  const send = async () => {
+    if (!recon.trim()) return setErr(L.reconMissing);
+    if (!vote) return setErr(L.voteMissing);
+    setBusy(true); setErr("");
+    const r = await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      event: ev.id, act: "debrief", flight: flightKey,
+      data: { outcome, outcomeNote: note, stats, recon, points, files },
+      feedback: { vote, comment },
+      bz: bz.filter((b) => b.to).map((b) => ({ ...b, toName: people.find((p) => p.id === b.to)?.name })),
+      intel: intel.filter((x) => x.what).map((x) => ({ type: x.type, what: x.what, desc: x.desc, lat: x.pos?.lat, lon: x.pos?.lon, alt: x.alt, state: x.state, coal: flight.coal, photos: x.photos })),
+    }) }).catch(() => null);
+    setBusy(false);
+    const j = await r?.json().catch(() => null);
+    if (r?.ok) return onDone();
+    if (j?.error === "comment") return setNeedComment(true);   // the comment is asked only now, never announced
+    setErr(j?.error === "recon" ? L.reconMissing : j?.error === "vote" ? L.voteMissing : L.err);
+  };
+  const setI = (id: string, p: Partial<IntelDraft>) => setIntel(intel.map((x) => (x.id === id ? { ...x, ...p } : x)));
+  return (
+    <div className="opmodal" role="dialog" aria-modal>
+      <div className="opmodal-box wide debform">
+        <div className="debhead"><h3>{L.form} · {flightName(flight)}</h3><p className="meta">{flight.aircraft} · {flight.task}{op.campaign ? ` · Day ${op.campaign.day}` : ""}</p>{flight.objective && <p className="meta">{L.objective}: {flight.objective}</p>}</div>
+        <section><p className="wlab">{L.s1}</p>
+          <div className="wrow">{(["success", "partial", "fail"] as Outcome[]).map((o) => <button type="button" key={o} className={`chip outc ${o}${outcome === o ? " on" : ""}`} onClick={() => setOutcome(o)}>{L.outcomes[o]}</button>)}</div>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={taskText(flight.task, lang)} /></section>
+        <section><p className="wlab">{L.s2}</p><p className="meta">{tac ? L.s2tac : L.s2man}</p>
+          <div className="opgrid c4">{(["aa", "ag", "losses", "ejections"] as const).map((k) => <label key={k}>{{ aa: L.aa, ag: L.ag, losses: L.losses, ejections: L.ej }[k]}<input type="number" min={0} value={stats[k]} onChange={(e) => setStats({ ...stats, [k]: Math.max(0, +e.target.value || 0) })} /></label>)}</div>
+          {!tac && <label className="btn s o opick">{L.upTac}<input type="file" accept=".acmi,.zip" hidden onChange={(e) => onTac(e.target.files?.[0])} /></label>}</section>
+        <section><p className="wlab">{L.s3}</p>
+          <label>{L.recon}<textarea rows={6} value={recon} placeholder={L.reconHint} onChange={(e) => setRecon(e.target.value)} /></label>
+          <p className="wlab sm">{L.points}</p>
+          {points.length > 0 && <div className="kprow head"><span>{L.effect}</span><span>{L.cause}</span><span>{L.fix}</span><span /></div>}
+          {points.map((p, i) => <div className="kprow" key={i}>{(["effect", "cause", "fix"] as const).map((k) => <input key={k} value={p[k]} onChange={(e) => setPoints(points.map((x, j) => (j === i ? { ...x, [k]: e.target.value } : x)))} />)}<button type="button" className="x" onClick={() => setPoints(points.filter((_, j) => j !== i))}>×</button></div>)}
+          <button type="button" className="btn s o" onClick={() => setPoints([...points, { effect: "", cause: "", fix: "" }])}>+ {L.addPoint}</button></section>
+        <section><p className="wlab">{L.s4}</p>
+          <div className="votes">{Array.from({ length: 10 }, (_, i) => <button type="button" key={i} className={vote === i + 1 ? "on" : ""} onClick={() => setVote(i + 1)}>{i + 1}</button>)}</div>
+          <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} aria-label={L.comment} />
+          {needComment && vote <= 7 && <p className="warn">{L.commentNeed}</p>}</section>
+        <section><p className="wlab">{L.s5}</p>
+          {bz.map((b, i) => <div className="bzrow" key={i}>
+            <span className="wrow">{(["pos", "neg"] as const).map((k) => <button type="button" key={k} className={`chip ${b.kind === k ? "on" : ""}`} onClick={() => setBz(bz.map((x, j) => (j === i ? { ...x, kind: k } : x)))}>{k === "pos" ? `👍 ${L.pos}` : `👎 ${L.neg}`}</button>)}</span>
+            <select value={b.to} onChange={(e) => setBz(bz.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))} aria-label={L.who}><option value="">{L.who}…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            <input value={b.reason} placeholder={L.reason} onChange={(e) => setBz(bz.map((x, j) => (j === i ? { ...x, reason: e.target.value } : x)))} />
+            <button type="button" className="x" onClick={() => setBz(bz.filter((_, j) => j !== i))}>×</button></div>)}
+          <button type="button" className="btn s o" onClick={() => setBz([...bz, { to: "", kind: "pos", reason: "" }])}>+ {L.addBz}</button></section>
+        <section><p className="wlab">{L.s6}</p><p className="meta">{L.intelD}</p>
+          {intel.map((x) => <div className="intelrow" key={x.id}>
+            <div className="opgrid c3">
+              <label>{L.type}<select value={x.type} onChange={(e) => setI(x.id, { type: e.target.value })}>{INTEL_TYPES.map((t) => <option key={t} value={t}>{lang === "en" ? INTEL_TYPES_EN[t] ?? t : t}</option>)}</select></label>
+              <label>{L.what}<input value={x.what} placeholder="SA-11 Buk" onChange={(e) => setI(x.id, { what: e.target.value })} /></label>
+              <label>{L.alt}<input type="number" value={x.alt} onChange={(e) => setI(x.id, { alt: e.target.value })} /></label>
+            </div>
+            <label>{L.desc}<input value={x.desc} onChange={(e) => setI(x.id, { desc: e.target.value })} /></label>
+            <label>{L.coords}<CoordInput value={x.pos} lang={lang} onChange={(pos) => setI(x.id, { pos })} /></label>
+            <div className="wrow">{(["active", "unconfirmed", "destroyed"] as const).map((k) => <button type="button" key={k} className={`chip ${x.state === k ? "on" : ""}`} onClick={() => setI(x.id, { state: k })}>{L.state[k]}</button>)}
+              <label className="btn s o opick">{L.photos}{x.photos.length ? ` (${x.photos.length})` : ""}<input type="file" accept="image/*" multiple hidden onChange={(e) => up(e.target.files, SUBFOLDER.intel, (f) => setI(x.id, { photos: [...x.photos, ...f] }))} /></label>
+              <button type="button" className="x" onClick={() => setIntel(intel.filter((y) => y.id !== x.id))}>×</button></div>
+          </div>)}
+          <button type="button" className="btn s o" onClick={() => setIntel([...intel, { id: newId("i"), type: "SAM", what: "", desc: "", pos: null, alt: "", state: "active", photos: [] }])}>+ {L.addIntel}</button></section>
+        <section><p className="wlab">{L.s7}</p>
+          <ul className="opfiles">{files.map((f) => <li key={f.id} className="opfile"><span className="nm">{f.name}</span><button type="button" className="x" onClick={() => setFiles(files.filter((x) => x.id !== f.id))}>×</button></li>)}</ul>
+          <label className="btn s o opick">{L.addFiles}<input type="file" multiple hidden onChange={(e) => up(e.target.files, SUBFOLDER.debrief, (f) => setFiles([...files, ...f]))} /></label></section>
+        {err && <p className="warn">{err}</p>}
+        <div className="wrow"><button type="button" className="btn s o" onClick={onClose}>{L.cancel}</button><button type="button" className="btn s" disabled={busy} onClick={send}>{busy ? L.sending : L.send}</button></div>
+      </div>
+    </div>
+  );
+}

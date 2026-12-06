@@ -1,15 +1,26 @@
 import { notFound } from "next/navigation";
-import { EVENTS, findEvent } from "@/lib/data";
+import { EVENTS, AIRCRAFT, findEvent } from "@/lib/data";
+import { zt } from "@/lib/zone";
+import { EventSignupGate } from "@/components/EventSignupGate";
 import { formatPosition } from "@/lib/callsign";
 import { t, isLang, LANGS, type Lang } from "@/lib/i18n";
 import { EventIcon, slotCount } from "@/components/EventCard";
 import { When } from "@/components/When";
+import { fromSquadEvent, googleAddLink } from "@/lib/ical";
+import { DebriefBar } from "@/components/ops/DebriefBar";
+import { OpEventHead } from "@/components/ops/OpEventHead";
+import { OpEventBody } from "@/components/ops/OpEventBody";
+import { AfterMission } from "@/components/ops/AfterMission";
+import { MeetingBody } from "@/components/ops/MeetingBody";
+
+const SITE = process.env.SITE_URL ?? "https://527th.it";
 
 export function generateStaticParams() {
-  return LANGS.flatMap((lang) => EVENTS.map((e) => ({ lang, id: e.id })));
+  // Real events are rendered on first visit (database and DKS); the sample ones only in the static preview.
+  return process.env.PREVIEW_EXPORT === "1" ? LANGS.flatMap((lang) => EVENTS.map((e) => ({ lang, id: e.id }))) : [];
 }
 
-export const revalidate = 600;   // DKS ops appear and change on their own
+export const revalidate = 60;   // DKS ops appear and change on their own
 
 export default async function EventPage({ params }: { params: Promise<{ lang: string; id: string }> }) {
   const { lang: l, id } = await params;
@@ -17,6 +28,26 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
   const e = await findEvent(id);
   if (!e) notFound();
   const d = t(lang);
+  if (e.op) {
+    // v2 events (Crea evento 6/12/2026): own head, files, flights by coalition, after-mission section.
+    let initial: import("@/lib/op-signup").OpState = { rows: [], flights: [], reserves: [], holds: [] };
+    if (process.env.DATABASE_URL) { try { initial = await (await import("@/lib/db/op")).readOpState(e.id); } catch { /* database down: empty board */ } }
+    const meeting = e.op.kind === "meeting";
+    return (
+      <>
+      <DebriefBar lang={lang} />
+      <section className="band">
+        <div className="in opev">
+          <OpEventHead e={e} lang={lang} google={googleAddLink(fromSquadEvent(e, SITE, lang))} ics={`/api/events/${e.id}/ics?lang=${lang}`} />
+          {meeting ? <MeetingBody ev={e} lang={lang} /> : <>
+            <AfterMission ev={e} lang={lang} />
+            <OpEventBody ev={e} lang={lang} initial={initial} />
+          </>}
+        </div>
+      </section>
+      </>
+    );
+  }
   const { taken, total } = slotCount(e);
   return (
     <section className="band">
@@ -26,12 +57,14 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
           <div>
             <span className={`tag t-${e.type}`}>{d.types[e.type]}</span>
             <span className="meta"><When iso={e.date} lang={lang} /> · {e.theatre} · {taken}/{total} {d.ev.slots}</span>
-            <h1 className="disp page">{e.title}</h1>
+            <h1 className="disp page">{e.cancelled && <span className="tag no">{d.ev.cancelled}</span>} {e.title}</h1>
             <p className="meta">{e.mode === "dynamic" ? d.ev.dynamic : d.ev.fixed}</p>
           </div>
         </div>
+        <p className="addcal"><span className="meta">{d.ev.addCal}:</span> <a className="btn s o" href={googleAddLink(fromSquadEvent(e, SITE, lang))} target="_blank" rel="noopener noreferrer">{d.ev.addGoogle}</a> <a className="btn s o" href={`/api/events/${e.id}/ics?lang=${lang}`}>{d.ev.addIcs}</a></p>
         {e.image && <figure className="evimg"><img src={e.image} alt={e.title} /></figure>}
         {e.brief && <p className="lead brief">{e.brief}</p>}
+        <EventSignupGate ev={e} t={zt(lang)} aircraft={AIRCRAFT} next={`/${lang}/operazioni/${e.id}`}>
         <div className="ato">
           <div className="hd"><b>{d.sections.flights}</b><span><When iso={e.date} lang={lang} /></span></div>
           <div className="scroll">
@@ -64,12 +97,12 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
             </div>
           ) : (
             <div className="actions">
-              <span className="btn s soon">{d.ev.signup}</span>
               {e.dks && <a className="btn s o" href={e.dks} target="_blank" rel="noopener noreferrer">{d.ev.dks} ↗</a>}
               <span className="meta">{d.ev.fromDiscord}</span>
             </div>
           )}
         </div>
+        </EventSignupGate>
       </div>
     </section>
   );

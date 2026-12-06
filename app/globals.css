@@ -103,7 +103,8 @@ td{white-space:nowrap}
 .av{width:40px;height:40px;border-radius:50%;background:var(--bg3);display:grid;place-items:center;font:600 16px var(--display);color:var(--grey);flex:none}
 .modex{display:inline-block;font:600 .8em var(--display);color:var(--red);border:1px solid #6b232b;border-radius:3px;padding:0 5px;vertical-align:middle;letter-spacing:.02em}
 .modex.cdt{color:var(--yel);border-color:#5a4a20}
-h1 .modex{font-size:.62em;padding:2px 10px;color:var(--grey)}
+h1 .modex{font-size:.62em;padding:2px 10px;color:var(--red);border:2px solid var(--red)}
+h1 .modex.cdt{color:var(--yel);border-color:var(--yel)}
 .rack{display:inline-flex;flex-direction:column;align-items:center;margin-top:4px}
 .rr{display:flex;justify-content:center}
 .rack img{display:block;width:30px;height:auto}
@@ -948,6 +949,25 @@ dialog.login .lnote a{color:var(--ink)}
 .hlist li.hdir button{background:none;border:0;padding:0;text-align:left;color:var(--ink);cursor:pointer;font:inherit}
 .hlist li.hdir button:hover b{color:var(--red)}
 @media (max-width:640px){.hlist li{grid-template-columns:1fr auto auto}.hlist li>span:last-child{display:none}}
+/* Operazioni: subscribe to the calendar, add one event */
+.phead-act{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.calsub{position:relative}
+.calsub > summary{list-style:none;cursor:pointer}
+.calsub > summary::-webkit-details-marker{display:none}
+.calsub-body{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:min(360px,90vw);background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.calsub-btns{display:flex;flex-wrap:wrap;gap:6px}
+.addcal{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+/* Operazioni: cancelled events and the archive */
+.ev.off{opacity:.55}
+.ev.off h3{text-decoration:line-through;text-decoration-thickness:1px}
+h2.sub{margin:34px 0 10px;font-size:22px}
+.evpast{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px}
+.evpast a{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:3px;color:inherit;text-decoration:none}
+.evpast a:hover{border-color:var(--red)}
+.evpast .ico img{width:28px;height:28px}
+.evpast b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calsub-body.inline{position:static;width:auto;max-width:640px;box-shadow:none}
+.calsub-tips{margin:0;padding-left:18px;font-size:13px;color:var(--grey)}
 .mxedit{margin:0 0 18px;padding:12px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:3px}
 .mxedit select{margin-left:8px;background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:5px 8px}
 .mxedit .picker{margin-top:12px}
@@ -995,3 +1015,27 @@ dialog.login .lnote a{color:var(--ink)}
 .mx.narrow{width:auto;min-width:0}
 .mx-wrap.narrow{width:fit-content;max-width:100%}.mx.narrow td:not(.tot){min-width:46px}
 .mx.narrow .p{width:auto}
+/* Pannello admin > Foto e livree: featured pictures (only the admin sees which ones they are). */
+.medgrid li.on{border-color:var(--yel)}
+.medrow{display:flex;align-items:center;gap:8px}
+.medrow .chk{margin:0}
+.medgrid .ord{margin-left:auto;display:inline-flex;align-items:center;gap:4px}
+.medgrid .ord b{color:var(--yel);font-family:var(--display);min-width:1.4em;text-align:center}
+.medgrid .ord button{background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:2px;width:26px;height:24px;cursor:pointer;font:inherit;line-height:1}
+.medgrid .ord button:disabled{opacity:.35;cursor:default}
+/* Media page cover: featured pictures first, then the others, every 6 s. */
+.mcover{position:relative;isolation:isolate;min-height:clamp(220px,30vw,340px);display:flex;align-items:flex-end;margin-bottom:28px;border-radius:3px;overflow:hidden;background:#141414}
+.mcimgs{position:absolute;inset:0;z-index:-1}
+.mcimgs img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s ease}
+.mcimgs img.on{opacity:.6}
+.mcimgs::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(20,20,20,.9) 0,rgba(20,20,20,.25) 60%,transparent),linear-gradient(90deg,rgba(20,20,20,.6),transparent 70%)}
+.mctext{padding:clamp(18px,3vw,32px)}
+.mctext h1.page{margin-bottom:8px}
+.mctext .lead{margin:0;color:var(--grey);max-width:36em}
+@media (prefers-reduced-motion: reduce){.mcimgs img{transition:none}}
+/* Qualification badges: text bubble with the medal's description (6/12/2026) */
+.q.qt{position:relative;cursor:help;outline:none}
+.qtip{display:none;position:absolute;left:0;top:calc(100% + 8px);z-index:30;width:min(320px,80vw);background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:10px 12px;color:var(--ink);font:400 13.5px/1.5 var(--body,inherit);letter-spacing:0;text-transform:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.qtip b{display:block;font:600 14px var(--display);margin-bottom:4px}
+.qtip a{display:block;margin-top:8px;color:var(--red);font-size:12.5px}
+.q.qt:hover .qtip,.q.qt:focus .qtip,.q.qt:focus-within .qtip{display:block}
