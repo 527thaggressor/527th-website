@@ -14,14 +14,14 @@ import { useMe } from "../Zone";
 import { uploadFile } from "./upload";
 import { CoordInput, useCoordFormat } from "./CoordInput";
 import { IntelMap } from "./IntelMap";
-import { INTEL_PALETTE, theatreOf } from "@/lib/dcs-maps";
+import { INTEL_PALETTE, theatreOf, intelColor } from "@/lib/dcs-maps";
 import { formatCoord } from "@/lib/coords";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null };
 const TX = {
   it: {
     title: "Post missione e debrief", must: "Devi ancora completare il debrief di {f}", mustD: "Basta che lo faccia uno del volo: clicca qui per compilarlo.", tacview: "Tacview ufficiale", noTac: "Nessun Tacview ancora.", upTac: "Carica il Tacview", files: "File e video dopo la missione", addFiles: "Aggiungi file", addLink: "Aggiungi link (video, foto…)", save: "Salva",
-    match: "Abbinamento nomi Tacview", matchD: "Solo i velivoli con pilota umano. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente.", nobody: "— nessuno —", flew: "Chi ha volato", present: "presente", absent: "assente", done: "Debrief completato ✓", missing: "Debrief mancante ✕", read: "Leggi", by: "di", bz: "Bravo Zulu", bzNeg: "Da migliorare", votes: "Voti all'editor",
+    match: "Abbinamento nomi Tacview", matchD: "Solo i velivoli con pilota umano. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente.", nobody: "— nessuno —", flew: "Chi ha volato", present: "presente", absent: "assente", done: "Debrief completato ✓", missing: "Debrief mancante ✕", read: "Leggi", by: "di", bz: "Bravo Zulu", bzNeg: "Da migliorare", votes: "Voti all'editor", from: "da", intel: "Intel della giornata", intelAll: "Tutto l'Intel della campagna", noIntel: "Nessuna voce Intel per questa giornata.", debFiles: "File del debrief", newTab: "Apri in una nuova scheda", download: "Scarica", close: "Chiudi",
     outcomes: { success: "Successo", partial: "Parziale", fail: "Fallita" } as Record<Outcome, string>,
     form: "Debrief", s1: "1 · Esito", s2: "2 · Statistiche", s2tac: "Statistiche dal Tacview ufficiale: si possono correggere.", s2man: "Nessun Tacview ufficiale: inseriscile a mano o carica il tuo Tacview (diventa quello di tutti).", aa: "Abbattimenti A/A", ag: "Bersagli a terra", losses: "Perdite", ej: "Eiezioni",
     s3: "3 · Debrief del volo", recon: "Ricostruzione (obbligatoria)", reconHint: "Cosa è successo dal decollo all'atterraggio: ingresso, attacco, minacce, uscita.", points: "Punti chiave (facoltativi)", effect: "Esito", cause: "Causa", fix: "Correzione", addPoint: "Aggiungi punto", objective: "Obiettivo",
@@ -32,7 +32,7 @@ const TX = {
   },
   en: {
     title: "After the mission and debrief", must: "You still have to complete the debrief of {f}", mustD: "One pilot of the flight is enough: click here to fill it in.", tacview: "Official Tacview", noTac: "No Tacview yet.", upTac: "Upload the Tacview", files: "Files and videos after the mission", addFiles: "Add files", addLink: "Add a link (video, photos…)", save: "Save",
-    match: "Tacview name matching", matchD: "Only aircraft with a human pilot. Attendance comes from here: signed up but not in the Tacview counts as absent.", nobody: "— nobody —", flew: "Who flew", present: "present", absent: "absent", done: "Debrief done ✓", missing: "Debrief missing ✕", read: "Read", by: "by", bz: "Bravo Zulu", bzNeg: "To improve", votes: "Ratings for the editor",
+    match: "Tacview name matching", matchD: "Only aircraft with a human pilot. Attendance comes from here: signed up but not in the Tacview counts as absent.", nobody: "— nobody —", flew: "Who flew", present: "present", absent: "absent", done: "Debrief done ✓", missing: "Debrief missing ✕", read: "Read", by: "by", bz: "Bravo Zulu", bzNeg: "To improve", votes: "Ratings for the editor", from: "from", intel: "Intel of the day", intelAll: "All the campaign Intel", noIntel: "No Intel entries for this day.", debFiles: "Debrief files", newTab: "Open in a new tab", download: "Download", close: "Close",
     outcomes: { success: "Success", partial: "Partial", fail: "Failed" } as Record<Outcome, string>,
     form: "Debrief", s1: "1 · Outcome", s2: "2 · Numbers", s2tac: "Numbers from the official Tacview: you can correct them.", s2man: "No official Tacview: type them in or upload your Tacview (it becomes everyone's).", aa: "A/A kills", ag: "Ground targets", losses: "Losses", ej: "Ejections",
     s3: "3 · Flight debrief", recon: "Reconstruction (required)", reconHint: "What happened from take-off to landing: ingress, attack, threats, egress.", points: "Key points (optional)", effect: "Outcome", cause: "Cause", fix: "Correction", addPoint: "Add point", objective: "Objective",
@@ -67,6 +67,10 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [readOne, setReadOne] = useState<Data["debriefs"][number] | null>(null);
   const [post, setPost] = useState<Post | null>(null);
   const [tm, setTm] = useState<TacMap | null>(null);
+  const [view, setView] = useState<EvFile | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const [fmtV] = useCoordFormat();
+  const TV = theatreOf(ev.theatre);
   const [msg, setMsg] = useState("");
   const [link, setLink] = useState("");
   const over = Date.now() >= endsAt(ev.date, op.hours);
@@ -104,7 +108,10 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     for (const f of [...list]) { try { added.push({ id: newId("p"), name: f.name, path: await uploadFile(folder, f), size: f.size, vis: "all", src: "ftp", folder: "post" }); } catch { setMsg(L.err); } }
     await savePost({ ...(post ?? { files: [], links: [] }), files: [...(post?.files ?? []), ...added] });
   };
-  const fileUrl = (f: EvFile) => `/api/events/${ev.id}/file?f=${encodeURIComponent(f.id)}`;
+  const fileUrl = (f: EvFile, inline = false) => `/api/events/${ev.id}/file?f=${encodeURIComponent(f.id)}${inline ? "&inline=1" : ""}`;
+  // Pictures and PDFs open in the site's viewer (as in the mission files); the rest downloads.
+  const viewable = (n: string) => /\.(png|jpe?g|webp|gif|pdf)$/i.test(n);
+  const tile = (f: EvFile, icon = "📎") => <button type="button" key={f.id} className="ftile" onClick={() => (viewable(f.name) ? setView(f) : (location.href = fileUrl(f)))}><span className="fi">{/\.(png|jpe?g|webp|gif)$/i.test(f.name) ? "🖼" : icon}</span><span className="fn">{f.name}</span></button>;
   const people = st.rows.filter((r) => r.flight);
   return (
     <section className="after" id="debrief">
@@ -121,7 +128,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
         </div>
         <div className="aftbox">
           <p className="wlab">{L.files}</p>
-          <div className="ftiles">{post?.files.map((f) => <a key={f.id} className="ftile" href={fileUrl(f)}><span className="fi">📎</span><span className="fn">{f.name}</span></a>)}
+          <div className="ftiles">{post?.files.map((f) => tile(f))}
             {post?.links.map((l) => <a key={l.url} className="ftile" href={l.url} target="_blank" rel="noopener noreferrer"><span className="fi">🎬</span><span className="fn">{l.label ?? l.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}</span></a>)}</div>
           {d.editor && <div className="wrow">
             <label className="btn s o opick">{L.addFiles}<input type="file" multiple hidden onChange={(e) => upFiles(e.target.files)} /></label>
@@ -158,12 +165,20 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       </div>
       {d.bz.length > 0 && <>
         <p className="wlab">{L.bz}</p>
-        <ul className="bzlist">{d.bz.map((b) => <li key={b.id} className={b.kind}><b>{b.kind === "pos" ? "👍" : "👎"} {b.toName}</b>{b.reason && <> · {b.reason}</>}{b.byName && <small className="meta"> · {b.byName}</small>}</li>)}</ul>
+        <ul className="bzlist">{d.bz.map((b) => <li key={b.id} className={b.kind}><b>{b.kind === "pos" ? "👍" : "👎"} {b.toName}</b>{b.reason && <> · {b.reason}</>}{b.byName && <small className="meta"> · {L.from} {b.byName}</small>}</li>)}</ul>
       </>}
       {d.editor && d.feedback.length > 0 && <>
         <p className="wlab">{L.votes}</p>
-        <ul className="bzlist">{d.feedback.map((f) => <li key={f.id}><b>{f.vote}/10</b> · {f.label}{f.comment && <> · {f.comment}</>} <small className="meta">· {f.byName}</small></li>)}</ul>
+        <ul className="bzlist">{d.feedback.map((f) => <li key={f.id}><b>{f.vote}/10</b> · {f.label}{f.comment && <> · {f.comment}</>} <small className="meta">· {L.from} {f.byName}</small></li>)}</ul>
       </>}
+      <p className="wlab" id="intel">{L.intel}</p>
+      {TV && d.intel.some((x) => x.lat != null) && <IntelMap theatre={TV} points={d.intel.filter((x) => x.lat != null && x.lon != null).map((x) => ({ id: x.id, lat: x.lat!, lon: x.lon!, label: x.what, color: intelColor(x), approx: x.approx, state: x.state }))} selected={sel} onSelect={setSel} fmt={fmtV} lang={lang} />}
+      {!d.intel.length && <p className="meta">{L.noIntel}</p>}
+      <ul className="dayintel">{d.intel.map((x) => <li key={x.id} className={`st-${x.state}${sel === x.id ? " sel" : ""}`} onClick={() => setSel(x.id)}>
+        <span className="dot" style={{ background: intelColor(x) }} /><b>{x.what}</b> <span className="tag o">{x.type}</span> <span className={`ist ${x.state}`}>{L.state[x.state]}</span>
+        {x.desc && <small className="meta"> · {x.desc}</small>}{x.lat != null && x.lon != null && <small className="meta"> · {formatCoord({ lat: x.lat, lon: x.lon }, fmtV)}</small>}
+        {x.photos.length > 0 && <span className="wrow">{x.photos.map((p) => tile(p, "🖼"))}</span>}</li>)}</ul>
+      {op.campaign && <p><a className="btn s o" href={`/${lang}/operazioni/intel/${encodeURIComponent(op.campaign.name)}`}>{L.intelAll} →</a></p>}
       {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={st.rows.filter((r) => r.flight && r.id !== me.id)} tac={!!post?.tacview} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}
       {readOne && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setReadOne(null)}>
         <div className="opmodal-box wide debread">
@@ -173,7 +188,14 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           <p className="meta">{L.aa} {readOne.stats.aa} · {L.ag} {readOne.stats.ag} · {L.losses} {readOne.stats.losses} · {L.ej} {readOne.stats.ejections}</p>
           <p className="wlab">{L.recon.replace(/ \(.*\)/, "")}</p><p className="pre">{readOne.recon}</p>
           {readOne.points.length > 0 && <table className="kp"><thead><tr><th>{L.effect}</th><th>{L.cause}</th><th>{L.fix}</th></tr></thead><tbody>{readOne.points.map((p, i) => <tr key={i}><td>{p.effect}</td><td>{p.cause}</td><td>{p.fix}</td></tr>)}</tbody></table>}
+          {readOne.files.length > 0 && <><p className="wlab">{L.debFiles}</p><div className="ftiles">{readOne.files.map((f) => tile(f))}</div></>}
           <div className="wrow"><button type="button" className="btn s o" onClick={() => setReadOne(null)}>{L.cancel}</button></div>
+        </div>
+      </div>}
+      {view && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setView(null)}>
+        <div className="opmodal-box wide viewer">
+          <div className="vh"><b>{view.name}</b><span className="wrow"><a className="btn s o" href={fileUrl(view, true)} target="_blank" rel="noopener noreferrer">{L.newTab} ↗</a><a className="btn s o" href={fileUrl(view)}>{L.download}</a><button type="button" className="x" onClick={() => setView(null)} aria-label={L.close}>×</button></span></div>
+          {/\.pdf$/i.test(view.name) ? <iframe src={fileUrl(view, true)} title={view.name} /> : <img src={fileUrl(view, true)} alt={view.name} />}
         </div>
       </div>}
     </section>
