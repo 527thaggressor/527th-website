@@ -144,6 +144,7 @@ export async function POST(req: NextRequest) {
     const lat = Number(x.lat), lon = Number(x.lon);
     const data: Intel = { type: clip(x.type, 30) || "Altro", what, desc: clip(x.desc, 1500) || undefined, ...(isFinite(lat) && isFinite(lon) && x.lat !== "" && x.lat != null ? { lat, lon } : {}),
       alt: x.alt === "" || x.alt == null ? undefined : num(x.alt, 99999), state: (["active", "unconfirmed", "destroyed"].includes(x.state) ? x.state : "active"), coal: x.coal === "red" ? "red" : "blue",
+      side: x.side === "a" ? "a" : "e", color: /^#[0-9a-f]{6}$/i.test(String(x.color ?? "")) ? String(x.color).toLowerCase() : undefined, approx: x.approx === true || undefined,
       photos: files(x.photos), source, byName: s!.name, day: op.campaign?.day, event: ev!.id, eventTitle: ev!.event.title };
     await (await import("@/lib/db/items")).addItem(ev!.id, "intel", s!.id, data, op.campaign?.name.slice(0, 64) ?? null);
   }
