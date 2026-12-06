@@ -15,8 +15,6 @@ export interface Planner {
   origin: string;
   /** Env needed for the logged-in parts (ATO, sign-ups); the public import needs none. */
   env?: string[];
-  /** Whether the logged-in part (ATO) is set up, when that isn't just env variables. */
-  linked?(): Promise<boolean>;
   /** Recognizes one of the planner's public links; returns its id or null. */
   match(link: string): string | null;
   /** Reads a published plan and turns it into a wizard draft. */
