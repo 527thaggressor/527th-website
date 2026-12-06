@@ -14,7 +14,16 @@ const Who = ({ m }: { m: Member }) => (
 );
 
 /** Pannello admin > Permessi: level by hand, block, note (saved in the database). */
-export function Permissions({ t, members, perms, levelNames, me, officer, q }: { t: DbT; members: Member[]; perms: Record<string, Perm>; levelNames: Record<string, string>; me: string; officer: boolean; q: string }) {
+export function Permissions({ t, members, perms, levelNames, me, officer, supers, q, search }: { t: DbT; members: Member[]; perms: Record<string, Perm>; levelNames: Record<string, string>; me: string; officer: boolean; supers: string[]; q: string; search: React.ReactNode }) {
+  const [reload, setReload] = useState(0);
+  // Three parts (Tommy, 6/12/2026): the members, the requests waiting, the register of everything.
+  const [tab, setTab] = useState<"membri" | "richieste" | "registro">("membri");
+  const [reqs, setReqs] = useState<RoleReq[] | null>(null);
+  useEffect(() => {
+    if (!officer) return;
+    fetch("/api/zone/admin/roles").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => setReqs(j.requests)).catch(() => setReqs([]));
+  }, [officer, reload]);
+  const waiting = (reqs ?? []).filter((r) => r.state === "pending").length;
   const [all, setAll] = useState(perms);
   const [msg, setMsg] = useState<Record<string, string>>({});
   const rows = members.filter((m) => !q || `${m.name} ${m.modex ?? ""}`.toLowerCase().includes(q.toLowerCase()));
@@ -23,21 +32,36 @@ export function Permissions({ t, members, perms, levelNames, me, officer, q }: {
     const p = { level: (f.get("level") as string) || null, blocked: f.get("blocked") === "on", note: ((f.get("note") as string) || "").trim() || null };
     setMsg((x) => ({ ...x, [m.id]: "…" }));
     const r = await fetch("/api/zone/admin/permissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, ...p }) }).catch(() => null);
-    const err = r?.ok ? "" : r?.status === 403 ? t.officersOnly : t.saveErr;
-    if (!err) setAll((x) => ({ ...x, [m.id]: { ...p, by: null, at: new Date().toISOString() } }));
+    const j = (await r?.json().catch(() => null)) as { pending?: string; sent?: boolean; error?: string } | null;
+    // Officers and warrant officers wait for a confirmation (lib/role-requests.ts).
+    if (r?.ok && j?.pending) {
+      setMsg((x) => ({ ...x, [m.id]: j.pending === "mail" ? (j.sent ? t.pendMail : t.pendMailFail) : j.sent ? t.pendDiscord : t.pendNoCh }));
+      setReload((n) => n + 1);
+      return;
+    }
+    const err = r?.ok ? "" : j?.error === "mail-off" ? t.mailOff : j?.error === "above" ? t.above : r?.status === 403 ? t.superOnly : t.saveErr;
+    if (!err) { setAll((x) => ({ ...x, [m.id]: { ...p, by: null, at: new Date().toISOString() } })); setReload((n) => n + 1); }
     setMsg((x) => ({ ...x, [m.id]: err || t.done }));
   };
   return (
     <>
       <p className="meta">{t.permLead}</p>
-      <ul className="mcards perms">{rows.map((m) => {
+      {officer && <div className="htabs" role="tablist">{(["membri", "richieste", "registro"] as const).map((k) => (
+        <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+          {t.ptabs[k]}{k === "richieste" && waiting > 0 && <small>({waiting})</small>}
+        </button>
+      ))}</div>}
+      {tab === "richieste" && <RoleRequests t={t} me={me} levelNames={levelNames} list={reqs} onDone={() => setReload((n) => n + 1)} />}
+      {tab === "registro" && <RoleLog t={t} levelNames={levelNames} list={reqs} />}
+      {tab === "membri" && search}
+      {tab === "membri" && <ul className="mcards perms">{rows.map((m) => {
         const p = all[m.id];
         return (
           <li key={m.id}>
             <Who m={m} />
             <span className={`lvl lv-${p?.level ?? m.level}`}>{levelNames[p?.level ?? m.level] ?? p?.level ?? m.level}</span>
             <span className="qs">{p?.level && <em>{t.changed}</em>}{p?.blocked && <em className="warn">{t.isBlocked}</em>}</span>
-            {m.id === me ? <small className="meta">{t.self}</small> : (
+            {m.id === me ? <small className="meta">{t.self}</small> : supers.includes(m.id) ? <small className="meta">{t.isSuper}</small> : (
               <form className="medit" onSubmit={(e) => { e.preventDefault(); save(m, e.currentTarget); }}>
                 <label>{t.lvl}<select name="level" defaultValue={p?.level ?? ""} disabled={!officer}>
                   <option value="">{t.fromDiscord} ({levelNames[m.level] ?? m.level})</option>
@@ -52,6 +76,145 @@ export function Permissions({ t, members, perms, levelNames, me, officer, q }: {
             )}
           </li>
         );
+      })}</ul>}
+    </>
+  );
+}
+
+type RoleReq = { id: string; targetName: string; from: string | null; to: string | null; blocked: boolean; via: string; by: string; byId: string; at: string; state: string; who: string | null; done: string | null };
+
+const when = (d: string | null) => (d ? new Date(d).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "—");
+const lvlName = (t: DbT, levelNames: Record<string, string>, l: string | null) => (l ? levelNames[l] ?? (l === "guest" ? "Guest" : l) : t.noRole);
+const what = (t: DbT, levelNames: Record<string, string>, r: RoleReq) => {
+  const done = r.via === "direct";   // made at once: "ha cambiato", not "chiede"
+  return (r.from !== r.to
+    ? (done ? t.reqDo : t.reqAsk).replace("{from}", lvlName(t, levelNames, r.from)).replace("{to}", lvlName(t, levelNames, r.to))
+    : (done ? t.reqDoBlock : t.reqBlock).replace("{what}", r.blocked ? t.blockW : t.unblockW)).replace("{by}", r.by).replace("{who}", r.targetName);
+};
+const viaName = (t: DbT, v: string) => (v === "mail" ? t.viaMail : v === "discord" ? t.viaDiscord : t.viaDirect);
+
+/** Waiting requests: Conferma/Rifiuta for those another officer confirms;
+ *  the mail ones are confirmed from the 527 mailbox. */
+function RoleRequests({ t, me, levelNames, list, onDone }: { t: DbT; me: string; levelNames: Record<string, string>; list: RoleReq[] | null; onDone: () => void }) {
+  const [msg, setMsg] = useState("");
+  if (!list) return <p className="meta">…</p>;
+  const decide = async (r: RoleReq, approve: boolean) => {
+    setMsg("…");
+    const res = await fetch("/api/zone/admin/roles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, approve }) }).catch(() => null);
+    const j = (await res?.json().catch(() => null)) as { error?: string } | null;
+    setMsg(res?.ok ? t.done : j?.error === "self" ? t.selfReq : t.saveErr);
+    onDone();
+  };
+  const shown = list.filter((r) => r.state === "pending");
+  return (
+    <>
+      {!shown.length && <p className="meta">{t.reqsNone}</p>}
+      <ul className="mcards rreqs">{shown.map((r) => (
+        <li key={r.id}>
+          <span>{what(t, levelNames, r)}</span>
+          <small className="meta">{t.sentAt} {when(r.at)} · {viaName(t, r.via)}</small>
+          {r.via === "discord" && r.byId !== me ? <span>
+            <button type="button" className="btn s" onClick={() => decide(r, true)}>{t.confirm}</button>{" "}
+            <button type="button" className="btn s o" onClick={() => decide(r, false)}>{t.reject}</button>
+          </span> : <small className="meta">{r.via === "mail" ? t.waitMail : t.selfReq}</small>}
+        </li>
+      ))}</ul>
+      {msg && <small className="meta" aria-live="polite">{msg}</small>}
+    </>
+  );
+}
+
+/** The register: every change of level or block, who asked, when, how it ended and who decided. */
+function RoleLog({ t, levelNames, list }: { t: DbT; levelNames: Record<string, string>; list: RoleReq[] | null }) {
+  if (!list) return <p className="meta">…</p>;
+  if (!list.length) return <p className="meta">{t.reqsNone}</p>;
+  return (
+    <table className="rlog">
+      <thead><tr><th>{t.logSent}</th><th>{t.logWhat}</th><th>{t.logVia}</th><th>{t.logState}</th></tr></thead>
+      <tbody>{list.map((r) => (
+        <tr key={r.id}>
+          <td>{when(r.at)}</td>
+          <td>{what(t, levelNames, r)}</td>
+          <td>{viaName(t, r.via)}</td>
+          <td><em className={`st st-${r.state}`}>{t.st[r.state as keyof typeof t.st] ?? r.state}</em>{r.who && <small className="meta">{r.who} · {when(r.done)}</small>}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  );
+}
+
+type Former = {
+  id: string; name: string; level: string | null; at: string | null;
+  modules: string[]; profile: { motto: string | null; top: string | null } | null;
+  permission: { level: string | null; blocked: boolean; note: string | null } | null;
+  future: { title: string; at: string }[]; savedName: boolean; past: number; files: number; onDiscord: boolean; inSheet: boolean;
+};
+
+/** Pannello admin > Gestione dati (Tommy, 6/12/2026): former members, what the site
+ *  keeps about each one (under the arrow), and two buttons, off when there is nothing to delete. */
+export function DataManager({ t, levelNames, lang }: { t: DbT; levelNames: Record<string, string>; lang: string }) {
+  const [list, setList] = useState<Former[] | null>(null);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const load = () => fetch("/api/zone/admin/data").then(async (r) => {
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setErr(j.error === "discord" ? t.discordErr : t.saveErr); setList([]); return; }
+    setErr(""); setList(j.former);
+  }).catch(() => { setErr(t.saveErr); setList([]); });
+  useEffect(() => { load(); }, []);
+  const del = async (f: Former, what: "modules" | "all") => {
+    if (!confirm(`${what === "all" ? t.delAll : t.delMods} · ${f.name}\n${t.delSure}`)) return;
+    setMsg((x) => ({ ...x, [f.id]: "…" }));
+    const r = await fetch("/api/zone/admin/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: f.id, what }) }).catch(() => null);
+    setMsg((x) => ({ ...x, [f.id]: r?.ok ? t.delDone : r?.status === 409 ? t.stillMember : t.saveErr }));
+    if (r?.ok) load();
+  };
+  const day = (d: string) => new Date(d).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "long", year: "numeric" });
+  const top = (v: string | null) => { if (!v) return "—"; if (v === "auto") return t.topAuto; try { return (JSON.parse(v) as string[]).join(", "); } catch { return v; } };
+  if (!list) return <p className="meta">…</p>;
+  return (
+    <>
+      <p className="meta">{t.dataLead}</p>
+      {err && <p className="warn">{err}</p>}
+      {!err && !list.length && <p className="meta">{t.dataNone}</p>}
+      <ul className="mcards data">{list.map((f) => {
+        const rest = !!f.profile || !!f.permission || f.future.length > 0 || f.savedName;
+        const kinds = [f.profile && t.kProfile, f.permission && t.kPerm, f.future.length > 0 && t.kFuture, f.savedName && t.kName].filter(Boolean).join(", ");
+        return (
+          <li key={f.id}>
+            <span className="who"><i /><span><b>{f.name === f.id ? t.noName : f.name}</b><small className="did">ID Discord {f.id}</small><small>{f.level && f.at ? t.leftAs.replace("{lvl}", levelNames[f.level] ?? f.level).replace("{date}", day(f.at)) : t.leftUnknown}</small></span></span>
+            <span className="qs">
+              <em className={f.modules.length ? "" : "none"}>{t.sumMods}: {f.modules.length || t.nothing}</em>
+              <em className={rest ? "" : "none"}>{t.sumRest}: {rest ? kinds : t.nothing}</em>
+            </span>
+            <span>
+              <button type="button" className="btn s o" disabled={!f.modules.length} onClick={() => del(f, "modules")}>{t.delMods}</button>{" "}
+              <button type="button" className="btn s" disabled={!f.modules.length && !rest} onClick={() => del(f, "all")}>{t.delAll}</button>
+            </span>
+            <button type="button" className={`dmore${open[f.id] ? " on" : ""}`} aria-expanded={!!open[f.id]} onClick={() => setOpen((x) => ({ ...x, [f.id]: !x[f.id] }))}>
+              <span aria-hidden>▸</span> {t.whatSaved}
+            </button>
+            {open[f.id] && <div className="ddetail">
+              <h4>{t.dDel}</h4>
+              <dl>
+                <dt>{t.kMods}</dt><dd>{f.modules.length ? f.modules.join(", ") : t.nothing}</dd>
+                <dt>{t.kProfile}</dt><dd>{f.profile ? <>{t.motto}: {f.profile.motto || "—"} · {t.favs}: {top(f.profile.top)}</> : t.nothing}</dd>
+                <dt>{t.kPerm}</dt><dd>{f.permission ? [f.permission.level && `${t.lvl}: ${levelNames[f.permission.level] ?? f.permission.level}`, f.permission.blocked && t.isBlocked, f.permission.note && `${t.note}: ${f.permission.note}`].filter(Boolean).join(" · ") : t.nothing}</dd>
+                <dt>{t.kFuture}</dt><dd>{f.future.length ? f.future.map((e) => `${e.title} (${day(e.at)})`).join(", ") : t.nothing}</dd>
+                <dt>{t.kName}</dt><dd>{f.savedName ? f.name : t.nothing}</dd>
+              </dl>
+              <h4>{t.dKeep}</h4>
+              <dl>
+                <dt>{t.kPast}</dt><dd>{f.past || t.nothing}</dd>
+                <dt>{t.kFiles}</dt><dd>{f.files || t.nothing}</dd>
+                <dt>{t.kSheet}</dt><dd>{f.inSheet ? t.inSheet : t.notInSheet}</dd>
+                <dt>{t.kDiscord}</dt><dd>{f.onDiscord ? t.onDiscord : t.offDiscord}</dd>
+              </dl>
+            </div>}
+            {msg[f.id] && <small className="meta" aria-live="polite">{msg[f.id]}</small>}
+          </li>
+        );
       })}</ul>
     </>
   );
@@ -62,6 +225,16 @@ export function MemberModules({ t, members, sections, lang, owned, officer }: { 
   const [who, setWho] = useState("");
   const [res, setRes] = useState("");
   const m = members.find((x) => x.id === who);
+  const [all, setAll] = useState(false);
+  const fromDrive = async () => {
+    if (all && !confirm(t.driveAllSure)) return;
+    setRes("…");
+    try {
+      const r = await fetch(`/api/zone/modules/import?from=drive${all ? "&all=1" : ""}`, { method: "POST" });
+      const j = (await r.json()) as { imported?: string[]; skipped?: string[]; error?: string };
+      setRes(r.ok ? `${t.imported}: ${j.imported?.length ?? 0}. ${j.skipped?.length ? `${t.kept}: ${j.skipped.length}` : ""}` : j.error === "drive" ? t.mediaOff : `${t.saveErr} ${j.error ?? ""}`);
+    } catch { setRes(t.saveErr); }
+  };
   const upload = async (f?: File) => {
     if (!f) return;
     setRes("…");
@@ -82,6 +255,9 @@ export function MemberModules({ t, members, sections, lang, owned, officer }: { 
       {officer && (
         <details className="admimport">
           <summary>{t.importT}</summary>
+          <p className="meta">{t.driveD}</p>
+          <p><label className="chk"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t.driveAll}</label></p>
+          <button type="button" className="btn s o" onClick={fromDrive}>{t.driveBtn}</button>
           <p className="meta">{t.importD}</p>
           <label className="btn s o">{t.importBtn}<input type="file" accept=".json,application/json" hidden onChange={(e) => upload(e.target.files?.[0])} /></label>
           {res && <p className="meta" aria-live="polite">{res}</p>}
