@@ -14,8 +14,16 @@ const Who = ({ m }: { m: Member }) => (
 );
 
 /** Pannello admin > Permessi: level by hand, block, note (saved in the database). */
-export function Permissions({ t, members, perms, levelNames, me, officer, supers, q }: { t: DbT; members: Member[]; perms: Record<string, Perm>; levelNames: Record<string, string>; me: string; officer: boolean; supers: string[]; q: string }) {
+export function Permissions({ t, members, perms, levelNames, me, officer, supers, q, search }: { t: DbT; members: Member[]; perms: Record<string, Perm>; levelNames: Record<string, string>; me: string; officer: boolean; supers: string[]; q: string; search: React.ReactNode }) {
   const [reload, setReload] = useState(0);
+  // Three parts (Tommy, 6/12/2026): the members, the requests waiting, the register of everything.
+  const [tab, setTab] = useState<"membri" | "richieste" | "registro">("membri");
+  const [reqs, setReqs] = useState<RoleReq[] | null>(null);
+  useEffect(() => {
+    if (!officer) return;
+    fetch("/api/zone/admin/roles").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => setReqs(j.requests)).catch(() => setReqs([]));
+  }, [officer, reload]);
+  const waiting = (reqs ?? []).filter((r) => r.state === "pending").length;
   const [all, setAll] = useState(perms);
   const [msg, setMsg] = useState<Record<string, string>>({});
   const rows = members.filter((m) => !q || `${m.name} ${m.modex ?? ""}`.toLowerCase().includes(q.toLowerCase()));
@@ -32,14 +40,21 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
       return;
     }
     const err = r?.ok ? "" : j?.error === "mail-off" ? t.mailOff : j?.error === "above" ? t.above : r?.status === 403 ? t.superOnly : t.saveErr;
-    if (!err) setAll((x) => ({ ...x, [m.id]: { ...p, by: null, at: new Date().toISOString() } }));
+    if (!err) { setAll((x) => ({ ...x, [m.id]: { ...p, by: null, at: new Date().toISOString() } })); setReload((n) => n + 1); }
     setMsg((x) => ({ ...x, [m.id]: err || t.done }));
   };
   return (
     <>
       <p className="meta">{t.permLead}</p>
-      {officer && <RoleRequests t={t} me={me} levelNames={levelNames} reload={reload} />}
-      <ul className="mcards perms">{rows.map((m) => {
+      {officer && <div className="htabs" role="tablist">{(["membri", "richieste", "registro"] as const).map((k) => (
+        <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+          {t.ptabs[k]}{k === "richieste" && waiting > 0 && <small>({waiting})</small>}
+        </button>
+      ))}</div>}
+      {tab === "richieste" && <RoleRequests t={t} me={me} levelNames={levelNames} list={reqs} onDone={() => setReload((n) => n + 1)} />}
+      {tab === "registro" && <RoleLog t={t} levelNames={levelNames} list={reqs} />}
+      {tab === "membri" && search}
+      {tab === "membri" && <ul className="mcards perms">{rows.map((m) => {
         const p = all[m.id];
         return (
           <li key={m.id}>
@@ -61,47 +76,70 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
             )}
           </li>
         );
-      })}</ul>
+      })}</ul>}
     </>
   );
 }
 
-type RoleReq = { id: string; targetName: string; from: string | null; to: string | null; blocked: boolean; via: string; by: string; byId: string; at: string; state: string; who: string | null };
+type RoleReq = { id: string; targetName: string; from: string | null; to: string | null; blocked: boolean; via: string; by: string; byId: string; at: string; state: string; who: string | null; done: string | null };
 
-/** Requests for officers and warrant officers: waiting ones first, with Conferma/Rifiuta
- *  for those that another officer confirms; the mail ones are confirmed from the mailbox. */
-function RoleRequests({ t, me, levelNames, reload }: { t: DbT; me: string; levelNames: Record<string, string>; reload: number }) {
-  const [list, setList] = useState<RoleReq[] | null>(null);
+const when = (d: string | null) => (d ? new Date(d).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "—");
+const lvlName = (t: DbT, levelNames: Record<string, string>, l: string | null) => (l ? levelNames[l] ?? (l === "guest" ? "Guest" : l) : t.noRole);
+const what = (t: DbT, levelNames: Record<string, string>, r: RoleReq) => {
+  const done = r.via === "direct";   // made at once: "ha cambiato", not "chiede"
+  return (r.from !== r.to
+    ? (done ? t.reqDo : t.reqAsk).replace("{from}", lvlName(t, levelNames, r.from)).replace("{to}", lvlName(t, levelNames, r.to))
+    : (done ? t.reqDoBlock : t.reqBlock).replace("{what}", r.blocked ? t.blockW : t.unblockW)).replace("{by}", r.by).replace("{who}", r.targetName);
+};
+const viaName = (t: DbT, v: string) => (v === "mail" ? t.viaMail : v === "discord" ? t.viaDiscord : t.viaDirect);
+
+/** Waiting requests: Conferma/Rifiuta for those another officer confirms;
+ *  the mail ones are confirmed from the 527 mailbox. */
+function RoleRequests({ t, me, levelNames, list, onDone }: { t: DbT; me: string; levelNames: Record<string, string>; list: RoleReq[] | null; onDone: () => void }) {
   const [msg, setMsg] = useState("");
-  const load = () => fetch("/api/zone/admin/roles").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => setList(j.requests)).catch(() => setList([]));
-  useEffect(() => { load(); }, [reload]);
-  if (!list) return null;
-  const name = (l: string | null) => (l ? levelNames[l] ?? (l === "guest" ? "Guest" : l) : t.noRole);
+  if (!list) return <p className="meta">…</p>;
   const decide = async (r: RoleReq, approve: boolean) => {
     setMsg("…");
     const res = await fetch("/api/zone/admin/roles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, approve }) }).catch(() => null);
     const j = (await res?.json().catch(() => null)) as { error?: string } | null;
     setMsg(res?.ok ? t.done : j?.error === "self" ? t.selfReq : t.saveErr);
-    load();
+    onDone();
   };
-  const shown = list.filter((r) => r.state === "pending").concat(list.filter((r) => r.state !== "pending").slice(0, 10));
+  const shown = list.filter((r) => r.state === "pending");
   return (
-    <section className="rreqs">
-      <h3 className="disp">{t.reqs}</h3>
+    <>
       {!shown.length && <p className="meta">{t.reqsNone}</p>}
-      <ul className="mcards">{shown.map((r) => (
+      <ul className="mcards rreqs">{shown.map((r) => (
         <li key={r.id}>
-          <span>{(r.from !== r.to ? t.reqAsk : t.reqBlock).replace("{by}", r.by).replace("{who}", r.targetName).replace("{from}", name(r.from)).replace("{to}", name(r.to)).replace("{what}", r.blocked ? t.blockW : t.unblockW)}</span>
-          <small className="meta">{new Date(r.at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })} · {r.via === "mail" ? t.viaMail : t.viaDiscord}</small>
-          <span className={`qs`}><em className={r.state === "pending" ? "warn" : ""}>{t.st[r.state as keyof typeof t.st] ?? r.state}{r.who ? ` · ${r.who}` : ""}</em></span>
-          {r.state === "pending" && r.via === "discord" && r.byId !== me && <span>
+          <span>{what(t, levelNames, r)}</span>
+          <small className="meta">{t.sentAt} {when(r.at)} · {viaName(t, r.via)}</small>
+          {r.via === "discord" && r.byId !== me ? <span>
             <button type="button" className="btn s" onClick={() => decide(r, true)}>{t.confirm}</button>{" "}
             <button type="button" className="btn s o" onClick={() => decide(r, false)}>{t.reject}</button>
-          </span>}
+          </span> : <small className="meta">{r.via === "mail" ? t.waitMail : t.selfReq}</small>}
         </li>
       ))}</ul>
       {msg && <small className="meta" aria-live="polite">{msg}</small>}
-    </section>
+    </>
+  );
+}
+
+/** The register: every change of level or block, who asked, when, how it ended and who decided. */
+function RoleLog({ t, levelNames, list }: { t: DbT; levelNames: Record<string, string>; list: RoleReq[] | null }) {
+  if (!list) return <p className="meta">…</p>;
+  if (!list.length) return <p className="meta">{t.reqsNone}</p>;
+  return (
+    <table className="rlog">
+      <thead><tr><th>{t.logSent}</th><th>{t.logWhat}</th><th>{t.logVia}</th><th>{t.logState}</th></tr></thead>
+      <tbody>{list.map((r) => (
+        <tr key={r.id}>
+          <td>{when(r.at)}</td>
+          <td>{what(t, levelNames, r)}</td>
+          <td>{viaName(t, r.via)}</td>
+          <td><em className={`st st-${r.state}`}>{t.st[r.state as keyof typeof t.st] ?? r.state}</em>{r.who && <small className="meta">{r.who} · {when(r.done)}</small>}</td>
+        </tr>
+      ))}</tbody>
+    </table>
   );
 }
 
@@ -134,7 +172,7 @@ export function DataManager({ t, levelNames, lang }: { t: DbT; levelNames: Recor
       {!err && !list.length && <p className="meta">{t.dataNone}</p>}
       <ul className="mcards data">{list.map((f) => (
         <li key={f.id}>
-          <span className="who"><i /><span><b>{f.name}</b><small>{f.level && f.at ? t.leftAs.replace("{lvl}", levelNames[f.level] ?? f.level).replace("{date}", day(f.at)) : t.leftUnknown}</small></span></span>
+          <span className="who"><i /><span><b>{f.name === f.id ? t.noName : f.name}</b><small className="did">ID Discord {f.id}</small><small>{f.level && f.at ? t.leftAs.replace("{lvl}", levelNames[f.level] ?? f.level).replace("{date}", day(f.at)) : t.leftUnknown}</small></span></span>
           <span className="qs">
             {f.modules > 0 && <em>{f.modules === 1 ? t.hasMod1 : t.hasMods.replace("{n}", String(f.modules))}</em>}
             {f.profile && <em>{t.hasProfile}</em>}

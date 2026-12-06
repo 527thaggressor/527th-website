@@ -5,7 +5,7 @@ import { STAFF } from "@/lib/hangar";
 import { LEVELS, permissions, savePermission } from "@/lib/permissions";
 import { guildMembers } from "@/lib/discord";
 import { levelOf, nameOf } from "@/lib/members";
-import { policy, createRequest } from "@/lib/role-requests";
+import { policy, createRequest, logDirect } from "@/lib/role-requests";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -50,6 +50,9 @@ export async function POST(req: NextRequest) {
   }
   try {
     await savePermission(id, { level, blocked, note }, s.name);
+    // In the register too, unless only the note changed.
+    const from = before?.level ?? discord ?? null, to = level ?? discord ?? null;
+    if (from !== to || blocked !== !!before?.blocked) await logDirect({ id, name: m ? nameOf(m) : id }, from, to, { level, blocked, note }, { id: s.id, name: s.name }).catch(() => {});
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }

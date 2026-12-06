@@ -73,8 +73,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
         </>}
         {sec === "file" && <FtpBrowser t={a.ftp} lang={lang} />}
         {data && sec === "permessi" && <>
-          <input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />
-          <Permissions t={t.db} members={data.members} perms={data.perms ?? {}} levelNames={levelNames} me={me!.id} officer={ADMIN.includes(me!.level)} supers={data.supers ?? []} q={q} />
+          <Permissions search={<input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />} t={t.db} members={data.members} perms={data.perms ?? {}} levelNames={levelNames} me={me!.id} officer={ADMIN.includes(me!.level)} supers={data.supers ?? []} q={q} />
         </>}
         {sec === "media" && <MediaAdmin t={t.db} />}
         {sec === "dati" && <DataManager t={t.db} levelNames={levelNames} lang={lang} />}

@@ -173,6 +173,13 @@ export interface RoleRequestsTable {
   done_at: string | null;
 }
 
+/** Last name seen on Discord for every member with a role (kept after they leave). */
+export interface MemberNamesTable {
+  discord_id: string;
+  name: string;
+  seen_at: string;
+}
+
 export interface Database {
   pilots: PilotsTable;
   profiles: ProfilesTable;
@@ -190,7 +197,8 @@ export interface Database {
   media_captions: MediaCaptionsTable;
   member_departures: MemberDeparturesTable;
   role_requests: RoleRequestsTable;
+  member_names: MemberNamesTable;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names"] as const;
 export type TableName = (typeof TABLES)[number];
