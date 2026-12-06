@@ -1039,4 +1039,3 @@ h2.sub{margin:34px 0 10px;font-size:22px}
 .qtip b{display:block;font:600 14px var(--display);margin-bottom:4px}
 .qtip a{display:block;margin-top:8px;color:var(--red);font-size:12.5px}
 .q.qt:hover .qtip,.q.qt:focus .qtip,.q.qt:focus-within .qtip{display:block}
-.labframe{display:block;width:100%;height:min(1900px,calc(100vh + 900px));border:1px solid var(--line);border-radius:3px;background:#141518;margin-top:10px}
