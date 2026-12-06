@@ -28,7 +28,9 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
   const d = t(lang);
   const prof = (await profiles())[p.discordId] ?? {};
   const motto = prof.motto !== undefined ? prof.motto : p.motto;
+  // One list (Tommy, 6/12/2026): the main aircraft chosen in the profile; if none, the sheet's.
   const fav = Array.isArray(prof.top) ? prof.top : [];
+  const ready = fav.length ? fav : p.combatReady;
   const en = lang === "en";
   const items = p.medals.flatMap((a) => {
     const m = medal(a.medal);
@@ -73,9 +75,8 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
             <div className="ready">
               <h3>{d.pilot.ready}</h3>
               <p className="sub">{d.pilot.readyD}</p>
-              <div className="planes">{p.combatReady.map((a) => <span key={a}>{a}</span>)}</div>
-              {p.combatReadyExample && <p className="note">{d.pilot.readyEx}</p>}
-              {fav.length > 0 && <><h3>{en ? "Most flown" : "I più volati"}</h3><div className="planes fav">{fav.map((a) => <span key={a}>{a}</span>)}</div></>}
+              <div className="planes">{ready.map((a) => <span key={a}>{a}</span>)}</div>
+              {!fav.length && p.combatReadyExample && <p className="note">{d.pilot.readyEx}</p>}
             </div>
             {campaigns.length > 0 && (
               <div className="camp">

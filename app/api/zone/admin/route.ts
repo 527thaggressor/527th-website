@@ -4,7 +4,7 @@ import { guildMembers, fromRoles, avatarUrl } from "@/lib/discord";
 import { parseNickname } from "@/lib/nickname";
 import { SECTIONS } from "@/lib/module-matrix";
 import { matrixRows } from "@/lib/modules-store";
-import { permissions } from "@/lib/permissions";
+import { permissions, isSuper, superAdmins } from "@/lib/permissions";
 import { joinsByYear, levels, sectionStats } from "@/lib/squad-stats";
 import { ADMIN } from "@/lib/hangar";
 
@@ -27,6 +27,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     bot: members.length > 0,
     joins: joinsByYear(members), levels: levels(members), sections: sectionStats(SECTIONS, matrix), pilots: matrix.length,
-    members: squad, perms, matrix,
+    members: squad, perms, matrix, superAdmin: isSuper(s.id), supers: superAdmins(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

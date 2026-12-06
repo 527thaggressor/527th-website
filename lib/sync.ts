@@ -8,12 +8,15 @@ import { revalidateTag } from "next/cache";
 import { db, dbReady, newId, now } from "./db/index.ts";
 import { migrate } from "./db/migrations.ts";
 import { replaceSheetPilots } from "./db/pilots.ts";
-import { saveSnapshot } from "./db/snapshots.ts";
+import { saveSnapshot, readSnapshot } from "./db/snapshots.ts";
+import { recordDepartures, rememberNames } from "./db/member-data.ts";
+import { MEMBERS_TAG } from "./members.ts";
+import { departures, levelOf, nameOf } from "./departures.ts";
 import { PILOTS_TAG } from "./db/cached.ts";
 import { fetchSheet } from "./sheet.ts";
 import { ftpReady } from "./ftp.ts";
 import { CONNECTORS, missingEnv, type Connector } from "./connectors/index.ts";
-import { guildMembers } from "./discord.ts";
+import { guildMembers, type Member } from "./discord.ts";
 import { JATF_API } from "./jatf.ts";
 
 export type SyncJob = { source: string; run: () => Promise<number>; tags?: string[] };
@@ -46,11 +49,19 @@ const JOBS: SyncJob[] = [
 // (lib/discord.ts guildMembers, lib/jatf.ts upcomingJatf).
 JOBS.push(
   {
-    source: "discord.members",
+    // Also the list the site checks the members' level on (lib/members.ts), and
+    // who lost every squadron role since the last copy (Gestione dati).
+    source: "discord.members", tags: [MEMBERS_TAG],
     async run() {
       if (!process.env.DISCORD_BOT_TOKEN || !process.env.DISCORD_GUILD_ID) return 0;
       const { members } = await guildMembers({ live: true });
       if (!members.length) throw new Error("Discord non ha restituito membri: resta l'ultima copia");
+      const last = await readSnapshot("discord.members");
+      if (last) {
+        const { left, back } = departures(JSON.parse(last.data) as Member[], members, now());
+        await recordDepartures(left, back);
+      }
+      await rememberNames(members.filter((m) => levelOf(m)).map((m) => ({ id: m.user.id, name: nameOf(m) })));
       await saveSnapshot("discord.members", JSON.stringify(members));
       return members.length;
     },
