@@ -176,7 +176,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       {!d.intel.length && <p className="meta">{L.noIntel}</p>}
       <ul className="dayintel">{d.intel.map((x) => <li key={x.id} className={`st-${x.state}${sel === x.id ? " sel" : ""}`} onClick={() => setSel(x.id)}>
         <span className="dot" style={{ background: intelColor(x) }} /><b>{x.what}</b> <span className="tag o">{x.type}</span> <span className={`ist ${x.state}`}>{L.state[x.state]}</span>
-        {x.desc && <small className="meta"> · {x.desc}</small>}{x.lat != null && x.lon != null && <small className="meta"> · {formatCoord({ lat: x.lat, lon: x.lon }, fmtV)}</small>}
+        {x.desc && <small className="meta"> · {x.desc}</small>}{x.lat != null && x.lon != null && <small className="meta"> · {formatCoord({ lat: x.lat, lon: x.lon }, fmtV)}</small>}<small className="meta"> · {L.from} {x.byName}{x.source === "editor" ? " (editor)" : ""}</small>
         {x.photos.length > 0 && <span className="wrow">{x.photos.map((p) => tile(p, "🖼"))}</span>}</li>)}</ul>
       {op.campaign && <p><a className="btn s o" href={`/${lang}/operazioni/intel/${encodeURIComponent(op.campaign.name)}`}>{L.intelAll} →</a></p>}
       {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={st.rows.filter((r) => r.flight && r.id !== me.id)} tac={!!post?.tacview} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}

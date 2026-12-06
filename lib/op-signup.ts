@@ -44,7 +44,8 @@ export function mayJoin(ev: SquadEvent, level: string, roles: string[] = []) {
 }
 
 /** Applies one action; returns what to write. Pure: the route reads and writes the database. */
-export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: string }, b: OpAction, now = Date.now()):
+/** `admin`: the editor or an officer/warrant moving someone else (Tommy 6/12): may change coalition in PvP and ignores holds. */
+export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: string }, b: OpAction, now = Date.now(), admin = false):
   | { ok: false; error: Exclude<OpResult, { ok: true }>["error"] }
   | { ok: true; row: SignupRow; flight?: ExtraFlight; reserve?: { target: string; on: boolean }; clearReserves?: boolean; freed?: { target: string; slot: number; label: string }; takeHold?: Hold } {
   const op = ev.op!;
@@ -63,7 +64,7 @@ export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: str
     const seat = seats.find((s) => s.key === row.flight);
     return seat && st.reserves.some((r) => r.target === row.flight && r.user !== who.id) ? { target: row.flight, slot: row.slot, label: seat.label } : undefined;
   };
-  const coalOk = (c: Coal) => !pvp || !row.coal || row.coal === c;
+  const coalOk = (c: Coal) => admin || !pvp || !row.coal || row.coal === c;
   switch (b.act) {
     case "rsvp": {
       if (!["yes", "maybe", "no"].includes(b.rsvp ?? "")) return { ok: false, error: "bad" };
@@ -79,10 +80,10 @@ export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: str
       if (!coalOk(seat.coal)) return { ok: false, error: "coal" };
       if (taken(key, slot)) return { ok: false, error: "taken" };
       const h = heldFor(key, slot);
-      if (h && h.user !== who.id) return { ok: false, error: "held" };
+      if (h && h.user !== who.id && !admin) return { ok: false, error: "held" };
       const freed = row.flight === key && row.slot === slot ? undefined : freeing();
       Object.assign(row, { flight: key, slot, rsvp: "yes", coal: pvp ? seat.coal : row.coal ?? seat.coal });
-      return { ok: true, row, freed, takeHold: h };
+      return { ok: true, row, freed, takeHold: h && h.user === who.id ? h : undefined };
     }
     case "leave": {
       const freed = freeing();

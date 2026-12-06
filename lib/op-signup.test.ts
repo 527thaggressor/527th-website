@@ -46,3 +46,10 @@ test("who may join", () => {
   assert.ok(!mayJoin({ ...ev(), access: ["978788184618061904"] }, "aggressor"));
   assert.ok(mayJoin({ ...ev(), access: ["1067424482890891344"] }, "guest"));
 });
+
+test("editor/admin move: may change coalition and ignore holds", () => {
+  const st = { ...empty, rows: [{ id: "1", name: "Freccia", rsvp: "yes", reserve: false, flight: "b1", slot: 0, aircraft: null, coal: "blue" }] } as typeof empty;
+  assert.deepEqual(planOp(ev(), st, me, { act: "take", flight: "r1", slot: 0 }), { ok: false, error: "coal" });
+  const p = planOp(ev(), st, me, { act: "take", flight: "r1", slot: 0 }, Date.now(), true);
+  assert.ok(p.ok && p.row.coal === "red" && p.row.flight === "r1");
+});
