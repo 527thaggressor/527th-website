@@ -45,27 +45,58 @@ export async function applyOp(ev: SquadEvent, who: { id: string; name: string },
   return { ok: true as const, hold };
 }
 
-/** Seats taken per coalition, for the Operazioni list (one query for all events). */
-export async function takenByCoal(ids: string[]): Promise<Record<string, { blue: number; red: number }>> {
+export type ListStats = {
+  taken: { blue: number; red: number }; fixedTaken: { blue: number; red: number }; open: { blue: number; red: number };
+  yes: number; names: Record<string, string>; files: number; tacview: boolean; debriefs: number; flown: number; flightsFlown: number;
+};
+/** What the Operazioni list shows per event (one pass over signups, opened flights and items). */
+export async function listStats(evs: { id: string; fixed: { id: string; name: string; number: number; coal: string }[]; support: { id: string; role: string; callsign: string; number?: number }[]; files: number }[]): Promise<Record<string, ListStats>> {
+  const ids = evs.map((e) => e.id);
   if (!ids.length) return {};
   const { db } = await import("./index.ts");
   const k = await db();
-  const rows = await k.selectFrom("event_signups").select(["event_id", "coal"]).where("event_id", "in", ids).where("flight", "is not", null).execute();
-  const out: Record<string, { blue: number; red: number }> = {};
-  for (const r of rows) { const o = (out[r.event_id] ??= { blue: 0, red: 0 }); o[r.coal === "red" ? "red" : "blue"]++; }
+  const [rows, fl, it] = await Promise.all([
+    k.selectFrom("event_signups").select(["event_id", "coal", "flight", "rsvp"]).where("event_id", "in", ids).execute(),
+    k.selectFrom("event_flights").select(["event_id", "fkey", "name", "number", "coal"]).where("event_id", "in", ids).execute(),
+    k.selectFrom("event_items").select(["event_id", "kind", "ref", "data"]).where("event_id", "in", ids).where("kind", "in", ["post", "debrief"]).execute(),
+  ]);
+  const out: Record<string, ListStats> = {};
+  for (const e of evs) {
+    const names: Record<string, string> = {};
+    for (const f of e.fixed) names[f.id] = `${f.name} ${f.number}`;
+    for (const x of e.support) names[`s:${x.id}`] = `${x.role} ${x.callsign}${x.number ? ` ${x.number}` : ""}`;
+    out[e.id] = { taken: { blue: 0, red: 0 }, fixedTaken: { blue: 0, red: 0 }, open: { blue: 0, red: 0 }, yes: 0, names, files: e.files, tacview: false, debriefs: 0, flown: 0, flightsFlown: 0 };
+  }
+  for (const f of fl) { const o = out[f.event_id]; if (!o) continue; o.names[f.fkey] = `${f.name} ${f.number}`; o.open[f.coal === "red" ? "red" : "blue"]++; }
+  const fixedIds = new Set(evs.flatMap((e) => [...e.fixed.map((f) => `${e.id}|${f.id}`), ...e.support.map((x) => `${e.id}|s:${x.id}`)]));
+  const used: Record<string, Set<string>> = {};
+  for (const r of rows) {
+    const o = out[r.event_id]; if (!o) continue;
+    const c = r.coal === "red" ? "red" : "blue";
+    if (r.flight) { o.taken[c]++; if (fixedIds.has(`${r.event_id}|${r.flight}`)) o.fixedTaken[c]++; if (!r.flight.startsWith("s:")) (used[r.event_id] ??= new Set()).add(r.flight); }
+    if (r.flight || r.rsvp === "yes") o.yes++;
+  }
+  for (const i of it) {
+    const o = out[i.event_id]; if (!o) continue;
+    const d = (typeof i.data === "string" ? JSON.parse(i.data) : i.data) as { tacview?: unknown; files?: unknown[] };
+    if (i.kind === "post") { if (d.tacview) o.tacview = true; o.files += (d.files?.length ?? 0) + (d.tacview ? 1 : 0); }
+    if (i.kind === "debrief") o.debriefs++;
+  }
+  for (const e of evs) { const o = out[e.id]; o.flown = o.taken.blue + o.taken.red; o.flightsFlown = used[e.id]?.size ?? 0; }
   return out;
 }
 
 /** The events a member is in: seat, reserve or "maybe" (the list's badges). */
-export async function myStatus(id: string): Promise<Record<string, "in" | "reserve" | "maybe">> {
+export type MyStatus = { s: "in" | "reserve" | "maybe"; flight?: string; slot?: number };
+export async function myStatus(id: string): Promise<Record<string, MyStatus>> {
   const { db } = await import("./index.ts");
   const k = await db();
   const [rows, res] = await Promise.all([
-    k.selectFrom("event_signups").select(["event_id", "rsvp", "flight"]).where("discord_id", "=", id).execute(),
+    k.selectFrom("event_signups").select(["event_id", "rsvp", "flight", "slot"]).where("discord_id", "=", id).execute(),
     k.selectFrom("event_items").select(["event_id"]).where("owner", "=", id).where("kind", "in", ["reserve", "hold"]).execute(),
   ]);
-  const out: Record<string, "in" | "reserve" | "maybe"> = {};
-  for (const r of rows) if (r.flight || r.rsvp === "yes") out[r.event_id] = "in"; else if (r.rsvp === "maybe") out[r.event_id] = "maybe";
-  for (const r of res) if (!out[r.event_id] || out[r.event_id] === "maybe") out[r.event_id] = "reserve";
+  const out: Record<string, MyStatus> = {};
+  for (const r of rows) if (r.flight || r.rsvp === "yes") out[r.event_id] = { s: "in", flight: r.flight ?? undefined, slot: r.slot == null ? undefined : Number(r.slot) }; else if (r.rsvp === "maybe") out[r.event_id] = { s: "maybe" };
+  for (const r of res) if (!out[r.event_id] || out[r.event_id].s === "maybe") out[r.event_id] = { s: "reserve" };
   return out;
 }
