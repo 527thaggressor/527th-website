@@ -59,14 +59,3 @@ test("a site event linked to the op's kneeboard takes DKS's data; other ops are 
   assert.equal(m.image, "https://dv5d7x9ikh.ufs.sh/f/x");
   assert.ok(m.dksOp);
 });
-
-test("a site event linked to a DKS op by id takes the op's data", async () => {
-  const { mergeEvents } = await import("./dks-ato.ts");
-  const site = { id: "ss-12", title: "Silent Strait 12", type: "campaign", date: "2027-01-13T20:00Z", theatre: "Golfo Persico", mode: "dynamic", flights: [], dksId: "op1" } as never;
-  const op = { id: "dks-x-op1", dksId: "op1", title: "SS12 on DKS", type: "operation", date: "2027-01-13T19:30Z", theatre: "Golfo Persico", mode: "fixed", flights: [], dksOp: "https://dks" } as never;
-  const out = mergeEvents([site], [op]);
-  assert.equal(out.length, 1);
-  assert.equal(out[0].id, "ss-12");
-  assert.equal(out[0].date, "2027-01-13T19:30Z");
-  assert.equal(out[0].dksOp, "https://dks");
-});

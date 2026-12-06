@@ -107,8 +107,6 @@ export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en";
   const [pub, setPub] = useState(false);
   const [dks, setDks] = useState({ link: "", state: "" as "" | "busy" | "ok" | "bad" | "err" });
   const [rep, setRep] = useState({ every: 0, count: 4 });   // repeat on publish: every N weeks, N times in all
-  const [ops, setOps] = useState<{ dksId: string; title: string; date: string }[]>([]);
-  useEffect(() => { fetch("/api/zone/planner?ops=1").then((r) => (r.ok ? r.json() : [])).then(setOps).catch(() => {}); }, []);
   useEffect(() => {
     // ?id=… opens an event saved on the site; otherwise the draft left on this device, if any.
     const q = new URLSearchParams(location.search).get("id");
@@ -260,11 +258,6 @@ export function EventWizard({ t, lang, types, site }: { t: T; lang: "it" | "en";
       </>)}
       {pane(3, <>
         <p className="meta">{w.briefD}</p>
-        {(ops.length > 0 || d.dksId) && <label>{w.dksOp}<select name="dksop" value={d.dksId} onChange={(e) => set({ dksId: e.target.value })}>
-          <option value="">{w.dksNone}</option>
-          {d.dksId && !ops.some((o) => o.dksId === d.dksId) && <option value={d.dksId}>{d.dksId}</option>}
-          {ops.map((o) => <option key={o.dksId} value={o.dksId}>{new Date(o.date).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short" })} · {o.title}</option>)}
-        </select><small>{w.dksOpD}</small></label>}
         <label>{w.dks}<input name="dks" type="url" value={d.dks} placeholder="https://" onChange={(e) => set({ dks: e.target.value })} /></label>
         <label>{w.files}<input type="file" name="files" multiple accept=".pdf,.miz,.zip,.png,.jpg,.jpeg,.webp,.trk,.acmi,.txt,.docx,.pptx" onChange={(e) => set({ files: [...d.files, ...[...(e.target.files ?? [])].map((f) => f.name)] })} /><small>{w.filesHint}</small></label>
         {d.files.length > 0 && <ul className="wfiles">{d.files.map((f, i) => <li key={f + i}>{f} <button type="button" className="x" onClick={() => set({ files: d.files.filter((_, j) => j !== i) })} aria-label={w.rmFl}>×</button></li>)}</ul>}

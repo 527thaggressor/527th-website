@@ -10,7 +10,6 @@
 // own events.
 
 import { DKS_ORIGIN, dksAircraft, dksTheater } from "./dks.ts";
-import { dksCookie } from "./dks-session.ts";
 import type { Flight, SquadEvent, EventType } from "./data.ts";
 
 export const DKS_WING = process.env.DKS_WING_ID || "cmpf8sp1q0003l504naeggvm5";
@@ -57,7 +56,7 @@ export function atoToEvent(e: AtoEntry, wing = DKS_WING): SquadEvent {
   const flights = (e.flights ?? []).map(atoFlight).filter((f) => f.size > 0);
   const roles = (e.categories ?? []).filter((c) => c.signups.length).map((c) => `${c.name}: ${c.signups.map((s) => s.label).join(", ")}`);
   return {
-    id: `dks-${slug(e.name)}-${e.id.slice(-6)}`, dksId: e.id, title: e.name.replace(/_/g, " ").trim(), type: typeOf(e), date: e.scheduledAt,
+    id: `dks-${slug(e.name)}-${e.id.slice(-6)}`, title: e.name.replace(/_/g, " ").trim(), type: typeOf(e), date: e.scheduledAt,
     theatre: dksTheater(e.theater), mode: "fixed", flights, image: e.coverImageUrl || undefined,
     brief: e.briefingNotes?.trim() || undefined, server: e.serverName || undefined, minutes: e.durationMinutes || undefined,
     rsvp: { yes: by("attending"), maybe: by("maybe"), no: by("declined") },
@@ -70,31 +69,20 @@ export function atoToEvent(e: AtoEntry, wing = DKS_WING): SquadEvent {
 const batch = (proc: string, input: unknown) =>
   `${DKS_ORIGIN}/api/trpc/${proc}?batch=1&input=${encodeURIComponent(JSON.stringify({ 0: { json: input } }))}`;
 
-/** Upcoming ops on the wing's ATO (own and shared by the coalition), live. Throws when DKS can't be read. */
-export async function dksOpsLive(): Promise<SquadEvent[]> {
-  const cookie = await dksCookie();
+/** Upcoming ops on the wing's ATO (own and shared by the coalition). Empty without the cookie or if DKS fails. */
+export async function dksOps(): Promise<SquadEvent[]> {
+  const cookie = process.env.DKS_COOKIE;
   if (!cookie) return [];
-  const r = await fetch(batch("ato.list", { squadronId: DKS_WING, scope: "upcoming", campaign: "all" }), {
-    headers: { cookie, accept: "application/json" }, next: { revalidate: 600 }, signal: AbortSignal.timeout(10_000),
-  });
-  if (!r.ok) throw new Error(`DKS HTTP ${r.status}`);
-  const j = (await r.json()) as { result?: { data?: { json?: { entries?: AtoEntry[] } } }; error?: unknown }[];
-  if (!j[0]?.result) throw new Error("DKS non ha restituito l'ATO (sessione scaduta?)");
-  const entries = j[0].result.data?.json?.entries ?? [];
-  return entries.filter((e) => !e.isDraft && e.status !== "cancelled").map((e) => atoToEvent(e));
-}
-
-/** Upcoming ops for the pages: live, else the last copy saved by the sync, else none. */
-export async function dksOps(now = Date.now()): Promise<SquadEvent[]> {
   try {
-    return await dksOpsLive();
+    const r = await fetch(batch("ato.list", { squadronId: DKS_WING, scope: "upcoming", campaign: "all" }), {
+      headers: { cookie, accept: "application/json" }, next: { revalidate: 600 }, signal: AbortSignal.timeout(10_000),
+    });
+    if (!r.ok) return [];
+    const j = (await r.json()) as { result?: { data?: { json?: { entries?: AtoEntry[] } } } }[];
+    const entries = j[0]?.result?.data?.json?.entries ?? [];
+    return entries.filter((e) => !e.isDraft && e.status !== "cancelled").map((e) => atoToEvent(e));
   } catch {
-    if (!process.env.DATABASE_URL) return [];
-    try {
-      const s = await (await import("./db/snapshots.ts")).readSnapshot("planner-dks");
-      const list = s ? (JSON.parse(s.data) as SquadEvent[]) : [];
-      return list.filter((e) => Date.parse(e.date) > now - 6 * 3600_000);
-    } catch { return []; }
+    return [];
   }
 }
 
@@ -102,7 +90,7 @@ export async function dksOps(now = Date.now()): Promise<SquadEvent[]> {
 export function mergeEvents(site: SquadEvent[], dks: SquadEvent[]): SquadEvent[] {
   const used = new Set<string>();
   const merged = site.map((s) => {
-    const op = dks.find((d) => (s.dksId && d.dksId === s.dksId) || (s.dks && d.dks && d.dks === s.dks));
+    const op = s.dks ? dks.find((d) => d.dks && d.dks === s.dks) : undefined;
     if (!op) return s;
     used.add(op.id);
     return { ...s, ...op, id: s.id, type: s.type, image: op.image ?? s.image, brief: op.brief ?? s.brief };
