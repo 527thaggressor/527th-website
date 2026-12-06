@@ -320,7 +320,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
         {d.coals.length > 1 && <h3 style={{ color: COAL_COLORS[coal] }}>{T.coalLong[coal]}</h3>}
         <p className="wlab">{w.fixed}</p>
         <p className="meta">{w.fixedD}</p>
-        <div className="opfl head" aria-hidden><span>{w.aircraft}</span><span>{w.callsign}</span><span>{w.number}</span><span>{w.size}</span><span>{w.task}</span><span>{w.objective}</span><span /></div>
+        {fl.length > 0 && <div className="opfl head" aria-hidden><span>{w.aircraft}</span><span>{w.callsign}</span><span>{w.number}</span><span>{w.size}</span><span>{w.task}</span><span>{w.objective}</span><span /></div>}
         {fl.map((f) => (
           <div className="opfl" key={f.id}>
             <label><span className="sr">{w.aircraft}</span><select value={f.aircraft} onChange={(e) => setFl(f.id, { aircraft: e.target.value, name: dcsDefaults(e.target.value)[0], number: HELO.test(e.target.value) ? 8 : f.number })}><AircraftOptions lang={lang} /></select></label>

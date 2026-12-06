@@ -7,6 +7,10 @@ import { t, isLang, LANGS, type Lang } from "@/lib/i18n";
 import { EventIcon, slotCount } from "@/components/EventCard";
 import { When } from "@/components/When";
 import { fromSquadEvent, googleAddLink } from "@/lib/ical";
+import { OpEventHead } from "@/components/ops/OpEventHead";
+import { OpEventBody } from "@/components/ops/OpEventBody";
+import { AfterMission } from "@/components/ops/AfterMission";
+import { MeetingBody } from "@/components/ops/MeetingBody";
 
 const SITE = process.env.SITE_URL ?? "https://527th.it";
 
@@ -15,7 +19,7 @@ export function generateStaticParams() {
   return process.env.PREVIEW_EXPORT === "1" ? LANGS.flatMap((lang) => EVENTS.map((e) => ({ lang, id: e.id }))) : [];
 }
 
-export const revalidate = 600;   // DKS ops appear and change on their own
+export const revalidate = 60;   // DKS ops appear and change on their own
 
 export default async function EventPage({ params }: { params: Promise<{ lang: string; id: string }> }) {
   const { lang: l, id } = await params;
@@ -23,6 +27,23 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
   const e = await findEvent(id);
   if (!e) notFound();
   const d = t(lang);
+  if (e.op) {
+    // v2 events (Crea evento 6/12/2026): own head, files, flights by coalition, after-mission section.
+    let initial: import("@/lib/op-signup").OpState = { rows: [], flights: [], reserves: [], holds: [] };
+    if (process.env.DATABASE_URL) { try { initial = await (await import("@/lib/db/op")).readOpState(e.id); } catch { /* database down: empty board */ } }
+    const meeting = e.op.kind === "meeting";
+    return (
+      <section className="band">
+        <div className="in opev">
+          <OpEventHead e={e} lang={lang} google={googleAddLink(fromSquadEvent(e, SITE, lang))} ics={`/api/events/${e.id}/ics?lang=${lang}`} />
+          {meeting ? <MeetingBody ev={e} lang={lang} /> : <>
+            <AfterMission ev={e} lang={lang} />
+            <OpEventBody ev={e} lang={lang} initial={initial} />
+          </>}
+        </div>
+      </section>
+    );
+  }
   const { taken, total } = slotCount(e);
   return (
     <section className="band">

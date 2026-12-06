@@ -35,3 +35,15 @@ test("folders and coalition rules", () => {
   assert.deepEqual(coalRule("training", ["blue", "red"], "Training"), { coals: ["blue", "red"], missionKind: "Training" });
   assert.deepEqual(missionRule("PvE", ["blue", "red"]), { coals: ["blue"], why: "dropRed" });
 });
+
+test("owned aircraft across module and DCS names", async () => {
+  const { ownsAircraft } = await import("./ops.ts");
+  assert.ok(ownsAircraft("MiG-21bis", ["MiG-21"]));
+  assert.ok(ownsAircraft("AJS-37 Viggen", ["Viggen"]));
+  assert.ok(ownsAircraft("Mirage F1", ["F1"]));
+  assert.ok(!ownsAircraft("F-14A", ["F1"]));
+  assert.ok(ownsAircraft("F-14B", ["F-14A/B"]));
+  assert.ok(ownsAircraft("UH-1H", ["UH-1"]));
+  assert.ok(ownsAircraft("M-2000C", ["M2000C"]));
+  assert.ok(!ownsAircraft("F-16C", ["F/A-18C"]));
+});

@@ -4,7 +4,7 @@
 import { db, now, newId, json, parse } from "./index.ts";
 
 export type ItemKind =
-  | "reserve" | "debrief" | "feedback" | "bz" | "intel" | "post" | "tacmap" | "attend"
+  | "reserve" | "hold" | "debrief" | "feedback" | "bz" | "intel" | "post" | "tacmap" | "attend"
   | "proposal" | "poll" | "vote" | "idea" | "ideavote" | "live" | "hand" | "decision" | "action" | "notes"
   | "prefs" | "notified";
 export type Item<D = Record<string, unknown>> = { id: string; event: string; kind: ItemKind; owner: string | null; ref: string | null; data: D; at: string };
