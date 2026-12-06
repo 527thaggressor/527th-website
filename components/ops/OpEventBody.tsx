@@ -26,7 +26,7 @@ const TX = {
     err: { taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
     yourCoal: "La tua coalizione:", objectiveL: "Obiettivo",
     you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
-    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant",
+    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.",
     filter: "Filtra", jets: "Aerei", helos: "Elicotteri", all: "tutti", onlyFree: "Solo posti liberi", modsFrom: "I tuoi moduli vengono dal profilo", haveSeat: "{n} con un posto", allowedMine: "solo quelli ammessi, prima i tuoi",
   },
   en: {
@@ -40,7 +40,7 @@ const TX = {
     err: { taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
     yourCoal: "Your coalition:", objectiveL: "Objective",
     you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
-    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants",
+    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.",
     filter: "Filter", jets: "Aircraft", helos: "Helicopters", all: "all", onlyFree: "Only open seats", modsFrom: "Your modules come from your profile", haveSeat: "{n} with a seat", allowedMine: "only the allowed ones, yours first",
   },
 };
@@ -74,6 +74,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const [role, setRole] = useState("");
   const [cat, setCat] = useState<"" | "jet" | "helo">("");
   const [onlyFree, setOnlyFree] = useState(false);
+  const [repost, setRepost] = useState<"" | "busy" | "ok" | "err">("");
   const [form, setForm] = useState<null | { coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective: string; pos: number }>(null);
   const end = endsAt(ev.date, op.hours);
   const [over, setOver] = useState(() => Date.now() >= end);
@@ -266,7 +267,9 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
           {myRes.length > 0 && <>{mine?.flight ? " · " : ""}{L.resOn} <b>{myRes.map((r) => label(r.target)).join(", ")}</b></>}</span>
         {open && <span className="wrow"><a className="btn s o" href="#voli">{L.change}</a>{mine?.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>}</span>}
       </div>}
-      {canEdit && <p className="opedit"><a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a><span className="meta">{L.editNote}</span></p>}
+      {canEdit && <p className="opedit"><a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
+        <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>
+        <span className="meta">{repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>}
       </div>}
 
       {files.length > 0 && <section className="opfiles-sec" id="file">

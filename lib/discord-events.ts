@@ -131,17 +131,22 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   if (!isLive(stored)) return { posted: false };
   const msg = announcement(ev, await readSignups(id));
   let posted = false, error: string | undefined;
+  // Once posted, the announcement is only ever edited. Deleted by hand on Discord (404): it stays
+  // deleted (no new post at the next change); the editor can put it back with "Ripubblica" (force).
+  let removed = !!meta.removed;
   if (meta.message && meta.channel) {
     const r = await bot(`/channels/${meta.channel}/messages/${meta.message}`, "PATCH", msg);
     if (r?.ok) posted = true;
-    else if (r?.status !== 404) error = `edit ${r?.status ?? "network"}`;
+    else if (r?.status === 404) { removed = true; await setEventMeta(id, { message: undefined, removed: true }); }
+    else error = `edit ${r?.status ?? "network"}`;
   }
   const tooEarly = !o.force && Date.parse(ev.date) - Date.now() > ANNOUNCE_DAYS * 864e5;
-  if (!posted && !error && !tooEarly) {
+  if (!posted && !error && !tooEarly && (o.force || !removed)) {
     const r = await bot(`/channels/${channel}/messages`, "POST", { ...msg, allowed_mentions: { parse: [] } });
-    if (r?.ok) { const j = (await r.json()) as { id: string }; await setEventMeta(id, { channel, message: j.id }); posted = true; }
+    if (r?.ok) { const j = (await r.json()) as { id: string }; await setEventMeta(id, { channel, message: j.id, removed: false }); posted = true; }
     else error = `post ${r?.status ?? "network"}`;
   }
+  if (!posted && !error && removed) error = "removed";
   // Server Events tab: created once, then kept in step; cancelled with the event.
   if (guild && Date.parse(ev.date) > Date.now()) {
     if (meta.guildEvent) {
@@ -197,7 +202,7 @@ export async function sendReminders(now = Date.now()): Promise<number> {
       try { await (await import("./notify.ts")).notifyReminder(st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id), e.event); } catch { /* bot down */ }
     }
     // Its turn to be announced (published long in advance, or part of a series).
-    if (e.published && !e.event.cancelled && !e.meta.message && left > 0 && left < ANNOUNCE_DAYS * 1440) {
+    if (e.published && !e.event.cancelled && !e.meta.message && !e.meta.removed && left > 0 && left < ANNOUNCE_DAYS * 1440) {
       await refreshAnnouncement(e.id);
     }
     // Over, debrief on: one DM to the pilots of each flight without a debrief (each can switch it off).
