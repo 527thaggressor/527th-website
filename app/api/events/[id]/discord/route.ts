@@ -4,15 +4,16 @@ import { findEvent } from "@/lib/data";
 import { refreshAnnouncement } from "@/lib/discord-events";
 
 export const dynamic = "force-dynamic";
-// "Pubblica su Discord" by hand (officers and warrant officers): posts the
-// announcement now, or redraws it if it's already there. The post also goes
-// out by itself when an event is published (lib/discord-events.ts).
+// "Ripubblica su Discord" by hand (the event's editor, officers and warrant officers): posts the
+// announcement again if it was deleted on Discord, or redraws it if it's still there. The post
+// goes out by itself only once, when the event is published (lib/discord-events.ts).
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const s = await readSession(req);
-  if (!s || !["officer", "warrant"].includes(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (!s) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const id = (await params).id;
   const e = await findEvent(id);
   if (!e) return NextResponse.json({ error: "not found" }, { status: 404 });
+  if (!["officer", "warrant"].includes(s.level) && e.op?.editor !== s.id) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (e.dksOp) return NextResponse.json({ error: "handled by DKS" }, { status: 409 });
   const r = await refreshAnnouncement(id, { force: true });
   if (r.error === "not-configured") return NextResponse.json({ error: "channel not configured" }, { status: 501 });
