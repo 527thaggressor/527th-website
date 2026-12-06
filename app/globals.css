@@ -103,7 +103,8 @@ td{white-space:nowrap}
 .av{width:40px;height:40px;border-radius:50%;background:var(--bg3);display:grid;place-items:center;font:600 16px var(--display);color:var(--grey);flex:none}
 .modex{display:inline-block;font:600 .8em var(--display);color:var(--red);border:1px solid #6b232b;border-radius:3px;padding:0 5px;vertical-align:middle;letter-spacing:.02em}
 .modex.cdt{color:var(--yel);border-color:#5a4a20}
-h1 .modex{font-size:.62em;padding:2px 10px;color:var(--grey)}
+h1 .modex{font-size:.62em;padding:2px 10px;color:var(--red);border:2px solid var(--red)}
+h1 .modex.cdt{color:var(--yel);border-color:var(--yel)}
 .rack{display:inline-flex;flex-direction:column;align-items:center;margin-top:4px}
 .rr{display:flex;justify-content:center}
 .rack img{display:block;width:30px;height:auto}
@@ -1032,3 +1033,9 @@ h2.sub{margin:34px 0 10px;font-size:22px}
 .mctext h1.page{margin-bottom:8px}
 .mctext .lead{margin:0;color:var(--grey);max-width:36em}
 @media (prefers-reduced-motion: reduce){.mcimgs img{transition:none}}
+/* Qualification badges: text bubble with the medal's description (6/12/2026) */
+.q.qt{position:relative;cursor:help;outline:none}
+.qtip{display:none;position:absolute;left:0;top:calc(100% + 8px);z-index:30;width:min(320px,80vw);background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:10px 12px;color:var(--ink);font:400 13.5px/1.5 var(--body,inherit);letter-spacing:0;text-transform:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.qtip b{display:block;font:600 14px var(--display);margin-bottom:4px}
+.qtip a{display:block;margin-top:8px;color:var(--red);font-size:12.5px}
+.q.qt:hover .qtip,.q.qt:focus .qtip,.q.qt:focus-within .qtip{display:block}
