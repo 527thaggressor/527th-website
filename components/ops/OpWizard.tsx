@@ -5,7 +5,7 @@
 // The whole width is the form; the preview is only in the last step.
 import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
-import { ALL_AIRCRAFT, MAPS, PARTICIPANT_ROLES, SQUAD_ONLY } from "@/lib/dcs";
+import { ALL_AIRCRAFT, MAPS, PARTICIPANT_ROLES, SQUAD_ONLY, AIRCRAFT_GROUPS } from "@/lib/dcs";
 import { ZONES, localTime, offsetLabel, zonedIso, zulu } from "@/lib/time";
 import { opEmbed } from "@/lib/embed";
 import { dcsDefaults } from "@/lib/callsigns";
@@ -22,6 +22,9 @@ import { AircraftOptions } from "../AircraftOptions";
 import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
 import { uploadFile } from "./upload";
+
+/** Mods only, not every aircraft; anything else is typed by hand. */
+const MOD_LIST = AIRCRAFT_GROUPS.find((g) => g.id === "mod")?.list ?? [];
 
 const STAFF = ["officer", "warrant"];
 /** A picture made smaller in the browser (longest side 1600 px, WebP) before it goes to the database. */
@@ -89,16 +92,17 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     setWhy({});
   };
   const toggleCoal = (c: Coal) => {
-    if (c === "blue") return;   // blue is always there
-    const coals: Coal[] = d.coals.includes("red") ? ["blue"] : ["blue", "red"];
+    // either chip toggles; at least one coalition stays on (blue first when both)
+    const coals: Coal[] = (["blue", "red"] as Coal[]).filter((x) => (x === c ? !d.coals.includes(x) : d.coals.includes(x)));
+    if (!coals.length) return;
     const r = coalRule(d.kind, coals, d.missionKind);
     set({ coals, missionKind: r.missionKind ?? d.missionKind });
     setWhy({ coals: r.why === "pvp" ? w.whyPvp : r.why === "pve" ? w.whyPve : undefined });
   };
   const setMission = (mk: MissionKind) => {
     const r = missionRule(mk, d.coals);
-    set({ missionKind: mk, coals: d.kind === "training" ? d.coals : r.coals });
-    setWhy({ mission: d.kind === "training" ? undefined : r.why === "dropRed" ? w.whyDrop : r.why === "addRed" ? w.whyAdd : undefined });
+    set({ missionKind: mk, coals: r.coals });
+    setWhy({ mission: r.why === "dropRed" ? w.whyDrop : r.why === "addRed" ? w.whyAdd : undefined });
   };
 
   // ——— import from a past event / the day before ———
@@ -327,6 +331,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
 
   const stepFlights = <>
     <datalist id="op-ac">{ALL_AIRCRAFT.map((a) => <option key={a} value={a} />)}</datalist>
+    <datalist id="op-mods">{MOD_LIST.map((a) => <option key={a} value={a} />)}</datalist>
     <datalist id="op-roles">{SUPPORT_ROLES.map((r) => <option key={r} value={r} />)}</datalist>
     {d.coals.map(coalBox)}
     <div className="opgrid c2">
@@ -369,13 +374,13 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     <p className="meta">{w.modsD}</p>
     {d.mods.map((m, i) => (
       <div className="opmod" key={i}>
-        <input list="op-ac" value={m.name} onChange={(e) => set({ mods: d.mods.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+        <input list="op-mods" value={m.name} onChange={(e) => set({ mods: d.mods.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
         <input value={m.info ?? ""} placeholder={w.modInfoHint} aria-label={w.modInfo} onChange={(e) => set({ mods: d.mods.map((x, j) => (j === i ? { ...x, info: e.target.value || undefined } : x)) })} />
         <button type="button" className="x" aria-label={w.remove} onClick={() => set({ mods: d.mods.filter((_, j) => j !== i) })}>×</button>
       </div>
     ))}
     <div className="opmod">
-      <input list="op-ac" value={modText} placeholder={w.addMod} onChange={(e) => setModText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && modText.trim()) { e.preventDefault(); set({ mods: [...d.mods, { name: modText.trim() }] }); setModText(""); } }} />
+      <input list="op-mods" value={modText} placeholder={w.addMod} onChange={(e) => setModText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && modText.trim()) { e.preventDefault(); set({ mods: [...d.mods, { name: modText.trim() }] }); setModText(""); } }} />
       <button type="button" className="btn s o" disabled={!modText.trim()} onClick={() => { set({ mods: [...d.mods, { name: modText.trim() }] }); setModText(""); }}>+</button>
     </div>
   </>;

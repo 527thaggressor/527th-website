@@ -20,7 +20,11 @@ test("callsign menu: DCS, 527th, suggested, all; allies only when they join", as
   assert.deepEqual(tabs.map((t) => t.id), ["dcs", "527", "sugg", "all"]);
   assert.ok(tabs[0].groups[0].names.includes("Viper"));
   assert.deepEqual(tabs[1].groups[0].names, SQUAD_527);
-  assert.equal(tabs[2].groups[0].label, "527th · F-16");
+  // one list per aircraft: the 527th GENERAL names are merged into the OM list, no duplicates
+  assert.deepEqual(tabs[2].groups.map((g) => g.label), ["F-16 Falcon"]);
+  const f16 = tabs[2].groups[0].names;
+  assert.ok(f16.includes("Maple") && f16.includes("Acer"));
+  assert.equal(new Set(f16.map((n) => n.toLowerCase())).size, f16.length);
   assert.ok(!tabs[3].groups.some((g) => g.label.includes("Flying Donkeys")));
   assert.ok(callsignTabs("F-16C", ["1067424482890891344"])[3].groups.some((g) => g.label.includes("Flying Donkeys")));
   assert.ok(searchCallsigns(tabs, "raf").some((g) => g.label === "Royal Air Force"));

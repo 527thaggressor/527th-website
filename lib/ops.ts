@@ -147,19 +147,22 @@ export const SUBFOLDER = { file: "File", debrief: "File debrief", post: "", inte
 
 /** Mission kind follows the coalitions (red added → PvP; PvE drops red). Returns the new values and why, for the red ⚠ note. */
 export function coalRule(kind: Kind, coals: Coal[], mk: MissionKind | undefined): { coals: Coal[]; missionKind: MissionKind | undefined; why?: "pvp" | "pve" } {
-  if (kind === "training" || kind === "meeting") return { coals, missionKind: kind === "training" ? "Training" : undefined };
-  if (coals.includes("red") && (mk === "PvE" || !mk)) return { coals, missionKind: "PvP", why: "pvp" };
-  if (!coals.includes("red") && (mk === "PvP" || mk === "PvPvE")) return { coals, missionKind: "PvE", why: "pve" };
+  if (kind === "meeting") return { coals, missionKind: undefined };
+  // Training stays Training with one or two coalitions (Tommy 6/12: free training).
+  if (mk === "Training") return { coals, missionKind: mk };
+  const both = coals.length === 2;
+  if (both && (mk === "PvE" || !mk)) return { coals, missionKind: "PvP", why: "pvp" };
+  if (!both && (mk === "PvP" || mk === "PvPvE")) return { coals, missionKind: "PvE", why: "pve" };
   return { coals, missionKind: mk };
 }
 
 /** Flight label: "Uzi 3". */
 export const flightName = (f: { name: string; number: number }) => `${f.name} ${f.number}`;
 export const newId = (p = "") => p + Math.random().toString(36).slice(2, 9);
-/** Picking the mission kind moves the coalitions too: PvE drops red, PvP/PvPvE add it. */
+/** Picking the mission kind moves the coalitions too: PvE keeps one (blue if both were on), PvP/PvPvE need both. Training leaves them alone. */
 export function missionRule(mk: MissionKind, coals: Coal[]): { coals: Coal[]; why?: "dropRed" | "addRed" } {
-  if (mk === "PvE" && coals.includes("red")) return { coals: ["blue"], why: "dropRed" };
-  if ((mk === "PvP" || mk === "PvPvE") && !coals.includes("red")) return { coals: ["blue", "red"], why: "addRed" };
+  if (mk === "PvE" && coals.length === 2) return { coals: ["blue"], why: "dropRed" };
+  if ((mk === "PvP" || mk === "PvPvE") && coals.length < 2) return { coals: ["blue", "red"], why: "addRed" };
   return { coals };
 }
 

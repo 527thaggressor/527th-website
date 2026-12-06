@@ -34,6 +34,11 @@ test("folders and coalition rules", () => {
   assert.deepEqual(coalRule("operation", ["blue", "red"], "PvE"), { coals: ["blue", "red"], missionKind: "PvP", why: "pvp" });
   assert.deepEqual(coalRule("training", ["blue", "red"], "Training"), { coals: ["blue", "red"], missionKind: "Training" });
   assert.deepEqual(missionRule("PvE", ["blue", "red"]), { coals: ["blue"], why: "dropRed" });
+  // training keeps PvE/PvP when the coalitions change; red alone is a valid PvE
+  assert.deepEqual(coalRule("training", ["blue", "red"], "PvE"), { coals: ["blue", "red"], missionKind: "PvP", why: "pvp" });
+  assert.deepEqual(coalRule("operation", ["red"], "PvP"), { coals: ["red"], missionKind: "PvE", why: "pve" });
+  assert.deepEqual(missionRule("PvP", ["red"]), { coals: ["blue", "red"], why: "addRed" });
+  assert.deepEqual(missionRule("Training", ["blue", "red"]), { coals: ["blue", "red"] });
 });
 
 test("owned aircraft across module and DCS names", async () => {
