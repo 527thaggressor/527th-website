@@ -13,7 +13,9 @@ export type BravoZulu = { to: string; toName: string; kind: "pos" | "neg"; reaso
 export const INTEL_TYPES = ["SAM", "AAA", "EWR", "Aeroporto", "Nave", "Corazzati", "Truppe", "Artiglieria", "Logistica", "Comando", "Infrastruttura", "Aerei", "Elicotteri", "Altro"] as const;
 export const INTEL_TYPES_EN: Record<string, string> = { Aeroporto: "Airfield", Nave: "Ship", Corazzati: "Armour", Truppe: "Troops", Artiglieria: "Artillery", Logistica: "Logistics", Comando: "Command post", Infrastruttura: "Infrastructure", Aerei: "Aircraft", Elicotteri: "Helicopters", Altro: "Other" };
 export type IntelState = "active" | "unconfirmed" | "destroyed";
-export type Intel = { type: string; what: string; desc?: string; lat?: number; lon?: number; alt?: number; state: IntelState; coal: Coal; photos: EvFile[]; source: "debrief" | "editor"; byName: string; day?: number; event: string; eventTitle?: string };
+export type Intel = { type: string; what: string; desc?: string; lat?: number; lon?: number; alt?: number; state: IntelState; coal: Coal; photos: EvFile[]; source: "debrief" | "editor"; byName: string; day?: number; event: string; eventTitle?: string;
+  /** Map (6/12): enemy/friendly side, marker colour chosen by who adds it, position clicked on the map (approximate). */
+  side?: "e" | "a"; color?: string; approx?: boolean };
 export type Post = { tacview?: EvFile; files: EvFile[]; links: { url: string; label?: string }[] };
 export type TacMap = { pilots: { name: string; aircraft: string; coal?: string }[]; map: Record<string, string> };   // Tacview pilot → Discord id ("" = nobody)
 
