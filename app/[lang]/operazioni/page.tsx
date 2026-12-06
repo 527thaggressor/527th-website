@@ -1,6 +1,7 @@
 import { calendar, events } from "@/lib/data";
 import { upcomingJatf } from "@/lib/jatf";
 import { t, isLang, type Lang } from "@/lib/i18n";
+import { DebriefBar } from "@/components/ops/DebriefBar";
 import { OpsList, type ListItem, type ListKind } from "@/components/ops/OpsList";
 import { seats, seatLabel, endsAt } from "@/lib/ops";
 import { NewEventButton } from "@/components/EventWizard";
@@ -35,11 +36,14 @@ export default async function Events({ params }: { params: Promise<{ lang: strin
   const next = items.find((i) => !i.external && !i.cancelled && i.kind !== "meeting" && i.end > now);
   const days = next?.campaign ? all.filter((e) => e.op?.campaign?.name === next.campaign!.name).map((e) => ({ id: e.id, day: e.op!.campaign!.day, date: e.date, done: endsAt(e.date, e.op!.hours) < now })).sort((a, b) => a.day - b.day) : [];
   return (
+    <>
+    <DebriefBar lang={lang} />
     <section className="band">
       <div className="in">
         <div className="phead"><h1 className="disp page">{lang === "en" ? "Operations" : "Operazioni"}</h1><div className="phead-act"><CalendarSubscribe site={SITE} lang={lang} t={d.ev.sub} /><NewEventButton lang={lang} label={zt(lang).newEv} /></div></div>
         <OpsList items={items} lang={lang} next={next} days={days} />
       </div>
     </section>
+    </>
   );
 }

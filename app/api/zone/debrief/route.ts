@@ -1,0 +1,150 @@
+import { NextResponse, after, type NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
+import { readSession } from "@/lib/revoke";
+import { dbReady } from "@/lib/db";
+import type { Debrief, Feedback, BravoZulu, Intel, Post, TacMap, Outcome } from "@/lib/debrief";
+import type { EvFile } from "@/lib/ops";
+
+export const dynamic = "force-dynamic";
+const NO_STORE = { "Cache-Control": "private, no-store" };
+const clip = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\x00-\x08\x0b-\x1f]/g, "").trim().slice(0, n) : "");
+const num = (v: unknown, max = 999) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+const files = (v: unknown): EvFile[] => (Array.isArray(v) ? v : []).slice(0, 30).flatMap((f: Record<string, unknown>) =>
+  typeof f?.path === "string" && typeof f?.name === "string" && !/(^|\/)\.\.(\/|$)/.test(f.path) ? [{ id: clip(f.id, 20) || Math.random().toString(36).slice(2, 9), name: clip(f.name, 200), path: clip(f.path, 400), size: Number(f.size) || undefined, vis: "all" as const, src: "ftp" as const, folder: (["debrief", "post", "intel"].includes(String(f.folder)) ? f.folder : "post") as EvFile["folder"] }] : []);
+
+async function load(id: string) {
+  const ev = await (await import("@/lib/db/events")).getEvent(id).catch(() => null);
+  return ev?.published && ev.event.op ? ev : null;
+}
+
+// After the mission: GET ?event= everything the viewer may see; GET ?pending=1 the debriefs I still owe.
+export async function GET(req: NextRequest) {
+  const s = await readSession(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
+  const q = req.nextUrl.searchParams;
+  const it = await import("@/lib/db/items");
+  const { isStaff, bzView, pendingFor } = await import("@/lib/debrief");
+  const { isOver } = await import("@/lib/ops");
+  if (q.get("pending") === "1") {
+    // Events over in the last 60 days where I flew.
+    const { listEvents } = await import("@/lib/db/events");
+    const { readSignups } = await import("@/lib/db/signups");
+    const evs = (await listEvents()).filter((e) => e.published && !e.event.cancelled && e.event.op?.debrief && isOver(e.event.date, e.event.op.hours) && Date.now() - Date.parse(e.event.date) < 60 * 864e5);
+    const out: { event: string; title: string; flight: string }[] = [];
+    for (const e of evs) {
+      const rows = (await readSignups(e.id)).rows;
+      if (!rows.some((r) => r.id === s.id && r.flight)) continue;
+      const done = (await it.items(e.id, ["debrief"])).map((d) => d.ref ?? "");
+      for (const f of pendingFor(e.event.op!, rows, done, s.id)) out.push({ event: e.id, title: e.event.title, flight: f });
+    }
+    return NextResponse.json(out, { headers: NO_STORE });
+  }
+  const ev = await load(q.get("event") ?? "");
+  if (!ev) return NextResponse.json({ error: "not-found" }, { status: 404 });
+  const op = ev.event.op!;
+  const all = await it.items(ev.id, ["debrief", "feedback", "bz", "intel", "post", "tacmap"]);
+  const editor = op.editor === s.id || isStaff(s.level);
+  const of = <D,>(k: string) => all.filter((i) => i.kind === k).map((i) => ({ id: i.id, owner: i.owner, at: i.at, ...(i.data as D) }));
+  return NextResponse.json({
+    editor,
+    debriefs: of<Debrief>("debrief"),
+    feedback: editor ? of<Feedback>("feedback") : [],
+    bz: of<BravoZulu>("bz").flatMap((b) => { const v = bzView(b, s, op.editor); return v ? [{ ...v, owner: v.byName ? b.owner : undefined }] : []; }),
+    intel: of<Intel>("intel").filter((x) => op.coals.length < 2 || isOver(ev.event.date, op.hours) || editor),
+    post: (of<Post>("post")[0] ?? { files: [], links: [] }) as Post,
+    tacmap: (of<TacMap>("tacmap")[0] ?? null) as TacMap | null,
+  }, { headers: NO_STORE });
+}
+
+export async function POST(req: NextRequest) {
+  const s = await readSession(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
+  const b = (await req.json().catch(() => ({}))) as Record<string, any>;
+  const ev = await load(clip(b.event, 64));
+  if (!ev) return NextResponse.json({ error: "not-found" }, { status: 404 });
+  const op = ev.event.op!;
+  const it = await import("@/lib/db/items");
+  const { isStaff } = await import("@/lib/debrief");
+  const { isOver, flightName } = await import("@/lib/ops");
+  const editor = op.editor === s.id || isStaff(s.level);
+  const done = () => { revalidatePath(`/it/operazioni/${ev.id}`); revalidatePath(`/en/operazioni/${ev.id}`); return NextResponse.json({ ok: true }, { headers: NO_STORE }); };
+  if (!isOver(ev.event.date, op.hours) && b.act !== "intel") return NextResponse.json({ error: "not-over" }, { status: 409 });
+
+  if (b.act === "debrief") {
+    // Anyone with a seat in that flight; one debrief per flight (the first one counts, the others can't overwrite it).
+    const flight = clip(b.flight, 64);
+    const { readOpState } = await import("@/lib/db/op");
+    const st = await readOpState(ev.id);
+    const tm = (await it.items<TacMap>(ev.id, ["tacmap"]))[0]?.data;
+    const inFlight = st.rows.some((r) => r.id === s.id && r.flight === flight);
+    if (!inFlight && !isStaff(s.level)) return NextResponse.json({ error: "not-in-flight" }, { status: 403 });
+    if ((await it.items(ev.id, ["debrief"])).some((d) => d.ref === flight)) return NextResponse.json({ error: "done" }, { status: 409 });
+    const f = op.fixed.find((x) => x.id === flight) ?? st.flights.find((x) => x.key === flight);
+    if (!f) return NextResponse.json({ error: "bad" }, { status: 400 });
+    const d = b.data ?? {};
+    const recon = clip(d.recon, 6000);
+    const vote = Math.floor(Number(b.feedback?.vote));
+    const comment = clip(b.feedback?.comment, 2000);
+    if (!recon) return NextResponse.json({ error: "recon" }, { status: 400 });
+    if (!(vote >= 1 && vote <= 10)) return NextResponse.json({ error: "vote" }, { status: 400 });
+    if (vote <= 7 && !comment) return NextResponse.json({ error: "comment" }, { status: 400 });   // asked only now: the form never says it in advance
+    const label = flightName(f);
+    const deb: Debrief = {
+      flight, label, aircraft: f.aircraft, task: f.task, outcome: (["success", "partial", "fail"].includes(d.outcome) ? d.outcome : "partial") as Outcome, outcomeNote: clip(d.outcomeNote, 1000) || undefined,
+      stats: { aa: num(d.stats?.aa), ag: num(d.stats?.ag), losses: num(d.stats?.losses), ejections: num(d.stats?.ejections) }, recon,
+      points: (Array.isArray(d.points) ? d.points : []).slice(0, 12).map((p: Record<string, unknown>) => ({ effect: clip(p.effect, 500), cause: clip(p.cause, 500), fix: clip(p.fix, 500) })).filter((p: { effect: string }) => p.effect),
+      files: files(d.files), byName: s.name,
+    };
+    await it.addItem(ev.id, "debrief", s.id, deb, flight);
+    await it.addItem(ev.id, "feedback", s.id, { flight, label, vote, comment: comment || undefined, byName: s.name } satisfies Feedback, flight);
+    const people = new Set([...st.rows.map((r) => r.id), ...Object.values(tm?.map ?? {})]);
+    for (const z of (Array.isArray(b.bz) ? b.bz : []).slice(0, 20)) {
+      const to = clip(z.to, 32);
+      if (!to || to === s.id || !people.has(to)) continue;
+      await it.addItem(ev.id, "bz", s.id, { to, toName: clip(z.toName, 60), kind: z.kind === "neg" ? "neg" : "pos", reason: clip(z.reason, 300) || undefined, byName: s.name, flight } satisfies BravoZulu, to);
+    }
+    for (const x of (Array.isArray(b.intel) ? b.intel : []).slice(0, 30)) await saveIntel(x, "debrief");
+    if (op.editor) after(async () => { try { await (await import("@/lib/notify")).notifyFeedback(op.editor!, { ...ev.event, id: ev.id }, label, vote, comment); } catch { /* bot down */ } });
+    return done();
+  }
+  if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (b.act === "post") {
+    const p = b.post ?? {};
+    const tac = files(p.tacview ? [p.tacview] : [])[0];
+    const post: Post = { tacview: tac, files: files(p.files), links: (Array.isArray(p.links) ? p.links : []).slice(0, 20).flatMap((l: Record<string, unknown>) => (/^https?:\/\//.test(String(l?.url)) ? [{ url: clip(l.url, 500), label: clip(l.label, 100) || undefined }] : [])) };
+    await it.deleteItems(ev.id, ["post"]);
+    await it.addItem(ev.id, "post", s.id, post);
+    return done();
+  }
+  if (b.act === "tacmap") {
+    const t = b.tacmap ?? {};
+    const tm: TacMap = { pilots: (Array.isArray(t.pilots) ? t.pilots : []).slice(0, 200).map((p: Record<string, unknown>) => ({ name: clip(p.name, 80), aircraft: clip(p.aircraft, 60), coal: clip(p.coal, 20) || undefined })), map: {} };
+    for (const p of tm.pilots) tm.map[p.name] = clip(t.map?.[p.name], 32);
+    await it.deleteItems(ev.id, ["tacmap"]);
+    await it.addItem(ev.id, "tacmap", s.id, tm);
+    return done();
+  }
+  if (b.act === "intel") {
+    for (const x of (Array.isArray(b.intel) ? b.intel : []).slice(0, 30)) await saveIntel(x, "editor");
+    return done();
+  }
+  if (b.act === "intel-state") {
+    const x = await it.getItem<Intel>(clip(b.id, 40));
+    if (!x || x.event !== ev.id) return NextResponse.json({ error: "not-found" }, { status: 404 });
+    await it.updateItem(x.id, { ...x.data, state: ["active", "unconfirmed", "destroyed"].includes(b.state) ? b.state : x.data.state });
+    return done();
+  }
+  return NextResponse.json({ error: "bad" }, { status: 400 });
+
+  async function saveIntel(x: Record<string, any>, source: "debrief" | "editor") {
+    const what = clip(x?.what, 200);
+    if (!what) return;
+    const lat = Number(x.lat), lon = Number(x.lon);
+    const data: Intel = { type: clip(x.type, 30) || "Altro", what, desc: clip(x.desc, 1500) || undefined, ...(isFinite(lat) && isFinite(lon) && x.lat !== "" && x.lat != null ? { lat, lon } : {}),
+      alt: x.alt === "" || x.alt == null ? undefined : num(x.alt, 99999), state: (["active", "unconfirmed", "destroyed"].includes(x.state) ? x.state : "active"), coal: x.coal === "red" ? "red" : "blue",
+      photos: files(x.photos), source, byName: s!.name, day: op.campaign?.day, event: ev!.id, eventTitle: ev!.event.title };
+    await (await import("@/lib/db/items")).addItem(ev!.id, "intel", s!.id, data, op.campaign?.name.slice(0, 64) ?? null);
+  }
+}

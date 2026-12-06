@@ -7,6 +7,7 @@ import { t, isLang, LANGS, type Lang } from "@/lib/i18n";
 import { EventIcon, slotCount } from "@/components/EventCard";
 import { When } from "@/components/When";
 import { fromSquadEvent, googleAddLink } from "@/lib/ical";
+import { DebriefBar } from "@/components/ops/DebriefBar";
 import { OpEventHead } from "@/components/ops/OpEventHead";
 import { OpEventBody } from "@/components/ops/OpEventBody";
 import { AfterMission } from "@/components/ops/AfterMission";
@@ -33,6 +34,8 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
     if (process.env.DATABASE_URL) { try { initial = await (await import("@/lib/db/op")).readOpState(e.id); } catch { /* database down: empty board */ } }
     const meeting = e.op.kind === "meeting";
     return (
+      <>
+      <DebriefBar lang={lang} />
       <section className="band">
         <div className="in opev">
           <OpEventHead e={e} lang={lang} google={googleAddLink(fromSquadEvent(e, SITE, lang))} ics={`/api/events/${e.id}/ics?lang=${lang}`} />
@@ -42,6 +45,7 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
           </>}
         </div>
       </section>
+      </>
     );
   }
   const { taken, total } = slotCount(e);
