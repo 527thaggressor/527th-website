@@ -144,6 +144,13 @@ export interface MediaCaptionsTable {
   updated_at: string;
 }
 
+export interface SettingsTable {
+  key: string;
+  value: string;          // JSON; secrets encrypted (lib/db/settings.ts)
+  by_name: string | null;
+  updated_at: string;
+}
+
 export interface Database {
   pilots: PilotsTable;
   profiles: ProfilesTable;
@@ -159,7 +166,8 @@ export interface Database {
   event_signups: EventSignupsTable;
   event_flights: EventFlightsTable;
   media_captions: MediaCaptionsTable;
+  settings: SettingsTable;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "settings"] as const;
 export type TableName = (typeof TABLES)[number];

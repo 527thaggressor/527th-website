@@ -948,3 +948,10 @@ dialog.login .lnote a{color:var(--ink)}
 .hlist li.hdir button{background:none;border:0;padding:0;text-align:left;color:var(--ink);cursor:pointer;font:inherit}
 .hlist li.hdir button:hover b{color:var(--red)}
 @media (max-width:640px){.hlist li{grid-template-columns:1fr auto auto}.hlist li>span:last-child{display:none}}
+/* Admin > Integrazioni > DKS session */
+.dkslink .icards{grid-template-columns:1fr}
+.dkslink details{font-size:13px;color:var(--grey)}
+.dkslink details summary{cursor:pointer}
+.dkslink ol{margin:6px 0 0 18px;padding:0}
+.dksform{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.dksform input{flex:1 1 260px;min-width:0}

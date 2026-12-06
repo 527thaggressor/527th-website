@@ -213,6 +213,7 @@ export type SquadEvent = {
   mission?: string; era?: string; side?: string; tod?: string; weather?: string; access?: string[];   // Discord role ids that can join; empty = squadron only
   srs?: string; muster?: number; controllers?: Controller[]; notes?: string;
   files?: string[];   // briefing files (names; stored with the event once the database is in)
+  dksId?: string;     // id of the op on the DKS ATO (set by the ATO import, or by "Collega op DKS" in the wizard)
   dksOp?: string;     // the op is on the DKS ATO: sign-ups happen there (link to the board)
   dksFrom?: string;   // who posted it on DKS (squadron · coalition)
 };
