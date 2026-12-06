@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       return e ? NextResponse.json(e, { headers: NO_STORE }) : NextResponse.json({ error: "not-found" }, { status: 404 });
     }
     // The list without pictures, which can be big.
-    const all = (await m.listEvents()).map((e) => ({ id: e.id, published: e.published, title: e.event.title, date: e.event.date, type: e.event.type, by: e.by, at: e.at }));
+    const all = (await m.listEvents()).map((e) => ({ id: e.id, published: e.published, cancelled: !!e.event.cancelled, title: e.event.title, date: e.event.date, type: e.event.type, by: e.by, at: e.at }));
     return NextResponse.json(all, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }
@@ -56,6 +56,28 @@ export async function POST(req: NextRequest) {
     revalidatePath("/", "layout");   // calendar, home and event pages
     return NextResponse.json({ id }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
+}
+
+// Cancel or restore a published event: { id, cancelled }. It stays on the calendar, marked.
+export async function PATCH(req: NextRequest) {
+  const s = await staff(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
+  const b = (await req.json().catch(() => ({}))) as { id?: unknown; cancelled?: unknown };
+  const m = await import("@/lib/db/events");
+  const e = typeof b.id === "string" ? await m.getEvent(b.id) : null;
+  if (!e) return NextResponse.json({ error: "not-found" }, { status: 404 });
+  try {
+    const event = { ...e.event, cancelled: b.cancelled === true || undefined };
+    await m.saveEvent({ id: e.id, published: e.published, draft: e.draft, event }, s.name);
+    await afterChange(e.id, req.nextUrl.origin);
+    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+  } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
+}
+
+// After an event changes: pages refresh (the Discord announcement will follow here).
+async function afterChange(_id: string, _origin: string) {
+  revalidatePath("/", "layout");
 }
 
 export async function DELETE(req: NextRequest) {

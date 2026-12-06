@@ -213,6 +213,7 @@ export type SquadEvent = {
   mission?: string; era?: string; side?: string; tod?: string; weather?: string; access?: string[];   // Discord role ids that can join; empty = squadron only
   srs?: string; muster?: number; controllers?: Controller[]; notes?: string;
   files?: string[];   // briefing files (names; stored with the event once the database is in)
+  cancelled?: boolean; // called off: stays on the calendar (and in subscribed calendars) marked as cancelled
   dksId?: string;     // id of the op on the DKS ATO (set by the ATO import, or by "Collega op DKS" in the wizard)
   dksOp?: string;     // the op is on the DKS ATO: sign-ups happen there (link to the board)
   dksFrom?: string;   // who posted it on DKS (squadron · coalition)
@@ -260,7 +261,8 @@ export const eventById = (id: string) => EVENTS.find((e) => e.id === id);
 export async function events(): Promise<SquadEvent[]> {
   const { dksOps, mergeEvents } = await import("./dks-ato.ts");
   const [site, dks] = await Promise.all([siteEvents(), dksOps()]);
-  return mergeEvents([...EVENTS, ...site], dks);
+  // The sample nights above only feed the static preview; the live site shows real events.
+  return mergeEvents([...(process.env.PREVIEW_EXPORT === "1" ? EVENTS : []), ...site], dks);
 }
 /** Events published with the "Nuovo evento" wizard (database); their picture is served apart. */
 async function siteEvents(): Promise<SquadEvent[]> {
@@ -275,10 +277,10 @@ async function siteEvents(): Promise<SquadEvent[]> {
 }
 export const findEvent = async (id: string) => (await events()).find((e) => e.id === id);
 /** Next event that hasn't started yet (or the last one). */
-export const nextEvent = (evs: SquadEvent[], now = Date.now()) => evs.find((e) => Date.parse(e.date) > now - 3 * 3600_000) ?? evs[evs.length - 1];
+export const nextEvent = (evs: SquadEvent[], now = Date.now()): SquadEvent | undefined => evs.find((e) => !e.cancelled && Date.parse(e.date) > now - 3 * 3600_000) ?? evs[evs.length - 1];
 
 export type CalendarItem = { kind: "ours"; e: SquadEvent } | { kind: "external"; e: ExternalEvent };
 /** Our events and external ones, by date. */
-export const calendar = (external: ExternalEvent[], ours: SquadEvent[] = EVENTS): CalendarItem[] =>
+export const calendar = (external: ExternalEvent[], ours: SquadEvent[]): CalendarItem[] =>
   [...ours.map((e) => ({ kind: "ours" as const, e })), ...external.map((e) => ({ kind: "external" as const, e }))]
     .sort((a, b) => a.e.date.localeCompare(b.e.date));
