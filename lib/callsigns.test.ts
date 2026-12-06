@@ -14,3 +14,16 @@ test("the aircraft's own list comes first and random picks skip used ones", () =
   const pick = randomCallsign("AH-64D", ah.slice(1));
   assert.equal(pick, ah[0]);
 });
+test("callsign menu: DCS, 527th, suggested, all; allies only when they join", async () => {
+  const { callsignTabs, searchCallsigns, SQUAD_527 } = await import("./callsigns.ts");
+  const tabs = callsignTabs("F-16C");
+  assert.deepEqual(tabs.map((t) => t.id), ["dcs", "527", "sugg", "all"]);
+  assert.ok(tabs[0].groups[0].names.includes("Viper"));
+  assert.deepEqual(tabs[1].groups[0].names, SQUAD_527);
+  assert.equal(tabs[2].groups[0].label, "527th · F-16");
+  assert.ok(!tabs[3].groups.some((g) => g.label.includes("Flying Donkeys")));
+  assert.ok(callsignTabs("F-16C", ["1067424482890891344"])[3].groups.some((g) => g.label.includes("Flying Donkeys")));
+  assert.ok(searchCallsigns(tabs, "raf").some((g) => g.label === "Royal Air Force"));
+  assert.ok(searchCallsigns(tabs, "razg")[0].names.includes("Razgriz"));
+  assert.ok(callsignTabs("UH-1H")[2].groups.some((g) => g.names.includes("Scarface")));
+});

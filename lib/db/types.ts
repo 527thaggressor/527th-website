@@ -120,6 +120,18 @@ export interface EventSignupsTable {
   slot: number | null;    // 0 = lead
   aircraft: string | null;
   updated_at: string;
+  coal: string | null;    // "blue" | "red" (PvP: chosen once, never changed)
+}
+
+/** Everything else hanging off an event (see migration 2026-12-06-03). */
+export interface EventItemsTable {
+  id: string;
+  event_id: string;       // "-" for items not tied to one event (notification settings)
+  kind: string;
+  owner: string | null;   // Discord id of who wrote it
+  ref: string | null;
+  data: string;
+  at: string;
 }
 
 /** Flights opened by members in dynamic-slot events. */
@@ -198,7 +210,8 @@ export interface Database {
   member_departures: MemberDeparturesTable;
   role_requests: RoleRequestsTable;
   member_names: MemberNamesTable;
+  event_items: EventItemsTable;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names", "event_items"] as const;
 export type TableName = (typeof TABLES)[number];
