@@ -4,6 +4,9 @@ import { formatPosition } from "@/lib/callsign";
 import { t, isLang, LANGS, type Lang } from "@/lib/i18n";
 import { EventIcon, slotCount } from "@/components/EventCard";
 import { When } from "@/components/When";
+import { fromSquadEvent, googleAddLink } from "@/lib/ical";
+
+const SITE = process.env.SITE_URL ?? "https://527th.it";
 
 export function generateStaticParams() {
   return LANGS.flatMap((lang) => EVENTS.map((e) => ({ lang, id: e.id })));
@@ -30,6 +33,7 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
             <p className="meta">{e.mode === "dynamic" ? d.ev.dynamic : d.ev.fixed}</p>
           </div>
         </div>
+        <p className="addcal"><span className="meta">{d.ev.addCal}:</span> <a className="btn s o" href={googleAddLink(fromSquadEvent(e, SITE, lang))} target="_blank" rel="noopener noreferrer">{d.ev.addGoogle}</a> <a className="btn s o" href={`/api/events/${e.id}/ics?lang=${lang}`}>{d.ev.addIcs}</a></p>
         {e.image && <figure className="evimg"><img src={e.image} alt={e.title} /></figure>}
         {e.brief && <p className="lead brief">{e.brief}</p>}
         <div className="ato">

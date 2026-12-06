@@ -955,3 +955,11 @@ dialog.login .lnote a{color:var(--ink)}
 .dkslink ol{margin:6px 0 0 18px;padding:0}
 .dksform{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .dksform input{flex:1 1 260px;min-width:0}
+/* Operazioni: subscribe to the calendar, add one event */
+.phead-act{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.calsub{position:relative}
+.calsub > summary{list-style:none;cursor:pointer}
+.calsub > summary::-webkit-details-marker{display:none}
+.calsub-body{position:absolute;right:0;top:calc(100% + 6px);z-index:20;width:min(360px,90vw);background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.calsub-btns{display:flex;flex-wrap:wrap;gap:6px}
+.addcal{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
