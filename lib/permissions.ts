@@ -6,6 +6,7 @@ import type { Permission } from "./db/permissions.ts";
 import type { Session } from "./session.ts";
 
 export const LEVELS = ["officer", "warrant", "aggressor", "cadet", "guest"];
+export { superAdmins, isSuper } from "./role-policy.ts";
 export const PERMISSIONS_TAG = "permissions";
 
 async function read(): Promise<Record<string, Permission>> {

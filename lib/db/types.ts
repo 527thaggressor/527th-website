@@ -144,6 +144,42 @@ export interface MediaCaptionsTable {
   updated_at: string;
 }
 
+/** Squadron members who lost every squadron role on Discord (Gestione dati). */
+export interface MemberDeparturesTable {
+  discord_id: string;
+  name: string;
+  level: string;          // the last squadron level they had
+  left_at: string;
+}
+
+/** Changes of level or block waiting for a confirmation: by mail to the 527
+ *  address (officers) or by another officer in Oberkommando (warrants). */
+export interface RoleRequestsTable {
+  id: string;
+  target_id: string;
+  target_name: string;
+  from_level: string | null;  // level before and after, for the message
+  to_level: string | null;
+  level: string | null;       // what gets saved in permissions once confirmed
+  blocked: number;            // 0/1
+  note: string | null;
+  via: string;                // "mail" | "discord"
+  token_hash: string | null;  // sha256 of the link in the mail
+  by_id: string;
+  by_name: string;
+  at: string;
+  state: string;              // "pending" | "approved" | "denied" | "expired"
+  who_name: string | null;
+  done_at: string | null;
+}
+
+/** Last name seen on Discord for every member with a role (kept after they leave). */
+export interface MemberNamesTable {
+  discord_id: string;
+  name: string;
+  seen_at: string;
+}
+
 export interface Database {
   pilots: PilotsTable;
   profiles: ProfilesTable;
@@ -159,7 +195,10 @@ export interface Database {
   event_signups: EventSignupsTable;
   event_flights: EventFlightsTable;
   media_captions: MediaCaptionsTable;
+  member_departures: MemberDeparturesTable;
+  role_requests: RoleRequestsTable;
+  member_names: MemberNamesTable;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names"] as const;
 export type TableName = (typeof TABLES)[number];

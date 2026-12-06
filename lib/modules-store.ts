@@ -5,6 +5,8 @@ import { dbReady } from "./db/index.ts";
 import { ALL_MODULES, type MatrixRow } from "./module-matrix.ts";
 import { pilots } from "./data.ts";
 import { DISCORD_IDS } from "./pilot-ids.ts";
+import { currentLevels } from "./members.ts";
+import { permissions } from "./permissions.ts";
 
 export const MODULES_TAG = "modules";
 async function read(): Promise<Record<string, string[]>> {
@@ -25,11 +27,16 @@ export async function modulesOf(p: { discordId?: string; callsign: string }): Pr
 }
 
 /** One row per pilot who has ticked something, in roster order. */
+// Only squadron members (Tommy, 6/12/2026): who loses the Aggressor or Cadet role
+// leaves the table within 10 minutes (Discord copy of the sync); the ticks stay in
+// the database until deleted in Pannello admin > Gestione dati.
+const SQUADRON = ["officer", "warrant", "aggressor", "cadet"];
 export async function matrixRows(): Promise<MatrixRow[]> {
-  const [checks, list] = await Promise.all([moduleChecks(), pilots()]);
+  const [checks, list, levels, perms] = await Promise.all([moduleChecks(), pilots(), currentLevels(), permissions().catch(() => ({} as Awaited<ReturnType<typeof permissions>>))]);
+  const inSquadron = (id: string) => !levels || SQUADRON.includes(perms[id]?.level ?? levels[id] ?? "");
   return list.flatMap((p) => {
     const id = realId(p);
-    return id && checks[id]?.length ? [{ id, name: p.callsign, modex: p.modex ?? "", has: checks[id] }] : [];
+    return id && checks[id]?.length && inSquadron(id) ? [{ id, name: p.callsign, modex: p.modex ?? "", has: checks[id] }] : [];
   });
 }
 
@@ -39,6 +46,37 @@ export const cleanModules = (m: unknown): string[] | null =>
 export async function saveModules(id: string, modules: string[], by: string | null) {
   await (await import("./db/modules.ts")).writeChecks(id, modules, by);
   revalidateTag(MODULES_TAG);
+}
+
+/** Recovery (Tommy, 6/12/2026): copies "527th Moduli.xlsx" from Drive into the database.
+ *  The site and its database are the reference; the Excel file stays as a backup. By
+ *  default only pilots with nothing saved on the site; with all = true, everyone. */
+export async function importFromDrive(all = false): Promise<{ imported: string[]; skipped: string[] }> {
+  const [{ driveReady, driveDownload }, { readXlsx }, sheet, dbm] = await Promise.all([
+    import("./gdrive.ts"), import("./xlsx.ts"), import("./module-sheet.ts"), import("./db/modules.ts"),
+  ]);
+  if (!driveReady()) throw new Error("drive");
+  const buf = await driveDownload(sheet.MODULES_FILE_ID());
+  if (!buf) throw new Error("Foglio moduli non leggibile: condividi \"527th Moduli.xlsx\" con l'account di servizio (lettore)");
+  const rows = sheet.parseModuleSheet(readXlsx(buf));
+  const [list, sources] = await Promise.all([pilots(), dbm.checkSources()]);
+  const lc = (s: string) => s.toLowerCase().trim();
+  const imported: string[] = [], skipped: string[] = [];
+  for (const p of list) {
+    const id = realId(p);
+    if (!id) continue;
+    // Same callsign first ("Ludo/Luthor" counts as both), then the modex if only one row has it.
+    const byName = rows.find((r) => r.name.split("/").some((x) => lc(x) === lc(p.callsign)));
+    const byModex = rows.filter((r) => p.modex && r.modex === p.modex);
+    const row = byName ?? (byModex.length === 1 ? byModex[0] : undefined);
+    if (!row) continue;
+    const src = sources.get(id);
+    if (!all && src && src.some((b) => b !== sheet.DRIVE_TAG)) { skipped.push(p.callsign); continue; }   // saved on the site: the site wins
+    await dbm.writeChecks(id, row.has, sheet.DRIVE_TAG);
+    imported.push(p.callsign);
+  }
+  revalidateTag(MODULES_TAG);
+  return { imported, skipped };
 }
 
 /** One-time import of the old table (name, modex, modules): matched to the roster by modex, then callsign. */

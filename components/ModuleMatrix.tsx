@@ -2,6 +2,8 @@
 import { Fragment, useEffect, useState } from "react";
 import type { MatrixRow, Section } from "@/lib/module-matrix";
 import { useMe } from "./Zone";
+import { ModulePicker } from "./ModulePicker";
+import { STAFF } from "@/lib/hangar";
 
 // The squadron's module table, like the sheet: one row per pilot, one column
 // per module grouped by type, totals per pilot and per module. Read from the
@@ -23,16 +25,31 @@ export function useMatrix(preset?: MatrixRow[]) {
   return rows;
 }
 
-export function ModuleMatrix({ sections, groups, data, avatars, lang, t }: { sections: Section[]; groups: string[][]; data?: MatrixRow[]; avatars: Record<string, string>; lang: string; t: { pilot: string; total: string; perModule: string; db: { noDb: string } } }) {
+export function ModuleMatrix({ sections, groups, data, avatars, lang, t }: { sections: Section[]; groups: string[][]; data?: MatrixRow[]; avatars: Record<string, string>; lang: string; t: { pilot: string; total: string; perModule: string; owned: string; db: { noDb: string; editFor: string; pickNone: string } } }) {
   const me = useMe();
-  const rows = useMatrix(data);
-  if (rows === undefined) return <p className="meta">…</p>;
-  if (rows === null) return <p className="warn">{t.db.noDb}</p>;
+  const loaded = useMatrix(data);
+  const [edits, setEdits] = useState<Record<string, string[]>>({});
+  const [who, setWho] = useState("");
+  const staff = !!me && STAFF.includes(me.level) && !data;
+  const rows = loaded?.map((r) => (r.id && edits[r.id] ? { ...r, has: edits[r.id] } : r));
+  if (loaded === undefined) return <p className="meta">…</p>;
+  if (!rows) return <p className="warn">{t.db.noDb}</p>;
+  const editing = rows.find((r) => r.id === who);
   const isMe = (r: MatrixRow) => !!me && (r.id ? r.id === me.id : r.modex === me.modex || r.name.toLowerCase() === me.name.toLowerCase());
   const n = rows.length;
   // One table per group of sections, so each fits the page without scrolling sideways.
   return (
     <>
+      {staff && (
+        // Officers and warrants change anyone's modules from here (Tommy, 2/12/2026).
+        <div className="mxedit">
+          <label>{t.db.editFor} <select value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="">{t.db.pickNone}</option>
+            {rows.filter((r) => r.id).map((r) => <option key={r.id} value={r.id}>{r.modex ? `${r.modex} ` : ""}{r.name}</option>)}
+          </select></label>
+          {editing && <ModulePicker key={editing.id} sections={sections} data={undefined} lang={lang} t={t.db as never} owned={t.owned} who={{ id: editing.id!, name: editing.name }} onSaved={(list) => setEdits((x) => ({ ...x, [editing.id!]: list }))} />}
+        </div>
+      )}
       {groups.map((ids) => {
         const secs = ids.map((id) => sections.find((s) => s.id === id)!).filter(Boolean);
         const cols = secs.flatMap((s) => s.cols);

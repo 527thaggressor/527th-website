@@ -20,12 +20,14 @@
     "html-to-image": "1.11.11",
     "kysely": "^0.29.9",
     "next": "15.5.29",
+    "nodemailer": "^10.6.3",
     "pg": "^8.23.1",
     "react": "19.1.1",
     "react-dom": "19.1.1"
   },
   "devDependencies": {
     "@types/node": "22.15.3",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "19.1.10",
     "@types/react-dom": "19.1.7",
