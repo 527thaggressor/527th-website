@@ -1,0 +1,57 @@
+// After the mission (design of 6/12/2026): one debrief per flight (any pilot of the
+// flight writes it), the editor's rating (only editor, officers, warrants), Bravo
+// Zulu positive (public, with author) and negative (editor/staff and the pilot, who
+// never sees who gave it), Intel for the campaign, the official Tacview.
+import type { EvFile, Coal, OpData } from "./ops.ts";
+
+export type Outcome = "success" | "partial" | "fail";
+export type KeyPoint = { effect: string; cause: string; fix: string };
+export type Debrief = { flight: string; label: string; aircraft: string; task: string; outcome: Outcome; outcomeNote?: string;
+  stats: { aa: number; ag: number; losses: number; ejections: number; fromTacview?: boolean }; recon: string; points: KeyPoint[]; files: EvFile[]; byName: string };
+export type Feedback = { flight: string; label: string; vote: number; comment?: string; byName: string };
+export type BravoZulu = { to: string; toName: string; kind: "pos" | "neg"; reason?: string; byName?: string; flight: string };
+export const INTEL_TYPES = ["SAM", "AAA", "EWR", "Aeroporto", "Nave", "Corazzati", "Truppe", "Artiglieria", "Logistica", "Comando", "Infrastruttura", "Aerei", "Elicotteri", "Altro"] as const;
+export const INTEL_TYPES_EN: Record<string, string> = { Aeroporto: "Airfield", Nave: "Ship", Corazzati: "Armour", Truppe: "Troops", Artiglieria: "Artillery", Logistica: "Logistics", Comando: "Command post", Infrastruttura: "Infrastructure", Aerei: "Aircraft", Elicotteri: "Helicopters", Altro: "Other" };
+export type IntelState = "active" | "unconfirmed" | "destroyed";
+export type Intel = { type: string; what: string; desc?: string; lat?: number; lon?: number; alt?: number; state: IntelState; coal: Coal; photos: EvFile[]; source: "debrief" | "editor"; byName: string; day?: number; event: string; eventTitle?: string };
+export type Post = { tacview?: EvFile; files: EvFile[]; links: { url: string; label?: string }[] };
+export type TacMap = { pilots: { name: string; aircraft: string; coal?: string }[]; map: Record<string, string> };   // Tacview pilot → Discord id ("" = nobody)
+
+export const isStaff = (level: string) => ["officer", "warrant"].includes(level);
+
+/** Negative Bravo Zulu: who may see it, and whether the author is shown. */
+export function bzView(b: BravoZulu, viewer: { id: string; level: string }, editor?: string): BravoZulu | null {
+  if (b.kind === "pos") return b;
+  if (isStaff(viewer.level) || viewer.id === editor) return b;
+  if (viewer.id === b.to) return { ...b, byName: undefined };
+  return null;
+}
+
+/** Flights that need a debrief from this pilot: event over, debrief on, they had a seat, nobody of the flight wrote it. */
+export function pendingFor(op: OpData, rows: { id: string; flight: string | null }[], done: string[], user: string): string[] {
+  if (!op.debrief) return [];
+  const mine = rows.filter((r) => r.id === user && r.flight && !r.flight.startsWith("s:")).map((r) => r.flight!);
+  return mine.filter((f) => !done.includes(f));
+}
+
+/** Human pilots in a Tacview file (.acmi text, or zipped). AI shows up with group names like "Uzi11" or "Enfield-1-1": left out. */
+export function tacviewPilots(text: string) {
+  const out = new Map<string, { name: string; aircraft: string; coal?: string }>();
+  for (const line of text.split(/\r?\n/)) {
+    if (!/Type=[^,]*Air/.test(line) || !line.includes("Pilot=")) continue;
+    const field = (k: string) => { const m = new RegExp(`(?:^|,)${k}=((?:\\\\,|[^,])*)`).exec(line); return m ? m[1].replace(/\\,/g, ",").trim() : ""; };
+    const name = field("Pilot");
+    if (!name || /^[A-Za-z]+[- ]?\d[-\d ]*$/.test(name) || /^(Pilot|AI)\b/i.test(name)) continue;
+    if (!out.has(name)) out.set(name, { name, aircraft: field("Name"), coal: field("Coalition") || undefined });
+  }
+  return [...out.values()];
+}
+
+/** Best guess of who a Tacview name is: same callsign, or the modex in it. */
+export function guessUser(tac: string, users: { id: string; name: string; modex?: string }[]): string {
+  const t = tac.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const exact = users.find((u) => { const n = u.name.toLowerCase().replace(/[^a-z0-9]/g, ""); return n.length > 2 && (t.includes(n) || n.includes(t)); });
+  if (exact) return exact.id;
+  const mx = users.find((u) => u.modex && new RegExp(`(^|\\D)${u.modex}(\\D|$)`).test(tac));
+  return mx?.id ?? "";
+}
