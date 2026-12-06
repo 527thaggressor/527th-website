@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 
 // Profile: the 3 modules the pilot flies most, picked by hand, or "automatic"
 // (from the DKS statistics, once they're connected to the site).
+const abc = (a: string, b: string) => a.localeCompare(b, "it", { numeric: true, sensitivity: "base" });
+
 export function TopModules({ options, t }: { options: string[]; t: { title: string; hint: string; auto: string; autoD: string; pick: string; save: string; done: string; off: string } }) {
   const [top, setTop] = useState<string[]>(["", "", ""]);
   const [auto, setAuto] = useState(false);
@@ -30,7 +32,7 @@ export function TopModules({ options, t }: { options: string[]; t: { title: stri
         <div className="topsel">{top.map((v, i) => (
           <select key={i} value={v} aria-label={`${t.pick} ${i + 1}`} onChange={(e) => { setTop((x) => x.map((y, j) => (j === i ? e.target.value : y))); setSt(""); }}>
             <option value="">{i + 1}. {t.pick}</option>
-            {options.filter((o) => o === v || !top.includes(o)).map((o) => <option key={o} value={o}>{o}</option>)}
+            {[...options].sort(abc).filter((o) => o === v || !top.includes(o)).map((o) => <option key={o} value={o}>{o}</option>)}
           </select>
         ))}</div>
       )}

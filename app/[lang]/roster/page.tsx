@@ -2,6 +2,7 @@ import { MembersMap } from "@/components/MembersMap";
 import { pilots, LEVELS } from "@/lib/data";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { PilotChip } from "@/components/PilotChip";
+import { profiles } from "@/lib/profiles";
 
 export const revalidate = 600;
 
@@ -9,7 +10,9 @@ export default async function Roster({ params }: { params: Promise<{ lang: strin
   const { lang: l } = await params;
   const lang = (isLang(l) ? l : "it") as Lang;
   const d = t(lang);
-  const ps = await pilots();
+  // Main aircraft: the ones chosen in the profile, else the sheet's Combat Ready (Tommy, 6/12/2026).
+  const [list, prof] = await Promise.all([pilots(), profiles().catch(() => ({} as Awaited<ReturnType<typeof profiles>>))]);
+  const ps = list.map((p) => { const top = prof[p.discordId]?.top; return Array.isArray(top) && top.length ? { ...p, combatReady: top } : p; });
   return (
     <section className="band">
       <div className="in">

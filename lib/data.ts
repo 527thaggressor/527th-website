@@ -169,7 +169,11 @@ export async function pilots(): Promise<PilotView[]> {
   const fromSheet = rows.filter((r) => !r.grounded).map(pilotFromSheet).map(pilotView).map((p) => {
     // Same person even after a rename on Discord: the Discord id first, then modex, then callsign.
     const id = rows.find((r) => r.name === p.callsign)?.discordId ?? DISCORD_IDS[p.callsign.toLowerCase()];
-    const m = (id ? members.find((x) => x.user.id === id) : undefined) ?? member(p.modex, p.callsign);
+    const byId = id ? members.find((x) => x.user.id === id) : undefined;
+    // Out of the squadron (Tommy, 6/12/2026): a pilot whose Discord account has no
+    // squadron role any more, or has left the server, is no longer shown.
+    if (id && members.length && (!byId || !fromRoles(byId.roles).level)) return null;
+    const m = byId ?? member(p.modex, p.callsign);
     if (!m) return p;
     used.add(m.user.id);
     // Discord roles give the level and the Expert badges; Instructor comes from the sheet
@@ -193,7 +197,7 @@ export async function pilots(): Promise<PilotView[]> {
     };
     return { ...pilotView(p), avatar: avatars.find(pilotView(p).modex, pilotView(p).callsign) };
   });
-  return [...fromSheet, ...fromDiscord];
+  return [...fromSheet.filter((p): p is NonNullable<typeof p> => !!p), ...fromDiscord];
 }
 export const pilotBySlug = async (slug: string) => (await pilots()).find((p) => p.slug === slug);
 export const medal = (id: string) => MEDALS.find((m) => m.id === id);
