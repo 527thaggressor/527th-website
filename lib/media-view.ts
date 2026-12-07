@@ -9,7 +9,7 @@ import RAW from "./media-files.json";
 import { SHOTS, LIVERIES, LIVERY_AIRCRAFT, type Shot, type Livery } from "./media.ts";
 import { featuredFirst } from "./featured.ts";
 export { featuredFirst };
-import { LIVERY_MODULES, LIVERY_PACKS, type LiveryPack } from "./liveries.ts";
+import { LIVERY_MODULES, LIVERY_PACKS, liveryModule, type LiveryPack } from "./liveries.ts";
 
 export type MediaFiles = { photos: { module: string; src: string }[]; liveries: { module: string; name: string; images: string[] }[] };
 export const FILES = RAW as MediaFiles;
@@ -50,7 +50,8 @@ export async function liveryPacks(): Promise<{ modules: string[]; packs: LiveryP
   const c = await caps();
   // The featured image of a livery is the cover of its card (and the first in the pop-up).
   const cover = (images: string[]) => featuredFirst(images, (s) => s, c);
-  const found: LiveryPack[] = FILES.liveries.filter((l) => !LIVERY_PACKS.some((p) => p.module === l.module && p.name === l.name))
+  const found: LiveryPack[] = FILES.liveries.map((l) => ({ ...l, module: liveryModule(l.module) }))
+    .filter((l) => !LIVERY_PACKS.some((p) => p.module === l.module && p.name === l.name))
     .map((l) => ({ module: l.module, name: l.name, note: c[l.images[0]]?.caption ?? undefined, images: cover(l.images).map((s) => picUrl(s)) }));
   const packs = [...LIVERY_PACKS.map((p) => ({ ...p, images: cover(p.images) })), ...found];
   return { modules: order(LIVERY_MODULES, [...LIVERY_MODULES, ...packs.map((p) => p.module)]), packs };
@@ -59,7 +60,7 @@ export async function liveryPacks(): Promise<{ modules: string[]; packs: LiveryP
 /** Every livery with its images: the hand-written ones, then the folders not already listed. */
 export const allPacks = (): { module: string; name: string; images: string[] }[] => [
   ...LIVERY_PACKS,
-  ...FILES.liveries.filter((l) => !LIVERY_PACKS.some((p) => p.module === l.module && p.name === l.name)),
+  ...FILES.liveries.map((l) => ({ ...l, module: liveryModule(l.module) })).filter((l) => !LIVERY_PACKS.some((p) => p.module === l.module && p.name === l.name)),
 ];
 
 /** The picture for link previews (Discord, WhatsApp…): the first featured photo, if any. */
