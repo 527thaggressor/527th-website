@@ -2,7 +2,7 @@ import { Client, FileType } from "basic-ftp";
 import { PassThrough, Readable } from "node:stream";
 // Hangar archive: the files uploaded by FTP to the squadron server, read live.
 // Env: FTP_HOST, FTP_USER, FTP_PASSWORD, optional FTP_PORT, FTP_DIR (root folder) and FTP_SECURE=1 for FTPS.
-export type HangarFile = { path: string; name: string; dir: string; size: number; date?: string; source?: "ftp" | "drive" };
+export type HangarFile = { path: string; name: string; dir: string; size: number; date?: string; source?: "ftp" | "drive"; /** Opened on its own site (Google Forms), not downloaded. */ url?: string };
 const ROOT = () => (process.env.FTP_DIR ?? "/").replace(/\/+$/, "") || "";
 export const ftpReady = () => !!(process.env.FTP_HOST && process.env.FTP_USER && process.env.FTP_PASSWORD);
 
