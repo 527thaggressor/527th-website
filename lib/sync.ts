@@ -100,6 +100,12 @@ JOBS.push({
   },
 });
 
+// Icons of the announcement as emoji of the bot (lib/discord-emoji.ts): uploads the missing ones.
+JOBS.push({
+  source: "discord.emoji",
+  async run() { return (await import("./discord-emoji.ts")).syncEmoji(); },
+});
+
 // Instagram: latest posts for the strip in Media (nothing to do without INSTAGRAM_TOKEN).
 JOBS.push({
   source: "instagram",

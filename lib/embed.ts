@@ -2,6 +2,7 @@ import type { SquadEvent } from "./data.ts";
 import { ERAS, TIMES_OF_DAY, SIDES, PARTICIPANT_ROLES } from "./dcs.ts";
 import { opsT } from "./ops-text.ts";
 import type { Coal } from "./ops.ts";
+import { aircraftIcon } from "./discord-emoji.ts";
 // Discord embed for an event, in the style of the DKS announcements: when,
 // server, seats, one inline field per flight with its positions, then the
 // attendance columns and the event artwork. Discord shows <t:...> timestamps
@@ -70,7 +71,11 @@ const OPL = {
   it: { kinds: { training: "Training", operation: "Operazione", campaign: "Campagna", meeting: "Riunione" }, coal: { blue: "🟦 Coalizione blu", red: "🟥 Coalizione rossa" }, flights: "Voli", more: "+ altri {n} voli · [Vedi tutti ↗]({u})", support: "Ruoli di supporto", mods: "Mod in uso", nolimit: "senza limite", dyn: "Voli dinamici", place: "Dove", room: "🔊 Situation Room" },
   en: { kinds: { training: "Training", operation: "Operation", campaign: "Campaign", meeting: "Meeting" }, coal: { blue: "🟦 Blue coalition", red: "🟥 Red coalition" }, flights: "Flights", more: "+ {n} more flights · [See all ↗]({u})", support: "Support roles", mods: "Mods in use", nolimit: "no limit", dyn: "Dynamic flights", place: "Where", room: "🔊 Situation Room" },
 };
+/** Our icons as bot emoji (lib/discord-emoji.ts, keys "f_when", "ac_f16"…): fields without them keep plain text.
+ *  Formatting (Tommy 7/12): names in bold, aircraft and details in italics, task and role in code. */
 export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, site: string, lang: "it" | "en" = "it", emoji: Record<string, string> = {}): Embed {
+  const ic = (k: string) => (emoji[k] ? `${emoji[k]} ` : "");
+  const plane = (a: string) => { const k = aircraftIcon(a); return k ? ic(`ac_${k}`) : ""; };
   const op = e.op!;
   const t = L[lang], o = OPL[lang];
   const unix = Math.floor(new Date(e.date).getTime() / 1000);
@@ -79,29 +84,31 @@ export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, s
   const by = (k: string) => st.rows.filter((r) => r.rsvp === k).map((r) => r.name);
   const who = (key: string, i: number) => st.rows.find((r) => r.flight === key && r.slot === i)?.name;
   const fields: Embed["fields"] = [
-    { name: t.when, value: `<t:${unix}:F> (<t:${unix}:R>)` },
-    { name: t.dur, value: op.hours ? dur(op.hours * 60) : "—", inline: true },
+    { name: `${ic("f_when")}${t.when}`, value: `<t:${unix}:F> (<t:${unix}:R>)` },
+    { name: `${ic("f_dur")}${t.dur}`, value: op.hours ? dur(op.hours * 60) : "—", inline: true },
   ];
-  if (op.kind === "meeting") fields.push({ name: o.place, value: op.meeting?.place.kind === "discord" ? o.room : "🔒", inline: true });
-  else fields.push({ name: t.mission, value: [o.kinds[op.kind], op.missionKind, e.theatre, op.wx?.map((w) => opsT(lang).wx[w]).join(", ")].filter(Boolean).join(" · "), inline: true });
+  if (op.kind === "meeting") fields.push({ name: `${ic("f_mission")}${o.place}`, value: op.meeting?.place.kind === "discord" ? o.room : "🔒", inline: true });
+  else fields.push({ name: `${ic("f_mission")}${t.mission}`, value: [`**${o.kinds[op.kind]}**`, op.missionKind && `\`${op.missionKind}\``, e.theatre, op.wx?.length && `*${op.wx.map((w) => opsT(lang).wx[w]).join(", ")}*`].filter(Boolean).join(" · "), inline: true });
   for (const c of op.coals as Coal[]) {
     if (op.kind === "meeting") break;
     const fl = [...op.fixed.filter((f) => f.coal === c).map((f) => ({ ...f, key: f.id })), ...st.flights.filter((f) => (f.coal ?? "blue") === c).map((f) => ({ ...f, id: f.key }))];
     const rule = op.dyn.find((r) => r.coal === c);
     const taken = st.rows.filter((r) => r.flight && (fl.some((f) => f.key === r.flight) || op.support.some((s) => `s:${s.id}` === r.flight && s.coal === c))).length;
-    const total = rule ? (rule.max == null ? null : fl.filter((f) => op.fixed.some((x) => x.id === f.key)).reduce((n, f) => n + f.size, 0) + rule.max * rule.perFlight) : fl.reduce((n, f) => n + f.size, 0);
-    fields.push({ name: `${op.coals.length > 1 ? o.coal[c] : o.flights} · ${total == null ? taken : `${taken}/${total}`} ${t.seats.toLowerCase()}`, value: rule ? `*${o.dyn}: ${rule.max == null ? o.nolimit : `max ${rule.max}`}*` : "​" });
+    // Support seats count in both numbers (before, only in the taken ones: "10/10" with a seat still free).
+    const supSeats = op.support.filter((s) => s.coal === c).length;
+    const total = rule ? (rule.max == null ? null : fl.filter((f) => op.fixed.some((x) => x.id === f.key)).reduce((n, f) => n + f.size, 0) + rule.max * rule.perFlight + supSeats) : fl.reduce((n, f) => n + f.size, 0) + supSeats;
+    fields.push({ name: `${op.coals.length > 1 ? o.coal[c] : `${ic("f_flights")}${o.flights}`} · ${total == null ? taken : `${taken}/${total}`} ${t.seats.toLowerCase()}`, value: rule ? `*${o.dyn}: ${rule.max == null ? o.nolimit : `max ${rule.max}`}*` : "​" });
     for (const f of fl.slice(0, 5)) fields.push({
       name: `${f.name} ${f.number} · ${Array.from({ length: f.size }, (_, i) => who(f.key, i)).filter(Boolean).length}/${f.size}`,
-      value: [`*${emoji[f.aircraft] ? `${emoji[f.aircraft]} ` : ""}${f.aircraft} · ${f.task}*`, ...Array.from({ length: f.size }, (_, i) => `\`${i + 1}\` ${who(f.key, i) ?? `*${t.open}*`}`)].join("\n"), inline: true,
+      value: [`${plane(f.aircraft)}*${f.aircraft}*${f.task ? ` · \`${f.task}\`` : ""}`, ...Array.from({ length: f.size }, (_, i) => { const n = who(f.key, i); return `\`${i + 1}\` ${n ? `**${n}**` : `*${t.open}*`}`; })].join("\n"), inline: true,
     });
     if (fl.length > 5) fields.push({ name: "​", value: o.more.replace("{n}", String(fl.length - 5)).replace("{u}", `${url}?coal=${c}#voli`) });
     const sup = op.support.filter((s) => s.coal === c);
-    if (sup.length) fields.push({ name: o.support, value: sup.map((s) => `\`${s.role}\` ${s.callsign}${s.number ? ` ${s.number}` : ""}${s.station ? ` · ${s.station}` : ""} — ${who(`s:${s.id}`, 0) ?? `*${t.open}*`}`).join("\n") });
+    if (sup.length) fields.push({ name: `${ic("f_support")}${o.support}`, value: sup.map((s) => `\`${s.role}\` **${s.callsign}${s.number ? ` ${s.number}` : ""}**${s.station ? ` · *${s.station}*` : ""} — ${who(`s:${s.id}`, 0) ?? `*${t.open}*`}`).join("\n") });
   }
-  if (op.mods.length) fields.push({ name: o.mods, value: op.mods.map((m) => `• ${m.name}${m.info ? ` · ${m.info}` : ""}`).join("\n") });
+  if (op.mods.length) fields.push({ name: `${ic("f_mods")}${o.mods}`, value: op.mods.map((m) => `• **${m.name}**${m.info ? ` · *${m.info}*` : ""}`).join("\n") });
   const r = { yes: by("yes"), maybe: by("maybe"), no: by("no") };
-  fields.push({ name: `${t.yes} · ${r.yes.length}`, value: list(r.yes), inline: true }, { name: `${t.maybe} · ${r.maybe.length}`, value: list(r.maybe), inline: true }, { name: `${t.no} · ${r.no.length}`, value: list(r.no), inline: true });
+  fields.push({ name: `${ic("f_yes")}${t.yes} · ${r.yes.length}`, value: list(r.yes), inline: true }, { name: `${ic("f_maybe")}${t.maybe} · ${r.maybe.length}`, value: list(r.maybe), inline: true }, { name: `${ic("f_no")}${t.no} · ${r.no.length}`, value: list(r.no), inline: true });
   return {
     author: { name: op.kind === "training" ? "527th Tactical School" : "527th Aggressor Squadron", url: `${site}/${lang}`, icon_url: `${site}${logo}` },
     thumbnail: { url: `${site}${logo}` }, title: e.title, url, color: RED,
