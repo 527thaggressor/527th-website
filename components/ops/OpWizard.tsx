@@ -17,7 +17,7 @@ import {
 import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, type Draft } from "@/lib/op-draft";
 export { toEventV2, fromEvent, EMPTY, type Draft };
 import { useMe } from "../Zone";
-import { DiscordEmbed } from "../DiscordEmbed";
+import { DiscordEmbed, previewEmoji } from "../DiscordEmbed";
 import { AircraftOptions } from "../AircraftOptions";
 import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
@@ -454,7 +454,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const stepPublish = <>
     {!ok && <p className="warn">{w.missing}</p>}
     <p className="wlab">{w.preview}</p>
-    <DiscordEmbed embed={opEmbed({ ...ev, id: id || "nuovo" }, { rows: [], flights: [] }, site, lang)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={labels} />
+    <DiscordEmbed embed={opEmbed({ ...ev, id: id || "nuovo" }, { rows: [], flights: [] }, site, lang, previewEmoji)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={labels} />
     {allCh.length > 0 && <>
       <p className="wlab">{w.chan}</p>
       <p className="meta">{w.chanD}</p>
