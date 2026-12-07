@@ -280,7 +280,9 @@ async function siteEvents(): Promise<SquadEvent[]> {
     // Scheduled ones appear at their time (pages refresh every 10 minutes).
     return (await listEvents()).filter((e) => e.published && !(e.event.op?.publishAt && Date.parse(e.event.op.publishAt) > now)).map((e) => {
       const img = typeof e.draft.image === "string" && e.draft.image.startsWith("data:");
-      return { ...e.event, image: img ? `/api/events/${e.id}/image?v=${Date.parse(e.at)}` : e.event.image };
+      // "Vede tutto" is only for the editor (Tommy 7/12): never in the pages, read apart by /api/zone/signup.
+      const op = e.event.op ? { ...e.event.op, seeAll: undefined } : undefined;
+      return { ...e.event, op, image: img ? `/api/events/${e.id}/image?v=${Date.parse(e.at)}` : e.event.image };
     });
   } catch { return []; }   // database down: the other events still show
 }

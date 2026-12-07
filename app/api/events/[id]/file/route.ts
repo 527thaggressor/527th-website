@@ -20,15 +20,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const f = op && [...op.files, ...extra].find((x) => x.id === fid);
   if (!op || !stored || !f) return NextResponse.json({ error: "not-found" }, { status: 404 });
   const { canOpen, isOver } = await import("@/lib/ops");
-  const staff = ["officer", "warrant"].includes(s.level);
   let coal: "blue" | "red" | null = null;
   if (f.vis !== "all") {
     const row = (await (await import("@/lib/db/signups")).readSignups(id)).rows.find((r) => r.id === s.id);
     coal = (row?.coal as "blue" | "red" | null) ?? null;
   }
-  // Officers and warrants see every file only while they are not in a coalition: once signed up
-  // on one side, the other side's files stay classified for them too until the end (Tommy 6/12).
-  if (!canOpen(f, coal, isOver(stored.event.date, op.hours), staff && !coal)) return NextResponse.json({ error: "classified" }, { status: 403 });
+  // PvP: both sides only for the editor and who is on its "Vede tutto" list; officers and warrants
+  // are like everyone else (Tommy 7/12). Elsewhere officers and warrants not signed up see all.
+  const all = f.vis === "all" ? true : (await (await import("@/lib/see-all")).viewer(op, s)).files(coal);
+  if (!canOpen(f, coal, isOver(stored.event.date, op.hours), all)) return NextResponse.json({ error: "classified" }, { status: 403 });
   const { ftpReady, fileStream, safePath } = await import("@/lib/ftp");
   if (!ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const p = safePath(f.path);
