@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
       // officers and warrants only when they are on it themselves.
       const op = stored?.event.op;
       const v = op ? await (await import("@/lib/see-all")).viewer(op, s) : null;
-      const see = v ? { all: v.all, editor: v.editor, ...((v.editor || (v.all && ["officer", "warrant"].includes(s.level))) && op!.coals.length > 1 ? { list: op!.seeAll ?? {} } : {}) } : { all: false, editor: false };
+      const lab = (await import("@/lib/lab/access")).canLab(s.id);
+      const see = v ? { lab, all: v.all, editor: v.editor, ...((v.editor || (v.all && ["officer", "warrant"].includes(s.level))) && op!.coals.length > 1 ? { list: op!.seeAll ?? {} } : {}) } : { lab, all: false, editor: false };
       return NextResponse.json({ ...state, see, me: { id: s.id, name: s.name, level: s.level, modules: mods } }, { headers: NO_STORE });
     } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
   }
@@ -48,6 +49,37 @@ export async function POST(req: NextRequest) {
     const { mayJoin } = await import("@/lib/op-signup");
     if (!mayJoin(ev, s.level)) return NextResponse.json({ error: "access" }, { status: 403 });
     const db = await import("@/lib/db/op");
+    // Editor, officers and warrants: bring in the answers of the same event made with the Apollo bot
+    // on Discord ({ act: "apollo", url: <message link> }). Who already answered on the site is left as is.
+    if ((b as { act?: unknown }).act === "apollo") {
+      // Used once for Silent Strait Day 10 (Tommy 7/12): kept, but switched off for everyone but the Testing users.
+      if (!(await import("@/lib/lab/access")).canLab(s.id)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+      const ap = await import("@/lib/apollo");
+      const link = ap.messageLink(String((b as { url?: unknown }).url ?? ""));
+      const token = process.env.DISCORD_BOT_TOKEN;
+      if (!link || !token) return NextResponse.json({ error: "bad" }, { status: 400 });
+      const r = await fetch(`https://discord.com/api/v10/channels/${link.channel}/messages/${link.message}`, { headers: { Authorization: `Bot ${token}` }, cache: "no-store", signal: AbortSignal.timeout(8_000) }).catch(() => null);
+      const msg = r?.ok ? ((await r.json()) as { author?: { id: string }; embeds?: { fields?: { name: string; value: string }[] }[] }) : null;
+      if (!msg || msg.author?.id !== ap.APOLLO_BOT) return NextResponse.json({ error: "apollo" }, { status: 400 });
+      const [{ guildMembers, fromRoles, GUEST_ROLES }, { mayJoin }, { parseNickname }, { DISCORD_IDS }] = await Promise.all([import("@/lib/discord"), import("@/lib/op-signup"), import("@/lib/nickname"), import("@/lib/pilot-ids")]);
+      const { members } = await guildMembers({ live: true });
+      const before = await db.readOpState(ev.id);
+      const report = { done: [] as string[], already: [] as string[], denied: [] as string[], unmatched: [] as string[] };
+      for (const a of ap.apolloAnswers(msg.embeds?.[0]?.fields ?? [])) {
+        const m = ap.matchMember(a.name, members);
+        if (!m) { report.unmatched.push(a.name); continue; }
+        const roles = m.roles ?? [];
+        const level = fromRoles(roles).level ?? (roles.some((x) => GUEST_ROLES.includes(x)) ? "guest" : "");
+        if (!level || !mayJoin(ev, level, roles)) { report.denied.push(a.name); continue; }
+        if (before.rows.some((x) => x.id === m.user.id && x.rsvp)) { report.already.push(a.name); continue; }
+        const known = Object.entries(DISCORD_IDS).find(([, d]) => d === m.user.id)?.[0];
+        const nick = parseNickname(m.nick || m.user.global_name || m.user.username).callsign;
+        const res = await db.applyOp(ev, { id: m.user.id, name: known ? (nick.toLowerCase() === known ? nick : known) : nick }, { act: "rsvp", rsvp: a.rsvp }, true);
+        (res.ok ? report.done : report.denied).push(`${a.name}${res.ok ? ` → ${a.rsvp}` : ""}`);
+      }
+      after(() => refreshAnnouncement(ev.id).catch(() => {}));
+      return NextResponse.json({ ...(await db.readOpState(ev.id)), apollo: report }, { headers: NO_STORE });
+    }
     // The editor gives or takes "Vede tutto" to someone who answered: { act: "seeall", user, on }.
     if ((b as { act?: unknown }).act === "seeall") {
       const { user, on } = b as unknown as { user?: unknown; on?: unknown };
