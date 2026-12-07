@@ -14,6 +14,7 @@ import type { EventMeta } from "./db/events.ts";
 import { compose } from "./signup-view.ts";
 import { eventEmbed, opEmbed, type Embed } from "./embed.ts";
 import { formatPosition } from "./callsign.ts";
+import { botEmoji, type EmojiMap } from "./discord-emoji.ts";
 
 const API = "https://discord.com/api/v10";
 const SITE = () => process.env.SITE_URL ?? "https://527th.it";
@@ -33,7 +34,7 @@ export function withSignups(ev: SquadEvent, st: SignupState): SquadEvent {
   };
 }
 
-type Button = { type: 2; style: 1 | 2 | 3 | 4 | 5; label: string; custom_id?: string; url?: string; emoji?: { name: string } };
+type Button = { type: 2; style: 1 | 2 | 3 | 4 | 5; label: string; custom_id?: string; url?: string; emoji?: { name: string; id?: string } };
 type Select = { type: 3; custom_id: string; placeholder: string; options: { label: string; value: string; description?: string }[] };
 export type Row = { type: 1; components: (Button | Select)[] };
 
@@ -43,8 +44,8 @@ const L = {
 };
 
 /** Embed + buttons for the announcement. A cancelled or past event keeps the embed, without buttons. */
-export function announcement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now()): { embeds: Embed[]; components: Row[] } {
-  if (ev.op) return opAnnouncement(ev, st, lang, now);
+export function announcement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now(), emoji: EmojiMap = {}): { embeds: Embed[]; components: Row[] } {
+  if (ev.op) return opAnnouncement(ev, st, lang, now, emoji);
   const t = L[lang];
   const full = withSignups(ev, st);
   const embed = eventEmbed(full, SITE(), lang);
@@ -75,11 +76,11 @@ const L2 = {
   it: { seat: "Scegli il posto", cal: "Aggiungi al calendario", files: "File di missione", agenda: "Ordine del giorno" },
   en: { seat: "Choose your seat", cal: "Add to calendar", files: "Mission files", agenda: "Agenda" },
 };
-/** Aircraft emoji of the bot (application emoji "<:name:id>"), from DISCORD_AIRCRAFT_EMOJI as JSON {"F-16C":"<:f16:123>"}: without them the name is written. */
-const aircraftEmoji = (): Record<string, string> => { try { return JSON.parse(process.env.DISCORD_AIRCRAFT_EMOJI ?? "{}"); } catch { return {}; } };
-export function opAnnouncement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now()): { embeds: Embed[]; components: Row[] } {
+/** A bot emoji "<:name:id>" as a button emoji. */
+const btnEmoji = (e?: string) => { const m = e?.match(/^<:(\w+):(\d+)>$/); return m ? { emoji: { name: m[1], id: m[2] } } : {}; };
+export function opAnnouncement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now(), emoji: EmojiMap = {}): { embeds: Embed[]; components: Row[] } {
   const t = L[lang], t2 = L2[lang];
-  const embed = opEmbed(ev, st, SITE(), lang, aircraftEmoji());
+  const embed = opEmbed(ev, st, SITE(), lang, emoji);
   const url = `${SITE()}/${lang}/operazioni/${ev.id}`;
   if (ev.cancelled) return { embeds: [{ ...embed, title: `❌ ${t.cancelled} · ${ev.title}`, color: GREY }], components: [] };
   const end = Date.parse(ev.date) + (ev.op!.hours ?? 6) * 3600_000;
@@ -90,7 +91,7 @@ export function opAnnouncement(ev: SquadEvent, st: SignupState, lang: "it" | "en
   ];
   if (end < now) return { embeds: [embed], components: [{ type: 1, components: [{ type: 2, style: 5, label: t.site, url }] }] };
   return { embeds: [embed], components: [
-    { type: 1, components: [{ type: 2, style: 3, label: t.yes, custom_id: `ev:yes:${ev.id}` }, { type: 2, style: 2, label: t.maybe, custom_id: `ev:maybe:${ev.id}` }, { type: 2, style: 4, label: t.no, custom_id: `ev:no:${ev.id}` }] },
+    { type: 1, components: [{ type: 2, style: 3, label: t.yes, custom_id: `ev:yes:${ev.id}`, ...btnEmoji(emoji.f_yes) }, { type: 2, style: 2, label: t.maybe, custom_id: `ev:maybe:${ev.id}`, ...btnEmoji(emoji.f_maybe) }, { type: 2, style: 4, label: t.no, custom_id: `ev:no:${ev.id}`, ...btnEmoji(emoji.f_no) }] },
     { type: 1, components: links },
   ] };
 }
@@ -141,7 +142,7 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   if (!isLive(stored)) return { posted: false };
   const targets = targetsOf(ev.op?.channels, await listChannels());
   if (!targets.length) return { posted: false, error: "not-configured" };
-  const msg = announcement(ev, await readSignups(id));
+  const msg = announcement(ev, await readSignups(id), "it", Date.now(), ev.op ? await botEmoji() : {});
   const posts = postsOf(meta);
   const tooEarly = !o.force && Date.parse(ev.date) - Date.now() > ANNOUNCE_DAYS * 864e5;
   let posted = false, error: string | undefined, removedAll = true;
