@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import localFont from "next/font/local";
 import { LANGS, isLang } from "@/lib/i18n";
-import { shareImage } from "@/lib/media-view";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Analytics } from "@vercel/analytics/next";
@@ -26,16 +25,23 @@ const BASE = {
   appleWebApp: { capable: true, title: "527th", statusBarStyle: "black" },
 } satisfies Metadata;
 
-// Preview of shared links (Discord, WhatsApp, Facebook): the first featured photo
-// of Pannello admin > Foto e livree, or the 527th logo when none is ticked.
-export async function generateMetadata(): Promise<Metadata> {
-  const pic = await shareImage().catch(() => null);
+// Preview of shared links (WhatsApp, Discord, Facebook, X): a 1200x630 card with
+// the patch, the group name and the motto, one per language (Tommy, 7/12/2026).
+const SHARE = {
+  it: "Squadriglia virtuale italiana di DCS World. Prendiamo la simulazione sul serio. Noi stessi, un po' meno.",
+  en: "Italian DCS World virtual squadron. We take the simulation seriously. Ourselves, a bit less.",
+};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang: l } = await params;
+  const lang = isLang(l) ? l : "it";
   const site = process.env.SITE_URL || "https://527th.it";
+  const image = { url: `/img/og-527th-${lang}.jpg`, width: 1200, height: 630, alt: "527th Aggressor Squadron" };
   return {
     ...BASE,
+    description: SHARE[lang],
     metadataBase: new URL(site),
-    openGraph: { siteName: "527th Aggressor Squadron", type: "website", images: [pic ?? "/img/embed-527th.png"] },
-    twitter: { card: pic ? "summary_large_image" : "summary" },
+    openGraph: { siteName: "527th Aggressor Squadron", type: "website", locale: lang === "it" ? "it_IT" : "en_GB", description: SHARE[lang], images: [image] },
+    twitter: { card: "summary_large_image", description: SHARE[lang], images: [image.url] },
   };
 }
 

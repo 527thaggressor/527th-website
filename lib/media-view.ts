@@ -63,13 +63,6 @@ export const allPacks = (): { module: string; name: string; images: string[] }[]
   ...FILES.liveries.map((l) => ({ ...l, module: liveryModule(l.module) })).filter((l) => !LIVERY_PACKS.some((p) => p.module === l.module && p.name === l.name)),
 ];
 
-/** The picture for link previews (Discord, WhatsApp…): the first featured photo, if any. */
-export async function shareImage(): Promise<string | null> {
-  const c = await caps();
-  const first = featuredFirst(allPhotos(), (p) => p.src, c)[0];
-  return first && c[first.src]?.rank ? picUrl(first.src, 1200) : null;
-}
-
 /** For the admin panel: every picture with its caption. */
 export async function mediaAdminList() {
   const c = await caps();

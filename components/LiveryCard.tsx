@@ -17,7 +17,7 @@ export function LiveryCard({ l, close }: { l: LiveryPack; close: string }) {
         {l.note && <p className="meta">{l.note}</p>}
         <div className="livshots">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {l.images.map((src) => <img key={src} src={src} alt="" loading="lazy" />)}
+          {l.images.map((src, i) => <img key={src} src={src} alt={`${l.module}, ${l.name} (${i + 1}/${l.images.length})`} loading="lazy" />)}
         </div>
       </dialog>
     </>

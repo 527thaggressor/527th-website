@@ -47,11 +47,11 @@ export const LIVERIES: Livery[] = [
   { aircraft: "F-14B", src: "/liveries/f14b-low-level-sparrow-uae.webp" },
   { aircraft: "F-14B", src: "/liveries/f14b-ready-cat.webp" },
   { aircraft: "F-14B", src: "/liveries/f14b-zoom-turn.webp" },
-  { aircraft: "F-15", src: "/liveries/2x-f15.webp" },
-  { aircraft: "F-15", src: "/liveries/f15e-afghanistan-cruise.webp" },
-  { aircraft: "F-15", src: "/liveries/f15e-formation-cockpit.webp" },
-  { aircraft: "F-15", src: "/liveries/f15e-night-ramp.webp" },
-  { aircraft: "F-15", src: "/liveries/f15e-turning-uae.webp" },
+  { aircraft: "F-15E", src: "/liveries/2x-f15.webp" },
+  { aircraft: "F-15E", src: "/liveries/f15e-afghanistan-cruise.webp" },
+  { aircraft: "F-15E", src: "/liveries/f15e-formation-cockpit.webp" },
+  { aircraft: "F-15E", src: "/liveries/f15e-night-ramp.webp" },
+  { aircraft: "F-15E", src: "/liveries/f15e-turning-uae.webp" },
   { aircraft: "A-10C II", src: "/liveries/2x-a10c-afghanistan.webp" },
   { aircraft: "A-10C II", src: "/liveries/a10-landing.webp" },
   { aircraft: "F-4E", src: "/liveries/f4e-parked-cau.webp" },
@@ -72,7 +72,7 @@ export const LIVERIES: Livery[] = [
   { aircraft: "Warbird WWII", src: "/liveries/screen-260712-000909.webp" },
 ];
 /** Aircraft that have pictures, in the order of the filter buttons. */
-export const LIVERY_AIRCRAFT = ["F/A-18", "F-16C", "F-14B", "F-15", "A-10C II", "F-4E", "AV-8B", "Mirage F1", "MiG-29", "AH-64D", "UH-1H", "Warbird WWII"];
+export const LIVERY_AIRCRAFT = ["F/A-18", "F-16C", "F-14B", "F-15E", "A-10C II", "F-4E", "AV-8B", "Mirage F1", "MiG-29", "AH-64D", "UH-1H", "Warbird WWII"];
 
 // Screenshots for the Media page slideshow: the squadron's best shots.
 // "Dal cockpit" on the Media page: every screenshot we have, the hand-picked ones first.

@@ -8,7 +8,7 @@ const it = {
     lead: "Squadriglia virtuale italiana di DCS World. Facciamo da avversario credibile: tattiche, aerei e dottrina dell'altra parte, per allenare chi ci vola contro.",
     join: "Unisciti su Discord", calendar: "Calendario eventi", next: "Prossimo evento",
   },
-  media: { lead: "Video delle operazioni, dirette e foto di squadriglia: seguici sui nostri canali.", shots: "Dal cockpit", liveries: "Livree", livLead: "Le livree della squadriglia, aereo per aereo. Ogni pilota le trova anche nell'Hangar per installarle.", livPride: "Abbiamo un gran numero di livree personalizzate, create e curate da noi: lavori di alta qualità, frutto dell'esperienza dei nostri livreisti. Le indossiamo ogni volta che voliamo insieme, sono il nostro orgoglio e portano in volo i colori della squadriglia.", livSoon: "Livree in arrivo", livCount: "livree", toLiv: "Tutte le livree →", back: "← Media" },
+  media: { lead: "Video delle operazioni, dirette e foto di squadriglia: seguici sui nostri canali.", shots: "Dal cockpit", liveries: "Livree", livLead: "Le livree della squadriglia, aereo per aereo. Ogni pilota le trova anche nell'Hangar per installarle.", livPride: "Abbiamo un gran numero di livree personalizzate, create e curate da noi: lavori di alta qualità, frutto dell'esperienza dei nostri livreisti. Le indossiamo ogni volta che voliamo insieme, sono il nostro orgoglio e portano in volo i colori della squadriglia.", livSoon: "Livree in arrivo", livCount: "livree", toLiv: "Tutte le livree →", back: "← Media", igT: "Su Instagram", igNote: "Gli ultimi post dal nostro profilo: un clic apre il post su Instagram.", igPost: "Post Instagram del 527th", reel: "Reel" },
   join: {
     lead: "Non cerchiamo assi del volo: cerchiamo persone con cui stare bene insieme. Se hai voglia di volare in gruppo, imparare e divertirti, c'è posto per te.",
     needT: "Cosa ti serve", need: ["DCS World e almeno un modulo con cui volare", "Discord e un microfono", "Il mercoledì sera libero per voli e addestramenti", "Voglia di imparare e di stare in compagnia"],
@@ -31,7 +31,7 @@ const it = {
     cta: "Entra nel Discord",
   },
   home: {
-    tagline: "Appassionati di simulazione di volo, nati come gruppo di amici: realismo sì, ma prima di tutto divertimento",
+    tagline: "Prendiamo la simulazione sul serio. Noi stessi, un po' meno.",
     nextOp: "Prossima operazione", join: "Unisciti a noi",
     aboutT: "Chi siamo",
     about: [
@@ -63,7 +63,7 @@ const it = {
     jatfList: ["Missioni JATF ogni lunedì sera", "Campagne con le altre squadriglie, come Shadderstrike", "Missioni e materiali preparati da noi per la community", "Consiglio, organizzazione e backstage", "Eventi speciali, dagli anniversari alle raccolte fondi"],
     jatfNext: "Prossimi eventi JATF", council: "Nel consiglio di JATF",
     numbers: "I numeri", medals: "Decorazioni conferite",
-    recruitK: "527th Tactical School", recruitT: "Nessuna esperienza richiesta", recruitD: "Cerchiamo persone con cui stare bene insieme, non assi del volo. Ti presenta uno di noi, compili un questionario e entri nella 527th Tactical School come cadetto: il resto te lo insegniamo noi.", recruitX: "I nostri istruttori sono piloti con anni di DCS alle spalle, qualificati Navy, Air Force ed elicotteri: ti seguono passo passo, dalla prima accensione al primo volo in formazione con la squadriglia.", recruitB: "Come entrare",
+    recruitK: "527th Tactical School", recruitT: "Vola con noi. Fai parte del 527th Aggressor Squadron.", recruitD: "Cerchiamo persone con cui stare bene insieme, non assi del volo. Ti presenta uno di noi, compili un questionario ed entri nella 527th Tactical School come cadetto: il resto te lo insegniamo noi.", recruitX: "I nostri istruttori sono piloti con anni di DCS alle spalle, qualificati Navy, Air Force ed elicotteri: ti seguono passo passo, dalla prima accensione al primo volo in formazione con la squadriglia.", recruitB: "Come entrare",
     media: "Media e social", latest: "Gli ultimi video dal nostro canale", channel: "Apri il canale YouTube",
     soon: "Pagina in preparazione: la definiamo nel prossimo giro.",
   },
@@ -91,7 +91,7 @@ const en: typeof it = {
     lead: "An Italian DCS World virtual squadron. We fly as a convincing adversary, with the other side's tactics, aircraft and doctrine, so the pilots facing us get real training.",
     join: "Join us on Discord", calendar: "Event calendar", next: "Next event",
   },
-  media: { lead: "Mission videos, live streams and squadron shots. Follow us on our channels.", shots: "From the cockpit", liveries: "Liveries", livLead: "The squadron's liveries, aircraft by aircraft. Pilots also find them in the Hangar, ready to install.", livPride: "We have a large collection of custom liveries, made and maintained by us: high-quality work built on the experience of our own livery painters. We wear them whenever we fly together. They are our pride, and they carry the squadron's colours into the sky.", livSoon: "Liveries coming soon", livCount: "liveries", toLiv: "All liveries →", back: "← Media" },
+  media: { lead: "Mission videos, live streams and squadron shots. Follow us on our channels.", shots: "From the cockpit", liveries: "Liveries", livLead: "The squadron's liveries, aircraft by aircraft. Pilots also find them in the Hangar, ready to install.", livPride: "We have a large collection of custom liveries, made and maintained by us: high-quality work built on the experience of our own livery painters. We wear them whenever we fly together. They are our pride, and they carry the squadron's colours into the sky.", livSoon: "Liveries coming soon", livCount: "liveries", toLiv: "All liveries →", back: "← Media", igT: "On Instagram", igNote: "The latest posts from our profile: click one to open it on Instagram.", igPost: "527th Instagram post", reel: "Reel" },
   join: {
     lead: "We're not looking for aces. We're looking for people we enjoy flying with. If you want to fly as part of a team, learn and have a good time, there's a seat for you.",
     needT: "What you need", need: ["DCS World and at least one module", "Discord and a microphone", "Free Wednesday evenings for flying and training", "A willingness to learn and enjoy the company"],
@@ -114,7 +114,7 @@ const en: typeof it = {
     cta: "Join the Discord",
   },
   home: {
-    tagline: "Flight sim enthusiasts who started out as a group of friends. Realism, yes, but fun comes first",
+    tagline: "We take the simulation seriously. Ourselves, a bit less.",
     nextOp: "Next operation", join: "Join us",
     aboutT: "Who we are",
     about: [
@@ -146,7 +146,7 @@ const en: typeof it = {
     jatfList: ["JATF missions every Monday night", "Campaigns with the other squadrons, like Shadderstrike", "Missions and material we build for the community", "Council seat, organisation and behind-the-scenes work", "Special events, from anniversaries to fundraisers"],
     jatfNext: "Upcoming JATF events", council: "On the JATF council",
     numbers: "By the numbers", medals: "Decorations awarded",
-    recruitK: "527th Tactical School", recruitT: "No experience needed", recruitD: "We're after people we enjoy spending time with, not aces. One of us introduces you, you fill in a short form and join the 527th Tactical School as a cadet. We'll teach you the rest.", recruitX: "Our instructors have years of DCS behind them and hold Navy, Air Force and helicopter qualifications. They take you step by step, from your first cold start to your first formation flight with the squadron.", recruitB: "How to join",
+    recruitK: "527th Tactical School", recruitT: "Fly with us. Join the 527th Aggressor Squadron.", recruitD: "We're after people we enjoy spending time with, not aces. One of us introduces you, you fill in a short form and join the 527th Tactical School as a cadet. We'll teach you the rest.", recruitX: "Our instructors have years of DCS behind them and hold Navy, Air Force and helicopter qualifications. They take you step by step, from your first cold start to your first formation flight with the squadron.", recruitB: "How to join",
     media: "Media and social", latest: "Latest videos from our channel", channel: "Visit our YouTube channel",
     soon: "Coming soon.",
   },

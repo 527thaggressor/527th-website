@@ -100,6 +100,15 @@ JOBS.push({
   },
 });
 
+// Instagram: latest posts for the strip in Media (nothing to do without INSTAGRAM_TOKEN).
+JOBS.push({
+  source: "instagram",
+  async run() {
+    const { syncInstagram } = await import("./instagram.ts");
+    return syncInstagram();
+  },
+});
+
 const connectorJob = (c: Connector): SyncJob => ({
   source: c.id,
   async run() {
