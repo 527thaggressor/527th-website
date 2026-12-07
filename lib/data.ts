@@ -287,8 +287,10 @@ async function siteEvents(): Promise<SquadEvent[]> {
   } catch { return []; }   // database down: the other events still show
 }
 export const findEvent = async (id: string) => (await events()).find((e) => e.id === id);
-/** Next event that hasn't started yet (or the last one). */
-export const nextEvent = (evs: SquadEvent[], now = Date.now()): SquadEvent | undefined => evs.find((e) => !e.cancelled && Date.parse(e.date) > now - 3 * 3600_000) ?? evs[evs.length - 1];
+/** Next event that hasn't started yet: none when everything is past (the hero box hides). */
+export const nextEvent = (evs: SquadEvent[], now = Date.now()): SquadEvent | undefined => evs.find((e) => !e.cancelled && isUpcoming(e, now));
+/** Still to come, or started less than 3 hours ago. */
+export const isUpcoming = (e: { date: string }, now = Date.now()) => Date.parse(e.date) > now - 3 * 3600_000;
 
 export type CalendarItem = { kind: "ours"; e: SquadEvent } | { kind: "external"; e: ExternalEvent };
 /** Our events and external ones, by date. */
