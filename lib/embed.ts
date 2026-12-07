@@ -68,8 +68,8 @@ export function eventEmbed(e: SquadEvent, site: string, lang: "it" | "en" = "it"
 type Row = { id: string; name: string; rsvp: string; flight: string | null; slot: number | null; coal?: string | null };
 type Opened = { key: string; name: string; number: number; aircraft: string; task: string; size: number; coal?: string };
 const OPL = {
-  it: { kinds: { training: "Training", operation: "Operazione", campaign: "Campagna", meeting: "Riunione" }, coal: { blue: "🟦 Coalizione blu", red: "🟥 Coalizione rossa" }, flights: "Voli", more: "+ altri {n} voli · [Vedi tutti ↗]({u})", support: "Ruoli di supporto", mods: "Mod in uso", nolimit: "senza limite", dyn: "Voli dinamici", place: "Dove", room: "🔊 Situation Room" },
-  en: { kinds: { training: "Training", operation: "Operation", campaign: "Campaign", meeting: "Meeting" }, coal: { blue: "🟦 Blue coalition", red: "🟥 Red coalition" }, flights: "Flights", more: "+ {n} more flights · [See all ↗]({u})", support: "Support roles", mods: "Mods in use", nolimit: "no limit", dyn: "Dynamic flights", place: "Where", room: "🔊 Situation Room" },
+  it: { kinds: { training: "Training", operation: "Operazione", campaign: "Campagna", meeting: "Riunione" }, coal: { blue: "🟦 Coalizione blu", red: "🟥 Coalizione rossa" }, flights: "Voli", more: "+ altri {n} voli · [Vedi tutti ↗]({u})", support: "Ruoli di supporto", mods: "Mod in uso", nolimit: "senza limite", dyn: "Voli dinamici", flying: "in volo", place: "Dove", room: "🔊 Situation Room" },
+  en: { kinds: { training: "Training", operation: "Operation", campaign: "Campaign", meeting: "Meeting" }, coal: { blue: "🟦 Blue coalition", red: "🟥 Red coalition" }, flights: "Flights", more: "+ {n} more flights · [See all ↗]({u})", support: "Support roles", mods: "Mods in use", nolimit: "no limit", dyn: "Dynamic flights", flying: "flying", place: "Where", room: "🔊 Situation Room" },
 };
 /** Our icons as bot emoji (lib/discord-emoji.ts, keys "f_when", "ac_f16"…): fields without them keep plain text.
  *  Formatting (Tommy 7/12): names in bold, aircraft and details in italics, task and role in code. */
@@ -97,9 +97,10 @@ export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, s
     // Support seats count in both numbers (before, only in the taken ones: "10/10" with a seat still free).
     const supSeats = op.support.filter((s) => s.coal === c).length;
     const total = rule ? (rule.max == null ? null : fl.filter((f) => op.fixed.some((x) => x.id === f.key)).reduce((n, f) => n + f.size, 0) + rule.max * rule.perFlight + supSeats) : fl.reduce((n, f) => n + f.size, 0) + supSeats;
-    const seats = `${total == null ? taken : `${taken}/${total}`} ${t.seats.toLowerCase()}`;
+    // No limit (only unlimited dynamic flights): no "0 posti", just how many are already flying (Tommy 7/12).
+    const seats = total != null ? `${taken}/${total} ${t.seats.toLowerCase()}` : taken ? `${taken} ${o.flying}` : "";
     const dynLine = rule ? `*${o.dyn}: ${rule.max == null ? o.nolimit : `max ${rule.max}`}*` : "";
-    fields.push({ name: `${op.coals.length > 1 ? o.coal[c] : `${ic("f_flights")}${o.flights}`} · ${seats}`, value: dynLine || "​" });
+    fields.push({ name: `${op.coals.length > 1 ? o.coal[c] : `${ic("f_flights")}${o.flights}`}${seats ? ` · ${seats}` : ""}`, value: dynLine || "​" });
     for (const f of fl.slice(0, 5)) fields.push({
       name: `${plane(f.aircraft)}${f.name} ${f.number} · ${Array.from({ length: f.size }, (_, i) => who(f.key, i)).filter(Boolean).length}/${f.size}`,
       value: [`*${f.aircraft}*${f.task ? ` · \`${f.task}\`` : ""}`, ...Array.from({ length: f.size }, (_, i) => { const n = who(f.key, i); return `\`${i + 1}\` ${n ? `**${n}**` : `*${t.open}*`}`; })].join("\n"), inline: true,
