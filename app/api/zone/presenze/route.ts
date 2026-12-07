@@ -33,7 +33,9 @@ export async function GET(req: NextRequest) {
   const [master, pilots, news, log, names, backup, pending] = await Promise.all([
     pm.masterInfo(), pm.readPm(), pm.unseenNews().catch(() => []), pm.readLog(), pm.tacNames().catch(() => []), backupInfo().catch(() => null), toConfirm().catch(() => []),
   ]);
-  return NextResponse.json({ master, pilots, news, log, names, pending, canImport: ADMIN.includes(s.level),
+  const ign = await pm.ignoredEvents().catch(() => ({} as Awaited<ReturnType<typeof pm.ignoredEvents>>));
+  const ignored = Object.entries(ign).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.date.localeCompare(a.date));
+  return NextResponse.json({ master, pilots, news, log, names, pending, ignored, canImport: ADMIN.includes(s.level),
     backup: { ready: backupReady(), url: backupUrl(), last: backup } }, { headers: NO_STORE });
 }
 
@@ -41,11 +43,12 @@ export async function GET(req: NextRequest) {
 async function toConfirm() {
   const [{ listEvents }, it, { isOver }, pm] = await Promise.all([import("@/lib/db/events"), import("@/lib/db/items"), import("@/lib/ops"), import("@/lib/db/presenze")]);
   const evs = (await listEvents()).filter((e) => e.published && !e.event.cancelled && e.event.op && e.event.op.kind !== "meeting" && isOver(e.event.date, e.event.op.hours) && Date.now() - Date.parse(e.event.date) < 90 * 864e5);
+  const ign = await pm.ignoredEvents().catch(() => ({} as Record<string, unknown>));
   const tac = await it.itemsOf(evs.map((e) => e.id), ["tacmap"]);
   const out: { id: string; title: string; date: string; pilots: number }[] = [];
   for (const e of evs) {
     const t = tac.find((x) => x.event === e.id);
-    if (!t || (await pm.confirmedOf(e.id))) continue;
+    if (!t || ign[e.id] || (await pm.confirmedOf(e.id))) continue;
     out.push({ id: e.id, title: e.event.title, date: e.event.date, pilots: ((t.data as { pilots?: unknown[] }).pilots ?? []).length });
   }
   return out;
@@ -74,6 +77,15 @@ export async function POST(req: NextRequest) {
       const r = await pm.editPilot(key, { att: { squadron: int(b.att?.squadron), jatf: int(b.att?.jatf), food: int(b.att?.food) }, since, manual,
         grounded: typeof b.grounded === "boolean" ? b.grounded : undefined, name: clip(b.name, 100) || undefined, modex: typeof b.modex === "string" ? clip(b.modex, 16) : undefined, note: clip(b.note, 280) }, s.name);
       if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.error === "not-found" ? 404 : 400 });
+      return done();
+    }
+    if (b.act === "ignore" || b.act === "unignore") {
+      const id = clip(b.event, 64);
+      const { listEvents } = await import("@/lib/db/events");
+      const e = (await listEvents()).find((x) => x.id === id);
+      const old = (await pm.ignoredEvents())[id];
+      if (!e && !old) return NextResponse.json({ error: "not-found" }, { status: 404 });
+      await pm.ignoreEvent({ id, title: e?.event.title ?? old!.title, date: e?.event.date ?? old!.date }, b.act === "ignore", s.name);
       return done();
     }
     if (b.act === "seen") { await pm.markSeen(); return done(); }

@@ -35,7 +35,10 @@ const toPm = (r: PilotsTable): PmPilot => {
 
 export async function readPm(): Promise<PmPilot[]> {
   const k = await db();
-  return (await k.selectFrom("pilots").selectAll().orderBy("pos").execute()).map(toPm);
+  // Only people, and no GROUNDED (Tommy 7/12/2026): until the import the sync still
+  // copies the sheet as it is, notes under the table included.
+  return (await k.selectFrom("pilots").selectAll().orderBy("pos").execute()).map(toPm)
+    .filter((p) => !p.grounded && /[a-z]/i.test(p.name) && !/update/i.test(p.name));
 }
 
 async function log(t: Kysely<Database> | Transaction<Database>, who: string, kind: string, text: string, det: string[], news: News[] = [], event: string | null = null) {
@@ -97,7 +100,7 @@ export async function importPilots(list: SheetPilot[], who: string, source: stri
     const base = rows.flatMap((r) => (["squadron", "jatf", "food"] as Col[]).map((c) => ({ id: newId(), pilot_key: r.key, col: c, delta: Number(r[attCol[c]]), event_id: null, note: `Importate da ${source}`, by_name: who, at })));
     for (let i = 0; i < base.length; i += 200) await t.insertInto("att_log").values(base.slice(i, i + 200)).execute();
     await log(t, who, "import", `importazione da ${source}: ${rows.length} piloti, contatori e nastrini`, [
-      `${rows.length} piloti (${rows.filter((r) => r.grounded).length} grounded)`, "Contatori 527th, JATF e Food copiati",
+      `${rows.length} piloti`, "Contatori 527th, JATF e Food copiati",
       "Nastrini dati a mano copiati", "Nastrini automatici ricalcolati da «Membro da» e dai contatori", "Da adesso il riferimento è il database del sito"]);
   });
   await saveSnapshot(MASTER, json({ at, by: who }));
@@ -228,6 +231,17 @@ export async function undoEvent(event: string, title: string, who: string): Prom
   const d = await recompute([...new Set(prev.map((r) => r.pilot_key))]);
   await log(k, who, "undo", `ha annullato la conferma presenze di «${title}» (−1 a ${prev.length} piloti)`, [...det, ...detOf(d)], [], event);
   return prev.length;
+}
+
+/** Missions taken off «Da confermare» (Tommy 7/12/2026), with who did it. */
+export const IGNORED = "pm.ignored";
+export type Ignored = Record<string, { title: string; date: string; by: string; at: string }>;
+export async function ignoredEvents(): Promise<Ignored> { return parse((await readSnapshot(IGNORED).catch(() => null))?.data, {}); }
+export async function ignoreEvent(ev: { id: string; title: string; date: string }, on: boolean, who: string) {
+  const all = await ignoredEvents();
+  if (on) all[ev.id] = { title: ev.title, date: ev.date, by: who, at: now() }; else delete all[ev.id];
+  await saveSnapshot(IGNORED, json(all));
+  await log(await db(), who, "edit", on ? `ha ignorato «${ev.title}» nelle missioni da confermare` : `ha ripreso «${ev.title}» tra le missioni da confermare`, [], [], ev.id);
 }
 
 export async function confirmedOf(event: string): Promise<{ at: string; by: string; count: number; col: string } | null> {

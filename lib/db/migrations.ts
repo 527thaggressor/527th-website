@@ -297,6 +297,21 @@ export const MIGRATIONS: Record<string, Migration> = {
       await k.schema.dropTable("last_seen").ifExists().execute();
     },
   },
+  // Tommy, 7/12/2026: no GROUNDED pilots in the database (they were Hell, Sisco25 and
+  // Nemesis), and the rows of the sheet that are not people (LAST UPDATE, dates…) go.
+  "2026-12-07-03-no-grounded": {
+    async up(k: Kysely<any>) {
+      const rows: { key: string; name: string; grounded: number | string }[] = await k.selectFrom("pilots").select(["key", "name", "grounded"]).execute();
+      const junk = rows.filter((r) => Number(r.grounded) === 1 || /update/i.test(r.name) || /^[\d\s\/.:-]+$/.test(r.name) || !/[a-z]/i.test(r.name));
+      if (!junk.length) return;
+      const keys = junk.map((r) => r.key);
+      await k.deleteFrom("att_log").where("pilot_key", "in", keys).execute();
+      await k.deleteFrom("pilots").where("key", "in", keys).execute();
+      await k.insertInto("pm_log").values({ id: `m${Date.now().toString(36)}`, at: new Date().toISOString(), who: "sito", kind: "edit", event_id: null,
+        text: `tolti ${junk.length} righe GROUNDED o che non sono piloti`, det: JSON.stringify(junk.map((r) => r.name)), news: null, seen: 1 }).execute();
+    },
+    async down() { /* the rows are gone: a new import brings back what the sheet has */ },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

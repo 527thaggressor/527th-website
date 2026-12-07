@@ -12,7 +12,7 @@ type Pilot = { key: string; name: string; modex: string; since: string; att: Rec
 type News = { key: string; name: string; id: string; why: string; log: string; at: string };
 type Log = { id: string; at: string; who: string; kind: string; event: string | null; text: string; det: string[] };
 type Name = { name: string; id: string | null; ignored: boolean; uses: number; last: string | null; by: string | null };
-type Data = { master: { at: string; by: string } | null; pilots: Pilot[]; news: News[]; log: Log[]; names: Name[]; pending: { id: string; title: string; date: string; pilots: number }[]; canImport: boolean; backup: { ready: boolean; url: string | null; last: { at: string; pilots: number } | null } };
+type Data = { master: { at: string; by: string } | null; pilots: Pilot[]; news: News[]; log: Log[]; names: Name[]; pending: { id: string; title: string; date: string; pilots: number }[]; ignored: { id: string; title: string; date: string; by: string; at: string }[]; canImport: boolean; backup: { ready: boolean; url: string | null; last: { at: string; pilots: number } | null } };
 type Hist = { col: string; delta: number; event: string | null; note: string | null; by: string | null; at: string }[];
 
 const TX = {
@@ -24,7 +24,7 @@ const TX = {
     news: "Nuove soglie e nastrini", more: "Mostra gli altri {n}", less: "Riduci", seen: "Visto", gave: "ha preso",
     tabs: { piloti: "Piloti", confermare: "Da confermare", nomi: "Nomi Tacview", registro: "Registro" },
     search: "Cerca un pilota…", pilot: "Pilota", modex: "Modex", sq: "527th", jatf: "JATF", food: "Food", since: "Membro da", ribbons: "Nastrini", grounded: "GROUNDED", edit: "Modifica",
-    pendD: "Missioni finite con il Tacview caricato e le presenze non ancora confermate.", pendNone: "Niente da confermare.", open: "Apri la missione", pilotsN: "{n} nomi nel Tacview",
+    pendD: "Missioni finite con il Tacview caricato e le presenze non ancora confermate.", pendNone: "Niente da confermare.", open: "Apri la missione", pilotsN: "{n} nomi nel Tacview", ignore: "Ignora", ignored: "Ignorate", ignoredD: "Non vengono più proposte qui. «Riprendi» le rimette tra quelle da confermare.", unignore: "Riprendi", ignoredBy: "ignorata da {by} il {at}",
     namesD: "I nomi usati nel Tacview e chi è: la volta dopo il sito propone lo stesso membro. «Dimentica» toglie l'abbinamento.", tac: "Nome Tacview", member: "Membro", uses: "Volte", ai: "IA", forget: "Dimentica", forgetSure: "Dimenticare questo nome?", namesNone: "Nessun nome ancora: arrivano con la prima conferma presenze.",
     logNone: "Il registro è vuoto.", when: "Quando", who: "Chi", what: "Cosa",
     name: "Nome", counters: "Presenze", note: "Nota (obbligatoria se cambi le presenze)", noteNeed: "Scrivi una nota: perché cambi le presenze a mano?", isGrounded: "GROUNDED (sospeso)",
@@ -39,7 +39,7 @@ const TX = {
     news: "New thresholds and ribbons", more: "Show {n} more", less: "Show less", seen: "Seen", gave: "got",
     tabs: { piloti: "Pilots", confermare: "To confirm", nomi: "Tacview names", registro: "Register" },
     search: "Search for a pilot…", pilot: "Pilot", modex: "Modex", sq: "527th", jatf: "JATF", food: "Food", since: "Member since", ribbons: "Ribbons", grounded: "GROUNDED", edit: "Edit",
-    pendD: "Missions over with the Tacview uploaded and attendance not confirmed yet.", pendNone: "Nothing to confirm.", open: "Open the mission", pilotsN: "{n} names in the Tacview",
+    pendD: "Missions over with the Tacview uploaded and attendance not confirmed yet.", pendNone: "Nothing to confirm.", open: "Open the mission", pilotsN: "{n} names in the Tacview", ignore: "Ignore", ignored: "Ignored", ignoredD: "Not suggested here any more. «Restore» puts them back among those to confirm.", unignore: "Restore", ignoredBy: "ignored by {by} on {at}",
     namesD: "Names used in the Tacview and who they are: next time the site suggests the same member. «Forget» removes the match.", tac: "Tacview name", member: "Member", uses: "Times", ai: "AI", forget: "Forget", forgetSure: "Forget this name?", namesNone: "No names yet: they come with the first attendance confirmation.",
     logNone: "The register is empty.", when: "When", who: "Who", what: "What",
     name: "Name", counters: "Attendance", note: "Note (required if you change attendance)", noteNeed: "Write a note: why are you changing attendance by hand?", isGrounded: "GROUNDED (suspended)",
@@ -112,11 +112,11 @@ export function AdminPresenze({ lang }: { lang: string }) {
         <input className="pmsearch" value={q} placeholder={L.search} onChange={(e) => setQ(e.target.value)} />
         <div className="pmwrap"><table className="rlog pmtable">
           <thead><tr><th>{L.pilot}</th><th>{L.modex}</th><th className="n">{L.sq}</th><th className="n">{L.jatf}</th><th className="n">{L.food}</th><th>{L.since}</th><th>{L.ribbons}</th><th /></tr></thead>
-          <tbody>{pilots.map((p) => <tr key={p.key} className={p.grounded ? "gr" : ""}>
-            <td><b>{p.name}</b>{p.grounded && <span className="tag o">{L.grounded}</span>}</td><td>{p.modex}</td>
+          <tbody>{pilots.map((p) => <tr key={p.key}>
+            <td><b>{p.name}</b></td><td>{p.modex}</td>
             <td className="n">{p.att.squadron}</td><td className="n">{p.att.jatf}</td><td className="n">{p.att.food}</td>
             <td>{p.since ? fmt(p.since, false) : "—"}</td>
-            <td className="pmrack">{p.awards.map((id) => <img key={id} src={rib(id)} alt={medalDef(id)?.name ?? id} title={medalDef(id)?.name ?? id} />)}</td>
+            <td><div className="pmrack">{p.awards.map((id) => <img key={id} src={rib(id)} alt={medalDef(id)?.name ?? id} title={medalDef(id)?.name ?? id} />)}</div></td>
             <td><button type="button" className="btn s o" disabled={!d.master} onClick={() => setEdit(p)}>{L.edit}</button></td>
           </tr>)}</tbody>
         </table></div>
@@ -126,7 +126,15 @@ export function AdminPresenze({ lang }: { lang: string }) {
         <p className="meta">{L.pendD}</p>
         {!d.pending.length ? <p className="meta">{L.pendNone}</p> : <ul className="pmlist">{d.pending.map((e) => <li key={e.id}>
           <span><b>{e.title}</b> <small className="meta">· {fmt(e.date)} · {L.pilotsN.replace("{n}", String(e.pilots))}</small></span>
-          <a className="btn s" href={`/${lang}/operazioni/${encodeURIComponent(e.id)}#debrief`}>{L.open} →</a></li>)}</ul>}
+          <span className="wrow"><button type="button" className="btn s o" disabled={busy} onClick={() => act({ act: "ignore", event: e.id }, () => "")}>{L.ignore}</button>
+          <a className="btn s" href={`/${lang}/operazioni/${encodeURIComponent(e.id)}#debrief`}>{L.open} →</a></span></li>)}</ul>}
+        {d.ignored.length > 0 && <>
+          <p className="wlab">{L.ignored} ({d.ignored.length})</p><p className="meta">{L.ignoredD}</p>
+          <ul className="pmlist ign">{d.ignored.map((e) => <li key={e.id}>
+            <span><b>{e.title}</b> <small className="meta">· {fmt(e.date)} · {L.ignoredBy.replace("{by}", e.by).replace("{at}", fmt(e.at))}</small></span>
+            <span className="wrow"><button type="button" className="btn s o" disabled={busy} onClick={() => act({ act: "unignore", event: e.id }, () => "")}>{L.unignore}</button>
+            <a className="btn s o" href={`/${lang}/operazioni/${encodeURIComponent(e.id)}#debrief`}>{L.open} →</a></span></li>)}</ul>
+        </>}
       </>}
 
       {tab === "nomi" && <>
@@ -155,7 +163,6 @@ function PilotEditor({ L, p, names, fmt, onClose, onSaved, onForget }: { L: (typ
   const [since, setSince] = useState(p.since.length === 7 ? `${p.since}-01` : p.since);
   const [att, setAtt] = useState(p.att);
   const [note, setNote] = useState("");
-  const [grounded, setGrounded] = useState(p.grounded);
   const [manual, setManual] = useState<string[]>([...p.manual, ...p.overlays]);
   const [hist, setHist] = useState<Hist | null>(null);
   const [err, setErr] = useState("");
@@ -168,7 +175,7 @@ function PilotEditor({ L, p, names, fmt, onClose, onSaved, onForget }: { L: (typ
   const save = async () => {
     if (changed && !note.trim()) return setErr(L.noteNeed);
     setBusy(true); setErr("");
-    const r = await post({ act: "edit", key: p.key, name, modex, since, att, note, grounded, manual });
+    const r = await post({ act: "edit", key: p.key, name, modex, since, att, note, manual });
     setBusy(false);
     if (r.ok) return onSaved();
     setErr(r.j?.error === "note" ? L.noteNeed : L.err);
@@ -190,7 +197,6 @@ function PilotEditor({ L, p, names, fmt, onClose, onSaved, onForget }: { L: (typ
           <button type="button" onClick={() => setAtt({ ...att, [c]: att[c] + 1 })}>+</button>
         </div>)}</div>
         {changed && <label>{L.note}<input value={note} onChange={(e) => setNote(e.target.value)} /></label>}
-        <label className="chk"><input type="checkbox" checked={grounded} onChange={(e) => setGrounded(e.target.checked)} /> {L.isGrounded}</label>
         <p className="wlab">{L.auto}</p><p className="meta">{L.autoD}</p>
         <div className="pmrack">{autos.map((id) => <img key={id} src={rib(id)} alt={medalDef(id)?.name ?? id} title={medalDef(id)?.name ?? id} />)}</div>
         <p className="wlab">{L.manual}</p>
