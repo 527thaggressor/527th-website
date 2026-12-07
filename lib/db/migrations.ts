@@ -243,6 +243,49 @@ const MIGRATIONS: Record<string, Migration> = {
       await k.schema.alterTable("event_flights").dropColumn("objective").execute();
     },
   },
+  // Presenze e medaglie (Tommy, 7/12/2026): the database becomes the reference.
+  // att_log: every +1 and every change of a counter, with the mission it comes from;
+  // pm_log: the register of the admin section; tacview_names: the names used in the
+  // Tacview by each member, and the AI ones to hide.
+  "2026-12-07-01-presenze": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("att_log")
+        .addColumn("id", ID, (c) => c.primaryKey())
+        .addColumn("pilot_key", ID, (c) => c.notNull())
+        .addColumn("col", "varchar(16)", (c) => c.notNull())
+        .addColumn("delta", "integer", (c) => c.notNull())
+        .addColumn("event_id", ID)
+        .addColumn("note", "varchar(300)")
+        .addColumn("by_name", "varchar(100)")
+        .addColumn("at", T, (c) => c.notNull())
+        .execute();
+      await k.schema.createIndex("att_log_pilot").on("att_log").column("pilot_key").execute();
+      await k.schema.createIndex("att_log_event").on("att_log").column("event_id").execute();
+      await k.schema.createTable("pm_log")
+        .addColumn("id", ID, (c) => c.primaryKey())
+        .addColumn("at", T, (c) => c.notNull())
+        .addColumn("who", "varchar(100)", (c) => c.notNull())
+        .addColumn("kind", "varchar(16)", (c) => c.notNull())
+        .addColumn("event_id", ID)
+        .addColumn("text", "varchar(400)", (c) => c.notNull())
+        .addColumn("det", "text", (c) => c.notNull())
+        .addColumn("news", "text")
+        .addColumn("seen", "integer", (c) => c.notNull())
+        .execute();
+      await k.schema.createTable("tacview_names")
+        .addColumn("name", "varchar(100)", (c) => c.primaryKey())
+        .addColumn("discord_id", ID)
+        .addColumn("ignored", "integer", (c) => c.notNull())
+        .addColumn("uses", "integer", (c) => c.notNull())
+        .addColumn("last_event", "varchar(200)")
+        .addColumn("by_name", "varchar(100)")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+    },
+    async down(k: Kysely<any>) {
+      for (const t of ["att_log", "pm_log", "tacview_names"]) await k.schema.dropTable(t).ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

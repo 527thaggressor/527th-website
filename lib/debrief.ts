@@ -17,7 +17,11 @@ export type Intel = { type: string; what: string; desc?: string; lat?: number; l
   /** Map (6/12): enemy/friendly side, marker colour chosen by who adds it, position clicked on the map (approximate). */
   side?: "e" | "a"; color?: string; approx?: boolean };
 export type Post = { tacview?: EvFile; files: EvFile[]; links: { url: string; label?: string }[] };
-export type TacMap = { pilots: { name: string; aircraft: string; coal?: string }[]; map: Record<string, string> };   // Tacview pilot → Discord id ("" = nobody)
+// Tacview pilot → Discord id ("" = nobody, "__ai" = an AI, hidden from now on).
+// manual: signed up, not found in the Tacview, present all the same; flights: who
+// flew without signing up → the flight they were in (Tommy, 7/12/2026).
+export type TacMap = { pilots: { name: string; aircraft: string; coal?: string }[]; map: Record<string, string>; manual?: string[]; flights?: Record<string, string> };
+export const AI = "__ai";
 
 export const isStaff = (level: string) => ["officer", "warrant"].includes(level);
 
