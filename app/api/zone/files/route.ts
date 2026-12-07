@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (parts.every((p) => p.status === "rejected")) return NextResponse.json({ error: "source" }, { status: 502 });
   // reserved folders (e.g. "Staff") are left out for the other levels
   const files = parts.flatMap((p) => (p.status === "fulfilled" ? p.value : [])).filter((f) => canSee(dirsOf(f.dir), s.level));
-  const locked = await (await import("@/lib/db/locked")).lockedPaths(s.level);
+  const locked = await (await import("@/lib/db/locked")).lockedPaths(s.level, s.id);
   if (locked.size) files.splice(0, files.length, ...files.filter((f) => f.source === "drive" || !locked.has(f.path)));
   // Each source's state, for the two Hangar sections: ok, off (not set up) or err.
   const st = (ready: boolean, p: PromiseSettledResult<unknown>) => (!ready ? "off" : p.status === "fulfilled" ? "ok" : "err");

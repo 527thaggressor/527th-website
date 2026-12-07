@@ -51,7 +51,8 @@ export async function GET(req: NextRequest) {
     debriefs: of<Debrief>("debrief"),
     feedback: editor ? of<Feedback>("feedback") : [],
     bz: of<BravoZulu>("bz").flatMap((b) => { const v = bzView(b, s, op.editor); return v ? [{ ...v, owner: v.byName ? b.owner : undefined }] : []; }),
-    intel: of<Intel>("intel").filter((x) => op.coals.length < 2 || isOver(ev.event.date, op.hours) || editor),
+    // PvP before the end: both sides only for the editor and "Vede tutto" (Tommy 7/12).
+    intel: op.coals.length < 2 || isOver(ev.event.date, op.hours) || (await (await import("@/lib/see-all")).viewer(op, s)).all ? of<Intel>("intel") : [],
     post: (of<Post>("post")[0] ?? { files: [], links: [] }) as Post,
     tacmap: (of<TacMap>("tacmap")[0] ?? null) as TacMap | null,
   }, { headers: NO_STORE });
