@@ -27,7 +27,7 @@ const TX = {
     err: { taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
     yourCoal: "La tua coalizione:", objectiveL: "Obiettivo",
     you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
-    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.", seeAll: "Vede tutto", seeAllT: "Vede i briefing e i file di entrambe le coalizioni (lo vedi solo tu come editor)", seeAllAlso: "Vedono tutto anche",
+    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.", apollo: "Importa risposte da Apollo", apolloD: "Incolla il link del messaggio dell'evento Apollo (tasto destro sul messaggio › Copia link messaggio). Ci sono / Non ci sono / Forse passano qui per chi è nel Discord e può partecipare; chi ha già risposto sul sito resta com'è.", apolloGo: "Importa", apolloDone: "Importati", apolloAlready: "Già risposto sul sito", apolloDenied: "Non ammessi a questo evento", apolloNone: "Non trovati nel Discord", apolloErr: "Non riesco a leggere quel messaggio: dev'essere un evento del bot Apollo.", seeAll: "Vede tutto", seeAllT: "Vede i briefing e i file di entrambe le coalizioni (lo vedi solo tu come editor)", seeAllAlso: "Vedono tutto anche",
     filter: "Filtra", jets: "Aerei", helos: "Elicotteri", all: "tutti", onlyFree: "Solo posti liberi", modsFrom: "I tuoi moduli vengono dal profilo", haveSeat: "{n} con un posto", allowedMine: "solo quelli ammessi, prima i tuoi",
   },
   en: {
@@ -41,7 +41,7 @@ const TX = {
     err: { taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
     yourCoal: "Your coalition:", objectiveL: "Objective",
     you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
-    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.", seeAll: "Sees all", seeAllT: "Sees both coalitions' briefings and files (only you as the editor see this)", seeAllAlso: "Also seeing all",
+    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.", apollo: "Import answers from Apollo", apolloD: "Paste the link of the Apollo event message (right click on the message › Copy Message Link). Attending / Not attending / Maybe come here for who is in the Discord and may join; who already answered on the site stays as is.", apolloGo: "Import", apolloDone: "Imported", apolloAlready: "Already answered on the site", apolloDenied: "Not allowed in this event", apolloNone: "Not found in the Discord", apolloErr: "Can't read that message: it must be an Apollo bot event.", seeAll: "Sees all", seeAllT: "Sees both coalitions' briefings and files (only you as the editor see this)", seeAllAlso: "Also seeing all",
     filter: "Filter", jets: "Aircraft", helos: "Helicopters", all: "all", onlyFree: "Only open seats", modsFrom: "Your modules come from your profile", haveSeat: "{n} with a seat", allowedMine: "only the allowed ones, yours first",
   },
 };
@@ -77,6 +77,17 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const [onlyFree, setOnlyFree] = useState(false);
   const [repost, setRepost] = useState<"" | "busy" | "ok" | "err">("");
   const [moveTo, setMoveTo] = useState<Record<string, string>>({});
+  const [apUrl, setApUrl] = useState("");
+  const [apRep, setApRep] = useState<null | { done: string[]; already: string[]; denied: string[]; unmatched: string[] } | "err">(null);
+  const importApollo = async () => {
+    setBusy(true); setApRep(null);
+    try {
+      const r = await fetch("/api/zone/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "apollo", url: apUrl }) });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j?.apollo) { setSt((s) => ({ ...s, ...j })); setApRep(j.apollo); setApUrl(""); } else setApRep("err");
+    } catch { setApRep("err"); }
+    setBusy(false);
+  };
   const [form, setForm] = useState<null | { coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective: string; pos: number }>(null);
   const end = endsAt(ev.date, op.hours);
   const [over, setOver] = useState(() => Date.now() >= end);
@@ -276,6 +287,11 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       {canEdit && <p className="opedit"><a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
         <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>
         <span className="meta">{repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>}
+      {canEdit && !over && <details className="opmanage"><summary>⤓ {L.apollo}</summary><p className="meta">{L.apolloD}</p>
+        <div className="opmod"><input value={apUrl} placeholder="https://discord.com/channels/…" onChange={(e) => setApUrl(e.target.value)} /><button type="button" className="btn s" disabled={busy || !apUrl.trim()} onClick={importApollo}>{busy ? "…" : L.apolloGo}</button></div>
+        {apRep === "err" && <p className="warn">{L.apolloErr}</p>}
+        {apRep && apRep !== "err" && <ul className="meta">{([["done", L.apolloDone], ["already", L.apolloAlready], ["denied", L.apolloDenied], ["unmatched", L.apolloNone]] as const).map(([k, t]) => apRep[k].length > 0 && <li key={k}><b>{t} ({apRep[k].length}):</b> {apRep[k].join(", ")}</li>)}</ul>}
+      </details>}
       {canEdit && !over && (() => {
         // Editor, officers and warrants: move or remove anyone who answered (Tommy 6/12).
         const seats = seatsOf(op, st);
