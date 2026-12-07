@@ -10,6 +10,14 @@ test("Staff folders only for officers and warrants, anywhere in the path", () =>
   assert.equal(canSee(dirsOf("Livree/F-16C"), "cadet"), true);
 });
 
+test("Admin folders only for officers and warrants", () => {
+  assert.equal(canSee(dirsOf("Admin"), "aggressor"), false);
+  assert.equal(canSee(dirsOf("Admin/Verbali"), "cadet"), false);
+  assert.equal(canSee(dirsOf("Admin"), "officer"), true);
+  assert.equal(canSee(dirsOf("Admin/Verbali"), "warrant"), true);
+  assert.equal(canSee(dirsOf("Documenti/Amministrazione"), "aggressor"), true);
+});
+
 test("file kinds by extension", () => {
   assert.equal(kindOf("SS26.miz"), "mission");
   assert.equal(kindOf("Regolamento.PDF"), "doc");
