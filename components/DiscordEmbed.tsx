@@ -10,6 +10,8 @@ export const previewEmoji: Record<string, string> = Object.fromEntries(Object.en
 // button that posts it through the squadron bot.
 const md = (s: string, when: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    // ANSI code block (coalition names): blue / red as Discord shows them on PC.
+    .replace(/```ansi\n([\s\S]*?)\n?```/g, (_, b: string) => `<pre class="dansi">${b.replace(/\u001b\[1;(34|31)m([^\u001b]*)\u001b\[0m/g, (_m, k: string, x: string) => `<span class="${k === "34" ? "ab" : "ar"}">${x}</span>`)}</pre>`)
     .replace(/&lt;t:\d+:F> \(&lt;t:\d+:R>\)/g, when)
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
     .replace(/&lt;:(\w+):(\d+)>/g, (_, n: string, id: string) => `<img class="demoji" alt="" src="${id === "0" ? `/discord-emoji/${n}.png` : `https://cdn.discordapp.com/emojis/${id}.png`}">`)
