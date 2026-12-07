@@ -2,15 +2,23 @@ import { readSession } from "@/lib/revoke";
 import { NextResponse, type NextRequest } from "next/server";
 import { ftpReady, fileStream, safePath } from "@/lib/ftp";
 import { driveReady, driveFile } from "@/lib/gdrive";
-import { canSee, dirsOf } from "@/lib/hangar";
+import { canSee, dirsOf, extOf, INLINE } from "@/lib/hangar";
 
 export const dynamic = "force-dynamic";
 // Download one Hangar file through the site (FTP login and Drive account never reach the browser).
+// ?inline=1 shows pictures, PDFs and text in the site's viewer; the rest is always a download.
 export async function GET(req: NextRequest) {
   const s = await readSession(req);
   if (!s || s.level === "guest") return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const q = req.nextUrl.searchParams;
-  const send = (body: ReadableStream, name: string) => new Response(body, { headers: { "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, "Cache-Control": "private, no-store" } });
+  const send = (body: ReadableStream, name: string) => {
+    const type = q.get("inline") === "1" ? INLINE[extOf(name)] : undefined;
+    return new Response(body, { headers: {
+      "Content-Type": type ?? "application/octet-stream",
+      "Content-Disposition": `${type ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    } });
+  };
   try {
     if (q.get("src") === "drive") {
       if (!driveReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });

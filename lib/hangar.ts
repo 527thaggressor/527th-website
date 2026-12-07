@@ -12,6 +12,19 @@ export const canSee = (dirs: string[], level: string) =>
   RESERVED.every((r) => !dirs.some((d) => r.folder.test(d.trim())) || r.levels.includes(level));
 export const dirsOf = (dir: string) => dir.split("/").filter(Boolean);
 
+/** Files the site shows in its own viewer instead of downloading them (Tommy 7/12):
+ *  pictures, PDFs (Google Docs/Sheets/Slides arrive as PDF) and plain text. Word,
+ *  PowerPoint, Excel, .miz, .cf and archives stay downloads: a browser can't show them. */
+export const INLINE: Record<string, string> = {
+  pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", txt: "text/plain; charset=utf-8",
+};
+export const extOf = (name: string) => (name.includes(".") ? (name.split(".").pop() ?? "").toLowerCase() : "");
+/** How the viewer shows a file, or null for a plain download. */
+export const viewOf = (name: string): "image" | "frame" | null => {
+  const t = INLINE[extOf(name)];
+  return !t ? null : t.startsWith("image/") ? "image" : "frame";
+};
+
 export const KINDS = ["mission", "doc", "image", "track", "archive", "other"] as const;
 export type Kind = (typeof KINDS)[number];
 /** The kind of a file, from its extension. */
