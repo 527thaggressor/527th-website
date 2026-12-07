@@ -34,6 +34,7 @@ async function token() {
 type DFile = { id: string; name: string; mimeType: string; size?: string; modifiedTime?: string };
 const FOLDER = "application/vnd.google-apps.folder";
 // Google Docs, Sheets and Slides have no file of their own: they download as PDF.
+const FORM = "application/vnd.google-apps.form";
 export const isGoogleDoc = (mime: string) => mime.startsWith("application/vnd.google-apps.") && mime !== FOLDER;
 
 async function children(id: string, t: string): Promise<DFile[]> {
@@ -63,6 +64,8 @@ export async function listDrive(depth = DRIVE_DEPTH): Promise<HangarFile[]> {
     const sub: Promise<void>[] = [];
     for (const f of await children(id, t)) {
       if (f.mimeType === FOLDER) { if (d > 0) sub.push(walk(f.id, dir ? `${dir}/${f.name}` : f.name, d - 1)); }
+      // Google Forms can't be exported: they open on Google, as a link.
+      else if (f.mimeType === FORM) out.push({ path: f.id, name: f.name, dir, size: 0, date: f.modifiedTime, source: "drive", url: `https://docs.google.com/forms/d/${f.id}/viewform` });
       else out.push({ path: f.id, name: isGoogleDoc(f.mimeType) ? `${f.name}.pdf` : f.name, dir, size: +(f.size ?? 0), date: f.modifiedTime, source: "drive" });
     }
     await Promise.all(sub);
