@@ -14,7 +14,7 @@ const srcOf = (f: HangarFile): Src => (f.source === "drive" ? "drive" : "ftp");
 // Hangar archive in two sections, the 527th Drive and the FTP server (Tommy,
 // 1/12/2026), each browsed like a file explorer: folders, the path on top, back
 // up. Search looks in every folder of the section. Downloads go through the site,
-// so the logins stay on the server; "Staff" folders are already left out by the API.
+// so the logins stay on the server; "Staff" and "Admin" folders are already left out by the API.
 export function HangarFiles({ t, lang, preset }: { t: T; lang: string; preset?: HangarFile[] }) {
   const [files, setFiles] = useState<HangarFile[] | null>(preset ?? null);
   const [state, setState] = useState<"ok" | "off" | "err">("ok");
