@@ -1,4 +1,5 @@
 "use client";
+import { DraftsBox } from "./DraftsBox";
 // Operazioni (design lista-operazioni-v3, 6/12/2026): the next 527th op on top
 // (cover, Day strip, countdown, seats per coalition, my seat), the big month
 // calendar coloured by type (JATF blue, Alleati green), the filter bar, then
@@ -179,6 +180,8 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
           </div>
         </section>
       )}
+
+      <DraftsBox lang={lang} />
 
       <section className="ocal">
         <div className="ocal-h">
