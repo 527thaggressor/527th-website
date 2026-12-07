@@ -465,6 +465,8 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
       {!chosen.length && <p className="warn">{w.chanPick}</p>}
       {pub && orig && chosen.some((c) => !origCh.includes(c)) && <p className="meta">{w.chanNew}</p>}
       {pub && orig && origCh.some((c) => !chosen.includes(c)) && <p className="meta">{w.chanGone}</p>}
+      <label className="wopt"><input type="checkbox" checked={!!d.thread} onChange={(e) => set({ thread: e.target.checked })} /> <span><b>🧵 {w.thread}</b><br /><small className="meta">{w.threadD}</small>
+        {d.thread && allCh.some((c) => chosen.includes(c.id) && c.threads === false) && <em className="warn"> {w.threadOff}</em>}</span></label>
     </>}
     <p className="wlab">{w.publish}</p>
     {chips(["draft", "now", "later"] as const, (k) => d.publish === k, (publish) => set({ publish }), (k) => ({ draft: w.draft, now: w.now, later: w.later })[k])}

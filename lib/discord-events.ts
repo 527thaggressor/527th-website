@@ -119,7 +119,7 @@ function guildEventBody(ev: SquadEvent) {
 }
 
 /** The announcements of an event, one per channel; older events kept the first one in channel/message/removed. */
-export function postsOf(meta: EventMeta): Record<string, { message?: string; removed?: boolean }> {
+export function postsOf(meta: EventMeta): Record<string, { message?: string; removed?: boolean; thread?: string }> {
   if (meta.posts) return { ...meta.posts };
   return meta.channel ? { [meta.channel]: { message: meta.message, removed: meta.removed } } : {};
 }
@@ -162,6 +162,17 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
       else error = `post ${r?.status ?? "network"}`;
     }
     if (ok) posted = true;
+    // Thread under the announcement (editor's choice, Tommy 7/12): opened once; if someone deletes it on
+    // Discord it isn't opened again. Renamed with the event.
+    const m = posts[ch];
+    if (ok && m?.message && ev.op?.thread && !m.thread) {
+      const r = await bot(`/channels/${ch}/messages/${m.message}/threads`, "POST", { name: threadName(ev.title), auto_archive_duration: 10080 });
+      if (r?.ok) m.thread = ((await r.json()) as { id: string }).id;
+      else if (r?.status === 400 && ((await r.json().catch(() => ({}))) as { code?: number }).code === 160004) m.thread = m.message;   // already has one (thread id = message id)
+      else error ??= `thread ${r?.status ?? "network"}`;
+    } else if (ok && m?.thread && ev.op?.thread && meta.title !== ev.title && meta.title) {
+      await bot(`/channels/${m.thread}`, "PATCH", { name: threadName(ev.title) });
+    }
     if (!posts[ch]?.removed) removedAll = false;
   }
   // A channel the editor took off the list: its announcement goes away.
@@ -171,7 +182,7 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
     delete posts[ch];
   }
   const first = targets.find((c) => posts[c]?.message);
-  await setEventMeta(id, { posts, channel: first, message: first ? posts[first].message : undefined, removed: undefined });
+  await setEventMeta(id, { posts, title: ev.title, channel: first, message: first ? posts[first].message : undefined, removed: undefined });
   if (!posted && !error && removedAll) error = "removed";
   // Server Events tab (our server only): created once, then kept in step; cancelled with the event.
   if (guild && Date.parse(ev.date) > Date.now()) {
@@ -185,6 +196,8 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   }
   return { posted, error };
 }
+
+const threadName = (t: string) => (t.length > 100 ? `${t.slice(0, 99)}…` : t);
 
 /** Removes the posts and the server event (event deleted or back to draft). */
 export async function withdraw(id: string, meta?: EventMeta) {

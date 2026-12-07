@@ -16,11 +16,13 @@ export type DChannel = {
   ok: boolean; missing?: string[];
   /** From DISCORD_EVENTS_CHANNEL_ID: always there, can't be removed. */
   env?: boolean;
+  /** The bot may open a thread under its announcement (Create Public Threads); unknown for channels added before 7/12. */
+  threads?: boolean;
 };
 
 // ——— pure helpers (tested) ———
 
-export const P = { ADMIN: 1n << 3n, VIEW: 1n << 10n, SEND: 1n << 11n, EMBED: 1n << 14n, HISTORY: 1n << 16n } as const;
+export const P = { ADMIN: 1n << 3n, VIEW: 1n << 10n, SEND: 1n << 11n, EMBED: 1n << 14n, HISTORY: 1n << 16n, THREADS: 1n << 35n } as const;
 type Overwrite = { id: string; type: 0 | 1; allow: string; deny: string };
 
 /** Discord's permission rules: @everyone + roles, then channel overwrites (@everyone, roles, member). */
@@ -89,10 +91,11 @@ export async function resolveChannel(id: string): Promise<Omit<DChannel, "def"> 
   ]);
   if (!guild) return null;
   // The section's overwrites count only when the channel is synced with it (it then has the same list).
-  const missing = member && botId
-    ? missingPerms(channelPerms({ guild: guild.id, everyone: guild.id, roles: guild.roles, memberRoles: member.roles, member: botId, overwrites: ch.permission_overwrites ?? [] }))
-    : ["?"];
-  return { id: ch.id, guild: guild.id, guildName: guild.name, category: cat?.id, categoryName: cat?.name, name: ch.name, ok: !missing.length, missing: missing.length ? missing : undefined };
+  const perms = member && botId
+    ? channelPerms({ guild: guild.id, everyone: guild.id, roles: guild.roles, memberRoles: member.roles, member: botId, overwrites: ch.permission_overwrites ?? [] })
+    : null;
+  const missing = perms === null ? ["?"] : missingPerms(perms);
+  return { id: ch.id, guild: guild.id, guildName: guild.name, category: cat?.id, categoryName: cat?.name, name: ch.name, ok: !missing.length, missing: missing.length ? missing : undefined, threads: perms === null ? undefined : !!(perms & P.THREADS) };
 }
 
 // ——— list (event_items: event "-", kind "dchan", ref = channel id) ———
