@@ -1,5 +1,5 @@
 import { NextResponse, after, type NextRequest } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
 import type { Debrief, Feedback, BravoZulu, Intel, Post, TacMap, Outcome } from "@/lib/debrief";
@@ -55,7 +55,16 @@ export async function GET(req: NextRequest) {
     intel: op.coals.length < 2 || isOver(ev.event.date, op.hours) || (await (await import("@/lib/see-all")).viewer(op, s)).all ? of<Intel>("intel") : [],
     post: (of<Post>("post")[0] ?? { files: [], links: [] }) as Post,
     tacmap: (of<TacMap>("tacmap")[0] ?? null) as TacMap | null,
+    ...(editor ? await attendanceInfo(ev.id, op.kind) : {}),
   }, { headers: NO_STORE });
+}
+
+// For the editor: the names saved in the database, the squadron to pick from, the attendance state.
+async function attendanceInfo(id: string, kind: string) {
+  const [pm, { guildMembers, fromRoles }, { parseNickname }, { defaultCol }] = await Promise.all([import("@/lib/db/presenze"), import("@/lib/discord"), import("@/lib/nickname"), import("@/lib/attendance")]);
+  const [master, confirmed, names, { members }] = await Promise.all([pm.masterInfo().catch(() => null), pm.confirmedOf(id).catch(() => null), pm.tacNames().catch(() => []), guildMembers().catch(() => ({ members: [] as never[] }))]);
+  const squad = members.flatMap((m) => { if (!fromRoles(m.roles).level) return []; const n = parseNickname(m.nick || m.user.global_name || m.user.username); return [{ id: m.user.id, name: n.callsign, modex: n.modex && n.modex !== "CDT" ? n.modex : null }]; }).sort((a, b) => a.name.localeCompare(b.name));
+  return { att: { master: !!master, confirmed, col: confirmed?.col ?? defaultCol(kind) }, tacnames: names.map((n) => ({ name: n.name, id: n.id, ignored: n.ignored })), squad };
 }
 
 export async function POST(req: NextRequest) {
@@ -123,8 +132,17 @@ export async function POST(req: NextRequest) {
     const t = b.tacmap ?? {};
     const tm: TacMap = { pilots: (Array.isArray(t.pilots) ? t.pilots : []).slice(0, 200).map((p: Record<string, unknown>) => ({ name: clip(p.name, 80), aircraft: clip(p.aircraft, 60), coal: clip(p.coal, 20) || undefined })), map: {} };
     for (const p of tm.pilots) tm.map[p.name] = clip(t.map?.[p.name], 32);
+    tm.manual = (Array.isArray(t.manual) ? t.manual : []).slice(0, 100).map((x: unknown) => clip(x, 32)).filter(Boolean);
+    tm.flights = Object.fromEntries(Object.entries(t.flights ?? {}).slice(0, 100).map(([k, v]) => [clip(k, 32), clip(v, 64)]).filter(([k, v]) => k && v));
     await it.deleteItems(ev.id, ["tacmap"]);
     await it.addItem(ev.id, "tacmap", s.id, tm);
+    if (b.confirm) return confirmAttendance(tm, b.col === "jatf" ? "jatf" : "squadron");
+    return done();
+  }
+  if (b.act === "unconfirm") {
+    const pm = await import("@/lib/db/presenze");
+    await pm.undoEvent(ev.id, ev.event.title, s.name);
+    revalidatePilots();
     return done();
   }
   if (b.act === "intel") {
@@ -138,6 +156,33 @@ export async function POST(req: NextRequest) {
     return done();
   }
   return NextResponse.json({ error: "bad" }, { status: 400 });
+
+  // +1 to everyone present (Tacview names matched + signed up marked present by hand).
+  async function confirmAttendance(tm: TacMap, col: "squadron" | "jatf") {
+    const pm = await import("@/lib/db/presenze");
+    if (!(await pm.masterInfo())) return NextResponse.json({ error: "not-master" }, { status: 409 });
+    const { readOpState } = await import("@/lib/db/op");
+    const { guildMembers } = await import("@/lib/discord");
+    const { parseNickname } = await import("@/lib/nickname");
+    const { AI } = await import("@/lib/debrief");
+    const st = await readOpState(ev!.id);
+    const { members } = await guildMembers().catch(() => ({ members: [] as never[] }));
+    const info = (id: string) => {
+      const m = members.find((x) => x.user.id === id), r = st.rows.find((x) => x.id === id);
+      const n = m ? parseNickname(m.nick || m.user.global_name || m.user.username) : null;
+      return { name: n?.callsign ?? r?.name ?? id, modex: n?.modex ?? null, joined: m?.joined_at ?? null };
+    };
+    const fromTac = [...new Set(Object.values(tm.map).filter((v) => v && v !== AI))];
+    const present = [...fromTac.map((id) => ({ id, ...info(id), how: "" })), ...(tm.manual ?? []).filter((id) => !fromTac.includes(id)).map((id) => ({ id, ...info(id), how: "iscritto non trovato nel Tacview, segnato presente a mano" }))];
+    const names = Object.entries(tm.map).filter(([, v]) => v && v !== AI).map(([tac, id]) => ({ tac, id, member: info(id).name }));
+    const ai = Object.entries(tm.map).filter(([, v]) => v === AI).map(([t]) => t);
+    const all = [...op.fixed.map((f) => ({ key: f.id, name: flightName(f) })), ...st.flights.map((f) => ({ key: f.key, name: flightName(f) }))];
+    const flights = Object.entries(tm.flights ?? {}).map(([id, k]) => `${info(id).name}: non iscritto, nel volo ${all.find((f) => f.key === k)?.name ?? k}`);
+    const r = await pm.confirmEvent({ event: ev!.id, title: ev!.event.title, col, present, names, ai, flights }, s!.name);
+    revalidatePilots();
+    return NextResponse.json({ ok: true, ...r }, { headers: NO_STORE });
+  }
+  function revalidatePilots() { try { revalidateTag("pilots"); } catch { /* */ } }
 
   async function saveIntel(x: Record<string, any>, source: "debrief" | "editor") {
     const what = clip(x?.what, 200);

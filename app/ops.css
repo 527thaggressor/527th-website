@@ -303,6 +303,23 @@
 .tmrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 16px;margin:10px 0}
 .tmrows label{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tmrows select{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:4px 6px;font:inherit;font-size:13px}
+.tmrows label>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px}
+.tmtag{font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding:1px 5px;border-radius:2px;background:var(--bg2);color:var(--mute)}
+.tmtag.db{color:#6fe08f;background:rgba(63,191,106,.14)}.tmtag.name,.tmtag.modex{color:#8fb8ff;background:rgba(80,140,255,.14)}
+.tmtag.none{color:var(--yel);background:rgba(243,178,35,.14)}.tmtag.hand{color:var(--ink)}
+.tmrows .isai{opacity:.55}.tmok{color:#6fe08f;font-weight:400}
+.linkish{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline dotted;cursor:pointer}
+.tmsum{display:grid;gap:6px;margin:8px 0;font-size:14px}.tmsum p{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.abschip{background:rgba(236,27,48,.12);color:#ff8c96;border:1px dashed rgba(236,27,48,.6);border-radius:2px;padding:2px 8px;font:inherit;font-size:13px;cursor:pointer}
+.tmconfirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.tmconfirm select{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:4px 6px;font:inherit;font-size:13px}
+.tmextra{border-top:1px solid var(--line);margin-top:10px;padding-top:8px;display:grid;gap:6px}
+.tmextra label{display:flex;justify-content:space-between;align-items:center;gap:8px;max-width:560px}
+.tmextra select{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:4px 6px;font:inherit;font-size:13px}
+.pickbox{max-width:520px}.pickl{display:grid;gap:4px;max-height:50vh;overflow:auto;margin:10px 0}
+.pickrow{display:flex;justify-content:space-between;gap:8px;background:var(--bg3);border:1px solid var(--line);border-radius:3px;padding:8px 10px;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.pickrow:hover{border-color:var(--yel)}
+.flewcard li.extra small{color:#8fb8ff}
 .flew{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .flewcard{position:relative;background:var(--bg3);border-left:3px solid var(--blue);border-radius:3px;padding:10px 12px;display:grid;gap:6px;min-height:150px}
 .flewcard.c-red{border-left-color:var(--redc)}

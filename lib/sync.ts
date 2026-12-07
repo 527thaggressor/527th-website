@@ -26,6 +26,8 @@ const JOBS: SyncJob[] = [
   {
     source: "sheet", tags: [PILOTS_TAG],
     async run() {
+      // Once the database is the reference (Presenze e medaglie), the old sheet is an archive.
+      if (await (await import("./db/presenze.ts")).masterInfo()) return 0;
       const s = await fetchSheet();
       if (!s) throw new Error("Foglio Presenze non raggiungibile o vuoto: resta l'ultima copia");
       await saveSnapshot("sheet.csv", s.csv);
@@ -77,6 +79,17 @@ JOBS.push(
     },
   },
 );
+
+// Presenze e medaglie: the ribbons that come with time (anniversaries), and the
+// backup sheet once a night (the first run after 3:00 Rome time).
+JOBS.push({
+  source: "medals.auto", tags: [PILOTS_TAG],
+  async run() { return (await import("./db/presenze.ts")).autoJob(); },
+});
+JOBS.push({
+  source: "medals.backup",
+  async run() { return (await import("./sheets-backup.ts")).nightlyBackup(); },
+});
 
 // Discord: reminder an hour before each event, buttons off once it's over.
 JOBS.push({
