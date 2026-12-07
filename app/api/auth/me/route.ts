@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sign, COOKIE } from "@/lib/session";
 import { readSession } from "@/lib/revoke";
+import { touchLastSeen } from "@/lib/db/last-seen";
 
 export const dynamic = "force-dynamic";
 const DAY = 864e5, KEEP = 30;
@@ -10,6 +11,7 @@ const DAY = 864e5, KEEP = 30;
 export async function GET(req: NextRequest) {
   const key = process.env.AUTH_SECRET ?? "";
   const s = await readSession(req);
+  if (s) await touchLastSeen(s.id);   // last visit, for officers (at most every 5 min)
   const res = NextResponse.json(s ? { id: s.id, name: s.name, modex: s.modex, avatar: s.avatar, level: s.level } : null, { headers: { "Cache-Control": "no-store" } });
   if (s && s.exp - Date.now() < (KEEP - 1) * DAY) {
     res.cookies.set(COOKIE, sign({ ...s, iat: s.iat ?? Date.now(), exp: Date.now() + KEEP * DAY }, key), { httpOnly: true, secure: true, sameSite: "lax", maxAge: KEEP * 86400, path: "/" });

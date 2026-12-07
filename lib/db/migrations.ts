@@ -286,6 +286,17 @@ const MIGRATIONS: Record<string, Migration> = {
       for (const t of ["att_log", "pm_log", "tacview_names"]) await k.schema.dropTable(t).ifExists().execute();
     },
   },
+  "2026-12-07-01-last-seen": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("last_seen")
+        .addColumn("discord_id", ID, (c) => c.primaryKey())
+        .addColumn("at", T, (c) => c.notNull())
+        .execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.dropTable("last_seen").ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */
