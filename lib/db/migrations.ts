@@ -8,7 +8,7 @@ import { db } from "./index.ts";
 const T = "varchar(32)";   // ISO time
 const ID = "varchar(64)";
 
-const MIGRATIONS: Record<string, Migration> = {
+export const MIGRATIONS: Record<string, Migration> = {
   "2026-12-01-01-base": {
     async up(k: Kysely<any>) {
       await k.schema.createTable("pilots")
@@ -286,7 +286,7 @@ const MIGRATIONS: Record<string, Migration> = {
       for (const t of ["att_log", "pm_log", "tacview_names"]) await k.schema.dropTable(t).ifExists().execute();
     },
   },
-  "2026-12-07-01-last-seen": {
+  "2026-12-07-02-last-seen": {
     async up(k: Kysely<any>) {
       await k.schema.createTable("last_seen")
         .addColumn("discord_id", ID, (c) => c.primaryKey())
