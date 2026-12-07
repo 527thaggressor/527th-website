@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { events, nextEvent, pilots, calendar } from "@/lib/data";
+import { events, nextEvent, pilots, calendar, isUpcoming } from "@/lib/data";
 import { upcomingJatf } from "@/lib/jatf";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { CalendarCard, ExternalCard } from "@/components/EventCard";
@@ -25,7 +25,8 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
   const ps = await pilots();
   const jatf = await upcomingJatf();
   const [evs, liv] = await Promise.all([events(), liveriesView()]);
-  const cal = calendar(jatf, evs);
+  // "Prossime operazioni": only what is still to come (Tommy 7/12/2026: no past nights).
+  const cal = calendar(jatf, evs).filter((c) => isUpcoming(c.e));
   const flying = ps.filter((p) => p.level !== "cadet");
   const next = nextEvent(evs);
   const total = (k: "squadron" | "jatf") => ps.reduce((n, p) => n + p.attendance[k], 0);

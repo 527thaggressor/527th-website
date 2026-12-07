@@ -15,8 +15,8 @@ export const MODULES: ModuleCount[] = [
 ];
 // What the public pages show (Tommy, 1/12/2026): the squadron's core modules, in this order.
 const SHOWN = { aircraft: ["F/A-18C", "F-16C", "A-10C II", "F-15E", "F-14A/B", "AH-64D", "UH-1H", "F-4E", "Mi-24P"], maps: ["Golfo Persico", "Siria", "Sinai", "Nevada", "Germania", "Normandia"] };
-const pick = (names: string[]) => names.map((n) => MODULES.find((x) => x.name === n)).filter((x): x is ModuleCount => !!x);
-/** The core aircraft and helicopters shown on Home and Arruolamento. */
+const pick = (names: string[]) => names.map((n) => MODULES.find((x) => x.name === n)).filter((x): x is ModuleCount => !!x).sort((a, b) => b.owners - a.owners);
+/** The core aircraft and helicopters shown on Home and Arruolamento, most owned first (Tommy 7/12/2026). */
 export const topAircraft = () => pick(SHOWN.aircraft);
 /** The six most owned maps, shown on Home and Arruolamento. */
 export const topMaps = () => pick(SHOWN.maps);
