@@ -9,7 +9,9 @@ export type EventMeta = { channel?: string; message?: string; guildEvent?: strin
   /** The announcement was deleted by hand on Discord: never posted again by itself, only with "Ripubblica" (Tommy 6/12). */
   removed?: boolean;
   /** One announcement per channel (Tommy 7/12): channel id → message, or removed by hand. `channel`/`message`/`removed` above are the first one, kept for older events. */
-  posts?: Record<string, { message?: string; removed?: boolean }> };
+  posts?: Record<string, { message?: string; removed?: boolean; thread?: string }>;
+  /** Title at the last Discord update (to rename the threads). */
+  title?: string };
 export type StoredEvent = { id: string; published: boolean; draft: Record<string, unknown>; event: SquadEvent; meta: EventMeta; by: string | null; at: string };
 type Data = { published?: boolean; draft?: Record<string, unknown>; event?: SquadEvent; meta?: EventMeta };
 

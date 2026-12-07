@@ -7,6 +7,8 @@ export type Rsvp = "yes" | "no" | "maybe";
 type Field = { name: string; value: string };
 
 export const APOLLO_BOT = "475744554910351370";
+/** Import switched off (Tommy 7/12: "non serve più"): true brings back the button for the Testing users. */
+export const APOLLO_IMPORT = false;
 
 /** "https://discord.com/channels/<guild>/<channel>/<message>" → its ids. */
 export function messageLink(url: string): { guild: string; channel: string; message: string } | null {
