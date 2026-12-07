@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       // officers and warrants only when they are on it themselves.
       const op = stored?.event.op;
       const v = op ? await (await import("@/lib/see-all")).viewer(op, s) : null;
-      const lab = (await import("@/lib/lab/access")).canLab(s.id);
+      const lab = (await import("@/lib/apollo")).APOLLO_IMPORT && (await import("@/lib/lab/access")).canLab(s.id);
       const see = v ? { lab, all: v.all, editor: v.editor, ...((v.editor || (v.all && ["officer", "warrant"].includes(s.level))) && op!.coals.length > 1 ? { list: op!.seeAll ?? {} } : {}) } : { lab, all: false, editor: false };
       return NextResponse.json({ ...state, see, me: { id: s.id, name: s.name, level: s.level, modules: mods } }, { headers: NO_STORE });
     } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     // on Discord ({ act: "apollo", url: <message link> }). Who already answered on the site is left as is.
     if ((b as { act?: unknown }).act === "apollo") {
       // Used once for Silent Strait Day 10 (Tommy 7/12): kept, but switched off for everyone but the Testing users.
-      if (!(await import("@/lib/lab/access")).canLab(s.id)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+      if (!(await import("@/lib/apollo")).APOLLO_IMPORT || !(await import("@/lib/lab/access")).canLab(s.id)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
       const ap = await import("@/lib/apollo");
       const link = ap.messageLink(String((b as { url?: unknown }).url ?? ""));
       const token = process.env.DISCORD_BOT_TOKEN;
