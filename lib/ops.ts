@@ -53,6 +53,7 @@ export type OpData = {
   imported?: string;             // id of the event it was imported from
   editor?: string;               // Discord id of who made it (ratings, cancel notice)
   channels?: string[];           // Discord channels of the announcement; none = the default ones (Tommy 7/12)
+  thread?: boolean;              // open a Discord thread under each announcement (Tommy 7/12)
   seeAll?: SeeAll;               // PvP: who sees both coalitions' briefings and files besides the editor (Tommy 7/12)
 };
 /** "Vede tutto" (Tommy 7/12): in PvP only the editor sees both sides; the editor can add officers and
