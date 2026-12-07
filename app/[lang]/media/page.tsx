@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { t, isLang, type Lang } from "@/lib/i18n";
-import { SOCIAL } from "@/lib/social";
+import { SOCIAL, PROMO_VIDEO } from "@/lib/social";
 import { shotsView, liveriesView } from "@/lib/media-view";
 import { Slideshow } from "@/components/Slideshow";
 import { MediaCover } from "@/components/MediaCover";
@@ -22,6 +22,10 @@ export default async function Media({ params }: { params: Promise<{ lang: string
         <span className="lbimgs">{LIVERIES.filter((x, i, a) => a.findIndex((y) => y.aircraft === x.aircraft) === i).slice(0, 4).map((x) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={x.src} src={x.src} alt="" loading="lazy" />)}</span>
         <span className="lbtxt"><b className="disp">{d.media.liveries}</b><span>{d.media.livLead}</span><em>{d.media.toLiv}</em></span>
       </Link>
+      <h2 className="disp shots-h">{PROMO_VIDEO.title}</h2>
+      <div className="promo-video">
+        <iframe src={PROMO_VIDEO.embed} title={PROMO_VIDEO.title} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+      </div>
       <h2 className="disp shots-h">{d.media.shots}</h2>
       <Slideshow shots={SHOTS} all={d.home.all} />
     </div></section>

@@ -9,3 +9,8 @@ export const SOCIAL = [
 ] as const;
 // The channel's uploads playlist: "UC…" channel id -> "UU…" playlist id.
 export const YOUTUBE_UPLOADS = `https://www.youtube-nocookie.com/embed/videoseries?list=UU${YOUTUBE_CHANNEL.slice(2)}`;
+// The squadron's presentation video, shown on the Media page.
+export const PROMO_VIDEO = {
+  title: "We Are The Aggressors",
+  embed: "https://www.youtube-nocookie.com/embed/1_g-znhWIfg?rel=0",
+} as const;
