@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       return e ? NextResponse.json(e, { headers: NO_STORE }) : NextResponse.json({ error: "not-found" }, { status: 404 });
     }
     // The list without pictures, which can be big.
-    const all = (await m.listEvents()).map((e) => ({ id: e.id, published: e.published, cancelled: !!e.event.cancelled, title: e.event.title, date: e.event.date, type: e.event.type, kind: e.event.op?.kind, campaign: e.event.op?.campaign, by: e.by, at: e.at }));
+    const all = (await m.listEvents()).map((e) => ({ id: e.id, published: e.published, cancelled: !!e.event.cancelled, title: e.event.title, date: e.event.date, type: e.event.type, kind: e.event.op?.kind, campaign: e.event.op?.campaign, by: e.by, editor: e.event.op?.editor, at: e.at }));
     return NextResponse.json(all, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }
