@@ -97,10 +97,12 @@ export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, s
     // Support seats count in both numbers (before, only in the taken ones: "10/10" with a seat still free).
     const supSeats = op.support.filter((s) => s.coal === c).length;
     const total = rule ? (rule.max == null ? null : fl.filter((f) => op.fixed.some((x) => x.id === f.key)).reduce((n, f) => n + f.size, 0) + rule.max * rule.perFlight + supSeats) : fl.reduce((n, f) => n + f.size, 0) + supSeats;
-    fields.push({ name: `${op.coals.length > 1 ? o.coal[c] : `${ic("f_flights")}${o.flights}`} · ${total == null ? taken : `${taken}/${total}`} ${t.seats.toLowerCase()}`, value: rule ? `*${o.dyn}: ${rule.max == null ? o.nolimit : `max ${rule.max}`}*` : "​" });
+    const seats = `${total == null ? taken : `${taken}/${total}`} ${t.seats.toLowerCase()}`;
+    const dynLine = rule ? `*${o.dyn}: ${rule.max == null ? o.nolimit : `max ${rule.max}`}*` : "";
+    fields.push({ name: `${op.coals.length > 1 ? o.coal[c] : `${ic("f_flights")}${o.flights}`} · ${seats}`, value: dynLine || "​" });
     for (const f of fl.slice(0, 5)) fields.push({
-      name: `${f.name} ${f.number} · ${Array.from({ length: f.size }, (_, i) => who(f.key, i)).filter(Boolean).length}/${f.size}`,
-      value: [`${plane(f.aircraft)}*${f.aircraft}*${f.task ? ` · \`${f.task}\`` : ""}`, ...Array.from({ length: f.size }, (_, i) => { const n = who(f.key, i); return `\`${i + 1}\` ${n ? `**${n}**` : `*${t.open}*`}`; })].join("\n"), inline: true,
+      name: `${plane(f.aircraft)}${f.name} ${f.number} · ${Array.from({ length: f.size }, (_, i) => who(f.key, i)).filter(Boolean).length}/${f.size}`,
+      value: [`*${f.aircraft}*${f.task ? ` · \`${f.task}\`` : ""}`, ...Array.from({ length: f.size }, (_, i) => { const n = who(f.key, i); return `\`${i + 1}\` ${n ? `**${n}**` : `*${t.open}*`}`; })].join("\n"), inline: true,
     });
     if (fl.length > 5) fields.push({ name: "​", value: o.more.replace("{n}", String(fl.length - 5)).replace("{u}", `${url}?coal=${c}#voli`) });
     const sup = op.support.filter((s) => s.coal === c);
