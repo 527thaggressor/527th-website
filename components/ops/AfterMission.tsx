@@ -7,8 +7,9 @@ import { useEffect, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { endsAt, eventFolder, flightName, SUBFOLDER, newId, taskText, type EvFile } from "@/lib/ops";
-import { tacviewPilots, guessUser, INTEL_TYPES, INTEL_TYPES_EN, type Debrief, type Feedback, type BravoZulu, type Intel, type Post, type TacMap, type KeyPoint, type Outcome } from "@/lib/debrief";
+import { tacviewPilots, AI, INTEL_TYPES, INTEL_TYPES_EN, type Debrief, type Feedback, type BravoZulu, type Intel, type Post, type TacMap, type KeyPoint, type Outcome } from "@/lib/debrief";
 import type { OpState } from "@/lib/op-signup";
+import { suggest } from "@/lib/attendance";
 import type { LatLon } from "@/lib/coords";
 import { useMe } from "../Zone";
 import { uploadFile } from "./upload";
@@ -17,7 +18,9 @@ import { IntelMap } from "./IntelMap";
 import { INTEL_PALETTE, theatreOf, intelColor } from "@/lib/dcs-maps";
 import { formatCoord } from "@/lib/coords";
 
-type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null };
+type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null;
+  att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string };
+  tacnames?: { name: string; id: string | null; ignored: boolean }[]; squad?: { id: string; name: string; modex: string | null }[] };
 const TX = {
   it: {
     title: "Post missione e debrief", must: "Devi ancora completare il debrief di {f}", mustD: "Basta che lo faccia uno del volo: clicca qui per compilarlo.", tacview: "Tacview ufficiale", noTac: "Nessun Tacview ancora.", upTac: "Carica il Tacview", files: "File e video dopo la missione", addFiles: "Aggiungi file", addLink: "Aggiungi link (video, foto…)", save: "Salva",
@@ -29,6 +32,18 @@ const TX = {
     s5: "5 · Bravo Zulu", pos: "Positivo", neg: "Negativo", who: "A chi", reason: "Motivo (facoltativo)", addBz: "Aggiungi",
     s6: "6 · Intel", intelD: "Solo l'essenziale: posizioni SAM, schermate del TGP… Finisce nell'Intel della campagna.", type: "Tipo", what: "Cosa", desc: "Breve descrizione", coords: "Coordinate", alt: "Quota (ft)", photos: "Foto", addIntel: "Aggiungi voce", side: "Fazione", enemy: "Nemico", friendly: "Alleato", color: "Colore", otherColor: "Altro colore", onMap: "Non ho le coordinate: indica sulla mappa", mapHint: "Clicca dove si trova, più o meno: il segnalino sarà tratteggiato (posizione approssimata).", useHere: "Usa questo punto", approxPos: "Posizione approssimata dalla mappa", moveMap: "Sposta sulla mappa", state: { active: "Attivo", unconfirmed: "Non confermato", destroyed: "Distrutto" },
     s7: "7 · File", send: "Invia il debrief", sending: "Invio…", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", reconMissing: "Scrivi la ricostruzione.", voteMissing: "Dai un voto da 1 a 10.", tacUp: "Caricamento del Tacview…", tacBad: "Non riesco a leggere questo file Tacview.",
+    matchD2: "Nome Tacview a sinistra, membro a destra. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente, ma puoi cliccarlo e segnarlo presente.",
+    signed: "Iscritti", others: "Altri membri", isAi: "È un'IA: non mostrarlo più",
+    why: { db: "dal database", name: "dal nome", modex: "dal modex", none: "da assegnare", hand: "scelto a mano" },
+    hidden: "{n} nomi nascosti perché segnati come IA", showHidden: "Mostra",
+    nPresent: "{n} presenti", absentSigned: "Iscritti assenti (clicca per abbinarli):", byHand: "Presenti senza Tacview:", notSigned: "non iscritto",
+    pickD: "{p} era iscritto ma non risulta nel Tacview. A quale nome Tacview corrisponde?", pickName: "— scegli un nome Tacview —", wasThere: "Era presente senza Tacview", free: "libero", now: "ora:",
+    countAs: "Conta come", colSq: "Presenza 527th", colJatf: "Presenza JATF",
+    confirm: "Salva e conferma {n} presenze", confirmed: "Presenze confermate: {n}", confirmedD: "da {by} il {at}. Se cambi qualcosa, conferma di nuovo: le +1 di prima vengono tolte e rimesse, mai contate due volte.",
+    reconfirm: "Salva e conferma di nuovo ({n})", undo: "Annulla conferma", undoSure: "Togliere le presenze date con questa missione?",
+    notMaster: "Le presenze si confermano quando il database del sito è il riferimento (Pannello admin › Presenze e medaglie › Importa dal foglio).",
+    extraT: "Non iscritti ma in volo", putIn: "— nessun volo —", extraTag: "presente · non iscritto", handTag: "presente senza Tacview",
+    saved: "Salvato.", doneN: "Confermate {n} presenze.", forget: "Mostra di nuovo",
   },
   en: {
     title: "After the mission and debrief", must: "You still have to complete the debrief of {f}", mustD: "One pilot of the flight is enough: click here to fill it in.", tacview: "Official Tacview", noTac: "No Tacview yet.", upTac: "Upload the Tacview", files: "Files and videos after the mission", addFiles: "Add files", addLink: "Add a link (video, photos…)", save: "Save",
@@ -40,6 +55,18 @@ const TX = {
     s5: "5 · Bravo Zulu", pos: "Positive", neg: "Negative", who: "To", reason: "Why (optional)", addBz: "Add",
     s6: "6 · Intel", intelD: "Just the essentials: SAM positions, TGP shots… It goes to the campaign Intel.", type: "Type", what: "What", desc: "Short description", coords: "Coordinates", alt: "Altitude (ft)", photos: "Photos", addIntel: "Add entry", side: "Side", enemy: "Enemy", friendly: "Friendly", color: "Colour", otherColor: "Other colour", onMap: "No coordinates: show it on the map", mapHint: "Click roughly where it is: the marker will be dashed (approximate position).", useHere: "Use this point", approxPos: "Approximate position from the map", moveMap: "Move on the map", state: { active: "Active", unconfirmed: "Unconfirmed", destroyed: "Destroyed" },
     s7: "7 · Files", send: "Send the debrief", sending: "Sending…", cancel: "Close", err: "Couldn't save: try again.", reconMissing: "Write the reconstruction.", voteMissing: "Give a rating from 1 to 10.", tacUp: "Uploading the Tacview…", tacBad: "Can't read this Tacview file.",
+    matchD2: "Tacview name on the left, member on the right. Attendance comes from here: signed up but not in the Tacview counts as absent, but you can click them and mark them present.",
+    signed: "Signed up", others: "Other members", isAi: "It's an AI: don't show it again",
+    why: { db: "from the database", name: "from the name", modex: "from the modex", none: "to assign", hand: "picked by hand" },
+    hidden: "{n} names hidden as AI", showHidden: "Show",
+    nPresent: "{n} present", absentSigned: "Signed up but absent (click to match):", byHand: "Present without Tacview:", notSigned: "not signed up",
+    pickD: "{p} signed up but isn't in the Tacview. Which Tacview name is them?", pickName: "— pick a Tacview name —", wasThere: "Was there without Tacview", free: "free", now: "now:",
+    countAs: "Counts as", colSq: "527th attendance", colJatf: "JATF attendance",
+    confirm: "Save and confirm {n} attendances", confirmed: "Attendance confirmed: {n}", confirmedD: "by {by} on {at}. If you change something, confirm again: the earlier +1s are removed and given again, never counted twice.",
+    reconfirm: "Save and confirm again ({n})", undo: "Undo confirmation", undoSure: "Remove the attendance given with this mission?",
+    notMaster: "Attendance is confirmed once the site's database is the reference (Admin panel › Attendance and medals › Import from the sheet).",
+    extraT: "Not signed up but flying", putIn: "— no flight —", extraTag: "present · not signed up", handTag: "present without Tacview",
+    saved: "Saved.", doneN: "{n} attendances confirmed.", forget: "Show again",
   },
 };
 type L = (typeof TX)["it"];
@@ -73,6 +100,10 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const TV = theatreOf(ev.theatre);
   const [msg, setMsg] = useState("");
   const [link, setLink] = useState("");
+  const [pick, setPick] = useState<string | null>(null);
+  const [col, setCol] = useState<"squadron" | "jatf" | null>(null);
+  const [amsg, setAmsg] = useState("");
+  const [showAi, setShowAi] = useState(false);
   const over = Date.now() >= endsAt(ev.date, op.hours);
   const folder = eventFolder(ev.title.replace(/ - Day \d+.*$/, ""), op.campaign);
   const load = () => {
@@ -84,7 +115,29 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const flights = [...op.fixed.map((f) => ({ key: f.id, f })), ...st.flights.map((f) => ({ key: f.key, f: { ...f, id: f.key, coal: (f.coal ?? "blue") as "blue" | "red" } }))];
   const deb = (key: string) => d.debriefs.find((x) => x.flight === key);
   const mine = op.debrief ? st.rows.filter((r) => r.id === me.id && r.flight && !r.flight.startsWith("s:") && !deb(r.flight)).map((r) => r.flight!) : [];
-  const present = (id: string) => !tm || Object.values(tm.map).includes(id);
+  // Who counts as there: Tacview names matched to a member + signed up marked present by hand.
+  const presentIds = new Set([...(tm ? Object.values(tm.map).filter((v) => v && v !== AI) : []), ...(tm?.manual ?? [])]);
+  const present = (id: string) => !tm || presentIds.has(id);
+  const users = () => { const seen = new Set(st.rows.map((r) => r.id)); return [...st.rows.map((r) => ({ id: r.id, name: r.name, modex: null as string | null })), ...(d.squad ?? []).filter((u) => !seen.has(u.id))]; };
+  const nameOf = (id: string) => st.rows.find((r) => r.id === id)?.name ?? d.squad?.find((u) => u.id === id)?.name ?? id;
+  const signed = new Set(st.rows.filter((r) => r.flight).map((r) => r.id));
+  const absent = tm ? st.rows.filter((r) => r.flight && !present(r.id)) : [];
+  const extra = [...presentIds].filter((id) => !signed.has(id));
+  const conf = d.att?.confirmed ?? null;
+  const postTm = async (t: TacMap, confirm = false) => {
+    setTm(t); setAmsg("");
+    const r = await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t, confirm, col: col ?? d.att?.col }) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    if (!r?.ok) return setAmsg(j?.error === "not-master" ? L.notMaster : L.err);
+    setAmsg(confirm ? L.doneN.replace("{n}", String(j?.count ?? presentIds.size)) : L.saved);
+    if (confirm) load();
+  };
+  const setFlight = (id: string, k: string) => { if (!tm) return; const fl = { ...(tm.flights ?? {}) }; if (k) fl[id] = k; else delete fl[id]; postTm({ ...tm, flights: fl }); };
+  const tagOf = (name: string): keyof L["why"] => {
+    const v = tm?.map[name]; if (!v) return "none";
+    const s = suggest(name, users(), d.tacnames ?? []);
+    return s.id === v ? (s.why === "ai" ? "none" : s.why as keyof L["why"]) : "hand";
+  };
   const savePost = async (p: Post) => { setPost(p); await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "post", post: p }) }); };
   const upTac = async (f?: File) => {
     if (!f) return;
@@ -94,9 +147,8 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       const path = await uploadFile(folder, f);
       const file: EvFile = { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" };
       await savePost({ ...(post ?? { files: [], links: [] }), tacview: file });
-      const users = st.rows.map((r) => ({ id: r.id, name: r.name }));
-      const map = Object.fromEntries(pilots.map((p) => [p.name, guessUser(p.name, users)]));
-      const t = { pilots, map };
+      const map = Object.fromEntries(pilots.map((p) => { const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; }));
+      const t: TacMap = { pilots, map };
       setTm(t);
       await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t }) });
       setMsg("");
@@ -137,25 +189,56 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           </div>}
         </div>
       </div>
-      {d.editor && tm && tm.pilots.length > 0 && <details className="tacmatch">
-        <summary>{L.match} ({tm.pilots.length})</summary>
-        <p className="meta">{L.matchD}</p>
-        <div className="tmrows">{tm.pilots.map((p) => (
-          <label key={p.name}><span><b>{p.name}</b> <small className="meta">{p.aircraft}</small></span>
-            <select value={tm.map[p.name] ?? ""} onChange={(e) => setTm({ ...tm, map: { ...tm.map, [p.name]: e.target.value } })}><option value="">{L.nobody}</option>{st.rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-        ))}</div>
-        <button type="button" className="btn s" onClick={() => fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: tm }) })}>{L.save}</button>
+      {d.editor && tm && tm.pilots.length > 0 && <details className="tacmatch" open={!conf}>
+        <summary>{L.match} ({tm.pilots.filter((p) => tm.map[p.name] !== AI).length}){conf && <span className="tmok"> · ✓ {L.confirmed.replace("{n}", String(conf.count))}</span>}</summary>
+        <p className="meta">{L.matchD2}</p>
+        <div className="tmrows">{tm.pilots.filter((p) => tm.map[p.name] !== AI || showAi).map((p) => {
+          const v = tm.map[p.name] ?? "", tag = v === AI ? null : tagOf(p.name);
+          return <label key={p.name} className={v === AI ? "isai" : ""}><span><b>{p.name}</b> <small className="meta">{p.aircraft}</small>{tag && <small className={`tmtag ${tag}`}>{L.why[tag]}</small>}</span>
+            {v === AI ? <button type="button" className="btn s o" onClick={() => postTm({ ...tm, map: { ...tm.map, [p.name]: "" } })}>{L.forget}</button>
+              : <select value={v} onChange={(e) => setTm({ ...tm, map: { ...tm.map, [p.name]: e.target.value } })}>
+                <option value="">{L.nobody}</option>
+                <optgroup label={L.signed}>{st.rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>
+                {(d.squad ?? []).some((u) => !st.rows.some((r) => r.id === u.id)) && <optgroup label={L.others}>{(d.squad ?? []).filter((u) => !st.rows.some((r) => r.id === u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}{u.modex ? ` (${u.modex})` : ""}</option>)}</optgroup>}
+                <option value={AI}>🤖 {L.isAi}</option>
+              </select>}</label>;
+        })}</div>
+        {tm.pilots.some((p) => tm.map[p.name] === AI) && <p className="meta">{L.hidden.replace("{n}", String(tm.pilots.filter((p) => tm.map[p.name] === AI).length))} · <button type="button" className="linkish" onClick={() => setShowAi(!showAi)}>{showAi ? L.cancel : L.showHidden}</button></p>}
+        <div className="tmsum">
+          <b>{L.nPresent.replace("{n}", String(presentIds.size))}</b>
+          {absent.length > 0 && <p>{L.absentSigned} {absent.map((r) => <button type="button" key={r.id} className="abschip" onClick={() => setPick(r.id)}>{r.name}</button>)}</p>}
+          {(tm.manual ?? []).length > 0 && <p>{L.byHand} {(tm.manual ?? []).map((id) => <span key={id} className="tag o">{nameOf(id)} <button type="button" className="x" onClick={() => setTm({ ...tm, manual: (tm.manual ?? []).filter((x) => x !== id) })}>×</button></span>)}</p>}
+        </div>
+        {d.att?.master ? <div className="tmconfirm">
+          <label>{L.countAs} <select value={col ?? (d.att.col === "jatf" ? "jatf" : "squadron")} onChange={(e) => setCol(e.target.value as "squadron" | "jatf")}><option value="squadron">{L.colSq}</option><option value="jatf">{L.colJatf}</option></select></label>
+          <button type="button" className="btn s o" onClick={() => postTm(tm)}>{L.save}</button>
+          <button type="button" className="btn s" disabled={!presentIds.size} onClick={() => postTm(tm, true)}>{(conf ? L.reconfirm : L.confirm).replace("{n}", String(presentIds.size))}</button>
+          {conf && <button type="button" className="btn s o" onClick={async () => { if (!confirm(L.undoSure)) return; await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "unconfirm" }) }); load(); }}>{L.undo}</button>}
+        </div> : <><button type="button" className="btn s" onClick={() => postTm(tm)}>{L.save}</button><p className="meta">{L.notMaster}</p></>}
+        {conf && <p className="meta">✓ {L.confirmed.replace("{n}", String(conf.count))} {L.confirmedD.replace("{by}", conf.by).replace("{at}", new Date(conf.at).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { dateStyle: "short", timeStyle: "short" }))}</p>}
+        {amsg && <p className="meta">{amsg}</p>}
+        {extra.length > 0 && <div className="tmextra"><p className="wlab sm">{L.extraT}</p>
+          {extra.map((id) => <label key={id}><span>{nameOf(id)} <small className="meta">{L.notSigned}</small></span>
+            <select value={tm.flights?.[id] ?? ""} onChange={(e) => setFlight(id, e.target.value)}><option value="">{L.putIn}</option>{flights.map(({ key, f }) => <option key={key} value={key}>{flightName(f)} · {f.aircraft}</option>)}</select></label>)}</div>}
       </details>}
+      {pick && tm && (() => { const r = st.rows.find((x) => x.id === pick); return r && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setPick(null)}>
+        <div className="opmodal-box pickbox">
+          <p>{L.pickD.replace("{p}", r.name)}</p>
+          <div className="pickl">{tm.pilots.filter((p) => tm.map[p.name] !== AI).map((p) => { const v = tm.map[p.name]; return <button type="button" key={p.name} className="pickrow" onClick={() => { setTm({ ...tm, map: { ...tm.map, [p.name]: r.id } }); setPick(null); }}><b>{p.name}</b> <small className="meta">{p.aircraft} · {v ? `${L.now} ${nameOf(v)}` : L.free}</small></button>; })}</div>
+          <div className="wrow"><button type="button" className="btn s o" onClick={() => setPick(null)}>{L.cancel}</button><button type="button" className="btn s" onClick={() => { setTm({ ...tm, manual: [...new Set([...(tm.manual ?? []), r.id])] }); setPick(null); }}>{L.wasThere}</button></div>
+        </div></div>; })()}
       <p className="wlab">{L.flew}</p>
       <div className="flew">
         {flights.map(({ key, f }) => {
           const pilots = people.filter((r) => r.flight === key);
-          if (!pilots.length) return null;
+          const more = extra.filter((id) => tm?.flights?.[id] === key);
+          if (!pilots.length && !more.length) return null;
           const x = deb(key);
           return (
             <article key={key} className={`flewcard c-${f.coal}`}>
               <header><b>{flightName(f)}</b> <span className="meta">{f.aircraft} · {f.task}</span></header>
-              <ul>{pilots.sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((r) => <li key={r.id} className={present(r.id) ? "" : "abs"}>{r.name} <small>{present(r.id) ? L.present : L.absent}</small></li>)}</ul>
+              <ul>{pilots.sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((r) => <li key={r.id} className={present(r.id) ? "" : "abs"}>{!present(r.id) && d.editor && tm ? <button type="button" className="linkish" onClick={() => setPick(r.id)}>{r.name}</button> : r.name} <small>{present(r.id) ? (tm?.manual?.includes(r.id) && !Object.values(tm.map).includes(r.id) ? L.handTag : L.present) : L.absent}</small></li>)}
+                {more.map((id) => <li key={id} className="extra">{nameOf(id)} <small>{L.extraTag}</small></li>)}</ul>
               {op.debrief && (x
                 ? <button type="button" className="debstate ok" onClick={() => setReadOne(x)}>{L.done} <small>{L.by} {x.byName} · {L.read}</small></button>
                 : <button type="button" className="debstate no" disabled={!pilots.some((p) => p.id === me.id)} onClick={() => setForm(key)}>{L.missing}</button>)}

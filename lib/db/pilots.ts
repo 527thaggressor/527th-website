@@ -1,9 +1,10 @@
-// The Presenze sheet copied into the database. For now the sheet is the
-// reference: each sync replaces the rows that came from it. Rows edited from the
-// admin panel (source "admin", coming later) are left alone.
+// The Presenze sheet copied into the database. Until the import from the admin
+// panel (Presenze e medaglie) each sync replaces the rows that came from the sheet;
+// after it the rows are "master" and the sheet is no longer read (lib/db/presenze.ts).
 import type { SheetPilot } from "../awards.ts";
 import { db, now, json, parse } from "./index.ts";
 import type { PilotsTable } from "./types.ts";
+import { awardsFor } from "../attendance.ts";
 
 const keyOf = (p: SheetPilot) => (p.discordId ? `d:${p.discordId}` : `n:${p.name.toLowerCase()}`).slice(0, 64);
 
@@ -17,10 +18,14 @@ export function toRow(p: SheetPilot, pos: number, at = now()): PilotsTable {
 }
 
 export function fromRow(r: PilotsTable): SheetPilot {
+  const att = { squadron: Number(r.att_squadron), jatf: Number(r.att_jatf), food: Number(r.att_food) };
+  // Database as the reference (7/12/2026): only the hand-given ribbons are stored,
+  // the ones of the sheet formulas are computed here.
+  const awards = r.source === "master" ? awardsFor(parse<string[]>(r.awards, []), r.since, att) : parse<string[]>(r.awards, []);
   return {
     name: r.name, modex: r.modex, since: r.since,
-    attendance: { squadron: Number(r.att_squadron), jatf: Number(r.att_jatf), food: Number(r.att_food) },
-    awards: parse<string[]>(r.awards, []), aircraft: parse<string[]>(r.aircraft, []), overlays: parse<string[]>(r.overlays, []),
+    attendance: att,
+    awards, aircraft: parse<string[]>(r.aircraft, []), overlays: parse<string[]>(r.overlays, []),
     grounded: Number(r.grounded) === 1,
     ...(r.discord_id ? { discordId: r.discord_id } : {}), ...(r.city ? { city: r.city } : {}), ...(r.motto ? { motto: r.motto } : {}),
   };

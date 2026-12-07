@@ -121,7 +121,12 @@ export function wornRibbons(ids: string[], rank: (id: string) => number = preced
 }
 
 const num = (s: string | undefined) => { const n = parseInt((s ?? "").trim(), 10); return Number.isFinite(n) ? n : 0; };
-const ym = (s: string | undefined) => { const m = /(\d{1,2})\/(\d{4})/.exec(s ?? ""); return m ? `${m[2]}-${m[1].padStart(2, "0")}` : ""; };
+// "dd/mm/yyyy" keeps the day (the formulas count whole months from it); "mm/yyyy" the month.
+const ym = (s: string | undefined) => {
+  const d = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s ?? "");
+  if (d) return `${d[3]}-${d[2].padStart(2, "0")}-${d[1].padStart(2, "0")}`;
+  const m = /(\d{1,2})\/(\d{4})/.exec(s ?? ""); return m ? `${m[2]}-${m[1].padStart(2, "0")}` : "";
+};
 
 /** Parses the sheet as rows of cells (CSV). Robust to extra rows and column moves. */
 export function parseSheet(rows: string[][]): SheetPilot[] {

@@ -213,7 +213,42 @@ export interface Database {
   role_requests: RoleRequestsTable;
   member_names: MemberNamesTable;
   event_items: EventItemsTable;
+  att_log: AttLogTable;
+  pm_log: PmLogTable;
+  tacview_names: TacviewNamesTable;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names", "event_items"] as const;
+// Presenze e medaglie with the database as the reference (7/12/2026).
+export interface AttLogTable {
+  id: string;
+  pilot_key: string;      // pilots.key
+  col: string;            // squadron | jatf | food
+  delta: number;          // +1 from a mission, ±n by hand, the whole count for the import
+  event_id: string | null;
+  note: string | null;
+  by_name: string | null;
+  at: string;
+}
+export interface PmLogTable {
+  id: string;
+  at: string;
+  who: string;            // name of who did it, "Sito (automatico)" for the computed ribbons
+  kind: string;           // import | confirm | undo | edit | auto | name
+  event_id: string | null;
+  text: string;
+  det: string;            // JSON string[]: every change, shown when the row is opened
+  news: string | null;    // JSON {key,name,id,why}[]: new ribbons for the yellow box
+  seen: number;           // 0/1: the yellow box was closed
+}
+export interface TacviewNamesTable {
+  name: string;           // the name as it appears in the Tacview
+  discord_id: string | null;
+  ignored: number;        // 0/1: an AI, never shown again
+  uses: number;
+  last_event: string | null;
+  by_name: string | null;
+  updated_at: string;
+}
+
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names"] as const;
 export type TableName = (typeof TABLES)[number];
