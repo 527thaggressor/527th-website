@@ -125,8 +125,7 @@ export function sheetRows(pilots: SheetPilot[], stamp: string): (string | number
     return [p.name, p.modex, p.attendance.squadron, p.attendance.jatf, p.attendance.food, dmy(p.since), mo, Math.round((mo / 12) * 100) / 100,
       ...SHEET_COLUMNS.map(([, id]) => (has.has(id) ? "AWARDED" : ""))];
   };
-  const active = pilots.filter((p) => !p.grounded), grounded = pilots.filter((p) => p.grounded);
-  return [head, sub, ...active.map(row), ...(grounded.length ? [["GROUNDED"], ...grounded.map(row)] : []), [], ["LAST UPDATE"], [stamp], ["Copia scritta dal sito 527th.it: il riferimento è il database del sito."]];
+  return [head, sub, ...pilots.filter((p) => !p.grounded).map(row), [], ["LAST UPDATE"], [stamp], ["Copia scritta dal sito 527th.it: il riferimento è il database del sito."]];
 }
 
 /** A worn rack back to every level it stands for (Presenza x25 → x5…x25), as the sheet ticks them. */
