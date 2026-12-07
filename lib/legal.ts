@@ -79,7 +79,7 @@ const COOKIE_IT: Doc = {
     ["Cookie tecnico", ["527th_session: tiene aperto l'accesso con Discord. Si crea solo quando accedi, dura 30 giorni e sparisce quando esci. Senza, l'area membri non funziona."]],
     ["Preferenze salvate nel browser", ["Alcune scelte restano solo sul tuo dispositivo, nella memoria del browser (localStorage), e non vengono inviate a nessuno: fuso orario, moduli spuntati prima del salvataggio sul sito, frase del profilo in bozza. Le puoi cancellare dalle impostazioni del browser."]],
     ["Statistiche", ["Le statistiche di visita (Vercel Web Analytics e Speed Insights) non usano cookie e non riconoscono il singolo visitatore: contano solo pagine viste e velocità del sito in forma aggregata."]],
-    ["Contenuti esterni", ["Gli avatar dei piloti sono immagini caricate dai server di Discord, che possono vedere il tuo indirizzo IP come per qualsiasi immagine sul web. I link a YouTube, Twitch, Instagram, Facebook e Discord aprono quei siti, con le loro regole sui cookie."]],
+    ["Contenuti esterni", ["Gli avatar dei piloti sono immagini caricate dai server di Discord, e le foto degli ultimi post Instagram nella pagina Media arrivano dai server di Instagram: entrambi possono vedere il tuo indirizzo IP come per qualsiasi immagine sul web. I link a YouTube, Twitch, Instagram, Facebook e Discord aprono quei siti, con le loro regole sui cookie."]],
     ["Contatti", [`Per domande: ${CONTACT}. Le regole su come trattiamo i dati sono nell'Informativa privacy.`]],
   ],
 };
@@ -91,7 +91,7 @@ const COOKIE_EN: Doc = {
     ["Technical cookie", ["527th_session: keeps you signed in with Discord. It's only set when you sign in, lasts 30 days and is removed when you sign out. Without it the members' area doesn't work."]],
     ["Preferences kept in your browser", ["Some choices stay only on your device, in the browser's storage (localStorage), and are sent to no one: time zone, modules ticked before saving to the site, a draft profile quote. You can clear them from your browser settings."]],
     ["Statistics", ["Visit statistics (Vercel Web Analytics and Speed Insights) use no cookies and don't recognise individual visitors: they only count page views and site speed in aggregate."]],
-    ["External content", ["Pilots' avatars are images loaded from Discord's servers, which can see your IP address as with any image on the web. Links to YouTube, Twitch, Instagram, Facebook and Discord open those sites, under their own cookie rules."]],
+    ["External content", ["Pilots' avatars are images loaded from Discord's servers, and the pictures of the latest Instagram posts on the Media page come from Instagram's servers: both can see your IP address as with any image on the web. Links to YouTube, Twitch, Instagram, Facebook and Discord open those sites, under their own cookie rules."]],
     ["Contact", [`Questions: ${CONTACT}. How we handle data is in the Privacy notice.`]],
   ],
 };
