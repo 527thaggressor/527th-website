@@ -194,6 +194,12 @@ export interface MemberNamesTable {
   seen_at: string;
 }
 
+/** When each signed-in member last opened the site (Pannello admin > Membri, 7/12/2026). */
+export interface LastSeenTable {
+  discord_id: string;
+  at: string;
+}
+
 export interface Database {
   pilots: PilotsTable;
   profiles: ProfilesTable;
@@ -216,6 +222,7 @@ export interface Database {
   att_log: AttLogTable;
   pm_log: PmLogTable;
   tacview_names: TacviewNamesTable;
+  last_seen: LastSeenTable;
 }
 
 // Presenze e medaglie with the database as the reference (7/12/2026).
@@ -250,5 +257,5 @@ export interface TacviewNamesTable {
   updated_at: string;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen"] as const;
 export type TableName = (typeof TABLES)[number];

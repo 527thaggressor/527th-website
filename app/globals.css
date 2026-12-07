@@ -861,7 +861,7 @@ button.livcard{padding:0;font:inherit;text-align:left;cursor:pointer}
 
 /* Admin > Membri: one card per member, wraps instead of scrolling sideways */
 .mcards{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-.mcards li{display:grid;grid-template-columns:minmax(180px,1.2fr) 150px minmax(0,2fr) auto;gap:8px 16px;align-items:center;padding:10px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:3px}
+.mcards li{display:grid;grid-template-columns:minmax(160px,1.1fr) 140px minmax(0,1.6fr) 120px 150px auto;gap:8px 16px;align-items:center;padding:10px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:3px}
 .mcards .who{display:flex;align-items:center;gap:10px;min-width:0}
 .mcards .who img,.mcards .who i{width:36px;height:36px;border-radius:50%;background:var(--bg3);flex:none}
 .mcards .who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -870,13 +870,22 @@ button.livcard{padding:0;font:inherit;text-align:left;cursor:pointer}
 .mcards .lv-officer{color:var(--red)}.mcards .lv-warrant{color:var(--yel)}
 .mcards .qs{display:flex;flex-wrap:wrap;gap:4px}
 .mcards .qs em{font-style:normal;font-size:12px;padding:2px 7px;border:1px solid var(--line);border-radius:2px;color:var(--grey)}
-.mcards .since{grid-column:1/-2;font-size:12px}
+.mcards .since{font-size:12px}
+.mcards .seen{display:grid;gap:1px;font-size:14px}
+.mcards .seen b{font-weight:500;display:flex;align-items:center;gap:7px}
+.mcards .seen b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}
+.mcards .seen.ok b::before{background:#3ec46d}.mcards .seen.old b::before{background:var(--yel)}
+.mcards .seen.no b{color:var(--mute)}
+.mcards .seen small{color:var(--mute);font-size:12px;padding-left:15px}
+.mtools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:4px}
+.mtools .hsearch{margin:0;flex:1 1 220px;max-width:360px}
+.mtools .msum{margin-left:auto;font-size:14px;color:var(--grey)}.mtools .msum b{color:var(--red)}
 .mcards li>.btn{grid-column:-2;grid-row:1}
 .medit{grid-column:1/-1;display:grid;justify-items:start;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
 .medit select{margin-left:8px;background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:5px 8px}
 .medit fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 14px}
 .medit legend{margin-bottom:6px;color:var(--grey)}
-@media(max-width:760px){.mcards li{grid-template-columns:1fr auto}.mcards .qs,.mcards .since{grid-column:1/-1}.mcards .lvl{grid-column:1}.mcards li>.btn{grid-row:1}}
+@media(max-width:760px){.mcards li{grid-template-columns:1fr auto}.mcards .qs,.mcards .since,.mcards .seen{grid-column:1/-1}.mtools .msum{margin-left:0}.mcards .lvl{grid-column:1}.mcards li>.btn{grid-row:1}}
 
 /* Hangar: OMM guides, file manager, delete requests (1/12/2026) */
 .omm{display:grid;gap:10px;margin:8px 0 22px}
