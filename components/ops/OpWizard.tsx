@@ -64,6 +64,10 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const [confirm, setConfirm] = useState<null | { text: string }>(null);
   const [modText, setModText] = useState("");
   const [point, setPoint] = useState("");
+  const [restricted, setRestricted] = useState(false);   // PvP opened by an officer/warrant who doesn't see all
+  const [members, setMembers] = useState<{ id: string; name: string; modex: string }[]>([]);
+  const [who, setWho] = useState("");
+  useEffect(() => { fetch("/api/zone/modules", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l) => Array.isArray(l) && setMembers(l)).catch(() => {}); }, []);
   const [servers, setServers] = useState<{ guild: string; guildName: string; channels: DChannel[] }[]>([]);
   useEffect(() => { fetch("/api/zone/admin/discord-channels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setServers(j.servers)).catch(() => {}); }, []);
   useEffect(() => {
@@ -71,8 +75,8 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     fetch("/api/zone/events", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l: Past[]) => setPast(l.filter((e) => e.id !== q))).catch(() => {});
     if (q) {
       fetch(`/api/zone/events?id=${encodeURIComponent(q)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((e: { id: string; published: boolean; draft: Partial<Draft>; event: SquadEvent }) => {
-          setD({ ...EMPTY, ...(e.draft.v === 2 ? e.draft : fromEvent(e.event)) }); setId(e.id); setPub(e.published);
+        .then((e: { id: string; published: boolean; draft: Partial<Draft>; event: SquadEvent; restricted?: boolean }) => {
+          setD({ ...EMPTY, ...(e.draft.v === 2 ? e.draft : fromEvent(e.event)) }); setId(e.id); setPub(e.published); setRestricted(!!e.restricted);
           if (e.event.op) setOrig({ date: e.event.date, op: e.event.op });
         }).catch(() => {});
       return;
@@ -346,16 +350,33 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const fileRow = (f: EvFile) => (
     <li key={f.id} className="opfile">
       <span className="nm">{f.name}</span><small className="meta">{kb(f.size)}</small>
-      {!f.slot && d.coals.length > 1 && <span className="pills">{(["all", "blue", "red"] as Vis[]).map((v) => <button type="button" key={v} className={`pill c-${v}${f.vis === v ? " on" : ""}`} onClick={() => setFile(f.id, { vis: v })}>{T.vis[v]}</button>)}</span>}
+      {!f.slot && d.coals.length > 1 && !restricted && <span className="pills">{(["all", "blue", "red"] as Vis[]).map((v) => <button type="button" key={v} className={`pill c-${v}${f.vis === v ? " on" : ""}`} onClick={() => setFile(f.id, { vis: v })}>{T.vis[v]}</button>)}</span>}
       <button type="button" className="x" aria-label={w.remove} onClick={() => set({ files: d.files.filter((o) => o.id !== f.id) })}>×</button>
     </li>
   );
   const progress = Object.entries(up).map(([k, v]) => <p key={k} className={v.endsWith("%") ? "meta" : "warn"}>{v.endsWith("%") ? `${w.uploading} ${v}` : v}</p>);
+  // "Vede tutto" (Tommy 7/12): in PvP only the editor sees both sides; the editor adds who else does.
+  const isEditor = !id || !orig?.op.editor || orig.op.editor === me?.id;
+  const sa = d.seeAll ?? {};
+  const setSa = (p: Partial<NonNullable<Draft["seeAll"]>>) => set({ seeAll: { ...sa, ...p } });
+  const addWho = () => { const m = members.find((x) => x.name.toLowerCase() === who.trim().toLowerCase() || `${x.modex} | ${x.name}`.toLowerCase() === who.trim().toLowerCase()); if (m) { setSa({ users: [...new Set([...(sa.users ?? []), m.id])] }); setWho(""); } };
+  const seeAllBox = d.coals.length > 1 && isEditor && !restricted && <>
+    <p className="wlab">👁 {w.seeAll}</p>
+    <p className="meta">{w.seeAllD}</p>
+    <label className="wopt"><input type="checkbox" checked={!!sa.staff} onChange={(e) => setSa({ staff: e.target.checked })} /> <span><b>{w.seeAllStaff}</b></span></label>
+    <div className="wrow">{PARTICIPANT_ROLES.map(([rid, it, en]) => <button type="button" key={rid} className={`chip${sa.roles?.includes(rid) ? " on" : ""}`} onClick={() => setSa({ roles: sa.roles?.includes(rid) ? sa.roles.filter((x) => x !== rid) : [...(sa.roles ?? []), rid] })}>{lang === "en" ? en : it}</button>)}</div>
+    <div className="opmod">
+      <input list="op-members" value={who} placeholder={w.seeAllWho} onChange={(e) => setWho(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addWho(); } }} />
+      <button type="button" className="btn s" disabled={!who.trim()} onClick={addWho}>+</button>
+    </div>
+    <datalist id="op-members">{members.map((m) => <option key={m.id} value={m.name}>{m.modex}</option>)}</datalist>
+    {!!sa.users?.length && <ul className="opfiles">{sa.users.map((u) => <li key={u} className="opfile"><span className="nm">👁 {members.find((m) => m.id === u)?.name ?? u}</span><button type="button" className="x" aria-label={w.remove} onClick={() => setSa({ users: sa.users!.filter((x) => x !== u) })}>×</button></li>)}</ul>}
+  </>;
   const stepFiles = <>
     <p className="wlab">{w.briefing}</p>
     <p className="meta">{w.briefingD}</p>
     <div className="opslots">
-      {(["brief", ...(d.coals.includes("red") ? ["brief-blue", "brief-red"] : [])] as Slot[]).map((s) => {
+      {(["brief", ...(d.coals.includes("red") && !restricted ? ["brief-blue", "brief-red"] : [])] as Slot[]).map((s) => {
         const f = d.files.find((x) => x.slot === s);
         return (
           <div key={s} className={`opslot s-${s}`}>
@@ -367,6 +388,8 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
         );
       })}
     </div>
+    {restricted && <p className="meta">🔒 {w.sideLocked}</p>}
+    {seeAllBox}
     <p className="wlab">{w.files}</p>
     <p className="meta">{w.filesD}</p>
     <label className="btn s o opick">{w.pick}<input type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} /></label>

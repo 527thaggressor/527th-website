@@ -7,9 +7,10 @@ import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { opsT } from "@/lib/ops-text";
-import { endsAt, canOpen, ownsAircraft, seats, taskText, flightName, type Coal, type EvFile, type OpFlight, type Vis } from "@/lib/ops";
+import { endsAt, canOpen, ownsAircraft, seats, taskText, flightName, type Coal, type EvFile, type OpFlight, type Vis, type SeeAll } from "@/lib/ops";
 import { liveHolds, supportKey, seatsOf, type OpState } from "@/lib/op-signup";
 import { dcsDefaults } from "@/lib/callsigns";
+import { PARTICIPANT_ROLES } from "@/lib/dcs";
 import { useMe, useLogin } from "../Zone";
 import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
@@ -26,7 +27,7 @@ const TX = {
     err: { taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
     yourCoal: "La tua coalizione:", objectiveL: "Obiettivo",
     you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
-    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.",
+    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.", seeAll: "Vede tutto", seeAllT: "Vede i briefing e i file di entrambe le coalizioni (lo vedi solo tu come editor)", seeAllAlso: "Vedono tutto anche",
     filter: "Filtra", jets: "Aerei", helos: "Elicotteri", all: "tutti", onlyFree: "Solo posti liberi", modsFrom: "I tuoi moduli vengono dal profilo", haveSeat: "{n} con un posto", allowedMine: "solo quelli ammessi, prima i tuoi",
   },
   en: {
@@ -40,12 +41,12 @@ const TX = {
     err: { taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
     yourCoal: "Your coalition:", objectiveL: "Objective",
     you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
-    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.",
+    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.", seeAll: "Sees all", seeAllT: "Sees both coalitions' briefings and files (only you as the editor see this)", seeAllAlso: "Also seeing all",
     filter: "Filter", jets: "Aircraft", helos: "Helicopters", all: "all", onlyFree: "Only open seats", modsFrom: "Your modules come from your profile", haveSeat: "{n} with a seat", allowedMine: "only the allowed ones, yours first",
   },
 };
 type Me = { id: string; name: string; level: string; modules: string[] };
-type State = OpState & { me?: Me };
+type State = OpState & { me?: Me; see?: { all: boolean; editor: boolean; list?: SeeAll } };
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const ext = (n: string) => (n.split(".").pop() ?? "").toLowerCase();
 const viewable = (n: string) => ["png", "jpg", "jpeg", "webp", "gif", "pdf"].includes(ext(n));
@@ -131,7 +132,10 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
 
   // ——— files ———
   const files = op.files;
-  const visible = (f: EvFile) => canOpen(f, myCoal, over, staff && !myCoal);   // signed up on one side: the other side stays classified, staff too
+  // PvP: both sides only for the editor and who is on "Vede tutto"; officers and warrants like everyone (Tommy 7/12).
+  const visible = (f: EvFile) => canOpen(f, myCoal, over, !!st.see?.all || (!pvp && staff && !myCoal));
+  const omni = new Set(pvp ? st.see?.list?.users ?? [] : []);
+  const eye = (id: string) => (omni.has(id) ? <span className="omni" title={L.seeAllT}>👁</span> : null);
   const tile = (f: EvFile) => (
     <button type="button" key={f.id} className={`ftile v-${f.vis}${f.slot ? " slot" : ""}`} onClick={() => (viewable(f.name) ? setView(f) : (location.href = fileUrl(f, false)))} disabled={!me}>
       <span className="fx" aria-hidden>{ext(f.name).toUpperCase()}</span>
@@ -168,9 +172,9 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     const isMe = !!r && r.id === me?.id;
     const mineHold = !!h && h.user === me?.id;
     return (
-      <div key={slot} className={`sl${isMe ? " you" : r ? "" : " free"}${h && !r ? " held" : ""}`}>
+      <div key={slot} className={`sl${isMe ? " you" : r ? "" : " free"}${h && !r ? " held" : ""}${r && omni.has(r.id) ? " omni-n" : ""}`}>
         <span>{name}</span>
-        <b>{isMe ? L.you : r ? r.name : h ? (mineHold ? L.heldMine : L.held).replace("{n}", st.reserves.find((x) => x.user === h.user)?.name ?? "—").replace("{t}", hm(h.until)) : L.free.toLowerCase()}</b>
+        <b>{isMe ? L.you : r ? <>{r.name}{eye(r.id)}</> : h ? (mineHold ? L.heldMine : L.held).replace("{n}", st.reserves.find((x) => x.user === h.user)?.name ?? "—").replace("{t}", hm(h.until)) : L.free.toLowerCase()}</b>
         {canAct(coal) && !isMe && !r && (!h || mineHold) && takeBtn(key, slot, coal, roleName, mineHold)}
       </div>
     );
@@ -253,7 +257,8 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     );
   };
 
-  const rsvp = (["yes", "maybe", "no"] as const).map((k, i) => ({ k, label: L.rsvp[i], names: st.rows.filter((r) => r.rsvp === k).map((r) => r.name) }));
+  const rsvp = (["yes", "maybe", "no"] as const).map((k, i) => ({ k, label: L.rsvp[i], names: st.rows.filter((r) => r.rsvp === k).map((r) => r.name), rows: st.rows.filter((r) => r.rsvp === k) }));
+  const nameList = (rows: { id: string; name: string }[]) => rows.map((r, i) => <span key={r.id} className={omni.has(r.id) ? "omni-n" : undefined}>{i ? ", " : ""}{r.name}{eye(r.id)}</span>);
   const myFl = mine?.flight ? allFlights.find((f) => f.key === mine.flight) : undefined;
   const mySup = mine?.flight ? op.support.find((x) => supportKey(x.id) === mine.flight) : undefined;
   const myRes = st.reserves.filter((r) => r.user === me?.id);
@@ -278,10 +283,12 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         const free = seats.flatMap((x) => Array.from({ length: x.size }, (_, i) => i).filter((i) => !st.rows.some((r) => r.flight === x.key && r.slot === i)).map((i) => ({ v: `${x.key}|${i}`, t: `${pvp ? `${T.coal[x.coal]} · ` : ""}${x.size > 1 ? `${x.label}-${i + 1}` : x.label}` })));
         const people = st.rows.filter((r) => r.flight || r.rsvp === "yes" || r.rsvp === "maybe");
         return people.length > 0 && <details className="opmanage"><summary>⇄ {L.manage} ({people.length})</summary><p className="meta">{L.manageD}</p>
-          <ul>{people.map((r) => <li key={r.id}><b>{r.name}</b> <span className="meta">{r.coal && pvp ? `${T.coal[r.coal as Coal]} · ` : ""}{label(r.flight, r.slot)}</span>
+          {pvp && st.see?.editor && st.see.list && (st.see.list.staff || !!st.see.list.roles?.length) && <p className="meta">👁 {L.seeAllAlso}: {[st.see.list.staff ? "officer + warrant" : "", ...(st.see.list.roles ?? []).map((id) => PARTICIPANT_ROLES.find((x) => x[0] === id)?.[lang === "en" ? 2 : 1] ?? id)].filter(Boolean).join(", ")}</p>}
+          <ul>{people.map((r) => <li key={r.id} className={omni.has(r.id) ? "omni-n" : undefined}><b>{r.name}{eye(r.id)}</b> <span className="meta">{r.coal && pvp ? `${T.coal[r.coal as Coal]} · ` : ""}{label(r.flight, r.slot)}</span>
             <span className="wrow"><select value={moveTo[r.id] ?? ""} onChange={(e) => setMoveTo({ ...moveTo, [r.id]: e.target.value })}><option value="">{L.moveTo}</option>{free.map((f) => <option key={f.v} value={f.v}>{f.t}</option>)}</select>
               <button type="button" className="btn s" disabled={busy || !moveTo[r.id]} onClick={() => { const [flight, slot] = moveTo[r.id].split("|"); send({ act: "take", as: r.id, flight, slot: Number(slot) }); setMoveTo({ ...moveTo, [r.id]: "" }); }}>{L.move}</button>
-              {r.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => send({ act: "leave", as: r.id })}>{L.remove}</button>}</span></li>)}</ul></details>;
+              {r.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => send({ act: "leave", as: r.id })}>{L.remove}</button>}
+              {pvp && st.see?.editor && r.id !== me?.id && <label className="omni-t" title={L.seeAllT}><input type="checkbox" checked={omni.has(r.id)} disabled={busy} onChange={(e) => send({ act: "seeall", user: r.id, on: e.target.checked })} /> 👁 {L.seeAll}</label>}</span></li>)}</ul></details>;
       })()}
       </div>}
 
@@ -313,7 +320,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         <div className={`sides${pvp ? "" : " one"}`}>{op.coals.map(coalCol)}</div>
         <h2 className="disp sub">{L.answered}</h2>
         <div className="opwho">
-          {rsvp.map((x) => <div key={x.k} className={x.k}><b>{x.label} · {x.names.length}</b>{x.k === "yes" ? L.haveSeat.replace("{n}", String(st.rows.filter((r) => r.rsvp === "yes" && r.flight).length)) + (x.names.length ? `: ${x.names.join(", ")}` : "") : x.names.join(", ") || "—"}</div>)}
+          {rsvp.map((x) => <div key={x.k} className={x.k}><b>{x.label} · {x.names.length}</b>{x.k === "yes" ? <>{L.haveSeat.replace("{n}", String(st.rows.filter((r) => r.rsvp === "yes" && r.flight).length))}{x.names.length ? ": " : ""}{nameList(x.rows)}</> : x.names.length ? nameList(x.rows) : "—"}</div>)}
         </div>
       </section>
 
