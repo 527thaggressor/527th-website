@@ -18,6 +18,8 @@ export type Draft = {
   meeting: Meeting; imported?: string;
   /** Discord channels of the announcement (empty = the default ones). */
   channels?: string[];
+  /** Open a discussion thread under the Discord announcement. */
+  thread?: boolean;
   /** PvP: who sees both coalitions besides the editor. */
   seeAll?: SeeAll;
 };
@@ -42,6 +44,7 @@ export function toEventV2(d: Draft): SquadEvent {
     fixed, dyn, support: meeting ? [] : d.support.filter((s) => d.coals.includes(s.coal)), files: d.files, mods: meeting ? [] : d.mods, holdMin: d.holdMin, debrief: !meeting && d.debrief,
     publishAt: d.publish === "later" && d.publishAt ? new Date(d.publishAt).toISOString() : undefined, changes: [], meeting: meeting ? d.meeting : undefined, imported: d.imported,
     channels: d.channels?.length ? d.channels : undefined,
+    thread: d.thread || undefined,
     seeAll: !meeting && d.coals.length > 1 && d.seeAll && (d.seeAll.staff || d.seeAll.roles?.length || d.seeAll.users?.length) ? d.seeAll : undefined,
   };
   const title = d.kind === "campaign" && d.campaign.name ? `${d.campaign.name} - Day ${d.campaign.day}${d.title ? ` · ${d.title}` : ""}` : d.title || "—";
@@ -64,7 +67,7 @@ export function fromEvent(e: SquadEvent): Partial<Draft> {
     v: 2, kind: op.kind, title, desc: e.brief ?? "", access: e.access?.length ? e.access : SQUAD_ONLY, campaign: op.campaign ?? { name: "", day: 1 },
     date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
     fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
-    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, seeAll: op.seeAll, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
+    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
   };
 }
 
