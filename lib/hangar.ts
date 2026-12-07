@@ -1,10 +1,10 @@
 // Hangar archive rules: file kinds for the filter tags, and folders reserved to
 // some levels (idea from the earlier PHP members portal, where every tag had the
 // Discord roles allowed to see it). No database: the folder name is the rule.
-// A folder called "Staff" (anywhere in the path, any case) is for officers and
-// warrants only; every other folder is for all signed-in members.
+// A folder called "Staff" or "Admin" (anywhere in the path, any case) is for
+// officers and warrants only; every other folder is for all signed-in members.
 export const RESERVED: { folder: RegExp; levels: string[] }[] = [
-  { folder: /^staff\b/i, levels: ["officer", "warrant"] },
+  { folder: /^(staff|admin)\b/i, levels: ["officer", "warrant"] },
 ];
 
 /** Whether a member of this level may see a file in these folders. */

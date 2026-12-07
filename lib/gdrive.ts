@@ -49,18 +49,26 @@ async function children(id: string, t: string): Promise<DFile[]> {
   return out;
 }
 
-/** Every file in the folder, three levels deep, with the folder path. */
-export async function listDrive(depth = 3): Promise<HangarFile[]> {
+/** How deep the Hangar folder is read. The squadron Drive goes 4 folders deep
+ *  (Mission repository/Campagne/JATF Siria/Op. ...): this leaves room to spare and
+ *  only stops a runaway walk. */
+export const DRIVE_DEPTH = 10;
+
+/** Every file in the folder and its subfolders, with the folder path. Sibling
+ *  folders are read in parallel, so a deep tree costs one round trip per level. */
+export async function listDrive(depth = DRIVE_DEPTH): Promise<HangarFile[]> {
   const t = await token();
   const out: HangarFile[] = [];
-  const walk = async (id: string, dir: string, d: number) => {
+  const walk = async (id: string, dir: string, d: number): Promise<void> => {
+    const sub: Promise<void>[] = [];
     for (const f of await children(id, t)) {
-      if (f.mimeType === FOLDER) { if (d > 0) await walk(f.id, dir ? `${dir}/${f.name}` : f.name, d - 1); }
+      if (f.mimeType === FOLDER) { if (d > 0) sub.push(walk(f.id, dir ? `${dir}/${f.name}` : f.name, d - 1)); }
       else out.push({ path: f.id, name: isGoogleDoc(f.mimeType) ? `${f.name}.pdf` : f.name, dir, size: +(f.size ?? 0), date: f.modifiedTime, source: "drive" });
     }
+    await Promise.all(sub);
   };
   await walk(process.env.DRIVE_FOLDER_ID!, "", depth);
-  return out;
+  return out.sort((a, b) => a.dir.localeCompare(b.dir) || a.name.localeCompare(b.name));
 }
 
 /** A file's bytes by id, for files the site itself reads (e.g. the module sheet); never for visitors. */
@@ -77,10 +85,10 @@ export async function driveFile(id: string, allow: (dirs: string[]) => boolean =
   const m = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=name,mimeType,parents&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` } });
   if (!m.ok) return null;
   const meta = (await m.json()) as { name: string; mimeType: string; parents?: string[] };
-  // walk up to the Hangar root (max 6 levels)
+  // walk up to the Hangar root (as deep as listDrive reads)
   let p = meta.parents?.[0], ok = false;
   const dirs: string[] = [];
-  for (let i = 0; p && i < 6; i++) {
+  for (let i = 0; p && i <= DRIVE_DEPTH + 1; i++) {
     if (p === process.env.DRIVE_FOLDER_ID) { ok = true; break; }
     const r = await fetch(`https://www.googleapis.com/drive/v3/files/${p}?fields=name,parents&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` } });
     const f = r.ok ? ((await r.json()) as { name?: string; parents?: string[] }) : {};
