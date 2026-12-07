@@ -1,5 +1,9 @@
 import type { Embed } from "@/lib/embed";
 import { CopyButton } from "./CopyButton";
+import icons from "@/public/discord-emoji/index.json";
+
+/** Our bot icons for the preview, drawn from the site's own PNGs (id 0): the real ids exist only on Discord. */
+export const previewEmoji: Record<string, string> = Object.fromEntries(Object.entries(icons as Record<string, string>).map(([k, n]) => [k, `<:${n}:0>`]));
 
 // What the announcement looks like in Discord, with a button that copies the
 // message JSON (webhook / Discohook format) and, once the channel is set, a
@@ -8,7 +12,10 @@ const md = (s: string, when: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/&lt;t:\d+:F> \(&lt;t:\d+:R>\)/g, when)
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
-    .replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*([^*]+)\*/g, "<em>$1</em>").replace(/\n/g, "<br>");
+    .replace(/&lt;:(\w+):(\d+)>/g, (_, n: string, id: string) => `<img class="demoji" alt="" src="${id === "0" ? `/discord-emoji/${n}.png` : `https://cdn.discordapp.com/emojis/${id}.png`}">`)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    // Bold first (Discord's **…**), then italics: a lone * pair inside bold text stays italics.
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>").replace(/\n/g, "<br>");
 
 export function DiscordEmbed({ embed, when, labels }: { embed: Embed; when: string; labels: { copy: string; copied: string; post: string; note: string } }) {
   return (
@@ -21,7 +28,7 @@ export function DiscordEmbed({ embed, when, labels }: { embed: Embed; when: stri
         <div className="df">
           {embed.fields.map((f, i) => (
             <div key={i} className={f.inline ? "i" : "w"}>
-              <b>{f.name}</b>
+              <b dangerouslySetInnerHTML={{ __html: md(f.name, when) }} />
               <span dangerouslySetInnerHTML={{ __html: md(f.value, when) }} />
             </div>
           ))}
