@@ -52,3 +52,30 @@ test("owned aircraft across module and DCS names", async () => {
   assert.ok(ownsAircraft("M-2000C", ["M2000C"]));
   assert.ok(!ownsAircraft("F-16C", ["F/A-18C"]));
 });
+
+test("PvP: both sides only for the editor and who is on «Vede tutto» (Tommy 7/12)", async () => {
+  const { seesAll, allFiles } = await import("./ops.ts");
+  const op = { editor: "1", coals: ["blue", "red"] as ("blue" | "red")[], seeAll: { users: ["2"], roles: ["R"] } };
+  assert.equal(seesAll(op, { id: "1" }), true);
+  assert.equal(seesAll(op, { id: "2" }), true);
+  assert.equal(seesAll(op, { id: "3", level: "officer" }), false);
+  assert.equal(seesAll(op, { id: "4", roles: ["R"] }), true);
+  assert.equal(seesAll({ ...op, seeAll: { staff: true } }, { id: "3", level: "warrant" }), true);
+  // officers not signed up: everything in PvE, only their side's rules in PvP
+  assert.equal(allFiles(op, { id: "3", level: "officer" }, null), false);
+  assert.equal(allFiles({ ...op, coals: ["blue"] }, { id: "3", level: "officer" }, null), true);
+});
+
+test("a restricted wizard keeps the hidden coalition files and the list", async () => {
+  const { forWizard, keepHidden } = await import("./see-all.ts");
+  const f = (id: string, vis: "all" | "blue" | "red") => ({ id, name: id, vis, src: "ftp" as const, path: id, folder: "file" as const });
+  const op = { v: 2 as const, kind: "campaign" as const, coals: ["blue", "red"] as ("blue" | "red")[], fixed: [], dyn: [], support: [], files: [f("a", "all"), f("b", "blue"), f("r", "red")], mods: [], holdMin: 120, debrief: false, changes: [], editor: "1", seeAll: { users: ["2"] } };
+  const e = forWizard({ draft: { files: op.files, seeAll: op.seeAll }, event: { op } }, false);
+  assert.deepEqual((e.event.op!.files).map((x) => x.id), ["a"]);
+  assert.equal(e.event.op!.seeAll, undefined);
+  assert.equal((e.draft as { seeAll?: unknown }).seeAll, undefined);
+  const next = { ...op, files: [f("a", "all"), f("n", "all")], seeAll: undefined }, draft: Record<string, unknown> = { files: next.files };
+  keepHidden(next, draft, { op, draft: { files: op.files, seeAll: op.seeAll } });
+  assert.deepEqual(next.files.map((x) => x.id), ["a", "n", "b", "r"]);
+  assert.deepEqual(next.seeAll, { users: ["2"] });
+});

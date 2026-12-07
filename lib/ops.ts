@@ -53,7 +53,11 @@ export type OpData = {
   imported?: string;             // id of the event it was imported from
   editor?: string;               // Discord id of who made it (ratings, cancel notice)
   channels?: string[];           // Discord channels of the announcement; none = the default ones (Tommy 7/12)
+  seeAll?: SeeAll;               // PvP: who sees both coalitions' briefings and files besides the editor (Tommy 7/12)
 };
+/** "Vede tutto" (Tommy 7/12): in PvP only the editor sees both sides; the editor can add officers and
+ *  warrants as a group, Discord roles and single people (e.g. a commander or GCI). Shown only to the editor. */
+export type SeeAll = { staff?: boolean; roles?: string[]; users?: string[] };
 
 export const SITUATION_ROOM = "996848559490089051";
 export const KIND_COLORS: Record<Kind | "jatf" | "allies", string> = { campaign: "#ec1b30", operation: "#f28a1c", training: "#f3b223", meeting: "#a77bf3", jatf: "#3a6fd8", allies: "#3fbf6a" };
@@ -116,10 +120,26 @@ export const endsAt = (startIso: string, hours: number | null | undefined) => Da
 export const isOver = (startIso: string, hours: number | null | undefined, now = Date.now()) => now >= endsAt(startIso, hours);
 
 /** Can this person open the file now? Everyone after the end; before, coalition files only for that coalition (staff always). */
-export function canOpen(f: EvFile, my: Coal | null, over: boolean, staff: boolean) {
-  if (over || staff || f.vis === "all") return true;
+export function canOpen(f: EvFile, my: Coal | null, over: boolean, all: boolean) {
+  if (over || all || f.vis === "all") return true;
   return f.vis === my;
 }
+
+const STAFF_LV = ["officer", "warrant"];
+/** Sees both coalitions of a PvP event: the editor and whoever is on its "Vede tutto" list. */
+export function seesAll(op: Pick<OpData, "editor" | "seeAll">, who: { id: string; level?: string; roles?: string[] }): boolean {
+  if (op.editor && op.editor === who.id) return true;
+  const s = op.seeAll;
+  if (!s) return false;
+  return !!(s.users?.includes(who.id) || (s.staff && who.level && STAFF_LV.includes(who.level)) || s.roles?.some((r) => who.roles?.includes(r)));
+}
+/** Opens every coalition file before the end: in PvP only who sees all; elsewhere also officers and warrants not signed up. */
+export function allFiles(op: Pick<OpData, "editor" | "seeAll" | "coals">, who: { id: string; level?: string; roles?: string[] }, coal: Coal | null): boolean {
+  if (seesAll(op, who)) return true;
+  return op.coals.length < 2 && !!who.level && STAFF_LV.includes(who.level) && !coal;
+}
+/** The coalition files of a PvP event (briefings blue/red and files for one side): hidden in the wizard from who doesn't see all. */
+export const isSideFile = (f: EvFile) => f.vis !== "all";
 
 /** What an edit changes for the people signed up (Tommy 6/12: briefings, date/time, your flight). */
 export function noticesFor(before: { date: string; data: OpData }, after: { date: string; data: OpData }): Notice[] {

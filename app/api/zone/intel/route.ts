@@ -18,10 +18,14 @@ export async function GET(req: NextRequest) {
   const pvp = days.some((d) => d.event.op!.coals.length > 1);
   const ended = days.every((d) => isOver(d.event.date, d.event.op!.hours));
   const staff = ["officer", "warrant"].includes(s.level);
+  // PvP: officers and warrants are like everyone else; both sides only for an editor of the campaign
+  // or who is on a day's "Vede tutto" list (Tommy 7/12).
+  const { viewer } = await import("@/lib/see-all");
+  const seeAll = pvp && !ended ? (await Promise.all(days.map((d) => viewer(d.event.op!, s)))).some((v) => v.all) : true;
   let mine: string | null = null;
-  if (pvp && !ended && !staff) for (const d of days) { const r = (await readSignups(d.id)).rows.find((x) => x.id === s.id && x.coal); if (r) { mine = r.coal!; break; } }
+  if (pvp && !ended && !seeAll) for (const d of days) { const r = (await readSignups(d.id)).rows.find((x) => x.id === s.id && x.coal); if (r) { mine = r.coal!; break; } }
   const all = (await it.itemsOf<Intel>(days.map((d) => d.id), ["intel"])).map((i) => ({ id: i.id, at: i.at, ...i.data }));
-  const intel = all.filter((x) => !pvp || ended || staff || x.coal === mine);
+  const intel = all.filter((x) => !pvp || ended || seeAll || x.coal === mine);
   return NextResponse.json({
     name, theatre: days[0].event.theatre, pvp, ended, hidden: all.length - intel.length, staff,
     days: days.map((d) => ({ id: d.id, day: d.event.op!.campaign!.day, date: d.event.date, title: d.event.title, over: isOver(d.event.date, d.event.op!.hours) })),

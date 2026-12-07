@@ -4,7 +4,7 @@ import type { SquadEvent } from "./data.ts";
 import { SQUAD_ONLY } from "./dcs.ts";
 import { zonedIso } from "./time.ts";
 import { dcsDefaults } from "./callsigns.ts";
-import { SITUATION_ROOM, newId, type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Meeting } from "./ops.ts";
+import { SITUATION_ROOM, newId, type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Meeting, type SeeAll } from "./ops.ts";
 
 export const ALL = "all";   // "Tutti": anyone on the Discord with a role
 export const DRAFT = "527th-event-draft-v2";
@@ -18,6 +18,8 @@ export type Draft = {
   meeting: Meeting; imported?: string;
   /** Discord channels of the announcement (empty = the default ones). */
   channels?: string[];
+  /** PvP: who sees both coalitions besides the editor. */
+  seeAll?: SeeAll;
 };
 export const flight = (coal: Coal, aircraft = "F/A-18C"): OpFlight => ({ id: newId("f"), coal, aircraft, name: dcsDefaults(aircraft)[0], number: 1, size: 4, task: "BARCAP" });
 export const EMPTY: Draft = {
@@ -40,6 +42,7 @@ export function toEventV2(d: Draft): SquadEvent {
     fixed, dyn, support: meeting ? [] : d.support.filter((s) => d.coals.includes(s.coal)), files: d.files, mods: meeting ? [] : d.mods, holdMin: d.holdMin, debrief: !meeting && d.debrief,
     publishAt: d.publish === "later" && d.publishAt ? new Date(d.publishAt).toISOString() : undefined, changes: [], meeting: meeting ? d.meeting : undefined, imported: d.imported,
     channels: d.channels?.length ? d.channels : undefined,
+    seeAll: !meeting && d.coals.length > 1 && d.seeAll && (d.seeAll.staff || d.seeAll.roles?.length || d.seeAll.users?.length) ? d.seeAll : undefined,
   };
   const title = d.kind === "campaign" && d.campaign.name ? `${d.campaign.name} - Day ${d.campaign.day}${d.title ? ` · ${d.title}` : ""}` : d.title || "—";
   return {
@@ -61,7 +64,7 @@ export function fromEvent(e: SquadEvent): Partial<Draft> {
     v: 2, kind: op.kind, title, desc: e.brief ?? "", access: e.access?.length ? e.access : SQUAD_ONLY, campaign: op.campaign ?? { name: "", day: 1 },
     date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
     fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
-    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
+    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, seeAll: op.seeAll, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
   };
 }
 

@@ -16,14 +16,19 @@ async function staff(req: NextRequest) {
 
 // Events made with the wizard (officers and warrants): ?id=… one, else all, drafts too.
 export async function GET(req: NextRequest) {
-  if (!(await staff(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = await staff(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const m = await import("@/lib/db/events");
   const id = req.nextUrl.searchParams.get("id");
   try {
     if (id) {
       const e = await m.getEvent(id);
-      return e ? NextResponse.json(e, { headers: NO_STORE }) : NextResponse.json({ error: "not-found" }, { status: 404 });
+      if (!e) return NextResponse.json({ error: "not-found" }, { status: 404 });
+      // PvP: the other sides' briefings and the "Vede tutto" list only for the editor and who sees all (Tommy 7/12).
+      const { viewer, forWizard } = await import("@/lib/see-all");
+      const full = !e.event.op || (await viewer(e.event.op, s)).all;
+      return NextResponse.json(forWizard(e, full), { headers: NO_STORE });
     }
     // The list without pictures, which can be big.
     const all = (await m.listEvents()).map((e) => ({ id: e.id, published: e.published, cancelled: !!e.event.cancelled, title: e.event.title, date: e.event.date, type: e.event.type, kind: e.event.op?.kind, campaign: e.event.op?.campaign, by: e.by, editor: e.event.op?.editor, at: e.at }));
@@ -60,6 +65,13 @@ export async function POST(req: NextRequest) {
       const before = was?.event.op;
       ev.op.changes = before?.changes ?? [];
       ev.op.editor = before?.editor ?? s.id;   // who made it: can edit it, gets the ratings
+      // Officers and warrants who don't see all in a PvP event: its coalition files and "Vede tutto" stay as they were.
+      if (before && was && before.coals.length > 1) {
+        const { viewer, keepHidden } = await import("@/lib/see-all");
+        if (!(await viewer(before, s)).all) keepHidden(ev.op, b.draft as Record<string, unknown>, { op: before, draft: was.draft });
+      }
+      // The "Vede tutto" list is changed only by the editor.
+      if (before?.editor && before.editor !== s.id) { ev.op.seeAll = before.seeAll; (b.draft as Record<string, unknown>).seeAll = was?.draft.seeAll ?? before.seeAll; }
       const text = typeof b.change === "string" ? b.change.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 300) : "";
       if (was?.published && b.published === true && before) {
         if (!text) return NextResponse.json({ error: "change" }, { status: 400 });

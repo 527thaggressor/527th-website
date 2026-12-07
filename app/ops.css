@@ -554,3 +554,7 @@ section:has(.opmodal){position:relative;z-index:300}
 .odrafts li:first-child{border-top:0;padding-top:0}
 .odrafts small{color:var(--mut,#a7a7a7);margin-left:6px}
 .odrafts .wrow{display:flex;gap:8px}
+/* "Vede tutto" in PvP: only the editor (and who sees all) sees the eye and the colour (7/12) */
+.omni{margin-left:4px;font-size:.9em;cursor:help}
+.omni-n,.sl.omni-n b{color:#c9a2ff}
+.omni-t{display:inline-flex;gap:4px;align-items:center;font-size:13px;white-space:nowrap}
