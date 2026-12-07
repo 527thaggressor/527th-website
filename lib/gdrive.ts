@@ -18,18 +18,21 @@ export function saKey(raw: string): string {
   return k;
 }
 
-let tok: { v: string; exp: number } | null = null;
-async function token() {
+const toks = new Map<string, { v: string; exp: number }>();
+const token = () => googleToken("https://www.googleapis.com/auth/drive.readonly");
+/** Access token of the service account for one scope (Drive read, Sheets write…). */
+export async function googleToken(scope: string) {
+  const tok = toks.get(scope);
   if (tok && tok.exp > Date.now() + 60e3) return tok.v;
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
-  const head = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({ iss: process.env.GOOGLE_SA_EMAIL, scope: "https://www.googleapis.com/auth/drive.readonly", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })}`;
+  const head = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({ iss: process.env.GOOGLE_SA_EMAIL, scope, aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })}`;
   const sig = createSign("RSA-SHA256").update(head).sign(saKey(process.env.GOOGLE_SA_KEY!), "base64url");
   const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${head}.${sig}` }) });
   if (!r.ok) throw new Error("google auth");
   const j = (await r.json()) as { access_token: string; expires_in: number };
-  tok = { v: j.access_token, exp: Date.now() + j.expires_in * 1000 };
-  return tok.v;
+  toks.set(scope, { v: j.access_token, exp: Date.now() + j.expires_in * 1000 });
+  return j.access_token;
 }
 type DFile = { id: string; name: string; mimeType: string; size?: string; modifiedTime?: string };
 const FOLDER = "application/vnd.google-apps.folder";
