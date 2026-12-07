@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { HangarFile } from "@/lib/ftp";
-import { KINDS, kindOf, type Kind } from "@/lib/hangar";
+import { KINDS, kindOf, viewOf, type Kind } from "@/lib/hangar";
 import { useMe } from "./Zone";
 
 type T = { search: string; empty: string; off: string; err: string; files: string; all: string; kinds: Record<Kind, string>; staff: string; dc: string; dcSending: string; dcOk: string; dcLink: string; dcClosed: string; dcErr: string;
-  srcDrive: string; srcFtp: string; root: string; up: string; folders: string; srcOff: string; srcErr: string; found: string };
+  srcDrive: string; srcFtp: string; root: string; up: string; folders: string; srcOff: string; srcErr: string; found: string; newTab: string; download: string; close: string; open: string };
 type Src = "drive" | "ftp";
 type SrcState = "ok" | "off" | "err";
 const size = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -14,7 +14,7 @@ const srcOf = (f: HangarFile): Src => (f.source === "drive" ? "drive" : "ftp");
 // Hangar archive in two sections, the 527th Drive and the FTP server (Tommy,
 // 1/12/2026), each browsed like a file explorer: folders, the path on top, back
 // up. Search looks in every folder of the section. Downloads go through the site,
-// so the logins stay on the server; "Staff" and "Admin" folders are already left out by the API.
+// so the logins stay on the server; pictures, PDFs and text open in a viewer first; "Staff" and "Admin" folders are already left out by the API.
 export function HangarFiles({ t, lang, preset }: { t: T; lang: string; preset?: HangarFile[] }) {
   const [files, setFiles] = useState<HangarFile[] | null>(preset ?? null);
   const [state, setState] = useState<"ok" | "off" | "err">("ok");
@@ -24,6 +24,15 @@ export function HangarFiles({ t, lang, preset }: { t: T; lang: string; preset?: 
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<Kind | "">("");
   const me = useMe();
+  // Pictures, PDFs and text open in the site's viewer, as the event files do (Tommy 7/12).
+  const [view, setView] = useState<HangarFile | null>(null);
+  const fileUrl = (f: HangarFile, inline: boolean) => `/api/zone/files/download?src=${f.source ?? "ftp"}&path=${encodeURIComponent(f.path)}${inline ? "&inline=1" : ""}`;
+  useEffect(() => {
+    if (!view) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setView(null);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [view]);
   // "Mandamelo su Discord": per file, what the bot answered.
   const [dc, setDc] = useState<Record<string, "sending" | "ok" | "link" | "closed" | "err">>({});
   const toDiscord = async (f: HangarFile) => {
@@ -87,18 +96,29 @@ export function HangarFiles({ t, lang, preset }: { t: T; lang: string; preset?: 
           })}
           {shown.map((f) => (
             <li key={f.path}>
-              <a href={`/api/zone/files/download?src=${f.source ?? "ftp"}&path=${encodeURIComponent(f.path)}`} download>
-                <b>{f.name}</b>
-                {searching && <span className="meta">{f.dir || "/"}</span>}
-              </a>
-              <button type="button" className={`dcsend ${dc[f.path] ?? ""}`} disabled={dc[f.path] === "sending"} onClick={() => toDiscord(f)} title={dcText(dc[f.path])} aria-label={`${t.dc}: ${f.name}`}>{dcText(dc[f.path])}</button>
-              <span className="meta">{size(f.size)}</span>
+              {f.url ? (
+                <a href={f.url} target="_blank" rel="noopener noreferrer"><b>{f.name}</b> ↗{searching && <span className="meta">{f.dir || "/"}</span>}</a>
+              ) : viewOf(f.name) ? (
+                <a href={fileUrl(f, true)} onClick={(e) => { e.preventDefault(); setView(f); }} title={t.open}><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}</a>
+              ) : (
+                <a href={fileUrl(f, false)} download><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}</a>
+              )}
+              {!f.url && <button type="button" className={`dcsend ${dc[f.path] ?? ""}`} disabled={dc[f.path] === "sending"} onClick={() => toDiscord(f)} title={dcText(dc[f.path])} aria-label={`${t.dc}: ${f.name}`}>{dcText(dc[f.path])}</button>}
+              <span className="meta">{f.url ? "" : size(f.size)}</span>
               <span className="meta">{day(f.date)}</span>
             </li>
           ))}
         </ul>
         {!shown.length && (searching || !sub.length) && <p className="meta">{t.empty}</p>}
       </>}
+      {view && (
+        <div className="opmodal" role="dialog" aria-modal aria-label={view.name} onClick={(e) => e.target === e.currentTarget && setView(null)}>
+          <div className="opmodal-box wide viewer">
+            <div className="vh"><b>{view.name}</b><span className="wrow"><a className="btn s o" href={fileUrl(view, true)} target="_blank" rel="noopener noreferrer">{t.newTab} ↗</a><a className="btn s o" href={fileUrl(view, false)} download>{t.download}</a><button type="button" className="x" onClick={() => setView(null)} aria-label={t.close}>×</button></span></div>
+            {viewOf(view.name) === "image" ? <img src={fileUrl(view, true)} alt={view.name} /> : <iframe src={fileUrl(view, true)} title={view.name} />}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
