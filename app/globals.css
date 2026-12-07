@@ -675,11 +675,15 @@ html,body{overflow-x:clip}
 .mm .who:hover{color:#fff}
 .mm .who img,.mm .who em{width:22px;height:22px;border-radius:50%;font-style:normal;display:grid;place-items:center;background:var(--bg3);font-size:11px}
 /* Liveries showcase (app/[lang]/media/livree) */
-.livnav{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 28px}
+.livnav{display:grid;gap:8px;margin:14px 0 34px}
+.livgrp{display:grid;grid-template-columns:98px 1fr;align-items:start}
+.livgrp>div{display:flex;flex-wrap:wrap;gap:6px}
+.livgrp .gl{padding-top:6px;font:600 12px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+@media (max-width:600px){.livgrp{grid-template-columns:1fr;gap:4px}.livgrp .gl{padding-top:0}}
 .livnav a{font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:2px;color:var(--grey);text-decoration:none}
 .livnav a:hover{border-color:var(--red);color:#fff}
 .livset{margin-bottom:36px;scroll-margin-top:90px}
-.livset h2 small{font:400 13px var(--body,inherit);margin-left:8px}
+.livset h2 small{font:400 15px var(--text);letter-spacing:0;margin-left:10px}
 .livgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .livcard{display:grid;background:var(--bg2);border:1px solid var(--line);border-radius:3px;overflow:hidden;text-decoration:none;color:var(--grey)}
 .livcard img{width:100%;aspect-ratio:16/9;object-fit:cover;transition:transform .3s}
