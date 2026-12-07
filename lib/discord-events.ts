@@ -222,6 +222,12 @@ export async function sendReminders(now = Date.now()): Promise<number> {
   for (const e of await listEvents()) {
     const start = Date.parse(e.event.date), left = (start - now) / 60_000;
     if (!isLive(e)) continue;
+    // DM 3 hours before to who said yes (suggested by Ludo, 7/12); not when published less than 3 h ahead.
+    if (e.published && !e.event.cancelled && !e.meta.dm3h && left > 165 && left <= 180) {
+      await setEventMeta(e.id, { dm3h: new Date(now).toISOString() });
+      const st = await readSignups(e.id);
+      try { await (await import("./notify.ts")).notifyReminder3h(st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id), e.event); } catch { /* bot down */ }
+    }
     // DM 15 minutes before to who said yes (each can switch it off in the profile); the sync runs every 10 minutes.
     if (e.published && !e.event.cancelled && !e.meta.dm15 && left > 0 && left <= 25) {
       await setEventMeta(e.id, { dm15: new Date(now).toISOString() });
