@@ -70,6 +70,10 @@ export async function notifyMoved(user: string, ev: SquadEvent, by: string, seat
   await dmMany([user], "updated", { title: `🔀 Posto cambiato · ${ev.title}`, text: seat ? `${by} ti ha spostato in **${seat}**.` : `${by} ti ha tolto dal tuo posto (resti tra chi ha risposto).`, url: url(ev, "#voli"), color: YEL });
 }
 
+/** The early reminder, 3 hours before (suggested by Ludo, 7/12). */
+export async function notifyReminder3h(users: string[], ev: SquadEvent) {
+  await dmMany(users, "remind3h", { title: `🗓️ Tra 3 ore · ${ev.title}`, text: `${when(ev.date)}${ev.theatre ? ` · ${ev.theatre}` : ""}`, url: url(ev), color: YEL });
+}
 export async function notifyReminder(users: string[], ev: SquadEvent) {
   await dmMany(users, "remind", { title: `⏰ Tra 15 minuti · ${ev.title}`, text: `${when(ev.date)}${ev.theatre ? ` · ${ev.theatre}` : ""}`, url: url(ev), color: RED });
 }

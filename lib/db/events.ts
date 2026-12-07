@@ -5,9 +5,11 @@ import type { SquadEvent } from "../data.ts";
 import { db, now, json, parse } from "./index.ts";
 
 /** Where the event lives on Discord: the announcement, the server event, the reminder already sent. */
-export type EventMeta = { channel?: string; message?: string; guildEvent?: string; reminded?: string; closed?: string; dm15?: string; debriefDm?: string;
+export type EventMeta = { channel?: string; message?: string; guildEvent?: string; reminded?: string; closed?: string; dm15?: string; dm3h?: string; debriefDm?: string;
   /** The announcement was deleted by hand on Discord: never posted again by itself, only with "Ripubblica" (Tommy 6/12). */
-  removed?: boolean };
+  removed?: boolean;
+  /** One announcement per channel (Tommy 7/12): channel id → message, or removed by hand. `channel`/`message`/`removed` above are the first one, kept for older events. */
+  posts?: Record<string, { message?: string; removed?: boolean }> };
 export type StoredEvent = { id: string; published: boolean; draft: Record<string, unknown>; event: SquadEvent; meta: EventMeta; by: string | null; at: string };
 type Data = { published?: boolean; draft?: Record<string, unknown>; event?: SquadEvent; meta?: EventMeta };
 

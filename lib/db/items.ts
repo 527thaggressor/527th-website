@@ -6,7 +6,7 @@ import { db, now, newId, json, parse } from "./index.ts";
 export type ItemKind =
   | "reserve" | "hold" | "debrief" | "feedback" | "bz" | "intel" | "post" | "tacmap" | "attend"
   | "proposal" | "poll" | "vote" | "idea" | "ideavote" | "live" | "hand" | "decision" | "action" | "notes"
-  | "prefs" | "notified";
+  | "prefs" | "notified" | "dchan";
 export type Item<D = Record<string, unknown>> = { id: string; event: string; kind: ItemKind; owner: string | null; ref: string | null; data: D; at: string };
 
 const toItem = <D,>(r: { id: string; event_id: string; kind: string; owner: string | null; ref: string | null; data: string; at: string }): Item<D> =>
@@ -64,8 +64,8 @@ export async function getItem<D = Record<string, unknown>>(id: string): Promise<
 }
 
 /** Notification settings of a member (event "-"), all on by default. */
-export type Prefs = { remind: boolean; freed: boolean; updated: boolean; cancelled: boolean; debrief: boolean; feedback: boolean };
-export const DEFAULT_PREFS: Prefs = { remind: true, freed: true, updated: true, cancelled: true, debrief: true, feedback: true };
+export type Prefs = { remind3h: boolean; remind: boolean; freed: boolean; updated: boolean; cancelled: boolean; debrief: boolean; feedback: boolean };
+export const DEFAULT_PREFS: Prefs = { remind3h: true, remind: true, freed: true, updated: true, cancelled: true, debrief: true, feedback: true };
 export async function myPrefs(owner: string): Promise<Prefs> {
   const it = (await itemsBy<Partial<Prefs>>(owner, ["prefs"]))[0];
   return { ...DEFAULT_PREFS, ...(it?.data ?? {}) };

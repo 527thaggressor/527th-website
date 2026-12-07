@@ -29,15 +29,23 @@ async function publicKey(): Promise<string | null> {
 }
 
 type Interaction = {
-  type: number; data?: { custom_id?: string; values?: string[] }; locale?: string;
+  type: number; data?: { custom_id?: string; values?: string[] }; locale?: string; guild_id?: string;
   member?: { user: { id: string; username: string; global_name?: string | null }; nick?: string | null; roles?: string[] };
 };
 
 const MSG = {
-  it: { closed: "Le iscrizioni a questo evento sono chiuse.", gone: "Evento non trovato.", denied: "Questo evento non è aperto al tuo ruolo.", taken: "Quel posto è appena stato preso: scegline un altro.", bad: "Non sono riuscito a registrare la scelta.", down: "Il sito non risponde: riprova tra poco." },
-  en: { closed: "Sign-ups for this event are closed.", gone: "Event not found.", denied: "This event isn't open to your role.", taken: "That seat was just taken: pick another one.", bad: "Couldn't save your choice.", down: "The site isn't answering: try again shortly." },
+  it: { outside: "Per rispondere devi essere nel Discord del 527th con un ruolo ammesso a questo evento. Trovi tutto sul sito:", closed: "Le iscrizioni a questo evento sono chiuse.", gone: "Evento non trovato.", denied: "Questo evento non è aperto al tuo ruolo.", taken: "Quel posto è appena stato preso: scegline un altro.", bad: "Non sono riuscito a registrare la scelta.", down: "Il sito non risponde: riprova tra poco." },
+  en: { outside: "To answer you need to be in the 527th Discord with a role allowed for this event. Everything is on the site:", closed: "Sign-ups for this event are closed.", gone: "Event not found.", denied: "This event isn't open to your role.", taken: "That seat was just taken: pick another one.", bad: "Couldn't save your choice.", down: "The site isn't answering: try again shortly." },
 };
 const ephemeral = (content: string) => NextResponse.json({ type: 4, data: { content, flags: 64 } });
+
+/** The roles of a member in our server (null: not in it), for clicks coming from other servers. */
+async function homeRoles(guild: string, user: string): Promise<string[] | null> {
+  const token = process.env.DISCORD_BOT_TOKEN;
+  if (!token) return null;
+  const r = await fetch(`https://discord.com/api/v10/guilds/${guild}/members/${user}`, { headers: { Authorization: `Bot ${token}` }, signal: AbortSignal.timeout(2_500) }).catch(() => null);
+  return r?.ok ? ((await r.json()) as { roles: string[] }).roles : null;
+}
 
 export async function POST(req: Request) {
   const body = await req.text();
@@ -59,10 +67,16 @@ export async function POST(req: Request) {
   const ev = stored.event;
 
   // Who: the squadron callsign (as on the site), allowed by the event's roles; blocked members stay out.
-  const m = i.member, roles = m.roles ?? [];
-  const level = fromRoles(roles).level ?? (roles.some((r) => GUEST_ROLES.includes(r)) ? "guest" : undefined);
+  // A click from another group's server (e.g. the Flying Donkeys): the roles that count are the ones in ours.
+  const m = i.member;
+  const home = process.env.DISCORD_GUILD_ID;
+  const outside = !!home && !!i.guild_id && i.guild_id !== home;
+  const roles = outside ? (await homeRoles(home!, m.user.id)) : m.roles ?? [];
+  const link = `${process.env.SITE_URL ?? "https://527th.it"}/${i.locale?.startsWith("it") ? "it" : "en"}/operazioni/${id}`;
+  if (outside && !roles) return ephemeral(`${t.outside} ${link}`);
+  const level = fromRoles(roles!).level ?? (roles!.some((r) => GUEST_ROLES.includes(r)) ? "guest" : undefined);
   const access = ev.access?.length ? ev.access : SQUAD_ONLY;
-  if (!level || (!roles.some((r) => access.includes(r)) && !["officer", "warrant"].includes(level))) return ephemeral(t.denied);
+  if (!level || (!roles!.some((r) => access.includes(r)) && !["officer", "warrant"].includes(level))) return ephemeral(outside ? `${t.outside} ${link}` : t.denied);
   try {
     const { applyPermissions } = await import("@/lib/permissions");
     if (!(await applyPermissions({ id: m.user.id, name: "", level, exp: 0 }))) return ephemeral(t.denied);
@@ -86,6 +100,8 @@ export async function POST(req: Request) {
     : await applySignup(ev, { id: m.user.id, name }, act).catch(() => ({ ok: false as const, error: "bad" as const }));
   if (!res.ok) return ephemeral(res.error === "closed" ? t.closed : res.error === "taken" ? t.taken : t.bad);
   after(() => revalidatePath("/", "layout"));   // event page and calendar show the new names
+  // The same announcement in the other channels follows (the clicked one is redrawn by the answer below).
+  after(async () => { try { await (await import("@/lib/discord-events")).refreshAnnouncement(id); } catch { /* Discord down */ } });
   // Answer by redrawing the announcement with the new sign-up.
   const img = typeof stored.draft.image === "string" && stored.draft.image.startsWith("data:") ? `/api/events/${stored.id}/image?v=${Date.parse(stored.at)}` : ev.image;
   return NextResponse.json({ type: 7, data: announcement({ ...ev, image: img }, await readSignups(id)) });

@@ -1,0 +1,43 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { readSession } from "@/lib/revoke";
+import { ADMIN, STAFF } from "@/lib/hangar";
+import { addChannel, grouped, listChannels, removeChannel, setDefault } from "@/lib/discord-channels";
+
+export const dynamic = "force-dynamic";
+const NO_STORE = { "Cache-Control": "private, no-store" };
+
+// The Discord channels the event announcements can go to (Tommy 7/12/2026).
+// GET: officers and warrants (Crea evento > Pubblica) and the panel; changes: officers.
+export async function GET(req: NextRequest) {
+  const s = await readSession(req);
+  if (!s || !STAFF.includes(s.level)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  return NextResponse.json({ servers: grouped(await listChannels()) }, { headers: NO_STORE });
+}
+
+async function admin(req: NextRequest) {
+  const s = await readSession(req);
+  return s && ADMIN.includes(s.level) ? s : null;
+}
+
+// { id }: add (or read again) a channel by its id.
+export async function POST(req: NextRequest) {
+  if (!(await admin(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const b = (await req.json().catch(() => ({}))) as { id?: unknown };
+  const r = await addChannel(typeof b.id === "string" ? b.id.trim() : "");
+  return NextResponse.json(r, { status: r.ok ? 200 : 400, headers: NO_STORE });
+}
+
+// { id, def }: ticked by default in Crea evento, or not.
+export async function PATCH(req: NextRequest) {
+  if (!(await admin(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const b = (await req.json().catch(() => ({}))) as { id?: unknown; def?: unknown };
+  if (typeof b.id !== "string") return NextResponse.json({ error: "bad" }, { status: 400 });
+  await setDefault(b.id, b.def === true);
+  return NextResponse.json({ ok: true }, { headers: NO_STORE });
+}
+
+export async function DELETE(req: NextRequest) {
+  if (!(await admin(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  await removeChannel(req.nextUrl.searchParams.get("id") ?? "");
+  return NextResponse.json({ ok: true }, { headers: NO_STORE });
+}
