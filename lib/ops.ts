@@ -52,6 +52,7 @@ export type OpData = {
   meeting?: Meeting;
   imported?: string;             // id of the event it was imported from
   editor?: string;               // Discord id of who made it (ratings, cancel notice)
+  channels?: string[];           // Discord channels of the announcement; none = the default ones (Tommy 7/12)
 };
 
 export const SITUATION_ROOM = "996848559490089051";
