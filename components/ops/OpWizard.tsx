@@ -22,6 +22,7 @@ import { AircraftOptions } from "../AircraftOptions";
 import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
 import { uploadFile } from "./upload";
+import { targetsOf, type DChannel } from "@/lib/discord-channels";
 
 /** Mods only, not every aircraft; anything else is typed by hand. */
 const MOD_LIST = AIRCRAFT_GROUPS.find((g) => g.id === "mod")?.list ?? [];
@@ -63,6 +64,8 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const [confirm, setConfirm] = useState<null | { text: string }>(null);
   const [modText, setModText] = useState("");
   const [point, setPoint] = useState("");
+  const [servers, setServers] = useState<{ guild: string; guildName: string; channels: DChannel[] }[]>([]);
+  useEffect(() => { fetch("/api/zone/admin/discord-channels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setServers(j.servers)).catch(() => {}); }, []);
   useEffect(() => {
     const q = new URLSearchParams(location.search).get("id");
     fetch("/api/zone/events", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l: Past[]) => setPast(l.filter((e) => e.id !== q))).catch(() => {});
@@ -421,10 +424,25 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     <p className="meta">📁 Hangar › {folder}</p>
   </>;
 
+  const allCh = servers.flatMap((g) => g.channels);
+  // No choice saved yet: the default channels, ticked. Saved as given only when the editor changes them.
+  const chosen = d.channels ? d.channels.filter((c) => allCh.some((x) => x.id === c)) : targetsOf(undefined, allCh);
+  const origCh = targetsOf(orig?.op.channels, allCh);
   const stepPublish = <>
     {!ok && <p className="warn">{w.missing}</p>}
     <p className="wlab">{w.preview}</p>
     <DiscordEmbed embed={opEmbed({ ...ev, id: id || "nuovo" }, { rows: [], flights: [] }, site, lang)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={labels} />
+    {allCh.length > 0 && <>
+      <p className="wlab">{w.chan}</p>
+      <p className="meta">{w.chanD}</p>
+      {servers.map((g) => <div key={g.guild} className="opchan">
+        <p className="meta"><b>{g.guildName}</b></p>
+        {g.channels.map((c) => <label key={c.id} className="wopt"><input type="checkbox" checked={chosen.includes(c.id)} onChange={(e) => set({ channels: e.target.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id) })} /> <span><b>{c.categoryName ? `${c.categoryName} › ` : ""}#{c.name}</b>{!c.ok && <em className="warn"> · {w.chanOff}</em>}</span></label>)}
+      </div>)}
+      {!chosen.length && <p className="warn">{w.chanPick}</p>}
+      {pub && orig && chosen.some((c) => !origCh.includes(c)) && <p className="meta">{w.chanNew}</p>}
+      {pub && orig && origCh.some((c) => !chosen.includes(c)) && <p className="meta">{w.chanGone}</p>}
+    </>}
     <p className="wlab">{w.publish}</p>
     {chips(["draft", "now", "later"] as const, (k) => d.publish === k, (publish) => set({ publish }), (k) => ({ draft: w.draft, now: w.now, later: w.later })[k])}
     {d.publish === "later" && <label>{w.at}<input type="datetime-local" value={d.publishAt} onChange={(e) => set({ publishAt: e.target.value })} /></label>}
@@ -442,7 +460,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     </>}
     <div className="wrow">
       <button type="button" className="btn s o" disabled={saved === "busy"} onClick={() => save(false)}>{w.saveDraft}</button>
-      {d.publish !== "draft" && <button type="button" className="btn s" disabled={!ok || saved === "busy" || (d.publish === "later" && !d.publishAt)} onClick={() => trySave(true)}>{pub ? w.save : w.doPublish}</button>}
+      {d.publish !== "draft" && <button type="button" className="btn s" disabled={!ok || saved === "busy" || (d.publish === "later" && !d.publishAt) || (allCh.length > 0 && !chosen.length)} onClick={() => trySave(true)}>{pub ? w.save : w.doPublish}</button>}
     </div>
     {saved && saved !== "busy" && <p className={saved === "err" || saved === "big" ? "warn" : "meta ok"} aria-live="polite">{{ draft: w.saved, pub: w.savedPub, later: w.savedLater, err: w.err, big: w.big }[saved]}</p>}
   </>;

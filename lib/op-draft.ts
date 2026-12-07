@@ -16,6 +16,8 @@ export type Draft = {
   fixed: OpFlight[]; dynOn: Record<Coal, boolean>; dyn: DynRule[]; support: Support[]; files: EvFile[]; mods: Mod[]; holdMin: number; debrief: boolean;
   publish: "draft" | "now" | "later"; publishAt: string; repeat: { mode: "no" | "days" | "weeks" | "dates"; every: number; count: number; dates: string[] };
   meeting: Meeting; imported?: string;
+  /** Discord channels of the announcement (empty = the default ones). */
+  channels?: string[];
 };
 export const flight = (coal: Coal, aircraft = "F/A-18C"): OpFlight => ({ id: newId("f"), coal, aircraft, name: dcsDefaults(aircraft)[0], number: 1, size: 4, task: "BARCAP" });
 export const EMPTY: Draft = {
@@ -37,6 +39,7 @@ export function toEventV2(d: Draft): SquadEvent {
     campaign: d.kind === "campaign" && d.campaign.name ? d.campaign : undefined, hours: d.hours, inTime: d.inTime || undefined, wx: d.wx.length ? d.wx : undefined,
     fixed, dyn, support: meeting ? [] : d.support.filter((s) => d.coals.includes(s.coal)), files: d.files, mods: meeting ? [] : d.mods, holdMin: d.holdMin, debrief: !meeting && d.debrief,
     publishAt: d.publish === "later" && d.publishAt ? new Date(d.publishAt).toISOString() : undefined, changes: [], meeting: meeting ? d.meeting : undefined, imported: d.imported,
+    channels: d.channels?.length ? d.channels : undefined,
   };
   const title = d.kind === "campaign" && d.campaign.name ? `${d.campaign.name} - Day ${d.campaign.day}${d.title ? ` · ${d.title}` : ""}` : d.title || "—";
   return {
@@ -58,7 +61,7 @@ export function fromEvent(e: SquadEvent): Partial<Draft> {
     v: 2, kind: op.kind, title, desc: e.brief ?? "", access: e.access?.length ? e.access : SQUAD_ONLY, campaign: op.campaign ?? { name: "", day: 1 },
     date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
     fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
-    holdMin: op.holdMin, debrief: op.debrief, publish: "now", ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
+    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
   };
 }
 

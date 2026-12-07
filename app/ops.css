@@ -540,3 +540,7 @@ section:has(.opmodal){position:relative;z-index:300}
 .opmanage li{display:grid;grid-template-columns:minmax(120px,180px) 1fr auto;gap:8px;align-items:center;background:var(--bg3);padding:6px 10px;border-radius:2px}
 .opmanage select{max-width:240px}
 @media (max-width:700px){.opmanage li{grid-template-columns:1fr}.opmanage select{max-width:none;flex:1}}
+/* Crea evento › Pubblica: Discord channels, grouped by server (7/12) */
+.opchan{margin:4px 0 8px}
+.opchan .wopt{margin:2px 0}
+.dchan .wrow{display:flex;gap:6px;flex-wrap:wrap}
