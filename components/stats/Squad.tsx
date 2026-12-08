@@ -11,6 +11,7 @@ import { Dropdown } from "./Dropdown";
 import { taskText, taskCode } from "@/lib/ops";
 import { FilterBar, GROUP_COLOR, nf, FLIGHT_TEXT } from "./FlightStats";
 import { GSquare, GLegend, PassDebrief } from "./Greenie";
+import { Who, withCadets } from "./BoardWho";
 import type { Params } from "@/lib/stats-params";
 
 type L = "it" | "en";
@@ -143,8 +144,8 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
       <div className="sfilt"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.passes}` }))} />
         <span className="lab">{L.src}</span><Dropdown label={L.src} value={src} onChange={(v) => setSrc(v as "" | "lso" | "auto")} items={[{ v: "", t: L.srcAll }, { v: "lso", t: L.srcLso }, { v: "auto", t: L.srcAuto }]} /></div>
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th style={{ textAlign: "right" }}>{L.gpa}</th><th>{L.last} {n}</th></tr></thead><tbody>
-        {rows.map((r) => <tr key={r.p}>
-          <td className="who">{fl.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${fl.pilots[r.p].slug}`}>{fl.pilots[r.p].name}</a> : fl.pilots[r.p]?.name}{(th[fl.pilots[r.p]?.id ?? ""] ?? []).map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}<small>{r.traps} {r.traps === 1 ? (lang === "en" ? "trap" : "appontaggio") : L.traps.toLowerCase()}</small></td>
+        {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
+          <Who p={fl.pilots[r.p]} lang={lang}>{(th[fl.pilots[r.p]?.id ?? ""] ?? []).map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}<small>{r.traps} {r.traps === 1 ? (lang === "en" ? "trap" : "appontaggio") : L.traps.toLowerCase()}</small></Who>
           <td className="num">{r.g === null ? "–" : nf(r.g, lang, 2)}</td>
           <td><div className="row">{Array.from({ length: n }, (_, k) => r.mine[k] ?? null).map((x, k) => <GSquare key={k} p={x} onClick={x ? () => d.show(x) : undefined} title={x ? `${fl.events[x.e]?.title ?? ""}${x.comment ? ` · ${x.comment}` : ""}` : undefined} />)}</div></td>
         </tr>)}
