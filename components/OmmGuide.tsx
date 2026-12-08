@@ -1,30 +1,21 @@
-import { OMM_REPOS, OMM_URL } from "@/lib/hangar";
-import { CopyButton } from "./CopyButton";
+"use client";
+import { GuideHost, openGuide } from "./guide/Guide";
+import type { Lang } from "@/lib/i18n";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>["omm"];
-// Two short guides in the Hangar (members and cadets): set up Open Mod Manager,
-// then add the 527th repositories. Steps follow the JATF manual, 4.5.
-export function OmmGuide({ t }: { t: T }) {
+// Two short guides in the Hangar (members and cadets): set up Open Mod Manager, then add the
+// 527th repositories (steps from the JATF manual, 4.5). Two cards that open the site's guide
+// window, the same as in Operations (Tommy 8/12/2026); the text is in lib/guide/ops-guide.ts.
+export function OmmGuide({ t, lang }: { t: T; lang: Lang }) {
+  const inner = (ic: string, title: string, d: string) => <><span className="ic">{ic}</span><span className="tx"><b>{title}</b><small>{d}</small></span><span className="go">{t.openG} ›</span></>;
   return (
-    <div className="omm">
-      <details>
-        <summary>{t.g1}</summary>
-        <p className="meta">{t.g1D}</p>
-        <ol>{t.s1.map((s, i) => <li key={i}>{s}</li>)}</ol>
-        <p><a className="btn s" href={OMM_URL} target="_blank" rel="noreferrer">{t.dl}</a></p>
-      </details>
-      <details>
-        <summary>{t.g2}</summary>
-        <p className="meta">{t.g2D}</p>
-        <ol>{t.s2.map((s, i) => <li key={i}>{s}</li>)}</ol>
-        <table className="admtbl ommt">
-          <thead><tr><th>URL</th><th>{t.name}</th><th>{t.where}</th></tr></thead>
-          <tbody>{OMM_REPOS.map((r) => (
-            <tr key={r.name}><td><code>{r.url}</code> <CopyButton text={r.url} label={t.copy} done={t.copied} /></td><td><code>{r.name}</code> <CopyButton text={r.name} label={t.copy} done={t.copied} /></td><td>{t[r.where]}</td></tr>
-          ))}</tbody>
-        </table>
-        <p className="meta">{t.after}</p>
-      </details>
-    </div>
+    <>
+      <p className="k hk">{t.guides}</p>
+      <div className="hguides">
+        <button type="button" className="hgc" data-guide="hangar-omm/install" data-guide-open onClick={() => openGuide("hangar-omm", "install")}>{inner("OMM", t.g1c, t.g1s)}</button>
+        <button type="button" className="hgc" data-guide="hangar-omm/repos" data-guide-open onClick={() => openGuide("hangar-omm", "repos")}>{inner("REPO", t.g2c, t.g2s)}</button>
+      </div>
+      <GuideHost lang={lang} />
+    </>
   );
 }

@@ -19,6 +19,7 @@
     "basic-ftp": "^5.0.5",
     "html-to-image": "1.11.11",
     "kysely": "^0.29.9",
+    "mammoth": "^1.13.1",
     "next": "15.5.29",
     "nodemailer": "^10.6.3",
     "pg": "^8.23.1",

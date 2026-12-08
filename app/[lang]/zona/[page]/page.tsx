@@ -17,7 +17,6 @@ import { AdminPanel } from "@/components/AdminPanel";
 import { TopModules } from "@/components/TopModules";
 import { OmmGuide } from "@/components/OmmGuide";
 import { RequestDialog } from "@/components/FileRequests";
-import { HangarManage } from "@/components/FtpBrowser";
 import { EventWizard, SiteEvents } from "@/components/EventWizard";
 import { ZoneShell, type ZonePilot } from "@/components/zone/ZoneShell";
 import { MyFlights, Plancia } from "@/components/zone/MyFlights";
@@ -96,7 +95,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   );
   return (
     <>
-    <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, greenie: t.greenie, hangar: t.hangar, admin: t.admin }} />
+    <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, greenie: t.greenie, hangar: t.hangar, pubs: t.pubs, admin: t.admin }} />
     <section className="band zonep">
       <div className="in">
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi" || page === "gruppo"}>
@@ -119,10 +118,9 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
           {page === "gruppo" && <MyGroup lang={lang} />}
           {page === "debrief" && <MyDebriefs lang={lang} />}
           {page === "greenie" && (glog ? <ZoneGreenie log={glog} lang={lang} params={withDefaults(gprm)} /> : <p className="meta">{lang === "en" ? "Statistics need the database." : "Le statistiche hanno bisogno del database."}</p>)}
-          {page === "hangar" && <OmmGuide t={t.omm} />}
+          {page === "hangar" && <OmmGuide t={t.omm} lang={lang} />}
           {page === "hangar" && <RequestDialog t={t.adm.fm} lang={lang} />}
-          {page === "hangar" && <HangarManage t={t.adm.ftp} lang={lang} label={t.manage} />}
-          {page === "hangar" && <HangarFiles t={t.hf} lang={lang} preset={HANGAR_SAMPLE} />}
+          {page === "hangar" && <HangarFiles t={t.hf} lang={lang} preset={HANGAR_SAMPLE} ftpT={t.adm.ftp} />}
           {page === "hangar" && HANGAR_SAMPLE && <p className="meta">{t.hfSample}</p>}
         </MembersOnly>
       </div>

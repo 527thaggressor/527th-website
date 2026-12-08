@@ -13,8 +13,8 @@ const size = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? 
 
 // The site's file manager on the FTP (Hangar and Pannello admin): a small FileZilla.
 // What each member can do comes from the API (lib/hangar.ts: canUpload, canEdit, canDelete).
-export function FtpBrowser({ t, lang }: { t: T; lang: string }) {
-  const [dir, setDir] = useState("");
+export function FtpBrowser({ t, lang, from = "" }: { t: T; lang: string; from?: string }) {
+  const [dir, setDir] = useState(from);
   const [list, setList] = useState<Row[] | null>(null);
   const [act, setAct] = useState<{ name: string; kind: "ren" | "del"; to?: string } | null>(null);
   const [note, setNote] = useState("");

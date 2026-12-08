@@ -118,6 +118,19 @@ export const GRADE_POINTS: Record<Grade, number | null> = { "_OK_": 5, OK: 4, "(
 /** Average of the last N graded passes (DKS/Navy: underlined OK 5 … cut 1; FD and NH don't count). */
 /** Order across missions: the log's events are in date order, times inside a file are the mission's (game) clock. */
 export const ord = (x: { e: number; at: number }) => x.e * 1e13 + x.at;
+/** A ranking position as the reader sees it: "1°" in Italian, "1st"/"2nd"/"11th" in English. */
+export const posLabel = (n: number, lang: string) => {
+  if (lang !== "en") return `${n}°`;
+  const t = n % 100, u = n % 10;
+  return `${n}${t >= 11 && t <= 13 ? "th" : u === 1 ? "st" : u === 2 ? "nd" : u === 3 ? "rd" : "th"}`;
+};
+/** A record's small caption, singular in English when the value is 1 ("1 target", not "1 targets"). */
+export const recUnit = (d: RecordDef, v: number, lang: string) => {
+  const u = lang === "en" ? d.uen : d.uit;
+  if (!u || v !== 1) return u;
+  return lang === "en" ? u.replace(/^sorties\b/, "sortie").replace(/^(target|ship|refuelling)s\b/, "$1")
+    : u.replace(/^sortite rientrate\b/, "sortita rientrata").replace(/^sortite\b/, "sortita").replace(/^velivoli\b/, "velivolo").replace(/^bersagli\b/, "bersaglio").replace(/^navi\b/, "nave").replace(/^rifornimenti\b/, "rifornimento");
+};
 export function gpa(passes: LogPass[], last = 10): number | null {
   const pts = [...passes].sort((a, b) => ord(b) - ord(a)).map((x) => (x.shitHot && x.grade !== "_OK_" ? Math.min(4, (GRADE_POINTS[x.grade] ?? 0) + 1) : GRADE_POINTS[x.grade])).filter((v): v is number => v !== null).slice(0, last);
   return pts.length ? Math.round((pts.reduce((a, b) => a + b, 0) / pts.length) * 100) / 100 : null;
@@ -180,20 +193,20 @@ export type RecordDef = { id: string; group: "aa" | "ag" | "volo" | "surv" | "ap
 export const RECORDS: RecordDef[] = [
   { id: "aaSortie", group: "aa", it: "Più abbattimenti in una sortita", en: "Most kills in a sortie", unit: "", uit: "velivoli", uen: "aircraft" },
   { id: "aaFar", group: "aa", it: "Abbattimento più lontano", en: "Longest kill", unit: "nm", uit: "al lancio", uen: "at launch" },
-  { id: "aaHigh", group: "aa", it: "Abbattimento più alto", en: "Highest kill", unit: "ft", uit: "quota bersaglio", uen: "target altitude" },
-  { id: "aaLow", group: "aa", it: "Abbattimento più basso", en: "Lowest kill", unit: "ft", uit: "quota bersaglio", uen: "target altitude", lowerBetter: true },
+  { id: "aaHigh", group: "aa", it: "Abbattimento più alto", en: "Highest-altitude kill", unit: "ft", uit: "quota bersaglio", uen: "target altitude" },
+  { id: "aaLow", group: "aa", it: "Abbattimento più basso", en: "Lowest-altitude kill", unit: "ft", uit: "quota bersaglio", uen: "target altitude", lowerBetter: true },
   { id: "aaOp", group: "aa", it: "Più abbattimenti in un'operazione", en: "Most kills in an operation", unit: "", uit: "velivoli", uen: "aircraft" },
   { id: "aaStreak", group: "aa", it: "Serie di abbattimenti", en: "Kill streak", unit: "", uit: "senza essere abbattuto", uen: "without being shot down" },
   { id: "agSortie", group: "ag", it: "Più bersagli in una sortita", en: "Most targets in a sortie", unit: "", uit: "bersagli", uen: "targets" },
   { id: "agOp", group: "ag", it: "Più bersagli in un'operazione", en: "Most targets in an operation", unit: "", uit: "bersagli", uen: "targets" },
-  { id: "agFar", group: "ag", it: "Bersaglio colpito più lontano", en: "Longest ground hit", unit: "nm", uit: "allo sgancio", uen: "at release" },
+  { id: "agFar", group: "ag", it: "Bersaglio colpito più lontano", en: "Longest air-to-ground shot", unit: "nm", uit: "allo sgancio", uen: "at release" },
   { id: "seadSortie", group: "ag", it: "Più radar e SAM in una sortita", en: "Most radars and SAMs in a sortie", unit: "", uit: "SEAD", uen: "SEAD" },
   { id: "shipOp", group: "ag", it: "Più navi affondate in un'operazione", en: "Most ships sunk in an operation", unit: "", uit: "navi", uen: "ships" },
   { id: "longest", group: "volo", it: "Sortita più lunga", en: "Longest sortie", unit: "h", uit: "decollo → atterraggio", uen: "take-off → landing" },
   { id: "alt", group: "volo", it: "Quota massima", en: "Highest altitude", unit: "ft" },
   { id: "mach", group: "volo", it: "Velocità massima", en: "Top speed", unit: "Mach" },
   { id: "g", group: "volo", it: "G massimi", en: "Most G", unit: "G" },
-  { id: "sortiesOp", group: "volo", it: "Più sortite in un'operazione", en: "Most sorties in an operation", unit: "", uit: "sortite rientrate", uen: "sorties back home" },
+  { id: "sortiesOp", group: "volo", it: "Più sortite in un'operazione", en: "Most sorties in an operation", unit: "", uit: "sortite rientrate", uen: "sorties back at base" },
   { id: "aarSortie", group: "volo", it: "Più rifornimenti in una sortita", en: "Most refuellings in a sortie", unit: "", uit: "rifornimenti", uen: "refuellings" },
   { id: "soft", group: "volo", it: "Atterraggio più morbido", en: "Softest landing", unit: "ft/min", uit: "solo su pista", uen: "runway only", lowerBetter: true },
   { id: "aarLong", group: "volo", it: "Rifornimento più lungo", en: "Longest refuelling", unit: "min", uit: "in contatto", uen: "in contact" },
@@ -253,7 +266,7 @@ export function recordTable(log: FlightLog, id: string, now = Date.now()): RecEn
       case "longest": best(p, S, (s) => r(s.dur / 3600), (s) => s.e, (s) => s.t0, (s) => s.ac); break;
       case "alt": best(p, S, (s) => Math.round(s.maxAlt * 3.28084), (s) => s.e, (s) => s.t0, (s) => s.ac); break;
       case "mach": best(p, S, (s) => s.maxMach, (s) => s.e, (s) => s.t0, (s) => s.ac); break;
-      case "g": best(p, S, (s) => s.maxG, (s) => s.e, (s) => s.t0, (s) => `${s.ac}${s.gEst ? " · stima" : ""}`); break;
+      case "g": best(p, S, (s) => s.maxG, (s) => s.e, (s) => s.t0, (s) => `${s.ac}${s.gEst ? " · ~" : ""}`); break;
       case "sortiesOp": { const m = sumBy(S.filter((s) => s.end === "landed"), (s) => String(s.e), () => 1); best(p, [...m.entries()], ([, v]) => v, ([e]) => Number(e), () => undefined, () => ""); break; }
       case "aarSortie": best(p, S, (s) => s.aar, (s) => s.e, (s) => s.t0, (s) => s.ac); break;
       case "aarLong": best(p, S.filter((s) => s.aarMax > 0), (s) => r(s.aarMax / 60, 1), (s) => s.e, (s) => s.t0, (s) => s.ac); break;
