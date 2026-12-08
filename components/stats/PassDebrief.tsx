@@ -41,9 +41,9 @@ export function Ship({ to, angled, wires, wire }: { to: (x: number, y: number) =
 }
 
 /** The same carrier seen from the side, stern (ramp) at (x0, y0) on the flight deck, k pixels a metre.
- * ky: a smaller vertical scale, to keep it low under the chart text. far: the island faded, as it stands on the starboard edge, behind the landing area. */
-export function ShipSide({ x0, y0, k, ky = k, far }: { x0: number; y0: number; k: number; ky?: number; far?: boolean }) {
-  const pt = ([x, y]: [number, number]) => `${x0 + x * k},${y0 - y * ky}`;
+ * far: the island faded, as it stands on the starboard edge, behind the landing area. */
+export function ShipSide({ x0, y0, k, far }: { x0: number; y0: number; k: number; far?: boolean }) {
+  const pt = ([x, y]: [number, number]) => `${x0 + x * k},${y0 - y * k}`;
   return (
     <g aria-hidden>
       <polygon points={FORD_SIDE_HULL.map(pt).join(" ")} fill="#5a5e67" />
@@ -157,6 +157,8 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   // Ramp and wires: the last 160 m and the deck.
   const RW = W, RH = 200, rx = (y: number) => 60 + ((y + 160) / 280) * (RW - 90), ry = (z: number) => RH - 30 - (z / 60) * (RH - 50);
   const near = pass.prof.filter(([y]) => y >= -160);
+  // The ship is drawn small and in proportion (SK pixels a metre both ways), so past the ramp the deck, wires and touchdown use its scale.
+  const SK = Math.min(1.1, (RW - rx(0) - 8) / 333), rxd = (y: number) => (y <= 0 ? rx(y) : rx(0) + y * SK);
   const wires = [0, 1, 2, 3].map((i) => w1 + ((w4 - w1) / 3) * i);
   // Pattern from above (Case I): the standard racetrack, scaled on the abeam standard.
   const tr = pass.track;
@@ -350,10 +352,10 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
         <div className="chart"><span className="t">{L.ramp.toUpperCase()}</span>
           <svg viewBox={`0 0 ${RW} ${RH}`} width="100%" role="img" aria-label={L.ramp}>
             {[0, 20, 40, 60].map((z) => <text key={z} x={6} y={ry(z) + 4} fill={C.mute} fontSize="11">{z} ft</text>)}
-            <svg x={0} y={0} width={RW} height={RH} overflow="hidden"><ShipSide x0={rx(0)} y0={ry(0)} k={(RW - 90) / 280} ky={((RW - 90) / 280) * 0.3} far /></svg>
-            {wires.map((w, i) => <g key={i}><line x1={rx(w)} x2={rx(w)} y1={ry(0) - 7} y2={ry(0) + 3} stroke={pass.wire === i + 1 ? C.ok : "#cacaca"} strokeWidth={pass.wire === i + 1 ? 3 : 1.5} /><text x={rx(w)} y={ry(0) - 11} fill={pass.wire === i + 1 ? C.ok : C.mute} fontSize="11" textAnchor="middle">{i + 1}</text></g>)}
-            <line x1={rx(-160)} y1={ry(Math.tan((glide * Math.PI) / 180) * (touch + 160) * FT)} x2={rx(touch)} y2={ry(0)} stroke={C.ok} strokeDasharray="6 5" />
-            {near.length > 1 && <polyline points={[...near.map(([y, z]) => `${rx(y)},${ry(Math.max(0, z))}`), ...(pass.wire ? [`${rx(wires[pass.wire - 1])},${ry(0)}`] : [])].join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />}
+            <svg x={0} y={0} width={RW} height={RH} overflow="hidden"><ShipSide x0={rx(0)} y0={ry(0)} k={SK} far /></svg>
+            {wires.map((w, i) => <g key={i}><line x1={rxd(w)} x2={rxd(w)} y1={ry(0) - 7} y2={ry(0) + 3} stroke={pass.wire === i + 1 ? C.ok : "#cacaca"} strokeWidth={pass.wire === i + 1 ? 3 : 1.5} /><text x={rxd(w)} y={ry(0) - 11} fill={pass.wire === i + 1 ? C.ok : C.mute} fontSize="11" textAnchor="middle">{i + 1}</text></g>)}
+            <polyline points={`${rx(-160)},${ry(Math.tan((glide * Math.PI) / 180) * (touch + 160) * FT)} ${rx(0)},${ry(Math.tan((glide * Math.PI) / 180) * touch * FT)} ${rxd(touch)},${ry(0)}`} fill="none" stroke={C.ok} strokeDasharray="6 5" />
+            {near.length > 1 && <polyline points={[...near.map(([y, z]) => `${rxd(y)},${ry(Math.max(0, z))}`), ...(pass.wire ? [`${rxd(wires[pass.wire - 1])},${ry(0)}`] : [])].join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />}
             <line x1={rx(0)} x2={rx(0)} y1={ry(0)} y2={ry(60)} stroke={C.grid} strokeDasharray="3 3" />
             {pass.ramp !== undefined && <><circle cx={rx(0)} cy={ry(pass.ramp)} r={4.5} fill={pass.ramp >= 10 && pass.ramp <= 20 ? C.ok : C.warn} /><text x={rx(0) - 8} y={24} textAnchor="end" fill={pass.ramp >= 10 && pass.ramp <= 20 ? C.ok : C.warn} fontSize="13" fontWeight={600}>{pass.ramp} ft {L.hook} ({L.rampIdeal} ≈ 14 ft)</text></>}
             <text x={rx(0) - 4} y={RH - 6} fill={C.mute} fontSize="11" textAnchor="end">AR</text>
