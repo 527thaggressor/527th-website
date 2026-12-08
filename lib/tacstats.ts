@@ -249,7 +249,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
       }
       const held = (xs: number[], n: number) => { let m = 0; for (let i = 0; i + n <= xs.length; i++) m = Math.max(m, Math.min(...xs.slice(i, i + n))); return m; };
       if (!mach.length) maxMach = Math.min(2.6, held(ms, 3));
-      if (!gs.length) maxG = Math.max(1, Math.min(10, held(gz, 2)));
+      if (!gs.length) maxG = Math.max(1, Math.min(10, held(gz, 3)));
       if (mach.length) maxMach = Math.max(...mach);
       const s: Sortie = { id: `s:${Math.round(epoch(a, sg.t0) / 1000)}:${o.pilot}`.slice(0, 120), pilot: o.pilot, ac: label(o), coal: coalOf(o), t0: epoch(a, sg.t0), t1: epoch(a, sg.t1), dur: Math.round(sg.t1 - sg.t0), air: sg.air,
         end, maxAlt: Math.round(maxAlt), maxMach: r1(maxMach, 2), maxG: r1(maxG), gEst, refuels: refuels(o, sg.t0, sg.t1) };
@@ -303,13 +303,25 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
   function touchdown(o: Obj, tl: number): Landing | undefined {
     const i0 = Math.max(1, idxAt(o, tl - 90)), i1 = Math.max(i0, idxAt(o, tl + 5));
     if (i1 - i0 < 3) return undefined;
-    let ground = Infinity;
-    for (let i = i0; i <= i1; i++) if (o.z[i] < ground) ground = o.z[i];
+    // The ground: the height while rolling just after the "Landed" mark (not the lowest point
+    // of the last 90 s, which may be a lower taxiway); touchdown = first point within 0.5 m of it.
+    const after: number[] = [];
+    for (let i = idxAt(o, tl); i >= 0 && i <= i1; i++) after.push(o.z[i]);
+    if (!after.length) return undefined;
+    const ground = after.sort((x, y) => x - y)[Math.floor(after.length / 2)];
+    // Runways slope: the wheels are down where the height stops changing (within 0.25 m for 2 s),
+    // near the ground.
     let ti = -1;
-    for (let i = i0; i <= i1; i++) if (o.z[i] <= ground + 1.5) { ti = i; break; }
+    for (let i = i0; i <= i1 && ti < 0; i++) {
+      if (o.z[i] > ground + 3) continue;
+      let k = i, flat = true;
+      while (k < o.t.length - 1 && o.t[k] - o.t[i] < 2) { k++; if (Math.abs(o.z[k] - o.z[i]) > 0.25) { flat = false; break; } }
+      if (flat && o.t[k] - o.t[i] >= 1.5) ti = i;
+    }
     if (ti < 1) return undefined;
+    // Sink rate over the last 1.5 s before the wheels touch.
     let j = ti - 1;
-    while (j > i0 && o.t[ti] - o.t[j] < 1) j--;
+    while (j > i0 && o.t[ti] - o.t[j] < 1.5) j--;
     const vs = (o.z[ti] - o.z[j]) / (o.t[ti] - o.t[j] || 1);
     const t = o.t[ti];
     const gm = o.props.VerticalGForce?.filter(([x]) => x >= t - 0.6 && x <= t + 1.2).map(([, v]) => v) ?? [];
