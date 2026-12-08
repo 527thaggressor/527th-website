@@ -82,7 +82,7 @@ export function ZoneMenu({ lang, t }: { lang: string; t: Txt }) {
         <button className="zbtn" aria-haspopup="true">{t.zone} <span aria-hidden>▾</span></button>
         <div className="dd dsc">
           {items.map(([p, label]) => <MenuItem key={p} href={`/${lang}/zona/${p}`} name={label} desc={t.menuD[p]} onClick={(e) => go(e, `/${lang}/zona/${p}`)} />)}
-          {(me?.ref || me?.level === "officer") && t.group && <MenuItem href={`/${lang}/zona/gruppo`} name={t.group} desc={t.menuD.gruppo} staff />}
+          {me?.ref && t.group && <MenuItem href={`/${lang}/zona/gruppo`} name={t.group} desc={t.menuD.gruppo} staff />}
           {me?.level === "officer" && <MenuItem href={`/${lang}/zona/admin`} name={t.admin} desc={t.menuD.admin} staff />}
         </div>
       </div>
