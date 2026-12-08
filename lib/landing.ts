@@ -191,7 +191,7 @@ export function windows(ac: string, P: Params) {
 }
 
 /** End of the touchdown zone: measured, or ICAO (900 m, a third of the runway if shorter). */
-export const tdzOf = (r: OnRunway, P: Params) => r.tdz ?? Math.round(Math.min(num(P, "ldTdz"), r.len / 3));
+export const tdzOf = (r: OnRunway, P: Params) => r.tdz ?? Math.round(Math.min(num(P, "ldTdz"), r.len / 2));   // ICAO: 900 m from the threshold
 
 export type ItemKey = "rate" | "aoa" | "pitch" | "drift" | "point" | "cl" | "gs" | "loc" | "bounce";
 export type Item = { k: ItemKey; level: 0 | 1 | 2; minus: number; v?: number };
