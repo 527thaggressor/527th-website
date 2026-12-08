@@ -24,7 +24,7 @@ import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
 import { IntelEditor } from "./IntelEditor";
 import { uploadFile } from "./upload";
-import { targetsOf, type DChannel } from "@/lib/discord-channels";
+import { eventServers, targetsOf, type DChannel } from "@/lib/discord-channels";
 import { GuideButton, GuideHost, followGuide } from "../guide/Guide";
 
 /** Mods only, not every aircraft; anything else is typed by hand. */
@@ -78,7 +78,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const [hasQ, setHasQ] = useState(false);
   useEffect(() => { setHasQ(!!new URLSearchParams(location.search).get("id")); }, []);
   const [cWho, setCWho] = useState("");
-  useEffect(() => { fetch("/api/zone/admin/discord-channels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setServers(j.servers)).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/zone/admin/discord-channels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setServers(eventServers(j.servers))).catch(() => {}); }, []);
   useEffect(() => {
     const q = new URLSearchParams(location.search).get("id");
     fetch("/api/zone/events", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l: Past[]) => setPast(l.filter((e) => e.id !== q))).catch(() => {});
