@@ -130,6 +130,8 @@ export async function POST(req: NextRequest) {
       await it.deleteItems(ev.id, ["feedback"], d.owner, d.ref);
       for (const z of await it.items<BravoZulu>(ev.id, ["bz"])) if (z.owner === d.owner && z.data.flight === d.ref) await it.deleteItem(z.id);
     }
+    const owner = d.owner, label = (d.data as Debrief).label;
+    if (owner && owner !== s.id) after(async () => { try { await (await import("@/lib/notify")).notifyDebriefDeleted(owner, { ...ev.event, id: ev.id }, label, s.name); } catch { /* bot down */ } });
     return done();
   }
   if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
