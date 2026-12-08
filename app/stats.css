@@ -54,7 +54,6 @@
 .gsq .w{position:absolute;right:2px;bottom:0;font-size:9.5px;line-height:11px;opacity:.9}
 .gsq.n::after{content:"";position:absolute;right:0;top:0;border-left:10px solid transparent;border-top:10px solid #0b0b0c}
 .gsq.sh{box-shadow:0 0 0 2px #d9b23c}
-.gsq.pv{opacity:.45;outline:2px dashed #cacaca;outline-offset:1px}
 .gsq.e{background:#2a2b30;cursor:default}
 .gsq u{text-decoration-thickness:2px}
 .gboard{border-collapse:separate;border-spacing:3px 5px;width:100%}
@@ -93,3 +92,4 @@
 .ffbox h4{margin:12px 0 6px;font-size:14px;color:var(--grey);font-weight:600}
 .skp>div.neg b{color:#f2b01c}
 .rpos.neg{color:#f2b01c}
+.gsrc{display:inline-block;font-size:12px;padding:1px 7px;border-radius:2px;margin-left:6px;vertical-align:middle;border:1px solid #55575e;color:var(--grey)}.gsrc.lso{border-color:#3fbf6a;color:#3fbf6a}
