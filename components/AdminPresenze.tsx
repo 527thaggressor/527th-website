@@ -29,7 +29,7 @@ const TX = {
     logNone: "Il registro è vuoto.", when: "Quando", who: "Chi", what: "Cosa",
     name: "Nome", counters: "Presenze", note: "Nota (obbligatoria se cambi le presenze)", noteNeed: "Scrivi una nota: perché cambi le presenze a mano?", isGrounded: "GROUNDED (sospeso)",
     auto: "Automatici", autoD: "Dalle regole del foglio: anni da «Membro da», livelli da presenze, JATF e Food. Non si spuntano.", manual: "Assegnati a mano", hist: "Storico presenze", histNone: "Nessuna presenza registrata dal sito.", names: "Nomi Tacview usati", save: "Salva", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", saved: "Salvato.", byHand: "a mano", byEvent: "missione",
-    off: "Serve il database del sito.",
+    off: "Serve il database del sito.", medalsAsked: "Salvato. Le medaglie aspettano la conferma di un officer: trovi la richiesta nel Registro.", ignoreAsked: "Richiesta inviata: ignorare la missione lo conferma un officer. La trovi nel Registro.",
   },
   en: {
     lead: "Attendance, ribbons and Tacview names. The site's database is the reference: the old Google sheet stays as an archive and a new sheet gets a copy every night.",
@@ -44,7 +44,7 @@ const TX = {
     logNone: "The register is empty.", when: "When", who: "Who", what: "What",
     name: "Name", counters: "Attendance", note: "Note (required if you change attendance)", noteNeed: "Write a note: why are you changing attendance by hand?", isGrounded: "GROUNDED (suspended)",
     auto: "Automatic", autoD: "From the sheet's rules: years from «Member since», levels from attendance, JATF and Food. Not ticked by hand.", manual: "Given by hand", hist: "Attendance history", histNone: "No attendance recorded by the site.", names: "Tacview names used", save: "Save", cancel: "Close", err: "Couldn't save: try again.", saved: "Saved.", byHand: "by hand", byEvent: "mission",
-    off: "This needs the site's database.",
+    off: "This needs the site's database.", medalsAsked: "Saved. The medals wait for an officer's confirmation: you'll find the request in the Registro.", ignoreAsked: "Request sent: an officer confirms ignoring the mission. You'll find it in the Registro.",
   },
 };
 
@@ -128,7 +128,7 @@ export function AdminPresenze({ lang }: { lang: string }) {
         <p className="meta">{L.pendD}</p>
         {!d.pending.length ? <p className="meta">{L.pendNone}</p> : <ul className="pmlist">{d.pending.map((e) => <li key={e.id}>
           <span><b>{e.title}</b> <small className="meta">· {fmt(e.date)} · {L.pilotsN.replace("{n}", String(e.pilots))}</small></span>
-          <span className="wrow"><button type="button" className="btn s o" disabled={busy} onClick={() => act({ act: "ignore", event: e.id }, () => "")}>{L.ignore}</button>
+          <span className="wrow"><button type="button" className="btn s o" disabled={busy} onClick={() => act({ act: "ignore", event: e.id }, (j) => (j.pending ? L.ignoreAsked : ""))}>{L.ignore}</button>
           <a className="btn s" href={`/${lang}/operazioni/${encodeURIComponent(e.id)}#debrief`}>{L.open} →</a></span></li>)}</ul>}
         {d.ignored.length > 0 && <>
           <p className="wlab">{L.ignored} ({d.ignored.length})</p><p className="meta">{L.ignoredD}</p>
@@ -154,12 +154,12 @@ export function AdminPresenze({ lang }: { lang: string }) {
           {l.event && <p><a className="linkish" href={`/${lang}/operazioni/${encodeURIComponent(l.event)}#debrief`}>{L.open} →</a></p>}
         </details>))}</div>)}
 
-      {edit && <PilotEditor lang={lang} L={L} p={edit} names={d.names.filter((n) => n.id && n.id === edit.discordId)} fmt={fmt} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setMsg(L.saved); load(); }} onForget={(name) => act({ act: "forget", name }, () => "")} />}
+      {edit && <PilotEditor lang={lang} L={L} p={edit} names={d.names.filter((n) => n.id && n.id === edit.discordId)} fmt={fmt} onClose={() => setEdit(null)} onSaved={(pending) => { setEdit(null); setMsg(pending ? L.medalsAsked : L.saved); load(); }} onForget={(name) => act({ act: "forget", name }, () => "")} />}
     </div>
   );
 }
 
-function PilotEditor({ lang, L, p, names, fmt, onClose, onSaved, onForget }: { lang: string; L: (typeof TX)["it"]; p: Pilot; names: Name[]; fmt: (s: string, t?: boolean) => string; onClose: () => void; onSaved: () => void; onForget: (n: string) => void }) {
+function PilotEditor({ lang, L, p, names, fmt, onClose, onSaved, onForget }: { lang: string; L: (typeof TX)["it"]; p: Pilot; names: Name[]; fmt: (s: string, t?: boolean) => string; onClose: () => void; onSaved: (pending?: boolean) => void; onForget: (n: string) => void }) {
   const [name, setName] = useState(p.name);
   const [modex, setModex] = useState(p.modex);
   const [since, setSince] = useState(p.since.length === 7 ? `${p.since}-01` : p.since);
@@ -179,7 +179,7 @@ function PilotEditor({ lang, L, p, names, fmt, onClose, onSaved, onForget }: { l
     setBusy(true); setErr("");
     const r = await post({ act: "edit", key: p.key, name, modex, since, att, note, manual });
     setBusy(false);
-    if (r.ok) return onSaved();
+    if (r.ok) return onSaved(r.j?.pending === "medals");
     setErr(r.j?.error === "note" ? L.noteNeed : L.err);
   };
   return (

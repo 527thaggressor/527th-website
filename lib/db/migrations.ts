@@ -1,7 +1,7 @@
 // Schema changes, in order. Written with Kysely's schema builder and only the
 // column types PostgreSQL and MySQL share, so they run unchanged on both.
 // Add a new entry for every change; never edit one that has already run.
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { Migrator, type Migration } from "kysely/migration";
 import { db } from "./index.ts";
 
@@ -385,6 +385,75 @@ export const MIGRATIONS: Record<string, Migration> = {
     },
     async down(k: Kysely<any>) {
       await k.schema.dropTable("settings").ifExists().execute();
+    },
+  },
+  // Registro (Tommy, 8/12/2026): every change made with admin powers, written by the site
+  // alone and never changed or deleted, not even by the officers. On PostgreSQL a trigger
+  // refuses UPDATE and DELETE on the table. admin_requests: the actions a warrant (or, for
+  // the modules' recovery, anyone) asks and an officer confirms.
+  "2026-12-08-22-admin-log": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("admin_log")
+        .addColumn("id", "varchar(32)", (c) => c.primaryKey())
+        .addColumn("at", T, (c) => c.notNull())
+        .addColumn("by_id", ID)                                          // null: the site itself
+        .addColumn("by_name", "varchar(100)", (c) => c.notNull())
+        .addColumn("by_level", "varchar(16)")
+        .addColumn("section", "varchar(32)", (c) => c.notNull())
+        .addColumn("action", "varchar(40)", (c) => c.notNull())
+        .addColumn("target", "varchar(200)")
+        .addColumn("target_id", ID)
+        .addColumn("before_v", "varchar(400)")
+        .addColumn("after_v", "varchar(400)")
+        .addColumn("details", "varchar(600)")
+        .addColumn("ref", ID)                                            // a request: req:<id> | role:<id>
+        .addColumn("outcome", "varchar(12)", (c) => c.notNull())         // done | pending | approved | denied
+        .execute();
+      await k.schema.createIndex("admin_log_at").on("admin_log").column("at").execute();
+      await k.schema.createTable("admin_requests")
+        .addColumn("id", "varchar(32)", (c) => c.primaryKey())
+        .addColumn("kind", "varchar(32)", (c) => c.notNull())
+        .addColumn("section", "varchar(32)", (c) => c.notNull())
+        .addColumn("summary", "varchar(400)", (c) => c.notNull())
+        .addColumn("target", "varchar(200)")
+        .addColumn("target_id", ID)
+        .addColumn("payload", "text", (c) => c.notNull())
+        .addColumn("by_id", ID, (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)", (c) => c.notNull())
+        .addColumn("by_level", "varchar(16)", (c) => c.notNull())
+        .addColumn("at", T, (c) => c.notNull())
+        .addColumn("state", "varchar(12)", (c) => c.notNull())           // pending | approved | denied | failed
+        .addColumn("who_id", ID)
+        .addColumn("who_name", "varchar(100)")
+        .addColumn("done_at", T)
+        .addColumn("result", "varchar(400)")
+        .execute();
+      // The registers kept so far, copied once so the Registro starts with their history.
+      const lv = (v: unknown) => (v ? String(v) : null);
+      const rows: Record<string, unknown>[] = [];
+      for (const r of await k.selectFrom("role_requests").selectAll().execute()) {
+        const out = r.state === "applied" ? "done" : r.state === "approved" ? "approved" : r.state === "pending" ? "pending" : "denied";
+        rows.push({ id: `rr${String(r.id).slice(0, 28)}`, at: r.at, by_id: r.by_id, by_name: r.by_name, by_level: null, section: "permessi",
+          action: r.from_level !== r.to_level ? "level" : Number(r.blocked) === 1 ? "block" : "unblock", target: r.target_name, target_id: r.target_id,
+          before_v: lv(r.from_level), after_v: r.from_level !== r.to_level ? lv(r.to_level) : Number(r.blocked) === 1 ? "bloccato" : "attivo",
+          details: r.who_name && r.who_name !== r.by_name ? `confermato da ${r.who_name}` : null, ref: r.via === "direct" ? null : `role:${r.id}`, outcome: out });
+      }
+      for (const r of await k.selectFrom("file_log").selectAll().execute())
+        rows.push({ id: `fl${String(r.id).slice(0, 28)}`, at: r.at, by_id: r.who_id, by_name: r.who_name, by_level: null, section: "file", action: `file-${r.act}`,
+          target: String(r.path).slice(0, 200), target_id: null, before_v: null, after_v: r.to_path ? String(r.to_path).slice(0, 400) : null, details: null, ref: null, outcome: "done" });
+      for (const r of await k.selectFrom("pm_log").selectAll().execute())
+        rows.push({ id: `pm${String(r.id).slice(0, 28)}`, at: r.at, by_id: null, by_name: String(r.who).slice(0, 100), by_level: null, section: "presenze", action: `pm-${r.kind}`,
+          target: null, target_id: r.event_id, before_v: null, after_v: null, details: String(r.text).slice(0, 600), ref: null, outcome: "done" });
+      for (let i = 0; i < rows.length; i += 100) await k.insertInto("admin_log").values(rows.slice(i, i + 100)).execute();
+      if (/^postgres(ql)?:/.test(process.env.DATABASE_URL ?? "")) {
+        await sql`CREATE OR REPLACE FUNCTION admin_log_locked() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'Il Registro non si modifica'; END $$ LANGUAGE plpgsql`.execute(k);
+        await sql`CREATE TRIGGER admin_log_locked BEFORE UPDATE OR DELETE ON admin_log FOR EACH ROW EXECUTE FUNCTION admin_log_locked()`.execute(k);
+        await sql`CREATE TRIGGER admin_log_no_truncate BEFORE TRUNCATE ON admin_log FOR EACH STATEMENT EXECUTE FUNCTION admin_log_locked()`.execute(k);
+      }
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.dropTable("admin_requests").ifExists().execute();
+      await k.schema.dropTable("admin_log").ifExists().execute();
     },
   },
 };

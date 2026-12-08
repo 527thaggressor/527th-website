@@ -28,6 +28,14 @@ test("warrant: only blocks of aggressors and cadets", () => {
   assert.equal(policy(warrant, "9", "aggressor", undefined, ch(null, true)), "direct");
   assert.equal(policy(warrant, "9", "aggressor", undefined, ch("cadet")), "level");
   assert.equal(policy(warrant, "9", "warrant", undefined, ch(null, true)), "above");
+  assert.equal(policy(warrant, "9", "officer", undefined, ch("aggressor")), "above");
+});
+
+test("warrant: lets someone without a role in as guest, nothing more", () => {
+  assert.equal(policy(warrant, "9", undefined, undefined, ch("guest")), "direct");
+  assert.equal(policy(warrant, "9", undefined, undefined, ch("aggressor")), "level");
+  assert.equal(policy(warrant, "9", "guest", undefined, ch(null, true)), "direct");
+  assert.equal(policy(warrant, "9", "aggressor", undefined, ch("guest")), "level");
 });
 
 test("super admin: none by default; when set, skips confirmations and can't be touched", () => {

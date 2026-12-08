@@ -1,9 +1,9 @@
+import { canSection } from "@/lib/admin-rights";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { randomBytes } from "node:crypto";
 import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
-import { ADMIN } from "@/lib/hangar";
 import { MEDIA_TAG, picUrl } from "@/lib/media-view";
 import { driveWriteReady, driveSave } from "@/lib/drive-write";
 
@@ -54,7 +54,8 @@ export async function POST(req: NextRequest) {
   if (file.size > MAX) return NextResponse.json({ error: "big" }, { status: 413 });
   const bytes = Buffer.from(await file.arrayBuffer());
   if (bytes.subarray(0, 4).toString("ascii") !== "RIFF" || bytes.subarray(8, 12).toString("ascii") !== "WEBP") return NextResponse.json({ error: "type" }, { status: 400 });
-  const admin = ADMIN.includes(s.level) && f.get("source") !== "debrief";
+  // From the panel: officers and warrants (Foto e livree is theirs too, 8/12/2026).
+  const admin = canSection(s.level, "media") && f.get("source") !== "debrief";
   const module = clean(f.get("module"), 60);
   if (!module) return NextResponse.json({ error: "module" }, { status: 400 });
   const kind = admin && f.get("kind") === "livery" ? "livery" : "photo";
@@ -90,6 +91,7 @@ export async function POST(req: NextRequest) {
       await writeCaption(`/api/media/${id}`, { caption, featured }, s.name, kind === "photo" ? [...(await allPhotos()).map((p) => p.src), `/api/media/${id}`] : []);
     }
     revalidateTag(MEDIA_TAG);
+    if (admin) await (await import("@/lib/audit")).audit(s, { section: "media", action: "media-upload", target: `${kind === "livery" ? `livrea ${module} · ${livery}` : `foto ${module}`}${authorName ? ` di ${authorName}` : ""}`, targetId: id, details: caption });
     return NextResponse.json({ ok: true, id, src: picUrl(`/api/media/${id}`) });
   } catch {
     // The file is on Drive but not listed: take it back so nothing is left half-done.
