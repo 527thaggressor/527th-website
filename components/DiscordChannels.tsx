@@ -35,6 +35,7 @@ export function DiscordChannels({ t }: { t: T }) {
               <span className="iname"><i aria-hidden /> <b>{c.categoryName ? `${c.categoryName} › ` : ""}#{c.name}</b> {c.env && <em>{t.env}</em>}</span>
               <small className="meta"><code>{c.id}</code> · {c.ok ? t.ok : `${t.missing}: ${c.missing?.join(", ")}`}</small>
               <label className="wopt"><input type="checkbox" checked={c.def} disabled={!!busy} onChange={(e) => call(c.id, "PATCH", { id: c.id, def: e.target.checked })} /> <span><b>{t.def}</b> {t.defD}</span></label>
+              <label className="wopt"><input type="checkbox" checked={!!c.medals} disabled={!!busy} onChange={(e) => call(c.id, "PATCH", { id: c.id, medals: e.target.checked })} /> <span><b>{t.medals}</b> {t.medalsD}</span></label>
               <span className="wrow">
                 <button type="button" className="btn s o" disabled={!!busy} onClick={() => call(c.id, "POST", { id: c.id })}>{busy === c.id ? "…" : t.refresh}</button>
                 {!c.env && <button type="button" className="btn s o" disabled={!!busy} onClick={() => call(c.id, "DELETE", undefined, `?id=${c.id}`)}>{t.remove}</button>}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { t, type Lang } from "@/lib/i18n";
 import { LangSwitch } from "./LangSwitch";
-import { ZoneMenu } from "./Zone";
+import { ZoneMenu, FlightOpsMenu, MenuItem } from "./Zone";
 import { zt } from "@/lib/zone";
 import { MenuReset } from "./MenuReset";
 
@@ -24,12 +24,14 @@ export function Header({ lang }: { lang: Lang }) {
             {/* The home is the logo; "Squadriglia" opens the roster, with the liveries under it. */}
             <div className="navdd">
               <Link href={`/${lang}/roster`} className="ndbtn">{d.squadron} <span aria-hidden>▾</span></Link>
-              <div className="dd">
-                <Link href={`/${lang}/roster`}>{d.pilotsMenu}</Link>
-                <Link href={`/${lang}/media/livree`}>{d.liveries}</Link>
+              <div className="dd dsc">
+                <MenuItem href={`/${lang}/roster`} name={d.pilotsMenu} desc={d.pilotsD} />
+                <MenuItem href={`/${lang}/media/livree`} name={d.liveries} desc={d.liveriesD} />
               </div>
             </div>
-            <Link href={`/${lang}/operazioni`}>{d.events}</Link>
+            {/* Flight Ops (Tommy 8/12/2026): Nuovo evento first, for officers and warrants. */}
+            <FlightOpsMenu lang={lang} label={d.flightOps} newEv={{ name: zt(lang).newEv, desc: d.newEvD }}
+              items={[{ href: `/${lang}/operazioni`, name: d.events, desc: d.opsD }, { href: `/${lang}/operazioni/intel`, name: d.intel, desc: d.intelD }]} />
             <Link href={`/${lang}/arruolamento`}>{d.recruit}</Link>
             <Link href={`/${lang}/media`}>{d.media}</Link>
             {/* Debriefing (DCSServerBot stats) stays hidden until switched on. */}

@@ -10,7 +10,8 @@ import { AdminPresenze } from "./AdminPresenze";
 import { AdminAllies } from "./Allies";
 import { ADMIN } from "@/lib/hangar";
 import { SECTIONS as MOD_SECTIONS } from "@/lib/module-matrix";
-import { Permissions, MemberModules, MediaAdmin, DataManager } from "./AdminDb";
+import { Permissions, MemberModules, DataManager } from "./AdminDb";
+import { MediaAdmin } from "./media/MediaAdmin";
 import { MembersAccess, type AccessData } from "./AdminAccess";
 import type { YearRow, SectionStats } from "@/lib/squad-stats";
 
@@ -62,7 +63,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
         </>}
         {sec === "presenze" && <AdminPresenze lang={lang} />}
         {sec === "alleati" && <AdminAllies lang={lang} />}
-        {sec === "media" && <MediaAdmin t={t.db} />}
+        {sec === "media" && <MediaAdmin lang={lang} />}
         {sec === "dati" && <DataManager t={t.db} levelNames={levelNames} lang={lang} />}
         {sec === "sicurezza" && <LogoutAll lang={lang === "en" ? "en" : "it"} />}
         {/* Testing: only for LAB_USERS (lib/lab/access.ts). Empty when nothing is being tried out. */}
