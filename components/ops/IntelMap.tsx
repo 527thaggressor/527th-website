@@ -37,13 +37,17 @@ export function Diamond({ color, approx, state, size = 16 }: { color: string; ap
 export type Overlay = (px: (lat: number, lon: number) => number[], s: number, vbw: number) => string;
 type Meas = { mode: "" | "ab" | "drag" | "fixed"; a: LL | null; b: LL | null; r: number; done?: boolean };
 
-export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall }: {
+export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit }: {
   theatre: Theatre; points: MapPoint[]; selected?: string | null; onSelect?: (id: string | null) => void;
   onPick?: (lat: number, lon: number) => void; pickAt?: [number, number] | null; fmt: CoordFormat; lang: Lang;
   /** Event Intel (8/12): extra layers, first view, more chips, things over the map, no legend / state chips / built-in airfields. */
   overlay?: Overlay; start?: { lat: number; lon: number; w: number } | null; chips?: ReactNode; under?: ReactNode; noLeg?: boolean; hideState?: boolean; noAp?: boolean;
   /** Dragging what carries data-h="id|key" (the editor's handles): position and screen offset from the start. */
-  onDrag?: (h: string, lat: number, lon: number, d: { dx: number; dy: number; end: boolean }) => void;
+  onDrag?: (h: string, lat: number, lon: number, d: { dx: number; dy: number; end: boolean; s: number }) => void;
+  /** Right click (editor): position, where on screen, what was under it (data-id / data-ap). */
+  onContext?: (lat: number, lon: number, x: number, y: number, hit: { id?: string; ap?: string }) => void;
+  /** Click with the element or airfield under it (editor tools). */
+  onHit?: (lat: number, lon: number, hit: { id?: string; ap?: string }) => boolean;
   /** Clicks place things (editor tools): crosshair cursor and no selection. */
   crosshair?: boolean;
   /** The measuring tool (Tommy 8/12: point to point, radius by dragging, fixed radius). */
@@ -59,8 +63,8 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   const first = (): VB => { if (!start) return home(); const d = toDcs(T, start.lat, start.lon); return { x: d.y / 100 - start.w / 2, y: -d.x / 100 - start.w * 0.3, w: start.w, h: start.w * 0.6 }; };
   const [ms, setMs] = useState<Meas>({ mode: "", a: null, b: null, r: 20 });
   const st = useRef({ vb: first(), live: null as null | { url: string; v: VB }, seq: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, tiles: new Map<string, Promise<Float32Array | null>>(), land: "", bd: "" });
-  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair });
-  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair };
+  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit });
+  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit };
 
   useEffect(() => { fetch(`/maps/${T.id}/geo.json`).then((r) => r.json()).then(setGeo).catch(() => {}); }, [T.id]);
   useEffect(() => {
@@ -190,18 +194,20 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
       const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) dr.mv = true;
       if (dr.m) { setMs((q) => ({ ...q, b: [la, lo] })); return; }
-      if (dr.h && P.onDrag) { if (dr.mv) P.onDrag(dr.h, la, lo, { dx, dy, end: false }); return; }
+      if (dr.h && P.onDrag) { if (dr.mv) P.onDrag(dr.h, la, lo, { dx, dy, end: false, s: st.current.vb.w / el.clientWidth }); return; }
       if (dr.mv) { const s = st.current.vb.w / el.clientWidth; st.current.vb = { ...st.current.vb, x: dr.vx - dx * s, y: dr.vy - dy * s }; draw(); }
     };
     const up = (e: PointerEvent) => {
       const P = props.current;
-      if (dr?.h && dr.mv && P.onDrag) { const [x, y] = toSvg(e), [la, lo] = ll(x, y); P.onDrag(dr.h, la, lo, { dx: e.clientX - dr.x, dy: e.clientY - dr.y, end: true }); dr = null; return; }
+      if (dr?.h && dr.mv && P.onDrag) { const [x, y] = toSvg(e), [la, lo] = ll(x, y); P.onDrag(dr.h, la, lo, { dx: e.clientX - dr.x, dy: e.clientY - dr.y, end: true, s: st.current.vb.w / el.clientWidth }); dr = null; return; }
       if (dr && !dr.mv && P.ms.mode && !dr.h) {
         const [x, y] = toSvg(e), p = ll(x, y);
         if (P.ms.mode === "fixed") setMs((q) => ({ ...q, a: p, b: null }));
         else if (P.ms.mode === "ab") setMs((q) => (!q.a || q.done ? { ...q, a: p, b: null, done: false } : { ...q, b: p, done: true }));
         dr = null; return;
       }
+      if (dr && !dr.mv && !dr.m && P.onHit) { const [x, y] = toSvg(e), [la, lo] = ll(x, y), t = dr.t;
+        if (P.onHit(la, lo, { id: t.closest?.("[data-id]")?.getAttribute("data-id") ?? undefined, ap: t.closest?.("[data-ap]")?.getAttribute("data-ap") ?? undefined })) { dr = null; return; } }
       if (dr && !dr.mv && !dr.m) { const g = dr.t.closest?.("[data-id]");
         if (g && P.onSelect && !P.crosshair) P.onSelect(g.getAttribute("data-id"));
         else if (P.onPick) { const [x, y] = toSvg(e), [la, lo] = ll(x, y); if (insideMap(T, la, lo)) P.onPick(la, lo); }
@@ -210,8 +216,11 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMs((q) => ({ ...q, a: null, b: null, done: false })); };
     window.addEventListener("keydown", key);
+    const ctx = (e: MouseEvent) => { const P = props.current; if (!P.onContext) return; e.preventDefault(); const [x, y] = toSvg(e), [la, lo] = ll(x, y), t = e.target as Element, r = el.getBoundingClientRect();
+      P.onContext(la, lo, e.clientX - r.left, e.clientY - r.top, { id: t.closest?.("[data-id]")?.getAttribute("data-id") ?? undefined, ap: t.closest?.("[data-ap]")?.getAttribute("data-ap") ?? undefined }); };
+    el.addEventListener("contextmenu", ctx);
     el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
-    return () => { window.removeEventListener("keydown", key); obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
+    return () => { el.removeEventListener("contextmenu", ctx); window.removeEventListener("keydown", key); obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo]);
   function zoom(f: number, cx?: number, cy?: number) {
