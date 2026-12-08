@@ -28,6 +28,7 @@ const flagsOf = (rows: PubRow[]) => new Map(rows.map((r) => [r.driveId, r]));
 // Pubblicazioni (Tommy 8/12/2026): Hangar › Pubblicazioni on Drive, shown as its own section.
 // GET            the section: manuals (Word, split into pages) on top, then every folder with its files
 // GET ?who=1     whether I may publish (the "Gestisci pubblicazioni" tab of the Hangar)
+// GET ?q=W       search in the manuals' pages
 // GET ?book=K    a manual: data, contents, the pages I read
 // GET ?book=K&s=S  one page, and who read it (when read receipts are on)
 export async function GET(req: NextRequest) {
@@ -42,6 +43,22 @@ export async function GET(req: NextRequest) {
   const flags = flagsOf(rows);
   const on = (id: string) => !!flags.get(id)?.cadets;
   const cadet = s.level === "cadet";
+
+  // GET ?q=words  pages of the manuals that hold them, with a bit of text around the first hit.
+  const words = (q.get("q") ?? "").trim().slice(0, 80);
+  if (words) {
+    if (words.length < 2) return NextResponse.json({ hits: [] }, { headers: NO_STORE });
+    const books = rows.filter((r) => r.kind === "book" && (!cadet || cadetSees(r.driveId, r.meta.dir ?? "", on)));
+    const name = new Map(books.map((b) => [b.key, b.meta.title ?? ""]));
+    const lw = words.toLowerCase();
+    const hits = (await store.search(books.map((b) => b.key), words)).map((r) => {
+      const text = r.html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+      const i = text.toLowerCase().indexOf(lw);
+      const bit = i < 0 ? text.slice(0, 160) : `${i > 60 ? "…" : ""}${text.slice(Math.max(0, i - 60), i + lw.length + 100)}…`;
+      return { key: r.pub_key, sid: r.sid, title: r.title, book: name.get(r.pub_key) ?? "", bit };
+    });
+    return NextResponse.json({ hits }, { headers: NO_STORE });
+  }
 
   const bookKey = q.get("book");
   if (bookKey) {
@@ -82,11 +99,17 @@ export async function GET(req: NextRequest) {
     const hash = new Map(toc.map((t) => [t.sid, t.hash]));
     const f = tree.files.find((x) => x.path === b.driveId)!;
     return { key: b.key, driveId: b.driveId, title: b.meta.title ?? f.name, code: b.meta.code ?? "", rev: b.meta.rev ?? "", date: b.meta.date ?? "", dir: f.dir, name: f.name, receipts: b.receipts, cadets: b.cadets,
-      parts: toc.filter((t) => t.depth === 0).map((t) => ({ sid: t.sid, title: t.title })), first: toc[0]?.sid ?? null,
+      // Each part with its chapters and how many pages are under it (the columns A/B/C/D).
+      parts: toc.filter((t) => t.depth === 0).map((t) => {
+        const under = new Set([t.sid]);
+        for (const x of toc) if (x.parent && under.has(x.parent)) under.add(x.sid);
+        return { sid: t.sid, title: t.title, n: under.size - 1, chapters: toc.filter((x) => x.parent === t.sid).map((x) => ({ sid: x.sid, title: x.title })) };
+      }),
+      pdf: pairedPdf(tree.files, f.dir, b.meta.code ?? ""), first: toc[0]?.sid ?? null,
       pages: toc.length, read: mine.filter((r) => hash.get(r.sid) === r.hash).length };
   }));
   // The PDF that goes with a manual (lib/pubs.ts pairedPdf) is its download, not a file of its own.
-  const paired = new Set(bookData.map((b) => pairedPdf(tree.files, b.dir, b.code)).filter(Boolean));
+  const paired = new Set(bookData.map((b) => b.pdf).filter(Boolean));
   const files = tree.files.filter((f) => !bookIds.has(f.path) && !paired.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), word: isWord(f.name) }));
   const dirs = tree.dirs.filter((d) => !cadet || files.some((f) => f.dir === d || f.dir.startsWith(`${d}/`)) || bookData.some((b) => b.dir === d || b.dir.startsWith(`${d}/`)))
     .map((d) => ({ path: d, cadets: on(dirKey(d)) }));
