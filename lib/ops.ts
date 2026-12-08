@@ -60,7 +60,31 @@ export type OpData = {
   map?: import("./intel-map.ts").OpMap;
   collab?: string[];             // collaborators (Discord ids): edit the event like the editor (Tommy 8/12)
   joint?: boolean;               // organised together with the invited allied groups (Tommy 8/12)
+  /** "Evento da DKS" (Tommy 8/12): the op on the planner it comes from; flights, seats and answers follow it. */
+  dks?: PlannerLink;
 };
+/** An event made from a planner op (DKS). Date, duration, map, flights, seats and answers are the planner's,
+ *  re-read every 10 minutes by the sync (lib/planner-events.ts); the rest is the site's. */
+export type PlannerLink = {
+  planner: string; id: string;
+  /** Where to take a seat (the board) and the published kneeboard. */
+  link: string; view?: string;
+  server?: string; from?: string; squadron?: string; repeat?: string; image?: string;
+  /** Last read, and the op no longer on the planner (still upcoming but gone). */
+  synced?: string; gone?: boolean;
+  /** Editor's choices: planner cover, our announcement where the planner's bot doesn't post, DM reminders, DM "seat still to take". */
+  cover: boolean; announce: boolean; remind: boolean; nudge: boolean;
+  /** Who answered on the planner at the last read (Discord id, or "dks:<name>" when not matched), who has a place there. */
+  answers?: string[]; seated?: string[];
+  /** Already sent the DM "seat still to take". */
+  nudged?: string[];
+  /** Channels where the planner's bot already announces: our bot skips them. */
+  botChannels?: string[];
+  /** The original Tacview of the flown op. */
+  tacview?: { url: string; name: string; mission: string };
+};
+/** A sign-up that came from the planner without a Discord match. */
+export const plannerOnly = (id: string) => id.startsWith("dks:");
 /** May edit the event: the editor, a collaborator, officers and warrants. */
 export const mayEdit = (op: Pick<OpData, "editor" | "collab"> | undefined, who: { id: string; level: string }) =>
   ["officer", "warrant"].includes(who.level) || (!!op && (op.editor === who.id || !!op.collab?.includes(who.id)));

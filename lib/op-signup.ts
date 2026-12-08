@@ -12,7 +12,7 @@ export type Hold = { target: string; slot: number; user: string; until: string }
 export type OpState = SignupState & { reserves: { target: string; user: string; name: string; at: string }[]; holds: Hold[] };
 export type OpAction = { act?: string; rsvp?: string; coal?: string; flight?: string; slot?: number; target?: string; on?: boolean;
   open?: { aircraft?: string; name?: string; number?: number; size?: number; task?: string; objective?: string; pos?: number } };
-export type OpResult = { ok: true; freed?: { target: string; slot: number; label: string } } | { ok: false; error: "bad" | "taken" | "closed" | "coal" | "held" | "access" | "full" | "reserved" };
+export type OpResult = { ok: true; freed?: { target: string; slot: number; label: string } } | { ok: false; error: "bad" | "taken" | "closed" | "coal" | "held" | "access" | "full" | "reserved" | "dks" };
 
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\x00-\x1f]/g, "").trim().slice(0, n) : "");
 export const supportKey = (id: string) => `s:${id}`;
@@ -55,6 +55,8 @@ export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: str
   const op = ev.op!;
   if (ev.cancelled) return { ok: false, error: "closed" };
   if (Date.parse(ev.date) + (op.hours ?? 6) * 3600_000 < now) return { ok: false, error: "closed" };
+  // "Evento da DKS" (Tommy 8/12): seats are taken on DKS; the site only takes the answer (Ci sono / Forse / Non ci sono).
+  if (op.dks && b.act !== "rsvp") return { ok: false, error: "dks" };
   const mine = st.rows.find((r) => r.id === who.id);
   const row: SignupRow = { id: who.id, name: who.name, rsvp: mine?.rsvp ?? "", reserve: false, flight: mine?.flight ?? null, slot: mine?.slot ?? null, aircraft: mine?.aircraft ?? null, coal: mine?.coal ?? null };
   const seats = seatsOf(op, st);

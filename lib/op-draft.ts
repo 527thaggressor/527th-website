@@ -1,11 +1,12 @@
 // The wizard's draft and how it becomes the stored event (and back). Shared by the
 // Crea evento page and by scripts, so every event has exactly the same shape.
 import type { SquadEvent } from "./data.ts";
+import type { PlannerOp } from "./planners/types.ts";
 import { SQUAD_ONLY } from "./dcs.ts";
 import { zonedIso } from "./time.ts";
 import { dcsDefaults } from "./callsigns.ts";
 import { cleanMap, type OpMap } from "./intel-map.ts";
-import { SITUATION_ROOM, newId, type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Meeting, type SeeAll } from "./ops.ts";
+import { SITUATION_ROOM, newId, type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Meeting, type SeeAll, type PlannerLink } from "./ops.ts";
 
 export const ALL = "all";   // "Tutti": anyone on the Discord with a role
 export const DRAFT = "527th-event-draft-v2";
@@ -28,6 +29,8 @@ export type Draft = {
   /** Collaborators (Discord ids) and joint event with the invited allied groups (Tommy 8/12). */
   collab?: string[];
   joint?: boolean;
+  /** "Evento da DKS" (Tommy 8/12): the op it comes from. */
+  dks?: PlannerLink;
 };
 export const flight = (coal: Coal, aircraft = "F/A-18C"): OpFlight => ({ id: newId("f"), coal, aircraft, name: dcsDefaults(aircraft)[0], number: 1, size: 4, task: "BARCAP" });
 export const EMPTY: Draft = {
@@ -54,13 +57,14 @@ export function toEventV2(d: Draft): SquadEvent {
     map: !meeting && d.map?.on ? cleanMap(d.map) : undefined,
     collab: d.collab?.length ? d.collab : undefined,
     joint: !meeting && d.joint ? true : undefined,
+    dks: !meeting && d.dks ? d.dks : undefined,
     seeAll: !meeting && d.coals.length > 1 && d.seeAll && (d.seeAll.staff || d.seeAll.roles?.length || d.seeAll.users?.length) ? d.seeAll : undefined,
   };
   const title = d.kind === "campaign" && d.campaign.name ? `${d.campaign.name} - Day ${d.campaign.day}${d.title ? ` · ${d.title}` : ""}` : d.title || "—";
   return {
     id: "", title, type: d.kind, date, theatre: meeting ? "" : d.theatre, mode: dyn.length ? "dynamic" : "fixed", mixed: false,
     flights: fixed.map((f) => ({ name: f.name, number: f.number, aircraft: f.aircraft, task: f.task, size: f.size, pilots: [] })),
-    image: d.image || undefined, brief: d.desc || undefined, minutes: d.hours ? d.hours * 60 : undefined, mission: op.missionKind, era: op.era,
+    image: d.image || (d.dks?.cover ? d.dks.image : undefined) || undefined, brief: d.desc || undefined, server: d.dks?.server, minutes: d.hours ? d.hours * 60 : undefined, mission: op.missionKind, era: op.era,
     side: d.coals.length > 1 ? "both" : "blue", weather: d.wx.length ? d.wx.join(", ") : undefined, access: d.access.includes(ALL) ? [] : d.access, op,
   };
 }
@@ -76,7 +80,44 @@ export function fromEvent(e: SquadEvent): Partial<Draft> {
     v: 2, kind: op.kind, title, desc: e.brief ?? "", access: e.access?.length ? e.access : SQUAD_ONLY, campaign: op.campaign ?? { name: "", day: 1 },
     date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
     fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
-    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, collab: op.collab, joint: op.joint, map: op.map, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
+    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, collab: op.collab, joint: op.joint, map: op.map, dks: op.dks, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
   };
 }
 
+
+// ——— "Evento da DKS" (Tommy 8/12) ———
+
+const utcParts = (iso: string) => { const d = new Date(iso); return { date: d.toISOString().slice(0, 10), time: d.toISOString().slice(11, 16) }; };
+/** The planner's link of an event, with the editor's choices (defaults: cover from DKS, announce, reminders, nudge on). */
+export function plannerLink(p: PlannerOp, prev?: PlannerLink): PlannerLink {
+  return {
+    cover: true, announce: true, remind: true, nudge: true, ...prev,
+    planner: p.planner, id: p.id, link: p.link, view: p.view, server: p.server, from: p.from, squadron: p.squadron, repeat: p.repeat, image: p.image,
+    gone: undefined,
+  };
+}
+/** The draft with what the planner knows: date, duration, map, flights, support roles (one coalition, no reserves or dynamic flights). */
+export function draftFromPlanner(d: Draft, p: PlannerOp, prev?: PlannerLink): Draft {
+  const { date, time } = utcParts(p.date);
+  return {
+    ...d, title: d.title || p.title, date, time, tz: "UTC", hours: p.minutes ? Math.round((p.minutes / 60) * 2) / 2 || 0.5 : null, theatre: p.theatre,
+    coals: ["blue"], missionKind: d.missionKind === "PvP" || d.missionKind === "PvPvE" ? "PvE" : d.missionKind,
+    fixed: p.fixed, support: p.support, dyn: [], dynOn: { blue: false, red: false }, desc: d.desc || (p.brief ?? "").slice(0, 500),
+    dks: plannerLink(p, prev ?? d.dks), repeat: { ...d.repeat, mode: "no" },
+  };
+}
+/** A stored event brought in step with the planner (the sync): only the planner's fields change. */
+export function eventFromPlanner(e: SquadEvent, p: PlannerOp, link: PlannerLink, siteImage: boolean): { event: SquadEvent; moved: boolean; flights: boolean } {
+  const op = e.op!;
+  const hours = p.minutes ? Math.round((p.minutes / 60) * 2) / 2 || 0.5 : null;
+  const moved = e.date !== p.date || (op.hours ?? null) !== hours;
+  const key = (f: { id: string; aircraft: string; name: string; number: number; size: number; task: string }) => [f.id, f.aircraft, f.name, f.number, f.size, f.task].join("|");
+  const flights = op.fixed.map(key).join() !== p.fixed.map(key).join() || op.support.map((s) => s.id).join() !== p.support.map((s) => s.id).join();
+  const event: SquadEvent = {
+    ...e, date: p.date, theatre: p.theatre, minutes: p.minutes ?? undefined, server: p.server, mode: "fixed",
+    flights: p.fixed.map((f) => ({ name: f.name, number: f.number, aircraft: f.aircraft, task: f.task, size: f.size, pilots: [] })),
+    image: siteImage ? e.image : link.cover ? p.image ?? e.image : e.image,
+    op: { ...op, hours, fixed: p.fixed, support: p.support, dyn: [], coals: ["blue"], dks: link },
+  };
+  return { event, moved, flights };
+}

@@ -97,6 +97,17 @@ export async function notifyMoved(user: string, ev: SquadEvent, by: string, seat
     : { title: `🔀 Posto cambiato · ${ev.title}`, text: seat ? `${by} ti ha spostato in **${seat}**.` : `${by} ti ha tolto dal tuo posto (resti tra chi ha risposto).`, url: url(ev, lang, "#voli"), color: YEL });
 }
 
+/** "Evento da DKS" (Tommy 8/12): said "Ci sono" on the site an hour ago, still no seat on DKS. Sent once. */
+export async function notifySeatToTake(user: string, ev: SquadEvent, link: string): Promise<boolean> {
+  const { prefsOf } = await import("./db/items.ts");
+  const p = (await prefsOf([user]))[user];
+  if (p?.updated === false) return true;   // switched off: never asked again
+  const lang: L = p?.lang === "en" ? "en" : "it";
+  return dm(user, lang === "en"
+    ? { title: `🎯 Seat still to take · ${ev.title}`, text: `You said you're coming (${when(ev.date, lang)}${place(ev, lang)}), but you have no seat on DKS yet. The flights are planned there: pick yours and the site follows within 10 minutes.`, url: link, color: YEL, button: "Take your seat on DKS" }
+    : { title: `🎯 Posto da prendere · ${ev.title}`, text: `Hai detto che ci sei (${when(ev.date, lang)}${place(ev, lang)}), ma su DKS non hai ancora un posto. I voli si pianificano lì: scegli il tuo e il sito si aggiorna entro 10 minuti.`, url: link, color: YEL, button: "Prendi il posto su DKS" });
+}
+
 /** The early reminder, 3 hours before (suggested by Ludo, 7/12). */
 export async function notifyReminder3h(users: string[], ev: SquadEvent) {
   await dmMany(users, "remind3h", (lang) => ({ title: `🗓️ ${lang === "en" ? "In 3 hours" : "Tra 3 ore"} · ${ev.title}`, text: `${when(ev.date, lang)}${place(ev, lang)}`, url: url(ev, lang), color: YEL }));
