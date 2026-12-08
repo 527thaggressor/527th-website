@@ -29,6 +29,17 @@ export const MAPS: { name: string; airfields: string[] }[] = [
   { name: "South Atlantic", airfields: ["Comandante Luis Piedrabuena", "Mount Pleasant", "Puerto Williams", "Punta Arenas", "Rio Gallegos", "Rio Grande", "San Julian", "Stanley", "Ushuaia"] },
 ];
 export const EXTRA_BASES = ["Portaerei", "FARP", "Altro"];
+
+// Map names are saved in Italian (events, sheet columns); on /en they are shown with
+// the official DCS names (Tommy 8/12/2026: everything in English on /en).
+const MAP_EN: Record<string, string> = {
+  "Caucaso": "Caucasus", "Golfo Persico": "Persian Gulf", "Persico": "Persian Gulf", "Siria": "Syria", "Marianne": "Marianas",
+  "Germania (Guerra fredda)": "Cold War Germany", "Germania": "Cold War Germany", "Germany": "Cold War Germany",
+  "Normandia": "Normandy", "Canale della Manica": "The Channel", "Canale": "The Channel",
+  "Portaerei": "Carrier", "Altro": "Other",
+};
+/** A map (or base) name in the reader's language; unknown names are returned as they are. */
+export const mapName = (name: string | null | undefined, lang: string): string => (name ? (lang === "en" ? MAP_EN[name] ?? name : name) : "");
 export const airfieldsFor = (map: string) => [...(MAPS.find((m) => m.name === map)?.airfields ?? []), ...EXTRA_BASES];
 
 export const MISSION_TYPES = ["PvE", "PvP", "PvPvE", "Coop/Training"] as const;
