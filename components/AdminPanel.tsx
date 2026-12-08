@@ -8,6 +8,7 @@ import { FileRequests } from "./FileRequests";
 import { Integrations } from "./Integrations";
 import { AdminPresenze } from "./AdminPresenze";
 import { AdminDebriefs } from "./AdminDebriefs";
+import { AdminTesting } from "./stats/AdminTesting";
 import { AdminParams } from "./stats/AdminParams";
 import { AdminTacImport } from "./stats/AdminTacImport";
 import { AdminAllies } from "./Allies";
@@ -73,7 +74,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
         {sec === "dati" && <DataManager t={t.db} levelNames={levelNames} lang={lang} />}
         {sec === "sicurezza" && <LogoutAll lang={lang === "en" ? "en" : "it"} />}
         {/* Testing: only for LAB_USERS (lib/lab/access.ts). Empty when nothing is being tried out. */}
-        {sec === "testing" && (data?.lab ? <p className="meta">{a.lab.empty}</p> : data && <p className="meta">{a.only}</p>)}
+        {sec === "testing" && (data?.lab ? <AdminTesting lang={lang} /> : data && <p className="meta">{a.only}</p>)}
         {data && sec === "moduli" && <MemberModules t={t.db} members={data.members} sections={MOD_SECTIONS} lang={lang} owned={t.owned} officer={ADMIN.includes(me!.level)} />}
       </div>
     </div>
