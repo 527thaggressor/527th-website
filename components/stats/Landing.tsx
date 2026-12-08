@@ -10,6 +10,7 @@ import { gradeLanding, windows, approachRef, dotsAt, finalLeg, tdzOf, type Runwa
 import { withDefaults, range, type Params } from "@/lib/stats-params";
 import { Dropdown } from "./Dropdown";
 import { FilterBar, nf } from "./FlightStats";
+import { Who, withCadets } from "./BoardWho";
 
 type L = "it" | "en";
 const FT = 3.28084, NM = 1852;
@@ -113,8 +114,8 @@ export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang
       <FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="sfilt"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.n}` }))} /></div>
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th style={{ textAlign: "right" }}>{L.avg}</th><th>{L.last} {n}</th></tr></thead><tbody>
-        {rows.map((r) => <tr key={r.p}>
-          <td className="who">{fl.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${fl.pilots[r.p].slug}`}>{fl.pilots[r.p].name}</a> : fl.pilots[r.p]?.name}<small>{r.count} {L.n}</small></td>
+        {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
+          <Who p={fl.pilots[r.p]} lang={lang}><small>{r.count} {r.count === 1 ? (lang === "en" ? "landing" : "atterraggio") : L.n}</small></Who>
           <td className="num">{r.avg === null ? "–" : nf(r.avg, lang, 2)}</td>
           <td><div className="row">{Array.from({ length: n }, (_, k) => r.mine[k] ?? null).map((x, k) => <LRound key={k} l={x} onClick={x ? () => d.show(x) : undefined} title={x ? `${fl.events[x.e]?.title ?? ""} · ${x.ac}${x.place ? ` · ${x.place}` : ""}${x.fpm !== undefined && !x.ga ? ` · ${Math.abs(x.fpm)} ft/min` : ""}` : undefined} />)}</div></td>
         </tr>)}
@@ -379,9 +380,9 @@ export function LandingTabs({ lang, greenie, landings, start }: { lang: L; green
   const [tab, setTab] = useState<"g" | "l">(start ?? "g");
   return (
     <div>
-      <div className="schips ltabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "g"} className={tab === "g" ? "on" : ""} onClick={() => { setTab("g"); history.replaceState(null, "", "?t=greenie"); }}>Greenie Board · {lang === "en" ? "traps" : "appontaggi"}</button>
-        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); history.replaceState(null, "", "?t=atterraggi"); }}>{T[lang].board}</button>
+      <div className="htabs ltabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === "g"} className={tab === "g" ? "on" : ""} onClick={() => { setTab("g"); history.replaceState(null, "", "?t=greenie"); }}>Greenie Board</button>
+        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); history.replaceState(null, "", "?t=atterraggi"); }}>Landing Board</button>
       </div>
       <div hidden={tab !== "g"}>{greenie}</div>
       <div hidden={tab !== "l"}>{landings}</div>
