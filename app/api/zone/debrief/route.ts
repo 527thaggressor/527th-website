@@ -101,8 +101,11 @@ export async function POST(req: NextRequest) {
     if (!(vote >= 1 && vote <= 10)) return NextResponse.json({ error: "vote" }, { status: 400 });
     if (vote <= 7 && !comment) return NextResponse.json({ error: "comment" }, { status: 400 });   // asked only now: the form never says it in advance
     const label = flightName(f);
+    // Mission type: the event's, unless the pilot picked another one; a dynamic flight without one must say it (Tommy 8/12).
+    const task = clip(d.task, 40) || f.task || "";
+    if (!task) return NextResponse.json({ error: "task" }, { status: 400 });
     const deb: Debrief = {
-      flight, label, aircraft: f.aircraft, task: f.task, outcome: (["success", "partial", "fail"].includes(d.outcome) ? d.outcome : "partial") as Outcome, outcomeNote: clip(d.outcomeNote, 1000) || undefined,
+      flight, label, aircraft: f.aircraft, task, taskOrig: f.task && task !== f.task ? f.task : undefined, outcome: (["success", "partial", "fail"].includes(d.outcome) ? d.outcome : "partial") as Outcome, outcomeNote: clip(d.outcomeNote, 1000) || undefined,
       stats: { aa: num(d.stats?.aa), ag: num(d.stats?.ag), losses: num(d.stats?.losses), ejections: num(d.stats?.ejections) }, recon,
       points: (Array.isArray(d.points) ? d.points : []).slice(0, 12).map((p: Record<string, unknown>) => ({ effect: clip(p.effect, 500), cause: clip(p.cause, 500), fix: clip(p.fix, 500) })).filter((p: { effect: string }) => p.effect),
       files: files(d.files), byName: s.name,
@@ -130,6 +133,8 @@ export async function POST(req: NextRequest) {
       await it.deleteItems(ev.id, ["feedback"], d.owner, d.ref);
       for (const z of await it.items<BravoZulu>(ev.id, ["bz"])) if (z.owner === d.owner && z.data.flight === d.ref) await it.deleteItem(z.id);
     }
+    const owner = d.owner, label = (d.data as Debrief).label;
+    if (owner && owner !== s.id) after(async () => { try { await (await import("@/lib/notify")).notifyDebriefDeleted(owner, { ...ev.event, id: ev.id }, label, s.name); } catch { /* bot down */ } });
     return done();
   }
   if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
