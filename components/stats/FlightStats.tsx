@@ -4,7 +4,7 @@
 // in volo" with rankings, and the record tiles with their popup ("I tuoi migliori 3" +
 // "Classifica 527th": the 1st on top, then who's ahead of you, you, who's behind).
 import { useMemo, useState } from "react";
-import { ord, filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, nemesis, friendlyBy, type FlightLog, type Filter, type RecEntry, type RecordDef } from "@/lib/flight-log";
+import { filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, nemesis, victims, type FlightLog, type Filter, type RecEntry, type RecordDef } from "@/lib/flight-log";
 import { taskText } from "@/lib/ops";
 
 type L = "it" | "en";
@@ -16,8 +16,8 @@ const T = {
     records: "Record personali", recordsD: "Clicca su un record per i dettagli: i tuoi migliori 3 e la classifica del 527th.", click: "clicca per i dettagli", none: "ancora nessuno", inSq: "in squadriglia",
     mine: "I tuoi migliori 3", rank: "Classifica 527th", pilots: "piloti", close: "Chiudi", you: "tu",
     last: "Ultime sortite", date: "Data", mission: "Missione", dur: "Durata", end: "Esito", ends: { landed: "Rientrato", lost: "Abbattuto", crash: "Schianto", ejected: "Eiettato", disconnected: "Disconnesso", open: "Fine registrazione" },
-    nemesis: "Chi ti ha abbattuto", nemesisD: "Chi ti ha mandato giù più spesso (nemici).", nobody: "Nessuno, finora.",
-    ff: "Fuoco amico", ffD: "A parte: non conta come abbattimento.", ffBy: "Chi ti ha colpito della tua parte", ffMine: "Colpiti da te della tua parte", ffK: "Fuoco amico", ffKd: "uccisioni della tua parte", noFF: "Nessuno: bene così.", neg: "record negativo",
+    nemesis: "Chi ti ha abbattuto", nemesisD: "Chi ti ha mandato giù più spesso.", nobody: "Nessuno, finora.", victims: "Chi hai abbattuto", victimsD: "I velivoli che hai mandato giù più spesso.",
+    ff: "Fuoco amico", ffNote: "Il fuoco amico è segnato e non conta come abbattimento.", ffK: "Fuoco amico", ffKd: "uccisioni della tua parte", neg: "record negativo",
     empty: "Nessuna sortita nei Tacview con questi filtri. Le statistiche arrivano dai Tacview caricati nel dopo missione.", src: "Dai Tacview delle missioni.",
     groups: { aa: "Aria-aria", ag: "Aria-suolo", volo: "Volo", surv: "Sopravvivenza", app: "Carrier Ops" }, shared: "condiviso" },
   en: { year: "Year", all: "All", period: "Period", any: "Always", d30: "Last 30 days", d90: "Last 90 days", d365: "Last 12 months", what: "Missions", allM: "All", training: "Training only", ops: "Operations and campaigns only", camp: "Campaign", ac: "Aircraft", allAc: "All aircraft",
@@ -27,8 +27,8 @@ const T = {
     records: "Personal records", recordsD: "Click a record for the details: your best 3 and the 527th ranking.", click: "click for details", none: "none yet", inSq: "in the squadron",
     mine: "Your best 3", rank: "527th ranking", pilots: "pilots", close: "Close", you: "you",
     last: "Last sorties", date: "Date", mission: "Mission", dur: "Length", end: "Outcome", ends: { landed: "Back home", lost: "Shot down", crash: "Crash", ejected: "Ejected", disconnected: "Disconnected", open: "Recording ended" },
-    nemesis: "Who shot you down", nemesisD: "Who brought you down most often (enemies).", nobody: "Nobody, so far.",
-    ff: "Friendly fire", ffD: "Kept apart: never a kill.", ffBy: "Who hit you from your own side", ffMine: "Your own side hit by you", ffK: "Friendly fire", ffKd: "own-side kills", noFF: "None: keep it that way.", neg: "negative record",
+    nemesis: "Who shot you down", nemesisD: "Who brought you down most often.", nobody: "Nobody, so far.", victims: "Who you shot down", victimsD: "The aircraft you brought down most often.",
+    ff: "Friendly fire", ffNote: "Friendly fire is marked and never counts as a kill.", ffK: "Friendly fire", ffKd: "own-side kills", neg: "negative record",
     empty: "No sorties in the Tacviews with these filters. Statistics come from the Tacviews uploaded after the mission.", src: "From the missions' Tacviews.",
     groups: { aa: "Air-to-air", ag: "Air-to-ground", volo: "Flying", surv: "Survival", app: "Carrier Ops" }, shared: "shared" },
 };
@@ -147,8 +147,7 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
   const ws = p >= 0 ? weapons(fl, p) : [];
   const mySorties = p >= 0 ? fl.sorties.filter((s) => s.p === p).sort((a, b) => Date.parse(fl.events[b.e].date) - Date.parse(fl.events[a.e].date) || b.t0 - a.t0).slice(0, 12) : [];
   const nem = p >= 0 ? nemesis(fl, p) : [];
-  const ffBy = p >= 0 ? friendlyBy(fl, p) : [];
-  const ffMine = p >= 0 ? fl.ff.filter((x) => x.p === p).sort((a, b) => ord(b) - ord(a)) : [];
+  const vic = p >= 0 ? victims(fl, p) : [];
   const topTask = tasks.filter((x) => x.key !== "—")[0];
   return (
     <section className="band" id="statistiche-volo">
@@ -184,16 +183,14 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
           <div className="grid2" style={{ marginTop: 26 }}>
             <div>
               <h3>{L.nemesis}</h3><p className="sub">{L.nemesisD}</p>
-              {nem.length ? <div className="swrap"><table className="stbl"><tbody>{nem.map((x) => <tr key={x.by}><td>{x.by}</td><td className="r">{x.n}×</td></tr>)}</tbody></table></div> : <p className="meta">{L.nobody}</p>}
+              {nem.length ? <div className="swrap"><table className="stbl"><tbody>{nem.map((x) => <tr key={`${x.ff}${x.by}`}><td>{x.by}{x.ff && <span className="ffw"> · ⚠ {L.ff.toLowerCase()}</span>}</td><td className="r">{x.n}×</td></tr>)}</tbody></table></div> : <p className="meta">{L.nobody}</p>}
             </div>
-            <div className="ffbox">
-              <h3>{L.ff}</h3><p className="sub">{L.ffD}</p>
-              <h4>{L.ffBy}</h4>
-              {ffBy.length ? <div className="swrap"><table className="stbl"><tbody>{ffBy.map((x) => <tr key={x.by}><td>{x.by}</td><td className="r">{x.n}×</td></tr>)}</tbody></table></div> : <p className="meta">{L.noFF}</p>}
-              <h4>{L.ffMine}</h4>
-              {ffMine.length ? <div className="swrap"><table className="stbl"><tbody>{ffMine.map((x, k) => <tr key={k}><td>{fmtDate(fl.events[x.e].date, lang)}</td><td>{x.victimId ? fl.pilots.find((q) => q.id === x.victimId)?.name ?? x.victim : x.victim ?? x.target}{x.victim ? <small className="meta"> · {x.target}</small> : null}</td><td className="meta">{x.weapon ?? ""}</td></tr>)}</tbody></table></div> : <p className="meta">{L.noFF}</p>}
+            <div>
+              <h3>{L.victims}</h3><p className="sub">{L.victimsD}</p>
+              {vic.length ? <div className="swrap"><table className="stbl"><tbody>{vic.map((x) => <tr key={`${x.ff}${x.who}`}><td>{x.who}{x.ff && <span className="ffw"> · ⚠ {L.ff.toLowerCase()}</span>}</td><td className="r">{nf(x.n, lang, 2)}×</td></tr>)}</tbody></table></div> : <p className="meta">{L.nobody}</p>}
             </div>
           </div>
+          {(nem.some((x) => x.ff) || vic.some((x) => x.ff)) && <p className="meta">{L.ffNote}</p>}
         </>}
       </div>
     </section>

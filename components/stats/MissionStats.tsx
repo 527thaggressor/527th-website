@@ -35,7 +35,7 @@ const T = {
     kinds: { takeoff: "DECOLLO", landing: "ATTERR.", aa: "A/A", ag: "A/G", ship: "NAVE", loss: "PERSO", eject: "EIEZIONE", refuel: "AAR", trap: "TRAP", manual: "A MANO" } as Record<string, string>,
     from: "da", shared: "condiviso", at: "a", del: "Elimina", restore: "Ripristina", edit: "Modifica", addM: "Aggiungi momento", fromTac: "Collega un evento del Tacview", byHand: "A mano", pick: "— scegli un lancio del Tacview —",
     time: "Ora (Z)", kind: "Tipo", target: "Bersaglio", weapon: "Arma", share: "Quota (0–1)", note: "Nota", save: "Salva", cancel: "Annulla", by: "Abbattuto da",
-    launches: "Lanci A/A", lt: { time: "Ora", pilot: "Pilota", ac: "Velivolo", wpn: "Arma", tgt: "Bersaglio", dist: "Distanza", asp: "Aspetto", talt: "Quota bers.", tspd: "Vel. bers.", spd: "Propria vel.", alt: "Propria quota", res: "Esito", hit: "colpito", miss: "mancato" },
+    launches: "Lanci aria-aria", launchesG: "Lanci aria-superficie", ltg: { tgt: "Bersaglio", dist: "Distanza", alt: "Quota di sgancio", spd: "Velocità", miss: "a {m} m dal bersaglio" }, lt: { time: "Ora", pilot: "Pilota", ac: "Velivolo", wpn: "Arma", tgt: "Bersaglio", dist: "Distanza", asp: "Aspetto", talt: "Quota bers.", tspd: "Vel. bers.", spd: "Propria vel.", alt: "Propria quota", res: "Esito", hit: "colpito", miss: "mancato" },
     passes: "Appontaggi", open: "Apri il debrief dell'appontaggio", pilots: "Piloti", end: "Fine volo", ff: "Fuoco amico", ffD: "A parte: non conta come abbattimento né come bersaglio.", ffNone: "Nessun fuoco amico in questa missione.", ffShot: "colpito da", ffKill: "ha colpito",
     per: "Per pagina", prev: "‹ Prec.", next: "Succ. ›", page: "pag.",
     ends: { landed: "Rientrato", lost: "Abbattuto", crash: "Schianto", ejected: "Eiettato", disconnected: "Disconnesso", open: "Fine registrazione" } as Record<string, string>,
@@ -46,7 +46,7 @@ const T = {
     kinds: { takeoff: "TAKE-OFF", landing: "LANDING", aa: "A/A", ag: "A/G", ship: "SHIP", loss: "LOST", eject: "EJECTION", refuel: "AAR", trap: "TRAP", manual: "BY HAND" } as Record<string, string>,
     from: "from", shared: "shared", at: "at", del: "Delete", restore: "Restore", edit: "Edit", addM: "Add a moment", fromTac: "Link a Tacview event", byHand: "By hand", pick: "— pick a launch from the Tacview —",
     time: "Time (Z)", kind: "Kind", target: "Target", weapon: "Weapon", share: "Share (0–1)", note: "Note", save: "Save", cancel: "Cancel", by: "Shot down by",
-    launches: "A/A launches", lt: { time: "Time", pilot: "Pilot", ac: "Aircraft", wpn: "Weapon", tgt: "Target", dist: "Range", asp: "Aspect", talt: "Tgt alt", tspd: "Tgt speed", spd: "Own speed", alt: "Own alt", res: "Result", hit: "hit", miss: "missed" },
+    launches: "Air-to-air launches", launchesG: "Air-to-surface launches", ltg: { tgt: "Target", dist: "Range", alt: "Release altitude", spd: "Speed", miss: "{m} m from the target" }, lt: { time: "Time", pilot: "Pilot", ac: "Aircraft", wpn: "Weapon", tgt: "Target", dist: "Range", asp: "Aspect", talt: "Tgt alt", tspd: "Tgt speed", spd: "Own speed", alt: "Own alt", res: "Result", hit: "hit", miss: "missed" },
     passes: "Carrier passes", open: "Open the landing debrief", pilots: "Pilots", end: "End of flight", ff: "Friendly fire", ffD: "Kept apart: never a kill or a target.", ffNone: "No friendly fire in this mission.", ffShot: "hit by", ffKill: "hit",
     per: "Per page", prev: "‹ Prev", next: "Next ›", page: "p.",
     ends: { landed: "Back home", lost: "Shot down", crash: "Crash", ejected: "Ejected", disconnected: "Disconnected", open: "Recording ended" } as Record<string, string>,
@@ -107,8 +107,6 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
   const pages = per ? Math.max(1, Math.ceil(list.length / per)) : 1;
   const page = Math.min(pg, pages - 1);
   const shown = per ? list.slice(page * per, page * per + per) : list;
-  // Friendly fire, kept apart: kills of your own side and losses to your own side, one line per hit.
-  const ffs = st ? st.moments.filter((m) => !m.hidden && m.tk && (m.kind !== "loss" || !st.moments.some((k) => k.tk && k.kind !== "loss" && !k.hidden && k.targetPilot === m.pilot && Math.abs(k.at - m.at) < 30_000))) : [];
   const endsText = (es: string[]) => { const c = new Map<string, number>(); for (const e of es) c.set(e, (c.get(e) ?? 0) + 1); return [...c.entries()].map(([e, n]) => `${L.ends[e] ?? e}${n > 1 ? ` ×${n}` : ""}`).join(" · "); };
   return (
     <div className="stx" id="statistiche">
@@ -157,15 +155,6 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
         </div>
         </Sec>
 
-        <Sec title={L.ff} n={ffs.length}>
-          <p className="sub">{L.ffD}</p>
-          {ffs.length ? <div className="swrap"><table className="stbl"><tbody>{ffs.map((m) => (
-            <tr key={m.id}><td className="meta" style={{ whiteSpace: "nowrap" }}>{hms(m.at)}</td>
-              <td>{m.kind === "loss" ? <><b>{who(m.pilot)}</b> ({m.ac}) · {L.ffShot} <b>{m.byPilot ? who(m.byPilot) : m.by ?? "?"}</b>{m.weapon ? ` · ${m.weapon}` : ""}</>
-                : <><b>{who(m.pilot)}</b> · {L.ffKill} {m.targetPilot ? <b>{who(m.targetPilot)}</b> : m.target}{m.targetPilot ? ` (${m.target})` : ""}{m.weapon ? ` · ${m.weapon}` : ""}</>}</td></tr>))}</tbody></table></div>
-            : <p className="meta">{L.ffNone}</p>}
-        </Sec>
-
         {st.launches.some((l) => l.aa) && <Sec title={L.launches} n={st.launches.filter((l) => l.aa).length}>
           <div className="swrap"><table className="stbl">
             <thead><tr><th>{L.lt.time}</th><th>{L.lt.pilot}</th><th>{L.lt.ac}</th><th>{L.lt.wpn}</th><th>{L.lt.tgt}</th><th className="r">{L.lt.dist}</th><th className="r">{L.lt.asp}</th><th className="r">{L.lt.talt}</th><th className="r">{L.lt.tspd}</th><th className="r">{L.lt.spd}</th><th className="r">{L.lt.alt}</th><th>{L.lt.res}</th></tr></thead>
@@ -178,11 +167,22 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
           </table></div>
         </Sec>}
 
+        {st.launches.some((l) => !l.aa) && <Sec title={L.launchesG} n={st.launches.filter((l) => !l.aa).length}>
+          <div className="swrap"><table className="stbl">
+            <thead><tr><th>{L.lt.time}</th><th>{L.lt.pilot}</th><th>{L.lt.ac}</th><th>{L.lt.wpn}</th><th>{L.ltg.tgt}</th><th className="r">{L.ltg.dist}</th><th className="r">{L.ltg.alt}</th><th className="r">{L.ltg.spd}</th><th>{L.lt.res}</th></tr></thead>
+            <tbody>{st.launches.filter((l) => !l.aa).map((l) => (
+              <tr key={l.id}><td className="meta">{hms(l.at)}</td><td>{who(l.pilot)}</td><td>{acName(l.ac)}</td><td>{weaponName(l.weapon)}</td><td>{l.target ?? "—"}</td>
+                <td className="r">{l.dist ? `${nm(l.dist)} nm` : "—"}</td>
+                <td className="r">{l.alt !== undefined ? `${Math.round(l.alt * FT).toLocaleString("it")} ft` : "—"}</td><td className="r">{l.spd !== undefined ? `${l.spd} kt` : "—"}</td>
+                <td className={l.hit ? "ev-ok" : "meta"}>{l.hit ? L.lt.hit : l.miss !== undefined ? `${L.lt.miss} · ${L.ltg.miss.replace("{m}", String(l.miss))}` : L.lt.miss}</td></tr>))}</tbody>
+          </table></div>
+        </Sec>}
+
         {st.passes.length > 0 && <Sec title={L.passes} n={live(st.passes).length}>
           <div className="swrap"><table className="stbl"><tbody>{st.passes.map((p) => (
             <tr key={p.id} className={p.hidden ? "hid" : ""}>
               <td style={{ width: 44 }}><GSquare p={p} onClick={() => setPass(p)} title={L.open} /></td>
-              <td><b>{who(p.pilot)}</b> · {p.ac} · {p.ship} · <span className="lso">{p.comment || p.grade}</span></td>
+              <td><b>{who(p.pilot)}</b> · {acName(p.ac)} · {p.ship} · <span className="lso">{p.comment || p.grade}</span></td>
               <td className="meta">{hms(p.at)}</td>
               {d.editor && <td><div className="sacts"><button type="button" onClick={() => post({ act: "hide", what: "pass", id: p.id, hidden: !p.hidden })}>{p.hidden ? L.restore : L.del}</button></div></td>}
             </tr>))}</tbody></table></div>
