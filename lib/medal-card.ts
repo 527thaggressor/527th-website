@@ -65,22 +65,18 @@ export async function cardElement(c: Card) {
   const ribbons = await Promise.all(c.medals.map((m) => png(m.ribbon, many ? 30 : 42)));
   const kicker = many ? `${c.medals.length} NUOVE MEDAGLIE` : "NUOVA MEDAGLIA";
 
-  const right = many
-    ? div({ flexDirection: "column", flex: 1, padding: "40px 40px 0 8px" },
-      div({ color: RED, fontSize: 15, letterSpacing: 3, fontWeight: 700 }, kicker),
-      div({ marginTop: 8 }, who(c, 40)),
-      div({ color: SOFT, fontSize: 16, marginTop: 2 }, c.line),
-      div({ flexDirection: "column", gap: c.medals.length > 4 ? 6 : 10, marginTop: 14 },
-        ...c.medals.slice(0, 6).map((m, i) => div({ alignItems: "center", gap: 14 },
-          ribbons[i] ? img(ribbons[i]!, { boxShadow: "0 2px 5px rgba(0,0,0,.6)" }) : null,
-          div({ color: "#fff", fontSize: 18, fontWeight: 700, maxWidth: 360 }, m.name))),
-        c.medals.length > 6 ? div({ color: SOFT, fontSize: 15 }, `+ altre ${c.medals.length - 6}`) : null))
-    : div({ flexDirection: "column", flex: 1, padding: "58px 40px 0 12px" },
-      div({ color: RED, fontSize: 15, letterSpacing: 3, fontWeight: 700 }, kicker),
-      div({ color: "#fff", fontSize: titleSize(first.name), fontWeight: 700, lineHeight: 1.15, margin: "8px 0 18px" }, first.name),
-      ribbons[0] && first.medal ? img(ribbons[0], { boxShadow: "0 3px 6px rgba(0,0,0,.6)" }) : null,
-      div({ marginTop: 28 }, who(c, 40)),
-      div({ color: SOFT, fontSize: 16, marginTop: 4 }, c.line));
+  // Same layout for one or more medals (Tommy 8/12/2026): kicker, pilot, where it
+  // comes from, then ribbon + name of each medal. One medal gets a bigger row.
+  const rowH = many ? 30 : 42;
+  const right = div({ flexDirection: "column", flex: 1, padding: `${many ? 40 : 58}px 40px 0 8px` },
+    div({ color: RED, fontSize: 15, letterSpacing: 3, fontWeight: 700 }, kicker),
+    div({ marginTop: 8 }, who(c, 40)),
+    c.line ? div({ color: SOFT, fontSize: 16, marginTop: 2 }, c.line) : null,
+    div({ flexDirection: "column", gap: c.medals.length > 4 ? 6 : 10, marginTop: many ? 14 : 22 },
+      ...c.medals.slice(0, 6).map((m, i) => div({ alignItems: "center", gap: 16 },
+        ribbons[i] ? img(ribbons[i]!, { boxShadow: "0 2px 5px rgba(0,0,0,.6)", height: rowH, width: ribbons[i]!.w * (rowH / ribbons[i]!.h) }) : null,
+        div({ color: "#fff", fontSize: many ? 18 : titleSize(m.name) * 0.75, fontWeight: 700, maxWidth: many ? 360 : 330, lineHeight: 1.15 }, m.name))),
+      c.medals.length > 6 ? div({ color: SOFT, fontSize: 15 }, `+ altre ${c.medals.length - 6}`) : null));
 
   return div({ width: W, height: H, position: "relative", backgroundColor: "#141a26", fontFamily: "Chakra", fontWeight: 600,
     ...(fabric ? { backgroundImage: `url(${fabric.src})`, backgroundSize: "160px 160px", backgroundRepeat: "repeat" } : {}) },
