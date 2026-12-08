@@ -1090,6 +1090,99 @@ h2.sub{margin:34px 0 10px;font-size:22px}
 .pmman label{display:flex;align-items:center;gap:6px;font-size:13px}.pmman img{width:36px;height:auto}
 .pmhist{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:14px;max-height:220px;overflow:auto}
 .pmhist .up{color:#6fe08f}.pmhist .down{color:#ff6b77}
+/* Drop-down menus with a line under each entry (Tommy 8/12/2026) */
+.dd.dsc{width:320px;min-width:0;padding:8px}
+.navdd .dd.dsc{left:-14px}
+.dd.dsc a{display:block;padding:9px 12px;border-radius:3px;white-space:normal;text-decoration:none;border:0}
+.dd.dsc a b{display:block;color:var(--ink);font-weight:600}
+.dd.dsc a i{display:block;font-style:normal;font-weight:400;color:var(--mute);font-size:13.5px;line-height:1.35;margin-top:1px}
+.dd.dsc a:hover,.dd.dsc a[aria-current]{background:var(--bg3)}
+.dd.dsc a.staff{border-top:0;color:inherit}
+.dd.dsc a.staff b{color:var(--red)}
+.dd.dsc a.staff:first-child{margin-bottom:4px}
+.zone .dd.dsc a.staff{margin-top:6px;position:relative}
+.zone .dd.dsc a.staff::before{content:"";position:absolute;left:4px;right:4px;top:-4px;border-top:1px solid var(--line)}
+@media(max-width:1039px){
+  header.site .dd.dsc{width:auto;padding:0 0 0 12px}
+  header.site .dd.dsc a{padding:8px 4px}
+  header.site .dd.dsc a i{font-size:13px}
+}
+.intelidx{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px;margin-top:18px}
+/* Zona Aggressors, layout B (Tommy 8/12/2026): pilot header, page bar, Plancia */
+.zhero{background:#222327;border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}
+.zhero .ztop{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;padding-top:24px}
+.zhero:not(:has(.ztabs)) .ztop{padding-bottom:22px}
+.zav{width:64px;height:64px;border-radius:50%;border:2px solid var(--red);background:#111;object-fit:cover;display:grid;place-items:center;font:700 26px var(--display);flex:none}
+.zhero.big .zav{width:92px;height:92px;border-width:3px}
+.zwho .k{margin:0 0 2px}
+.zwho h1{font-size:30px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.zhero.big .zwho h1{font-size:clamp(30px,4vw,40px)}
+.zmodex{color:var(--red);border:2px solid var(--red);border-radius:3px;padding:0 7px;font-size:.62em;line-height:1.25}
+.ztags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 0}
+.ztags .tag{font:600 12px var(--display);letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:2px;background:var(--bg3);color:var(--grey)}
+.ztags .tag.lv{background:rgba(236,27,48,.16);color:#ff6b78}
+.zstats{display:flex;gap:26px;margin-left:auto;flex-wrap:wrap}
+.zstats div{text-align:right}
+.zstats b{display:block;font:700 28px var(--display);color:#fff;line-height:1.1}
+.zstats span{font-size:12.5px;color:var(--mute)}
+.ztabs{display:flex;gap:2px;margin-top:18px;overflow-x:auto;scrollbar-width:none}
+.ztabs a{padding:12px 16px 10px;color:var(--grey);font-weight:600;text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}
+.ztabs a:hover{color:#fff}
+.ztabs a[aria-current]{color:#fff;border-bottom-color:var(--red);background:rgba(255,255,255,.04)}
+.ztabs a.st{color:#ff6b78}
+.ztabs .sp{flex:1}
+.zonep .zh{font-size:28px;margin:0 0 8px}
+.zcard{background:var(--bg2);border:1px solid var(--line);border-radius:4px;padding:18px 20px}
+.zcard h3{font-size:19px;margin:0 0 2px}
+.zcard>.meta:first-of-type{margin:0 0 10px}
+.zrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.zrow:last-of-type{border-bottom:0}
+.zrow .zrt{display:block;font-weight:700;text-decoration:none}
+.zrow .zrt:hover{text-decoration:underline}
+.zrow .meta{display:block}
+.zra{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;max-width:45%;text-align:right}
+.zlink{color:var(--grey);font-size:14px}
+.zlink:hover{color:#fff}
+.plancia{display:grid;gap:18px}
+.znext{border-left:3px solid var(--yel);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px}
+.znext b{color:var(--yel)}
+.ztiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+.ztile{display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);border-top:3px solid var(--line);border-radius:4px;padding:16px 18px;text-decoration:none}
+.ztile:hover{border-top-color:var(--red)}
+.ztile b{font:600 18px var(--display)}
+.ztile i{font-style:normal;color:var(--mute);font-size:13.5px;line-height:1.35;margin:4px 0 12px}
+.ztile .n{margin-top:auto;font:700 24px var(--display);color:#fff}
+.ztile .n small{font:400 13px var(--text);color:var(--mute);margin-left:6px}
+.zgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.zrack{display:flex;flex-wrap:wrap;gap:2px;max-width:420px;margin:6px 0 4px}
+.zrack img{height:18px;width:auto;display:block}
+.zprof{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:18px;align-items:start;margin-top:10px}
+.zcol{display:grid;gap:18px}
+.zcol .zcard>:first-child{margin-top:0}
+.myfl{display:grid;gap:12px}
+.myfl h2{font-size:22px;margin:14px 0 0}
+.zevc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 18px;align-items:center}
+.zevc h3 a{text-decoration:none}.zevc h3 a:hover{text-decoration:underline}
+.zevc .ztags{margin:0 0 6px}
+.zevc p{margin:4px 0 0}
+@media(max-width:900px){.zprof{grid-template-columns:1fr}.zstats{margin-left:0}.zstats div{text-align:left}}
+@media(max-width:600px){.zevc{grid-template-columns:1fr}.zhero.big .zav{width:72px;height:72px}}
+.zcol .calsub-body.inline{border:0;padding:0;background:none}
+.zcol .nprefs{margin:0}
+.zcol .calsub h2,.zcol .nprefs h2{margin-top:0}
+nav.ztabs{flex-wrap:nowrap;margin-left:0;gap:2px;font-weight:600}
+@media(max-width:600px){
+  .zhero .ztop{gap:12px 16px}
+  .zav,.zhero.big .zav{width:56px;height:56px}
+  .zwho{flex:1 1 0}
+  .zstats{gap:18px;width:100%}
+  .zstats b{font-size:22px}
+  .ztags .tag{font-size:11px}
+  .ztabs a{padding:10px 12px 8px}
+}
+.ztabs a{flex:none}
+.ztabs .sp{flex:1 0 12px}
+@media(max-width:600px){nav.ztabs{overflow-x:auto;scrollbar-width:none}}
 
 /* Media captions (Tommy, 8/12/2026): module in a red frame, mission or map and day, text, author. */
 .show .cap{display:grid;gap:4px;padding:56px 20px 34px}
