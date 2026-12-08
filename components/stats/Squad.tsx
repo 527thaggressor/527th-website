@@ -7,6 +7,7 @@ import { filterLog, totals, byKey, gpa, RECORDS, recordTable, ord, GRADE_POINTS,
 import { CARRIER_AC, GRADE_STYLE } from "@/lib/greenie";
 import { HELO } from "@/lib/op-draft";
 import { lsoTranslate, type Pass } from "@/lib/tacstats";
+import { Dropdown } from "./Dropdown";
 import { FilterBar, GROUP_COLOR, nf, FLIGHT_TEXT } from "./FlightStats";
 import { GSquare, GLegend, PassDebrief } from "./Greenie";
 import type { Params } from "@/lib/stats-params";
@@ -15,11 +16,11 @@ type L = "it" | "en";
 const S = {
   it: { lead: "Le statistiche della squadriglia dai Tacview delle missioni.", total: "Totali", ranks: "Classifiche", recs: "Record della squadriglia", recsD: "I primi tre di ogni record.",
     r: { sorties: "Sortite", hours: "Ore di volo", aa: "Velivoli abbattuti", ag: "Bersagli a terra", ship: "Navi affondate", surv: "Survivability", survD: "min. 3 sortite", top: "Top Hook", topD: "media voti, min. {n} appontaggi", role: "Ruolo più svolto", roleD: "sortite nel ruolo che fa di più", aar: "Rifornimenti in volo", multi: "Multiruolo", multiD: "tipi di missione diversi", helo: "Elicotteristi", heloD: "ore su elicottero" },
-    nobody: "Ancora nessuno.", acAll: "tutti i velivoli", gb: { title: "Greenie Board", lead: "Gli appontaggi dei piloti del 527th con il voto LSO. Clicca una casella per il debrief dell'appontaggio.", pilot: "Pilota", gpa: "Media", traps: "Appontaggi", last: "Ultimi", passes: "passaggi", src: "Voti", srcAll: "Tutti", srcLso: "Confermati dall'LSO", srcAuto: "Automatici", none: "Nessun appontaggio con questi filtri.", login: "Accedi per vedere il debrief completo dell'appontaggio.", legend: "Legenda" },
+    nobody: "Ancora nessuno.", acAll: "Tutti i velivoli", gb: { title: "Greenie Board", lead: "Gli appontaggi dei piloti del 527th con il voto LSO. Clicca una casella per il debrief dell'appontaggio.", pilot: "Pilota", gpa: "Media", traps: "Appontaggi", last: "Ultimi", passes: "passaggi", src: "Voti", srcAll: "Tutti", srcLso: "Confermati dall'LSO", srcAuto: "Automatici", none: "Nessun appontaggio con questi filtri.", login: "Accedi per vedere il debrief completo dell'appontaggio.", legend: "Legenda" },
     my: { title: "La mia Greenie", trend: "Andamento della media", grades: "Voti", wires: "Cavi presi", dn: "Giorno / notte", day: "Giorno", night: "Notte", list: "I miei appontaggi", none: "Nessun appontaggio nei Tacview, per ora.", all: "Vedi la Greenie Board della squadriglia" } },
   en: { lead: "The squadron's statistics from the missions' Tacviews.", total: "Totals", ranks: "Rankings", recs: "Squadron records", recsD: "The top three of each record.",
     r: { sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", surv: "Survivability", survD: "min. 3 sorties", top: "Top Hook", topD: "grade average, min. {n} traps", role: "Most flown role", roleD: "sorties in their main role", aar: "Air-to-air refuelling", multi: "Multirole", multiD: "different mission types", helo: "Helicopter pilots", heloD: "hours on helicopters" },
-    nobody: "Nobody yet.", acAll: "all aircraft", gb: { title: "Greenie Board", lead: "The 527th pilots' carrier landings with the LSO grade. Click a square for the landing debrief.", pilot: "Pilot", gpa: "Average", traps: "Traps", last: "Last", passes: "passes", src: "Grades", srcAll: "All", srcLso: "Confirmed by the LSO", srcAuto: "Automatic", none: "No carrier landings with these filters.", login: "Sign in to see the full landing debrief.", legend: "Legend" },
+    nobody: "Nobody yet.", acAll: "All aircraft", gb: { title: "Greenie Board", lead: "The 527th pilots' carrier landings with the LSO grade. Click a square for the landing debrief.", pilot: "Pilot", gpa: "Average", traps: "Traps", last: "Last", passes: "passes", src: "Grades", srcAll: "All", srcLso: "Confirmed by the LSO", srcAuto: "Automatic", none: "No carrier landings with these filters.", login: "Sign in to see the full landing debrief.", legend: "Legend" },
     my: { title: "My Greenie", trend: "Average over time", grades: "Grades", wires: "Wires caught", dn: "Day / night", day: "Day", night: "Night", list: "My carrier landings", none: "No carrier landings in the Tacviews, for now.", all: "See the squadron's Greenie Board" } },
 };
 
@@ -56,10 +57,10 @@ function RankCard({ log, id, lang, params }: { log: FlightLog; id: keyof (typeof
   const dk = `${id}D` as keyof (typeof S)["it"]["r"];
   const fmt = (r: Row) => (id === "surv" ? `${r.v}%` : id === "role" ? `${r.v}` : nf(r.v, lang, 2));
   return (
-    <div className="swrap" style={{ padding: "10px 12px" }}>
+    <div className="swrap" style={{ padding: "10px 12px", overflow: "visible" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
-        <b className="disp" style={{ fontSize: 17 }}>{L.r[id]}{id === "top" && <span className="tophook">⚓</span>}</b>
-        <select className="meta" value={ac} onChange={(e) => setAc(e.target.value)} style={{ background: "var(--bg)", color: "var(--ink)", border: "1px solid var(--line)", fontSize: 12.5 }}><option value="">{L.acAll}</option>{acs.map((a) => <option key={a} value={a}>{a}</option>)}</select>
+        <b className="disp" style={{ fontSize: 17 }}>{L.r[id]}{id === "top" && <span className="tophook">TOP HOOK</span>}</b>
+        <Dropdown small label={L.acAll} value={ac} onChange={setAc} items={[{ v: "", t: L.acAll }, ...acs.map((a) => ({ v: a, t: a }))]} />
       </div>
       {L.r[dk] && <p className="meta" style={{ margin: "2px 0 6px", fontSize: 12.5 }}>{L.r[dk].replace("{n}", String(topHook))}</p>}
       {rows.length ? <table className="stbl"><tbody>{rows.map((r, k) => <tr key={r.p}><td style={{ width: 34 }}><span className={`rpos p${k + 1}`}>{k < 3 && <b>★</b>}{k + 1}°</span></td><td>{log.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${log.pilots[r.p].slug}`}>{log.pilots[r.p].name}</a> : log.pilots[r.p]?.name}{id === "role" && r.sub ? <small className="meta"> · {r.sub}</small> : null}</td><td className="r"><b>{fmt(r)}</b></td></tr>)}</tbody></table> : <p className="meta">{L.nobody}</p>}
@@ -138,8 +139,8 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
     <div className="stx">
       {!only && <p className="sub">{L.lead}</p>}
       <FilterBar log={log} f={f} setF={setF} lang={lang} />
-      <div className="sfilt"><span className="lab">{L.last}</span><select value={n} onChange={(e) => setN(Number(e.target.value))}>{[5, 10, 20, 30].map((x) => <option key={x} value={x}>{x} {L.passes}</option>)}</select>
-        <span className="lab">{L.src}</span><select value={src} onChange={(e) => setSrc(e.target.value as "" | "lso" | "auto")}><option value="">{L.srcAll}</option><option value="lso">{L.srcLso}</option><option value="auto">{L.srcAuto}</option></select></div>
+      <div className="sfilt"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.passes}` }))} />
+        <span className="lab">{L.src}</span><Dropdown label={L.src} value={src} onChange={(v) => setSrc(v as "" | "lso" | "auto")} items={[{ v: "", t: L.srcAll }, { v: "lso", t: L.srcLso }, { v: "auto", t: L.srcAuto }]} /></div>
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th style={{ textAlign: "right" }}>{L.gpa}</th><th>{L.last} {n}</th></tr></thead><tbody>
         {rows.map((r) => <tr key={r.p}>
           <td className="who">{fl.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${fl.pilots[r.p].slug}`}>{fl.pilots[r.p].name}</a> : fl.pilots[r.p]?.name}{top?.p === r.p && <span className="tophook">TOP HOOK</span>}<small>{r.traps} {r.traps === 1 ? (lang === "en" ? "trap" : "appontaggio") : L.traps.toLowerCase()}</small></td>

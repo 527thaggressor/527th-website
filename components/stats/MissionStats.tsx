@@ -4,6 +4,7 @@
 // landings, losses, deleted, modified…), the A/A launches with the geometry, the
 // carrier passes. Editor and admins correct everything: delete a duplicate, edit,
 // add a moment by hand or from the Tacview, add a second Tacview (merged by time).
+import { Dropdown } from "./Dropdown";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MissionStats as MS, Moment, Pass } from "@/lib/tacstats";
 import { live } from "@/lib/tacstats";
@@ -146,7 +147,7 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
             </tr>))}</tbody>
         </table></div>
         <div className="spager">
-          <label>{L.per} <select value={per} onChange={(e) => { setPer(Number(e.target.value)); setPg(0); }}>{[15, 30, 60, 0].map((n) => <option key={n} value={n}>{n || L.all}</option>)}</select></label>
+          <span className="meta">{L.per}</span> <Dropdown small label={L.per} value={String(per)} onChange={(v) => { setPer(Number(v)); setPg(0); }} items={[15, 30, 60, 0].map((n) => ({ v: String(n), t: n ? String(n) : L.all }))} />
           {pages > 1 && <>
             <button type="button" className="btn s o" disabled={page === 0} onClick={() => setPg(page - 1)}>{L.prev}</button>
             <span className="meta">{L.page} {page + 1}/{pages}</span>
