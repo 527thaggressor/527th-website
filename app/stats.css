@@ -176,6 +176,7 @@
 .opmodal-box.ldeb{width:min(1240px,100%);max-width:none}
 .ldeb .phead h2 .gsrc{margin-left:10px;vertical-align:middle}
 .ldeb .lkp{grid-template-columns:repeat(8,1fr);margin:10px 0 0}
+.ldeb .lhead{margin:12px 0 0;font-size:17px;font-weight:700;letter-spacing:.2px}
 .ldeb .lkp>div{min-width:0}.ldeb .lkp b{font-size:21px;white-space:nowrap}.ldeb .lkp small{display:block}.ldeb .lkp b.ok{color:#6fd897}.ldeb .lkp b.w{color:#f3b223}.ldeb .lkp b.bad{color:#ff6b78}
 .ldd{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
 .ldd .pn{background:#1d1e22;border:1px solid var(--line);border-radius:2px;position:relative;padding:30px 10px 8px;min-width:0}
