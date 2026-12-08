@@ -1405,7 +1405,8 @@ nav.ztabs{flex-wrap:nowrap;margin-left:0;gap:2px;font-weight:600}
 .ptbl td.c,.ptbl th.c{text-align:center}
 .ptbl .ptag{display:inline-block;font:600 11.5px var(--display);padding:1px 7px;border:1px solid var(--line);color:var(--grey);border-radius:2px;margin-left:8px}
 .ptbl tr.psecr td{background:var(--bg2);font:600 13px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--grey)}
-.ptbl .pact{text-align:right;white-space:nowrap}.ptbl .pact button{background:none;border:0;color:var(--grey);font:600 13px var(--display);cursor:pointer;margin-left:12px;padding:0}.ptbl .pact button:hover{color:var(--ink)}.ptbl .pact .pdelb{color:#d77}
+.ptbl .pact{text-align:right;white-space:nowrap}.ptbl .pact button{background:none;border:0;color:var(--grey);font:600 13px var(--display);cursor:pointer;margin-left:12px;padding:0}.ptbl .pact button:hover{color:var(--ink)}.ptbl .pact .pdelb{color:#d77}.ptbl .pact .psplit{color:#fff;background:var(--red);padding:5px 10px;border-radius:2px}.ptbl .pact .psplit:hover{color:#fff;filter:brightness(1.1)}
+.ptbl tr.pnames td{background:var(--bg2)}.ptbl tr.pnames form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.ptbl tr.pnames label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--grey)}.ptbl tr.pnames input{min-width:260px}.ptbl tr.pnames .btn{margin:0}
 .ptbl .pdel{display:inline-flex;gap:8px;align-items:center;margin-left:12px}.ptbl .pdel .btn{margin:0}
 .pupl{display:grid;gap:12px}.pupl h4{margin:0}.pupl label{display:grid;gap:4px;font-size:14px}
 .pupl input:not([type=file]),.pupl select{background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:7px 9px;font:inherit}
