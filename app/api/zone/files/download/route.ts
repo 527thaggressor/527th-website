@@ -27,10 +27,13 @@ export async function GET(req: NextRequest) {
       const id = q.get("path") ?? "";
       const f = await driveFile(id, async (dirs) => {
         if (!canSee(dirs, s.level)) return false;
-        // Hangar › Pubblicazioni: cadets only get what is switched on for them (lib/pubs.ts).
-        if (s.level !== "cadet" || !dirs.length || !isPubsFolder(dirs[0])) return true;
-        if (!dbReady()) return false;
+        if (!dirs.length || !isPubsFolder(dirs[0])) return true;
+        if (!dbReady()) return s.level !== "cadet";
         const rows = await (await import("@/lib/db/pubs")).allPubs();
+        // A Word split into pages is read on the site, not downloaded (Tommy 8/12): its PDF is.
+        if (rows.some((r) => r.driveId === id && r.kind === "book") && !["officer", "warrant"].includes(s.level)) return false;
+        // Hangar › Pubblicazioni: cadets only get what is switched on for them (lib/pubs.ts).
+        if (s.level !== "cadet") return true;
         return cadetSees(id, dirs.slice(1).join("/"), (k) => !!rows.find((r) => r.driveId === k)?.cadets);
       });
       return f ? send(f.body, f.name) : NextResponse.json({ error: "not found" }, { status: 404 });

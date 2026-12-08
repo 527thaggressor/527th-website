@@ -17,6 +17,6 @@ export async function importBook(o: { bytes: Buffer; driveId: string; name: stri
   const revs = book.revs.length ? book.revs.map((r) => (typed && r.rev === typed.rev ? { ...r, note: typed.note || r.note, by: o.by, at } : r)) : [...(prev?.meta.revs ?? []), ...(typed ? [typed] : [])];
   if (typed && !revs.some((r) => r.rev === typed.rev)) revs.push(typed);
   const top = revs[revs.length - 1];
-  const meta = { title: o.title || prev?.meta.title || g.title, code: prev?.meta.code || g.code, rev: typed?.rev || last?.rev || top?.rev || "", date: typed?.date || last?.date || top?.date || "", revs, file: o.name, dir: o.dir, upBy: o.by, upAt: at };
+  const meta = { title: o.title || (prev?.meta.named ? prev.meta.title : "") || book.title || g.title, code: (prev?.meta.named ? prev.meta.code : "") || g.code, named: !!o.title || !!prev?.meta.named, rev: typed?.rev || last?.rev || top?.rev || "", date: typed?.date || last?.date || top?.date || "", revs, file: o.name, dir: o.dir, upBy: o.by, upAt: at };
   return store.saveBook({ key: prev?.key, driveId: o.driveId, meta, book, by: o.by });
 }
