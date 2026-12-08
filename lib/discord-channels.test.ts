@@ -39,3 +39,11 @@ test("older events keep their post; a channel waits for its post unless deleted 
   assert.equal(pendingPost({ channel: "a", message: "m" }, ["a", "b"]), true);
   assert.equal(pendingPost({ posts: { a: { removed: true } } }, ["a"]), false);
 });
+
+test("medal channels are not offered for events", async () => {
+  const { eventChannels, eventServers, targetsOf } = await import("./discord-channels.ts");
+  const list = [{ id: "a", def: false }, { id: "m", def: true, medals: true }];
+  assert.deepEqual(eventChannels(list).map((c) => c.id), ["a"]);
+  assert.deepEqual(targetsOf(undefined, eventChannels(list)), ["a"]);
+  assert.deepEqual(eventServers([{ guild: "g", channels: [{ id: "m", medals: true }] }]), []);
+});
