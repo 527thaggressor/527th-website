@@ -31,11 +31,7 @@ export default async function Pubs({ params }: { params: Promise<{ lang: string;
       <section className="band zonep">
         <div className="in">
           <MembersOnly t={t} next={`/${lang}/zona/pubblicazioni${book ? `/${book}${sid ? `/${sid}` : ""}` : ""}`}>
-            {book ? <PubReader lang={lang} bookKey={book} sid={sid} /> : <>
-              <h2 className="disp zh">{t.pubs}</h2>
-              <p className="lead">{t.pubsD}</p>
-              <PubsIndex lang={lang} />
-            </>}
+            {book ? <PubReader lang={lang} bookKey={book} sid={sid} /> : <PubsIndex lang={lang} title={t.pubs} lead={t.pubsD} />}
           </MembersOnly>
         </div>
       </section>

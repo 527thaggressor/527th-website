@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 export type PubSection = { sid: string; depth: number; title: string; html: string; hash: string; parent: string | null };
 export type PubRev = { rev: string; date: string; note: string };
 export type PubImage = { mime: string; data: string };
-export type Book = { sections: PubSection[]; images: PubImage[]; revs: PubRev[] };
+export type Book = { sections: PubSection[]; images: PubImage[]; revs: PubRev[]; title?: string };
 
 // Word styles of the manuals: headings (Titolo 1-6 → h1-h6, deeper ones → h6), the squadron's
 // bullet styles become lists, the table of contents is dropped.
@@ -125,7 +125,18 @@ export async function convertDocx(bytes: Buffer, old: Set<string> = new Set()): 
   });
   const html = r.value.replace(/<img src=""[^>]*>/g, "");
   const sections = splitBook(html).map((s) => ({ ...s, html: markChanges(s.html, old) }));
-  return { sections, images, revs: revisionTable(html) };
+  return { sections, images, revs: revisionTable(html), title: coverTitle(sections[0]?.sid === "front" ? sections[0].html : "") };
+}
+
+/** The title on the cover (the page before the first heading): the first bold line that names
+ *  the document ("OPERATIONS MANUAL" → "Operations Manual"), not the revision or the parts list. */
+export function coverTitle(front: string): string {
+  for (const m of front.matchAll(/<p>(?:<a id="[^"]*"><\/a>)*<strong>([^<]{3,80})<\/strong><\/p>/g)) {
+    const t = m[1].replace(/&amp;/g, "&").trim();
+    if (!/[a-z]{3}/i.test(t) || /^(rev|revision|revisione)\b/i.test(t) || /^[A-Z](\s*\/\s*[A-Z])+$/.test(t)) continue;
+    return t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_a, b: string, c: string) => b + c.toUpperCase()) : t;
+  }
+  return "";
 }
 
 /** The image placeholders, once the book has its key. */
