@@ -208,6 +208,20 @@ export const GUIDE: GuideTopic[] = [
           "«All the campaign Intel» gathers the entries of every Day, filtered by type, state and coordinate format. On the map a solid diamond is a position from coordinates, a dashed one an approximate position. In PvP one coalition's Intel stays classified for the other until the campaign ends.") },
     ],
   },
+  {
+    id: "intel", title: t("Intel", "Intel"),
+    sections: [
+      { id: "campagne", title: t("Le campagne", "The campaigns"),
+        body: t("Flight Ops › Intel raccoglie l'Intel di ogni campagna. In alto ci sono le campagne in corso (una sola prende tutta la riga, due stanno affiancate, poi tre per riga), sotto quelle concluse. Una campagna resta «in corso» finché ha un Day da volare, e per tre settimane dopo l'ultimo. Clic su una scheda per aprire la mappa e l'elenco di tutta l'Intel della campagna.",
+          "Flight Ops › Intel gathers the Intel of every campaign. Campaigns in progress are on top (a single one takes the whole row, two sit side by side, then three per row), the concluded ones below. A campaign stays «in progress» while it has a Day to fly, and for three weeks after the last one. Click a card to open the map and the list of all the campaign's Intel.") },
+      { id: "giorni", title: t("La barra dei Day", "The Day bar"),
+        body: t("Un blocco per Day. Pieni: i Day già volati, contati dal numero del Day (anche quelli di prima del sito). Con il bordo rosso: il prossimo Day già creato in Operazioni. Grigi: i Day successivi già creati. Un Day che non ha ancora il suo evento non ha il blocco: la barra si allunga man mano che l'editor crea le giornate.",
+          "One block per Day. Filled: Days already flown, counted by the Day number (the ones before the site too). Red outline: the next Day already created in Operations. Grey: later Days already created. A Day without its event yet has no block: the bar grows as the editor creates the days.") },
+      { id: "stato", title: t("Lo stato delle Intel", "The state of the Intel"),
+        body: t("Quante voci sono confermate (rombo pieno), da confermare (tratteggiato) e distrutte (grigio), e l'ultima arrivata con il Day e chi l'ha segnalata. In PvP, finché la campagna non è finita, conti e ultima Intel sono solo quelli della tua coalizione: l'altra resta classificata.",
+          "How many entries are confirmed (solid diamond), unconfirmed (dashed) and destroyed (grey), and the latest one with its Day and who reported it. In PvP, until the campaign is over, counts and latest Intel are your coalition's only: the other stays classified.") },
+    ],
+  },
 ];
 
 export const topicOf = (id: string) => GUIDE.find((x) => x.id === id);
