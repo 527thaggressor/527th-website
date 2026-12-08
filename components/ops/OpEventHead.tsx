@@ -22,7 +22,7 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
   const dur = `${op.hours ? `${String(op.hours).replace(".5", ",5")} h` : `${L.duration.toLowerCase()} ${L.none}`}`;
   const pill = (t: string, c = "a") => <span key={t} className={`opl ${c}`}>{t.toUpperCase()}</span>;
   return (
-    <header className="ophead">
+    <header className="ophead" data-guide="event/head">
       <div className="ophead-txt">
         <p className="opkind">
           <span className="tag" style={{ background: KIND_COLORS[op.kind], color: "#111" }}>{T.kinds[op.kind]}</span>
