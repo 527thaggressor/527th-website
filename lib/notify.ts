@@ -33,12 +33,13 @@ export async function dm(user: string, m: Dm): Promise<boolean> {
 }
 
 /** Sends to everyone in the list who hasn't switched that kind off, each in their own language. */
-export async function dmMany(users: string[], kind: DmKind, m: Dm | ((lang: L) => Dm)) {
+/** force: sent even to who switched this kind off (a reminder from an admin, Tommy 8/12). */
+export async function dmMany(users: string[], kind: DmKind, m: Dm | ((lang: L) => Dm), force = false) {
   const { prefsOf } = await import("./db/items.ts");
   const ids = [...new Set(users)];
   const prefs = await prefsOf(ids);
   for (const u of ids) {
-    if (prefs[u]?.[kind] === false) continue;
+    if (!force && prefs[u]?.[kind] === false) continue;
     const lang: L = prefs[u]?.lang === "en" ? "en" : "it";
     const msg = typeof m === "function" ? m(lang) : m;
     await dm(u, { ...msg, button: msg.button ?? (lang === "en" ? "Open on the site" : "Apri sul sito") }).catch(() => false);
@@ -116,10 +117,10 @@ export async function notifyReminder(users: string[], ev: SquadEvent) {
   await dmMany(users, "remind", (lang) => ({ title: `⏰ ${lang === "en" ? "In 15 minutes" : "Tra 15 minuti"} · ${ev.title}`, text: `${when(ev.date, lang)}${place(ev, lang)}`, url: url(ev, lang), color: RED }));
 }
 
-export async function notifyDebrief(users: string[], ev: SquadEvent, flight: string) {
+export async function notifyDebrief(users: string[], ev: SquadEvent, flight: string, force = false) {
   await dmMany(users, "debrief", (lang) => lang === "en"
     ? { title: `📝 Debrief to complete · ${flight}`, text: `${ev.title}: your flight's debrief is still missing. One pilot of the flight is enough.`, url: url(ev, lang, "#debrief"), color: RED, button: "Fill in the debrief" }
-    : { title: `📝 Debrief da completare · ${flight}`, text: `${ev.title}: il debrief del tuo volo manca ancora. Basta che lo faccia uno del volo.`, url: url(ev, lang, "#debrief"), color: RED, button: "Compila il debrief" });
+    : { title: `📝 Debrief da completare · ${flight}`, text: `${ev.title}: il debrief del tuo volo manca ancora. Basta che lo faccia uno del volo.`, url: url(ev, lang, "#debrief"), color: RED, button: "Compila il debrief" }, force);
 }
 
 /** A debrief deleted by someone else (the editor or an admin): its author is asked to write it again (Tommy 8/12). */
