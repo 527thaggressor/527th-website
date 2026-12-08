@@ -586,3 +586,51 @@ section:has(.opmodal){position:relative;z-index:300}
 .omni{margin-left:4px;font-size:.9em;cursor:help}
 .omni-n,.sl.omni-n b{color:#c9a2ff}
 .omni-t{display:inline-flex;gap:4px;align-items:center;font-size:13px;white-space:nowrap}
+
+/* ——— Guida nel sito (Tommy 8/12/2026): finestra, pulsanti, evidenzia ——— */
+.gq{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;font:700 12px var(--display);line-height:1;flex:none}
+.ghelp{display:inline-flex;gap:7px;align-items:center;background:none;border:0;padding:0;color:#ff5a6a;font:600 14px var(--display);cursor:pointer;white-space:nowrap}
+.ghelp:hover{color:#fff}
+.btn.gbtn{display:inline-flex;gap:8px;align-items:center}
+legend .ghelp,h2 .ghelp,h3 .ghelp{float:right;margin-left:16px;font-size:14px}
+.gsec{display:grid;gap:inherit;min-width:0}
+.gsec>.btn{justify-self:start}
+.ghi{position:fixed;z-index:4999;pointer-events:none;border:1.5px solid #f4c430;border-radius:0;background:none;box-shadow:0 0 6px rgba(244,196,48,.45),inset 0 0 6px rgba(244,196,48,.25);animation:ghb 1s ease-in-out infinite alternate}
+@keyframes ghb{from{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ghi{animation:none;opacity:.8}}
+.gwin{position:fixed;z-index:5000;display:flex;flex-direction:column;background:#1c1d20;border:1px solid #44454b;border-top:3px solid var(--red);box-shadow:0 22px 50px rgba(0,0,0,.65);color:#d9dadd;font:15px/1.55 var(--text);border-radius:2px}
+.gwin.mini{height:auto}
+.gwin .bar{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;background:#232428;border-bottom:1px solid #33343a;cursor:move;user-select:none;touch-action:none}
+.gwin.mob .bar{cursor:default}
+.gwin .grip{color:#6c6e75;font-size:16px;letter-spacing:-2px}
+.gwin .tt{flex:1;font:700 15px var(--display);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gwin .tt small{color:var(--red);font-weight:700;letter-spacing:.1em;margin-right:8px;font-size:11px}
+.gwin .ib{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:2px;background:none;color:#a9abb2;font-size:20px;line-height:1;cursor:pointer;padding:0}
+.gwin .ib:hover{color:#fff;border-color:#44454b}
+.gwin .ib.on{color:#fff;background:var(--red);border-color:var(--red)}
+.gwin .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px 10px}
+.gwin .tabs button{font:600 13px var(--display);padding:5px 10px;border:1px solid #3a3b40;border-radius:2px;color:#b9bbc1;background:none;cursor:pointer}
+.gwin .tabs button.on{background:#3a1218;border-color:var(--red);color:#fff}
+.gwin .hl{display:flex;align-items:center;gap:8px;padding:0 14px 10px;font:500 13.5px var(--text);color:#d9dadd;border-bottom:1px solid #2d2e33;cursor:pointer}
+.gwin .hl input{accent-color:var(--red);width:16px;height:16px;margin:0}
+.gwin .hl em{color:var(--mute);font-style:normal}
+.gwin .body{flex:1;overflow:auto;padding:14px 18px 18px;scrollbar-color:#55575e #1c1d20}
+.gwin h4{font:700 18px var(--display);color:#fff;margin:0 0 8px}
+.gwin p{margin:0 0 10px}.gwin ul{padding-left:18px;margin:0 0 12px}.gwin li{margin:0 0 7px}.gwin b{color:#fff}
+.gwin figure{margin:4px 0 10px}.gwin img{display:block;width:100%;height:auto;border:1px solid #3a3b40}
+.gwin figcaption{font-size:12.5px;color:#9a9ca3;font-style:italic;margin-top:4px}
+.gwin .nav{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;border-top:1px solid #33343a}
+.gwin .nav button{background:none;border:0;padding:4px 0;font:600 14px var(--display);color:#ff5a6a;cursor:pointer;text-align:left}
+.gwin .nav button:last-child{text-align:right}
+.gwin .nav button:hover{color:#fff}
+.gwin .rs{position:absolute;right:2px;bottom:2px;width:16px;height:16px;cursor:nwse-resize;touch-action:none}
+.gwin .rs:after{content:"";position:absolute;right:2px;bottom:2px;width:9px;height:9px;border-right:2px solid #6c6e75;border-bottom:2px solid #6c6e75}
+.gwin.mob{left:0;right:0;bottom:0;top:auto;width:auto;height:min(62vh,560px);border-left:0;border-right:0;border-radius:10px 10px 0 0}
+.gwin.mob.mini{height:auto}
+/* CLASSIFIED: one small, low-opacity red line under the box (Tommy 8/12) */
+.clsnote{margin:8px 0 0;font-size:12.5px;color:#ff4054;opacity:.6}
+.opedit .ghelp{order:9;margin-left:auto}
+.gwin.mob .tabs{flex-wrap:nowrap;overflow-x:auto;padding:10px 12px 8px;scrollbar-width:none}
+.gwin.mob .tabs button{white-space:nowrap;flex:none}
+.gwin img{cursor:zoom-in}
+.ghi.cut{border-top-color:transparent}

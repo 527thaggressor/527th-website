@@ -162,7 +162,7 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
   return (
     <div className="opslist">
       {next && (
-        <section className="ohero">
+        <section className="ohero" data-guide="ops/next">
           {next.image ? <CoverZoom src={next.image} alt={next.title} href={next.href} /> : <span className={`ocph big k-${next.kind}`}><img src={logo(next.kind)} alt="" /></span>}
           <div className="ohero-b">
             <p className="ok">{L.next}</p>
@@ -183,7 +183,7 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
 
       <DraftsBox lang={lang} />
 
-      <section className="ocal">
+      <section className="ocal" data-guide="ops/cal">
         <div className="ocal-h">
           <span className="ocal-m">
             <button type="button" onClick={() => setMonth(month - 1)} aria-label="‹">‹</button>
@@ -212,7 +212,7 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
         <div className="oleg">{(Object.keys(L.kinds) as ListKind[]).map((k) => <span key={k}><i className={`k-${k}`} />{L.kinds[k]}</span>)}</div>
       </section>
 
-      <div className="ofilt">
+      <div className="ofilt" data-guide="ops/filters">
         <span className="lbl">{L.show}</span>
         <button type="button" className={kinds.length ? "chip" : "chip on"} onClick={() => setKinds([])}>{L.all}</button>
         {(["training", "operation", "campaign", "meeting", "jatf", "allies"] as ListKind[]).map((k) => <button type="button" key={k} className={kinds.includes(k) ? "chip on" : "chip"} onClick={() => toggle(setKinds, k)}>{L.kindsPl[k]}</button>)}
@@ -221,12 +221,12 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
         {me && <button type="button" className={`chip sep${onlyMine ? " on" : ""}`} onClick={() => setOnlyMine(!onlyMine)}>{L.mine}</button>}
       </div>
 
-      <div className="osec">
+      <div className="osec" data-guide="ops/filters">
         <h2 className="osub">{L.upcoming}</h2>
         {upcoming.length ? <div className="ocards">{(moreUp ? upcoming : upcoming.slice(0, 9)).map((i) => card(i, false))}</div> : <p className="meta">{L.none}</p>}
         {upcoming.length > 9 && !moreUp && <p className="omore"><button type="button" className="btn s o" onClick={() => setMoreUp(true)}>{L.more} ({upcoming.length - 9})</button></p>}
       </div>
-      {done.length > 0 && <div className="osec">
+      {done.length > 0 && <div className="osec" data-guide="ops/done">
         <h2 className="osub">{L.done}</h2>
         <div className="ocards">{(moreDone ? done : done.slice(0, 6)).map((i) => card(i, true))}</div>
         {!moreDone && done.length > 6 && <p className="omore"><button type="button" className="btn s o" onClick={() => setMoreDone(true)}>{L.more}</button></p>}
