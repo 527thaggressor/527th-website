@@ -55,5 +55,34 @@ test("grade average: DKS scale, FD and NH don't count, shit hot +1", () => {
 });
 
 test("who shot you down", () => {
-  assert.deepEqual(nemesis(log, log.pilots.findIndex((x) => x.id === "3")), [{ by: "141 | ienatom", n: 1 }]);
+  assert.deepEqual(nemesis(log, log.pilots.findIndex((x) => x.id === "3")), [{ by: "ienatom", n: 1 }]);
+});
+
+test("friendly fire is kept apart; crash and disconnect are not 'shot down'", async () => {
+  const { friendlyBy } = await import("./flight-log.ts");
+  const base = { coal: "blue", air: false, maxAlt: 1000, maxMach: 0.8, maxG: 4, gEst: true, refuels: [] as never[] };
+  const st = { v: 1 as const, files: [], start: 0, pilots: { A: { ac: "F-16C_50", coal: "blue" }, B: { ac: "F-16C_50", coal: "blue" } },
+    sorties: [
+      { ...base, id: "s1", pilot: "A", ac: "F-16C_50", t0: 0, t1: 3600_000, dur: 3600, end: "landed" as const },
+      { ...base, id: "s2", pilot: "B", ac: "F-16C_50", t0: 0, t1: 1800_000, dur: 1800, end: "lost" as const },
+      { ...base, id: "s3", pilot: "B", ac: "F-16C_50", t0: 2000_000, t1: 2600_000, dur: 600, end: "disconnected" as const },
+      { ...base, id: "s4", pilot: "A", ac: "F-16C_50", t0: 4000_000, t1: 5000_000, dur: 1000, end: "crash" as const },
+    ],
+    moments: [
+      { id: "k", at: 1800_000, kind: "aa" as const, pilot: "A", target: "F-16C_50", targetPilot: "B", weapon: "AIM_9X", tk: true },
+      { id: "l", at: 1800_000, kind: "loss" as const, pilot: "B", by: "F-16C_50", byPilot: "A", tk: true },
+      { id: "c", at: 5000_000, kind: "loss" as const, pilot: "A", text: "crash" },
+    ], launches: [], passes: [] };
+  const l = buildLog([{ event: { id: "e", title: "X", date: "2026-12-02T20:00:00Z", kind: "training" }, stats: st, map: { A: "1", B: "2" }, task: () => "CAP" }], members);
+  const a = l.pilots.findIndex((x) => x.id === "1"), b = l.pilots.findIndex((x) => x.id === "2");
+  assert.equal(totals(l, a).aa, 0);
+  assert.equal(totals(l, a).ff, 1);
+  assert.equal(totals(l, a).crash, 1);
+  assert.equal(totals(l, a).survivability, 50);
+  assert.equal(totals(l, b).survivability, 0);            // the disconnect doesn't count
+  assert.equal(totals(l, b).disconnected, 1);
+  assert.deepEqual(nemesis(l, b), []);                     // friendly fire is not "who shot you down"
+  assert.deepEqual(friendlyBy(l, b), [{ by: "ienatom", n: 1 }]);
+  assert.equal(recordTable(l, "ffTotal")[0].v, 1);
+  assert.equal(recordTable(l, "ffFree").find((x) => x.p === b)?.v, 2);
 });

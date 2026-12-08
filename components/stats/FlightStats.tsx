@@ -4,7 +4,7 @@
 // in volo" with rankings, and the record tiles with their popup ("I tuoi migliori 3" +
 // "Classifica 527th": the 1st on top, then who's ahead of you, you, who's behind).
 import { useMemo, useState } from "react";
-import { filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, nemesis, type FlightLog, type Filter, type RecEntry, type RecordDef } from "@/lib/flight-log";
+import { ord, filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, nemesis, friendlyBy, type FlightLog, type Filter, type RecEntry, type RecordDef } from "@/lib/flight-log";
 import { taskText } from "@/lib/ops";
 
 type L = "it" | "en";
@@ -15,20 +15,22 @@ const T = {
     weapons: "Armi e precisione", weaponsD: "Lanci e colpi a segno, senza il cannone.", weapon: "Arma", shots: "Lanci", hits: "A segno", pct: "Precisione",
     records: "Record personali", recordsD: "Clicca su un record per i dettagli: i tuoi migliori 3 e la classifica del 527th.", click: "clicca per i dettagli", none: "ancora nessuno", inSq: "in squadriglia",
     mine: "I tuoi migliori 3", rank: "Classifica 527th", pilots: "piloti", close: "Chiudi", you: "tu",
-    last: "Ultime sortite", date: "Data", mission: "Missione", dur: "Durata", end: "Esito", ends: { landed: "Rientrato", lost: "Abbattuto", ejected: "Eiettato", open: "In volo a fine file" },
-    nemesis: "Chi ti ha abbattuto", nemesisD: "Chi ti ha mandato giù più spesso.", nobody: "Nessuno, finora.",
-    empty: "Nessuna sortita nei Tacview con questi filtri. Le statistiche arrivano dai Tacview caricati nel dopo missione.", src: "Dai Tacview delle missioni: gli eventi di test non contano.",
-    groups: { aa: "Aria-aria", ag: "Aria-suolo", volo: "Volo", surv: "Sopravvivenza", app: "Appontaggi" }, shared: "condiviso" },
+    last: "Ultime sortite", date: "Data", mission: "Missione", dur: "Durata", end: "Esito", ends: { landed: "Rientrato", lost: "Abbattuto", crash: "Schianto", ejected: "Eiettato", disconnected: "Disconnesso", open: "Fine registrazione" },
+    nemesis: "Chi ti ha abbattuto", nemesisD: "Chi ti ha mandato giù più spesso (nemici).", nobody: "Nessuno, finora.",
+    ff: "Fuoco amico", ffD: "A parte: non conta come abbattimento.", ffBy: "Chi ti ha colpito della tua parte", ffMine: "Colpiti da te della tua parte", ffK: "Fuoco amico", ffKd: "uccisioni della tua parte", noFF: "Nessuno: bene così.", neg: "record negativo",
+    empty: "Nessuna sortita nei Tacview con questi filtri. Le statistiche arrivano dai Tacview caricati nel dopo missione.", src: "Dai Tacview delle missioni.",
+    groups: { aa: "Aria-aria", ag: "Aria-suolo", volo: "Volo", surv: "Sopravvivenza", app: "Carrier Ops" }, shared: "condiviso" },
   en: { year: "Year", all: "All", period: "Period", any: "Always", d30: "Last 30 days", d90: "Last 90 days", d365: "Last 12 months", what: "Missions", allM: "All", training: "Training only", ops: "Operations and campaigns only", camp: "Campaign", ac: "Aircraft", allAc: "All aircraft",
     sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", helo: "Helicopters shot down", surv: "Survivability", survD: "sorties back to base", aar: "Air-to-air refuelling", missions: "Missions",
     byTask: "By mission type", byTaskD: "Statistics by role: what you do most and where you do best.", most: "Most flown role", byAc: "Sorties by aircraft", task: "Type", ac1: "Aircraft", acTop: "Most used aircraft",
     weapons: "Weapons and accuracy", weaponsD: "Launches and hits, without the gun.", weapon: "Weapon", shots: "Launches", hits: "Hits", pct: "Accuracy",
     records: "Personal records", recordsD: "Click a record for the details: your best 3 and the 527th ranking.", click: "click for details", none: "none yet", inSq: "in the squadron",
     mine: "Your best 3", rank: "527th ranking", pilots: "pilots", close: "Close", you: "you",
-    last: "Last sorties", date: "Date", mission: "Mission", dur: "Length", end: "Outcome", ends: { landed: "Back home", lost: "Shot down", ejected: "Ejected", open: "Airborne at file end" },
-    nemesis: "Who shot you down", nemesisD: "Who brought you down most often.", nobody: "Nobody, so far.",
-    empty: "No sorties in the Tacviews with these filters. Statistics come from the Tacviews uploaded after the mission.", src: "From the missions' Tacviews: test events don't count.",
-    groups: { aa: "Air-to-air", ag: "Air-to-ground", volo: "Flying", surv: "Survival", app: "Carrier" }, shared: "shared" },
+    last: "Last sorties", date: "Date", mission: "Mission", dur: "Length", end: "Outcome", ends: { landed: "Back home", lost: "Shot down", crash: "Crash", ejected: "Ejected", disconnected: "Disconnected", open: "Recording ended" },
+    nemesis: "Who shot you down", nemesisD: "Who brought you down most often (enemies).", nobody: "Nobody, so far.",
+    ff: "Friendly fire", ffD: "Kept apart: never a kill.", ffBy: "Who hit you from your own side", ffMine: "Your own side hit by you", ffK: "Friendly fire", ffKd: "own-side kills", noFF: "None: keep it that way.", neg: "negative record",
+    empty: "No sorties in the Tacviews with these filters. Statistics come from the Tacviews uploaded after the mission.", src: "From the missions' Tacviews.",
+    groups: { aa: "Air-to-air", ag: "Air-to-ground", volo: "Flying", surv: "Survival", app: "Carrier Ops" }, shared: "shared" },
 };
 export const GROUP_COLOR: Record<RecordDef["group"], string> = { aa: "#ec1b30", ag: "#f28a1c", volo: "#3a8fd8", surv: "#3fbf6a", app: "#2bb3b1" };
 export const nf = (n: number, lang: L, d = 1) => n.toLocaleString(lang === "en" ? "en-GB" : "it-IT", { maximumFractionDigits: d });
@@ -80,7 +82,7 @@ export function RecordTiles({ log, p, lang }: { log: FlightLog; p: number; lang:
                 <div className="v">{me ? recValue(d, me.v, lang) : L.none}{me && (lang === "en" ? d.uen : d.uit) && <small>{lang === "en" ? d.uen : d.uit}</small>}</div>
                 {me?.detail && <div className="d">{me.detail}</div>}
                 {me && me.e !== undefined && <div className="m">{where(log, me, lang)}</div>}
-                <div className="f">{me ? <span className={`rpos p${i + 1}`}>{i < 3 && <b>★</b>}{i + 1}° {L.inSq}</span> : <span />}<span>{L.click}</span></div>
+                <div className="f">{me ? (d.negative ? <span className="rpos neg">{i + 1}° {L.inSq}</span> : <span className={`rpos p${i + 1}`}>{i < 3 && <b>★</b>}{i + 1}° {L.inSq}</span>) : <span />}<span>{L.click}</span></div>
               </button>
             );
           })}</div>
@@ -105,7 +107,7 @@ function RecordPopup({ log, def, table, p, lang, onClose }: { log: FlightLog; de
         <div className="blk rank"><div className="bh">{L.rank} · {table.length} {L.pilots}</div>
           <ol>{win.map(({ pos, row }, k) => (
             <li key={row.p} className={row.p === p ? "me" : ""} style={k > 0 && pos - win[k - 1].pos > 1 ? { borderTop: "1px dashed #4a4c52" } : undefined}>
-              <span className="n">{pos}°{pos <= 3 ? <span className={`rpos p${pos}`}> <b>★</b></span> : null}</span>
+              <span className="n">{pos}°{pos <= 3 && !def.negative ? <span className={`rpos p${pos}`}> <b>★</b></span> : null}</span>
               <span>{log.pilots[row.p]?.name ?? "?"}{row.p === p ? ` (${L.you})` : ""}</span>
               <span className="v">{recValue(def, row.v, lang)}</span>
             </li>
@@ -126,7 +128,8 @@ function Kpis({ log, p, lang }: { log: FlightLog; p: number; lang: L }) {
       <div><b>{nf(t.aa, lang, 2)}</b><span>{L.aa}</span>{t.helo > 0 && <small>{nf(t.helo, lang, 2)} {L.helo.toLowerCase()}</small>}</div>
       <div><b>{nf(t.ag, lang, 2)}</b><span>{L.ag}</span>{t.sead > 0 && <small>{nf(t.sead, lang, 2)} SEAD</small>}</div>
       {t.ship > 0 && <div><b>{nf(t.ship, lang, 2)}</b><span>{L.ship}</span></div>}
-      <div><b>{t.survivability}%</b><span>{L.surv}</span><small>{t.landed}/{t.landed + t.lost + t.ejected} {L.survD}</small></div>
+      <div><b>{t.survivability}%</b><span>{L.surv}</span><small>{t.landed}/{t.landed + t.lost + t.ejected + t.crash} {L.survD}</small></div>
+      <div className={t.ff ? "neg" : ""}><b>{t.ff}</b><span>{L.ffK}</span><small>{L.ffKd}</small></div>
       {t.aar > 0 && <div><b>{t.aar}</b><span>{L.aar}</span></div>}
     </div>
   );
@@ -142,8 +145,10 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
   const tasks = p >= 0 ? byKey(fl, p, "task") : [];
   const acs = p >= 0 ? byKey(fl, p, "ac") : [];
   const ws = p >= 0 ? weapons(fl, p) : [];
-  const mySorties = p >= 0 ? fl.sorties.filter((s) => s.p === p).sort((a, b) => Date.parse(fl.events[b.e].date) - Date.parse(fl.events[a.e].date) || b.t0 - a.t0).slice(0, 8) : [];
+  const mySorties = p >= 0 ? fl.sorties.filter((s) => s.p === p).sort((a, b) => Date.parse(fl.events[b.e].date) - Date.parse(fl.events[a.e].date) || b.t0 - a.t0).slice(0, 12) : [];
   const nem = p >= 0 ? nemesis(fl, p) : [];
+  const ffBy = p >= 0 ? friendlyBy(fl, p) : [];
+  const ffMine = p >= 0 ? fl.ff.filter((x) => x.p === p).sort((a, b) => ord(b) - ord(a)) : [];
   const topTask = tasks.filter((x) => x.key !== "—")[0];
   return (
     <section className="band" id="statistiche-volo">
@@ -172,15 +177,21 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
           </>}
           <h3 style={{ marginTop: 24 }}>{L.records}</h3><p className="sub">{L.recordsD}</p>
           <RecordTiles log={fl} p={p} lang={lang} />
+          {/* Tommy 8/12: last sorties across the whole width, "Chi ti ha abbattuto" underneath with its friendly-fire box. */}
+          <h3 style={{ marginTop: 26 }}>{L.last}</h3>
+          <div className="swrap"><table className="stbl"><thead><tr><th>{L.date}</th><th>{L.mission}</th><th>{L.ac1}</th><th className="r">{L.dur}</th><th className="r">A/A</th><th className="r">A/G</th><th>{L.end}</th></tr></thead>
+            <tbody>{mySorties.map((s, k) => <tr key={k}><td>{fmtDate(fl.events[s.e].date, lang)}</td><td>{fl.events[s.e].title}{s.task ? <small className="meta"> · {taskText(s.task, lang) || s.task}</small> : null}</td><td>{s.ac}</td><td className="r">{Math.floor(s.dur / 3600)}:{String(Math.round((s.dur % 3600) / 60)).padStart(2, "0")}</td><td className="r">{nf(s.aa, lang, 2)}</td><td className="r">{nf(s.ag + s.ship, lang, 2)}</td><td>{L.ends[s.end]}{s.ff ? <span className="ffw"> · ⚠ {L.ff.toLowerCase()}</span> : null}</td></tr>)}</tbody></table></div>
           <div className="grid2" style={{ marginTop: 26 }}>
-            <div>
-              <h3>{L.last}</h3>
-              <div className="swrap"><table className="stbl"><thead><tr><th>{L.date}</th><th>{L.mission}</th><th>{L.ac1}</th><th className="r">{L.dur}</th><th className="r">A/A</th><th className="r">A/G</th><th>{L.end}</th></tr></thead>
-                <tbody>{mySorties.map((s, k) => <tr key={k}><td>{fmtDate(fl.events[s.e].date, lang)}</td><td>{fl.events[s.e].title}{s.task ? <small className="meta"> · {taskText(s.task, lang) || s.task}</small> : null}</td><td>{s.ac}</td><td className="r">{Math.floor(s.dur / 3600)}:{String(Math.round((s.dur % 3600) / 60)).padStart(2, "0")}</td><td className="r">{nf(s.aa, lang, 2)}</td><td className="r">{nf(s.ag + s.ship, lang, 2)}</td><td>{L.ends[s.end]}</td></tr>)}</tbody></table></div>
-            </div>
             <div>
               <h3>{L.nemesis}</h3><p className="sub">{L.nemesisD}</p>
               {nem.length ? <div className="swrap"><table className="stbl"><tbody>{nem.map((x) => <tr key={x.by}><td>{x.by}</td><td className="r">{x.n}×</td></tr>)}</tbody></table></div> : <p className="meta">{L.nobody}</p>}
+            </div>
+            <div className="ffbox">
+              <h3>{L.ff}</h3><p className="sub">{L.ffD}</p>
+              <h4>{L.ffBy}</h4>
+              {ffBy.length ? <div className="swrap"><table className="stbl"><tbody>{ffBy.map((x) => <tr key={x.by}><td>{x.by}</td><td className="r">{x.n}×</td></tr>)}</tbody></table></div> : <p className="meta">{L.noFF}</p>}
+              <h4>{L.ffMine}</h4>
+              {ffMine.length ? <div className="swrap"><table className="stbl"><tbody>{ffMine.map((x, k) => <tr key={k}><td>{fmtDate(fl.events[x.e].date, lang)}</td><td>{x.victimId ? fl.pilots.find((q) => q.id === x.victimId)?.name ?? x.victim : x.victim ?? x.target}{x.victim ? <small className="meta"> · {x.target}</small> : null}</td><td className="meta">{x.weapon ?? ""}</td></tr>)}</tbody></table></div> : <p className="meta">{L.noFF}</p>}
             </div>
           </div>
         </>}

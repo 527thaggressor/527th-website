@@ -3,20 +3,22 @@
 // from the matching after the mission). Public (Tommy 8/12: the "albo" is public),
 // so only callsigns, never anything private. The pages filter and add it up in the
 // browser (year, last days, campaign, training, single operations, aircraft, type).
-import type { MissionStats, Grade } from "./tacstats.ts";
+import type { MissionStats, Grade, Sortie } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
 
 export type LogEvent = { id: string; title: string; date: string; kind: string; campaign?: string; day?: number };
 export type LogPilot = { id: string; name: string; modex?: string; slug?: string };
 /** One sortie: indexes into events and pilots; kills already added up for this sortie. */
-export type LogSortie = { e: number; p: number; ac: string; task: string; t0: number; dur: number; end: "landed" | "lost" | "ejected" | "open";
-  aa: number; ag: number; ship: number; helo: number; sead: number; maxAlt: number; maxMach: number; maxG: number; gEst: boolean;
+export type LogSortie = { e: number; p: number; ac: string; task: string; t0: number; dur: number; end: Sortie["end"];
+  aa: number; ff: number; ag: number; ship: number; helo: number; sead: number; maxAlt: number; maxMach: number; maxG: number; gEst: boolean;
   aar: number; aarMax: number; land?: { fpm: number; g: number; carrier: boolean } };
 export type LogKill = { e: number; p: number; at: number; kind: "aa" | "ag" | "ship"; share: number; target: string; weapon?: string; dist?: number; tAlt?: number; helo?: boolean; sead?: boolean };
-export type LogLoss = { e: number; p: number; at: number; by?: string; byId?: string; weapon?: string };
+export type LogLoss = { e: number; p: number; at: number; by?: string; byId?: string; weapon?: string; ff?: boolean; crash?: boolean };
+/** Friendly fire (Tommy 8/12): kept apart, never a kill. victim = the Tacview name of a friendly human, when it was one. */
+export type LogFF = { e: number; p: number; at: number; target: string; victim?: string; victimId?: string; weapon?: string };
 export type LogShots = { e: number; p: number; weapon: string; aa: boolean; n: number; hits: number };
 export type LogPass = { e: number; p: number; id: string; at: number; ac: string; grade: Grade; wire?: number; night: boolean; case: 1 | 3; shitHot?: boolean; auto: boolean; result: "trap" | "bolter" | "wo"; comment?: string };
-export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[] };
+export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[] };
 
 /** What one mission brings: its stats, who is who, the mission type of each pilot. */
 export type MissionInput = { event: LogEvent; stats: MissionStats; map: Record<string, string>; task: (id: string) => string };
@@ -29,7 +31,7 @@ export const weaponName = (w: string) => w.replace(/^([A-Za-z]+)_(\d)/, "$1-$2")
 const HELO_AC = /AH-64|UH-1|UH-60|AH-6|MH-6|Ka-50|Mi-24|Mi-8|Gazelle|SA342|OH-?58|CH-47/;
 
 export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightLog {
-  const log: FlightLog = { events: [], pilots: [], sorties: [], kills: [], losses: [], shots: [], passes: [] };
+  const log: FlightLog = { events: [], pilots: [], sorties: [], kills: [], ff: [], losses: [], shots: [], passes: [] };
   const pIdx = new Map<string, number>();
   const pilot = (id: string) => {
     let i = pIdx.get(id);
@@ -43,9 +45,11 @@ export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightL
     for (const s of live(m.stats.sorties)) {
       const id = who(s.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      const mine = moments.filter((x) => x.pilot === s.pilot && x.at >= s.t0 - 5000 && x.at <= s.t1 + 30_000 && !x.tk);
+      const near = moments.filter((x) => x.pilot === s.pilot && x.at >= s.t0 - 5000 && x.at <= s.t1 + 30_000);
+      const mine = near.filter((x) => !x.tk);
+      const ff = near.filter((x) => x.tk && (x.kind === "aa" || x.kind === "ag" || x.kind === "ship")).length;
       const sum = (k: string, f = (_: (typeof mine)[number]) => true) => mine.filter((x) => x.kind === k && f(x)).reduce((a, x) => a + (x.share ?? 1), 0);
-      log.sorties.push({ e, p, ac: acName(s.ac), task: m.task(id), t0: s.t0, dur: s.dur, end: s.end, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), helo: sum("aa", (x) => !!x.helo), sead: sum("ag", (x) => !!x.sead),
+      log.sorties.push({ e, p, ac: acName(s.ac), task: m.task(id), t0: s.t0, dur: s.dur, end: s.end, ff, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), helo: sum("aa", (x) => !!x.helo), sead: sum("ag", (x) => !!x.sead),
         maxAlt: s.maxAlt, maxMach: s.maxMach, maxG: s.maxG, gEst: s.gEst, aar: s.refuels.length, aarMax: Math.max(0, ...s.refuels.map((r) => r.contact)),
         ...(s.land ? { land: { fpm: s.land.fpm, g: s.land.g, carrier: s.land.carrier } } : {}) });
     }
@@ -53,7 +57,8 @@ export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightL
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
       if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && !x.tk) log.kills.push({ e, p, at: x.at, kind: x.kind, share: x.share ?? 1, target: x.target ?? "", weapon: x.weapon && weaponName(x.weapon), dist: x.dist, tAlt: x.tAlt, helo: x.helo, sead: x.sead });
-      if (x.kind === "loss") log.losses.push({ e, p, at: x.at, by: x.byPilot ?? x.by, byId: who(x.byPilot) || undefined, weapon: x.weapon });
+      if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && x.tk) log.ff.push({ e, p, at: x.at, target: x.target ?? "", victim: x.targetPilot, victimId: who(x.targetPilot) || undefined, weapon: x.weapon && weaponName(x.weapon) });
+      if (x.kind === "loss") log.losses.push({ e, p, at: x.at, by: x.byPilot ?? x.by, byId: who(x.byPilot) || undefined, weapon: x.weapon, ff: x.tk || undefined, crash: x.text === "crash" || undefined });
     }
     const shots = new Map<string, LogShots>();
     for (const l of m.stats.launches) {
@@ -95,6 +100,7 @@ export function filterLog(log: FlightLog, f: Filter, now = Date.now()): FlightLo
   return {
     ...log, sorties,
     kills: log.kills.filter((k) => okE[k.e] && (aircraftOk || inSortie(k))),
+    ff: log.ff.filter((k) => okE[k.e] && (aircraftOk || inSortie(k))),
     losses: log.losses.filter((k) => okE[k.e] && (aircraftOk || inSortie(k))),
     shots: log.shots.filter((k) => okE[k.e] && (aircraftOk || sorties.some((s) => s.e === k.e && s.p === k.p))),
     passes: log.passes.filter((x) => okE[x.e] && (!f.ac || x.ac === f.ac)),
@@ -104,7 +110,7 @@ export function filterLog(log: FlightLog, f: Filter, now = Date.now()): FlightLo
 // ---------------------------------------------------------------------------
 // Totals per pilot.
 
-export type Totals = { sorties: number; hours: number; aa: number; ag: number; ship: number; helo: number; sead: number; landed: number; lost: number; ejected: number;
+export type Totals = { sorties: number; hours: number; aa: number; ag: number; ship: number; helo: number; sead: number; landed: number; lost: number; ejected: number; crash: number; disconnected: number; ff: number;
   survivability: number; aar: number; missions: number; shots: number; hits: number; traps: number; gpa: number | null };
 export const GRADE_POINTS: Record<Grade, number | null> = { "_OK_": 5, OK: 4, "(OK)": 3, B: 2.5, "---": 2, "B---": 2, WO: 2, OWO: 2, C: 1, FD: null, NH: null };
 
@@ -120,7 +126,8 @@ export function totals(log: FlightLog, p: number, last = 10): Totals {
   const s = log.sorties.filter((x) => x.p === p);
   const k = log.kills.filter((x) => x.p === p);
   const sh = log.shots.filter((x) => x.p === p && !/^(GAU|M61|GSh|DEFA|Mauser|M2\b|cannon|gun)/i.test(x.weapon));
-  const ended = s.filter((x) => x.end !== "open");
+  // Survivability counts the sorties that ended for real: disconnected and still flying don't.
+  const ended = s.filter((x) => x.end !== "open" && x.end !== "disconnected");
   const landed = s.filter((x) => x.end === "landed").length;
   const ps = log.passes.filter((x) => x.p === p);
   const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -130,6 +137,7 @@ export function totals(log: FlightLog, p: number, last = 10): Totals {
     ship: r2(k.filter((x) => x.kind === "ship").reduce((a, x) => a + x.share, 0)), helo: r2(k.filter((x) => x.helo).reduce((a, x) => a + x.share, 0)),
     sead: r2(k.filter((x) => x.sead).reduce((a, x) => a + x.share, 0)),
     landed, lost: s.filter((x) => x.end === "lost").length, ejected: s.filter((x) => x.end === "ejected").length,
+    crash: s.filter((x) => x.end === "crash").length, disconnected: s.filter((x) => x.end === "disconnected").length, ff: log.ff.filter((x) => x.p === p).length,
     survivability: ended.length ? Math.round((landed / ended.length) * 100) : 0, aar: s.reduce((a, x) => a + x.aar, 0),
     missions: new Set(s.map((x) => x.e)).size, shots: sh.reduce((a, x) => a + x.n, 0), hits: sh.reduce((a, x) => a + x.hits, 0),
     traps: ps.filter((x) => x.result === "trap").length, gpa: gpa(ps, last),
@@ -144,7 +152,7 @@ export function byKey(log: FlightLog, p: number | null, key: "ac" | "task") {
     const k = s[key] || "—";
     const r = out.get(k) ?? out.set(k, { sorties: 0, hours: 0, aa: 0, ag: 0, landed: 0, ended: 0, ac: new Map() }).get(k)!;
     r.sorties++; r.hours += s.dur / 3600; r.aa += s.aa; r.ag += s.ag + s.ship;
-    if (s.end !== "open") r.ended++;
+    if (s.end !== "open" && s.end !== "disconnected") r.ended++;
     if (s.end === "landed") r.landed++;
     r.ac.set(s.ac, (r.ac.get(s.ac) ?? 0) + 1);
   }
@@ -167,7 +175,7 @@ export function weapons(log: FlightLog, p: number | null) {
 // ---------------------------------------------------------------------------
 // Records (decided with Tommy 8/12, previews record-personali v1–v3): 26 of them.
 
-export type RecordDef = { id: string; group: "aa" | "ag" | "volo" | "surv" | "app"; it: string; en: string; unit: string; uit?: string; uen?: string; lowerBetter?: boolean };
+export type RecordDef = { id: string; group: "aa" | "ag" | "volo" | "surv" | "app"; it: string; en: string; unit: string; uit?: string; uen?: string; lowerBetter?: boolean; negative?: boolean };
 export const RECORDS: RecordDef[] = [
   { id: "aaSortie", group: "aa", it: "Più abbattimenti in una sortita", en: "Most kills in a sortie", unit: "", uit: "velivoli", uen: "aircraft" },
   { id: "aaFar", group: "aa", it: "Abbattimento più lontano", en: "Longest kill", unit: "nm", uit: "al lancio", uen: "at launch" },
@@ -186,11 +194,13 @@ export const RECORDS: RecordDef[] = [
   { id: "g", group: "volo", it: "G massimi", en: "Most G", unit: "G" },
   { id: "sortiesOp", group: "volo", it: "Più sortite in un'operazione", en: "Most sorties in an operation", unit: "", uit: "sortite rientrate", uen: "sorties back home" },
   { id: "aarSortie", group: "volo", it: "Più rifornimenti in una sortita", en: "Most refuellings in a sortie", unit: "", uit: "rifornimenti", uen: "refuellings" },
+  { id: "soft", group: "volo", it: "Atterraggio più morbido", en: "Softest landing", unit: "ft/min", uit: "solo su pista", uen: "runway only", lowerBetter: true },
   { id: "aarLong", group: "volo", it: "Rifornimento più lungo", en: "Longest refuelling", unit: "min", uit: "in contatto", uen: "in contact" },
   { id: "rtb", group: "surv", it: "RTB di fila", en: "RTB streak", unit: "", uit: "sortite", uen: "sorties" },
   { id: "noShot", group: "surv", it: "Operazioni senza essere abbattuto", en: "Operations without being shot down", unit: "", uit: "di fila", uen: "in a row" },
+  { id: "ffFree", group: "surv", it: "Sortite senza fuoco amico", en: "Sorties without friendly fire", unit: "", uit: "di fila", uen: "in a row" },
+  { id: "ffTotal", group: "surv", it: "Uccisioni in fuoco amico", en: "Friendly-fire kills", unit: "", uit: "in totale · record negativo", uen: "in total · negative record", negative: true },
   { id: "year", group: "surv", it: "Presenze annuali", en: "Yearly attendance", unit: "", uit: "ultimi 365 giorni", uen: "last 365 days" },
-  { id: "soft", group: "app", it: "Atterraggio più morbido", en: "Softest landing", unit: "ft/min", uit: "solo su pista", uen: "runway only", lowerBetter: true },
   { id: "okStreak", group: "app", it: "Serie di OK o meglio", en: "OK-or-better streak", unit: "", uit: "di fila", uen: "in a row" },
   { id: "bestGpa", group: "app", it: "Miglior media voti", en: "Best grade average", unit: "", uit: "ultimi 10", uen: "last 10" },
   { id: "nightClean", group: "app", it: "Notturni puliti di fila", en: "Clean night traps in a row", unit: "", uit: "senza bolter né wave-off", uen: "no bolter, no wave-off" },
@@ -233,7 +243,7 @@ export function recordTable(log: FlightLog, id: string, now = Date.now()): RecEn
       }
       case "aaStreak": {
         // Kills in a row between two losses.
-        const L = log.losses.filter((x) => x.p === p).map((x) => ord(x));
+        const L = log.losses.filter((x) => x.p === p && !x.crash).map((x) => ord(x));
         let cur = 0, b = 0;
         const evs = [...K.filter((k) => k.kind === "aa").map((k) => ({ at: ord(k), v: k.share })), ...L.map((at) => ({ at, v: -1 }))].sort((a, c) => a.at - c.at);
         for (const x of evs) { if (x.v < 0) cur = 0; else { cur += x.v; b = Math.max(b, cur); } }
@@ -246,9 +256,11 @@ export function recordTable(log: FlightLog, id: string, now = Date.now()): RecEn
       case "sortiesOp": { const m = sumBy(S.filter((s) => s.end === "landed"), (s) => String(s.e), () => 1); best(p, [...m.entries()], ([, v]) => v, ([e]) => Number(e), () => undefined, () => ""); break; }
       case "aarSortie": best(p, S, (s) => s.aar, (s) => s.e, (s) => s.t0, (s) => s.ac); break;
       case "aarLong": best(p, S.filter((s) => s.aarMax > 0), (s) => r(s.aarMax / 60, 1), (s) => s.e, (s) => s.t0, (s) => s.ac); break;
-      case "rtb": { const v = streak(S.filter((s) => s.end !== "open"), (s) => s.end === "landed"); if (v) out.push({ p, v }); break; }
+      case "rtb": { const v = streak(S.filter((s) => s.end !== "open" && s.end !== "disconnected"), (s) => s.end === "landed"); if (v) out.push({ p, v }); break; }
+      case "ffFree": { const v = streak(S, (s) => !s.ff); if (v) out.push({ p, v }); break; }
+      case "ffTotal": { const v = log.ff.filter((x) => x.p === p).length; if (v) out.push({ p, v }); break; }
       case "noShot": {
-        const lostIn = new Set(log.losses.filter((x) => x.p === p).map((x) => x.e));
+        const lostIn = new Set(log.losses.filter((x) => x.p === p && !x.crash && !x.ff).map((x) => x.e));
         const v = streak([...new Set(S.map((s) => s.e))].sort((a, b) => Date.parse(log.events[a].date) - Date.parse(log.events[b].date)), (e) => !lostIn.has(e));
         if (v) out.push({ p, v }); break;
       }
@@ -292,8 +304,17 @@ export function rankWindow<T extends { p: number }>(table: T[], p: number): { po
   return idx.map((k) => ({ pos: k + 1, row: table[k] }));
 }
 
+/** The shooter as the squadron knows them: the member's callsign when matched, else the Tacview name. */
+const byName = (log: FlightLog, x: LogLoss) => (x.byId && log.pilots.find((q) => q.id === x.byId)?.name) || x.by || "?";
+
 /** Who shot you down most often (Tommy 8/12: "Chi ti ha abbattuto"). */
 export function nemesis(log: FlightLog, p: number) {
-  const m = sumBy(log.losses.filter((x) => x.p === p && x.by), (x) => x.by!, () => 1);
+  const m = sumBy(log.losses.filter((x) => x.p === p && x.by && !x.ff), (x) => byName(log, x), () => 1);
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([by, n]) => ({ by, n }));
+}
+
+/** Who shot you down from your own side (Tommy 8/12: the "Fuoco amico" box under "Chi ti ha abbattuto"). */
+export function friendlyBy(log: FlightLog, p: number) {
+  const m = sumBy(log.losses.filter((x) => x.p === p && x.ff), (x) => byName(log, x), () => 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([by, n]) => ({ by, n }));
 }
