@@ -352,7 +352,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
             <text x={rx(0) - 4} y={RH - 6} fill={C.mute} fontSize="11" textAnchor="end">AR</text>
           </svg>
         </div>
-        <div style={{ display: "flex", marginTop: 12 }}><button type="button" className="btn s o" onClick={onClose}>{L.close}</button></div>
+        <div className="wrow" style={{ display: "flex", marginTop: 12 }}><button type="button" className="btn s o" onClick={onClose}>{L.close}</button></div>
       </div>
     </div>
   );

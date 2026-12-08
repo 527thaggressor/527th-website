@@ -5,8 +5,8 @@
 // "Classifica 527th": the 1st on top, then who's ahead of you, you, who's behind).
 import { Dropdown } from "./Dropdown";
 import { useMemo, useState } from "react";
-import { filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, nemesis, victims, type FlightLog, type Filter, type RecEntry, type RecordDef } from "@/lib/flight-log";
-import { taskText } from "@/lib/ops";
+import { filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, nemesis, victims, type FlightLog, type Filter, type RecEntry, type RecordDef, posLabel, recUnit } from "@/lib/flight-log";
+import { taskText, taskCode } from "@/lib/ops";
 
 type L = "it" | "en";
 const T = {
@@ -21,7 +21,7 @@ const T = {
     ff: "Fuoco amico", ffNote: "Il fuoco amico è segnato e non conta come abbattimento.", ffK: "Fuoco amico", ffKd: "uccisioni della tua parte", neg: "record negativo",
     empty: "Nessuna sortita nei Tacview con questi filtri. Le statistiche arrivano dai Tacview caricati nel dopo missione.", src: "Dai Tacview delle missioni.",
     groups: { aa: "Aria-aria", ag: "Aria-suolo", volo: "Volo", surv: "Sopravvivenza", app: "Carrier Ops" }, shared: "condiviso" },
-  en: { year: "Year", all: "All", period: "Period", any: "Always", d30: "Last 30 days", d90: "Last 90 days", d365: "Last 12 months", what: "Missions", allM: "All", training: "Training only", ops: "Operations and campaigns only", camp: "Campaign", ac: "Aircraft", allAc: "All aircraft",
+  en: { year: "Year", all: "All", period: "Period", any: "All time", d30: "Last 30 days", d90: "Last 90 days", d365: "Last 12 months", what: "Missions", allM: "All", training: "Training only", ops: "Operations and campaigns only", camp: "Campaign", ac: "Aircraft", allAc: "All aircraft",
     sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", helo: "Helicopters shot down", surv: "Survivability", survD: "sorties back to base", aar: "Air-to-air refuelling", missions: "Missions",
     byTask: "By mission type", noTask: "Not set", byTaskD: "Statistics by role: what you do most and where you do best.", most: "Most flown role", byAc: "Sorties by aircraft", task: "Type", ac1: "Aircraft", acTop: "Most used aircraft",
     weapons: "Weapons and accuracy", weaponsD: "Launches and hits, without the gun.", weapon: "Weapon", shots: "Launches", hits: "Hits", pct: "Accuracy",
@@ -35,7 +35,7 @@ const T = {
 };
 export const GROUP_COLOR: Record<RecordDef["group"], string> = { aa: "#ec1b30", ag: "#f28a1c", volo: "#3a8fd8", surv: "#3fbf6a", app: "#2bb3b1" };
 export const nf = (n: number, lang: L, d = 1) => n.toLocaleString(lang === "en" ? "en-GB" : "it-IT", { maximumFractionDigits: d });
-const fmtDate = (iso: string, lang: L) => new Date(iso).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Rome" });
+const fmtDate = (iso: string, lang: L) => new Date(iso).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Rome" }).replace(/\bSept\b/, "Sep");
 
 /** Filter bar shared by the pilot page, the squadron and the Greenie Board. */
 export function FilterBar({ log, f, setF, lang, ac = true }: { log: FlightLog; f: Filter; setF: (f: Filter) => void; lang: L; ac?: boolean }) {
@@ -78,10 +78,10 @@ export function RecordTiles({ log, p, lang }: { log: FlightLog; p: number; lang:
             return (
               <button type="button" key={d.id} className={`rtile${me ? "" : " none"}`} style={{ ["--c" as string]: GROUP_COLOR[g] }} onClick={() => setOpen(d.id)}>
                 <div className="t">{lang === "en" ? d.en : d.it}</div>
-                <div className="v">{me ? recValue(d, me.v, lang) : L.none}{me && (lang === "en" ? d.uen : d.uit) && <small>{lang === "en" ? d.uen : d.uit}</small>}</div>
+                <div className="v">{me ? recValue(d, me.v, lang) : L.none}{me && recUnit(d, me.v, lang) && <small>{recUnit(d, me.v, lang)}</small>}</div>
                 {me?.detail && <div className="d">{me.detail}</div>}
                 {me && me.e !== undefined && <div className="m">{where(log, me, lang)}</div>}
-                <div className="f">{me ? (d.negative ? <span className="rpos neg">{i + 1}° {L.inSq}</span> : <span className={`rpos p${i + 1}`}>{i < 3 && <b>★</b>}{i + 1}° {L.inSq}</span>) : <span />}<span>{L.click}</span></div>
+                <div className="f">{me ? (d.negative ? <span className="rpos neg">{posLabel(i + 1, lang)} {L.inSq}</span> : <span className={`rpos p${i + 1}`}>{i < 3 && <b>★</b>}{posLabel(i + 1, lang)} {L.inSq}</span>) : <span />}<span>{L.click}</span></div>
               </button>
             );
           })}</div>
@@ -106,7 +106,7 @@ function RecordPopup({ log, def, table, p, lang, onClose }: { log: FlightLog; de
         <div className="blk rank"><div className="bh">{L.rank} · {table.length} {L.pilots}</div>
           <ol>{win.map(({ pos, row }, k) => (
             <li key={row.p} className={row.p === p ? "me" : ""} style={k > 0 && pos - win[k - 1].pos > 1 ? { borderTop: "1px dashed #4a4c52" } : undefined}>
-              <span className="n">{pos}°{pos <= 3 && !def.negative ? <span className={`rpos p${pos}`}> <b>★</b></span> : null}</span>
+              <span className="n">{posLabel(pos, lang)}{pos <= 3 && !def.negative ? <span className={`rpos p${pos}`}> <b>★</b></span> : null}</span>
               <span>{log.pilots[row.p]?.name ?? "?"}{row.p === p ? ` (${L.you})` : ""}</span>
               <span className="v">{recValue(def, row.v, lang)}</span>
             </li>
@@ -158,9 +158,9 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
           <Kpis log={fl} p={p} lang={lang} />
           <div className="grid2">
             <div>
-              <h3>{L.byTask}</h3><p className="sub">{L.byTaskD}{topTask ? <> · {L.most}: <b title={taskText(topTask.key, lang)}>{topTask.key}</b> ({topTask.sorties})</> : null}</p>
+              <h3>{L.byTask}</h3><p className="sub">{L.byTaskD}{topTask ? <> · {L.most}: <b title={taskText(topTask.key, lang)}>{taskCode(topTask.key)}</b> ({topTask.sorties})</> : null}</p>
               <div className="swrap"><table className="stbl"><thead><tr><th>{L.task}</th><th className="r">{L.sorties}</th><th className="r">{L.hours}</th><th className="r">A/A</th><th className="r">A/G</th><th className="r">{L.surv}</th></tr></thead>
-                <tbody>{tasks.map((x) => <tr key={x.key}><td title={taskText(x.key, lang) || undefined}>{x.key === "—" ? <span className="meta">{L.noTask}</span> : x.key}</td><td className="r">{x.sorties}</td><td className="r">{nf(x.hours, lang)}</td><td className="r">{nf(x.aa, lang, 2)}</td><td className="r">{nf(x.ag, lang, 2)}</td><td className="r">{x.survivability}%</td></tr>)}</tbody></table></div>
+                <tbody>{tasks.map((x) => <tr key={x.key}><td title={taskText(x.key, lang) || undefined}>{x.key === "—" ? <span className="meta">{L.noTask}</span> : taskCode(x.key)}</td><td className="r">{x.sorties}</td><td className="r">{nf(x.hours, lang)}</td><td className="r">{nf(x.aa, lang, 2)}</td><td className="r">{nf(x.ag, lang, 2)}</td><td className="r">{x.survivability}%</td></tr>)}</tbody></table></div>
             </div>
             <div>
               <h3>{L.byAc}</h3><p className="sub">&nbsp;</p>
@@ -178,7 +178,7 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
           {/* Tommy 8/12: last sorties across the whole width, "Chi ti ha abbattuto" underneath with its friendly-fire box. */}
           <h3 style={{ marginTop: 26 }}>{L.last}</h3>
           <div className="swrap"><table className="stbl"><thead><tr><th>{L.date}</th><th>{L.mission}</th><th>{L.ac1}</th><th className="r">{L.dur}</th><th className="r">A/A</th><th className="r">A/G</th><th>{L.end}</th></tr></thead>
-            <tbody>{mySorties.map((s, k) => <tr key={k}><td>{fmtDate(fl.events[s.e].date, lang)}</td><td>{fl.events[s.e].title}{s.task ? <small className="meta" title={taskText(s.task, lang) || undefined}> · {s.task}</small> : null}</td><td>{s.ac}</td><td className="r">{Math.floor(s.dur / 3600)}:{String(Math.round((s.dur % 3600) / 60)).padStart(2, "0")}</td><td className="r">{nf(s.aa, lang, 2)}</td><td className="r">{nf(s.ag + s.ship, lang, 2)}</td><td>{L.ends[s.end]}{s.ff ? <span className="ffw"> · ⚠ {L.ff.toLowerCase()}</span> : null}</td></tr>)}</tbody></table></div>
+            <tbody>{mySorties.map((s, k) => <tr key={k}><td>{fmtDate(fl.events[s.e].date, lang)}</td><td>{fl.events[s.e].title}{s.task ? <small className="meta" title={taskText(s.task, lang) || undefined}> · {taskCode(s.task)}</small> : null}</td><td>{s.ac}</td><td className="r">{Math.floor(s.dur / 3600)}:{String(Math.round((s.dur % 3600) / 60)).padStart(2, "0")}</td><td className="r">{nf(s.aa, lang, 2)}</td><td className="r">{nf(s.ag + s.ship, lang, 2)}</td><td>{L.ends[s.end]}{s.ff ? <span className="ffw" title={L.ff}> ⚠</span> : null}</td></tr>)}</tbody></table></div>
           <div className="grid2" style={{ marginTop: 26 }}>
             <div>
               <h3>{L.nemesis}</h3><p className="sub">{L.nemesisD}</p>

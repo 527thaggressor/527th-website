@@ -66,7 +66,8 @@ export async function listDrive(depth = DRIVE_DEPTH): Promise<HangarFile[]> {
   const walk = async (id: string, dir: string, d: number): Promise<void> => {
     const sub: Promise<void>[] = [];
     for (const f of await children(id, t)) {
-      if (f.mimeType === FOLDER) { if (d > 0) sub.push(walk(f.id, dir ? `${dir}/${f.name}` : f.name, d - 1)); }
+      // Hangar › Pubblicazioni has its own section of the site (lib/pubs.ts): not in the file browser.
+      if (f.mimeType === FOLDER) { if (d > 0 && !(dir === "" && isPubsFolder(f.name))) sub.push(walk(f.id, dir ? `${dir}/${f.name}` : f.name, d - 1)); }
       // Google Forms can't be exported: they open on Google, as a link.
       else if (f.mimeType === FORM) out.push({ path: f.id, name: f.name, dir, size: 0, date: f.modifiedTime, source: "drive", url: `https://docs.google.com/forms/d/${f.id}/viewform` });
       else out.push({ path: f.id, name: isGoogleDoc(f.mimeType) ? `${f.name}.pdf` : f.name, dir, size: +(f.size ?? 0), date: f.modifiedTime, source: "drive" });
@@ -77,6 +78,44 @@ export async function listDrive(depth = DRIVE_DEPTH): Promise<HangarFile[]> {
   return out.sort((a, b) => a.dir.localeCompare(b.dir) || a.name.localeCompare(b.name));
 }
 
+export const PUBS_FOLDER = "Pubblicazioni";
+export const isPubsFolder = (name: string) => name.trim().toLowerCase() === PUBS_FOLDER.toLowerCase();
+
+/** Hangar › Pubblicazioni: its id, every file (dir relative to it) and every folder, empty ones too.
+ *  null when the folder isn't there yet. */
+export async function listPubs(): Promise<{ id: string; files: HangarFile[]; dirs: string[] } | null> {
+  const t = await token();
+  const root = (await children(process.env.DRIVE_FOLDER_ID!, t)).find((f) => f.mimeType === FOLDER && isPubsFolder(f.name));
+  if (!root) return null;
+  const files: HangarFile[] = [], dirs: string[] = [];
+  const walk = async (id: string, dir: string, d: number): Promise<void> => {
+    const sub: Promise<void>[] = [];
+    for (const f of await children(id, t)) {
+      const path = dir ? `${dir}/${f.name}` : f.name;
+      if (f.mimeType === FOLDER) { dirs.push(path); if (d > 0) sub.push(walk(f.id, path, d - 1)); }
+      else if (f.mimeType === FORM) files.push({ path: f.id, name: f.name, dir, size: 0, date: f.modifiedTime, source: "drive", url: `https://docs.google.com/forms/d/${f.id}/viewform` });
+      else files.push({ path: f.id, name: isGoogleDoc(f.mimeType) ? `${f.name}.pdf` : f.name, dir, size: +(f.size ?? 0), date: f.modifiedTime, source: "drive" });
+    }
+    await Promise.all(sub);
+  };
+  await walk(root.id, "", DRIVE_DEPTH);
+  return { id: root.id, files: files.sort((a, b) => a.dir.localeCompare(b.dir) || a.name.localeCompare(b.name)), dirs: dirs.sort() };
+}
+
+/** The PDF next to a Word manual (same folder), for "Scarica il PDF completo": the one whose
+ *  name starts like the manual's code, or the only PDF there. */
+export async function siblingPdf(id: string, code: string): Promise<string | null> {
+  if (!/^[\w-]+$/.test(id)) return null;
+  const t = await token();
+  const m = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=parents&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` } });
+  const parent = m.ok ? ((await m.json()) as { parents?: string[] }).parents?.[0] : undefined;
+  if (!parent) return null;
+  const pdfs = (await children(parent, t)).filter((f) => /\.pdf$/i.test(f.name));
+  const c = code.toLowerCase();
+  const hit = c ? pdfs.find((f) => f.name.toLowerCase().startsWith(c)) : undefined;
+  return hit?.id ?? (pdfs.length === 1 ? pdfs[0].id : null);
+}
+
 /** A file's bytes by id, for files the site itself reads (e.g. the module sheet); never for visitors. */
 export async function driveDownload(id: string): Promise<Buffer | null> {
   if (!/^[\w-]+$/.test(id)) return null;
@@ -85,7 +124,7 @@ export async function driveDownload(id: string): Promise<Buffer | null> {
 }
 
 /** Download a file, only if it sits under the Hangar folder. */
-export async function driveFile(id: string, allow: (dirs: string[]) => boolean = () => true): Promise<{ body: ReadableStream; name: string } | null> {
+export async function driveFile(id: string, allow: (dirs: string[]) => boolean | Promise<boolean> = () => true): Promise<{ body: ReadableStream; name: string } | null> {
   if (!/^[\w-]+$/.test(id)) return null;
   const t = await token();
   const m = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=name,mimeType,parents&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` } });
@@ -102,7 +141,7 @@ export async function driveFile(id: string, allow: (dirs: string[]) => boolean =
     p = f.parents?.[0];
   }
   // folders reserved to some levels (lib/hangar.ts)
-  if (!ok || !allow(dirs)) return null;
+  if (!ok || !(await allow(dirs))) return null;
   const url = isGoogleDoc(meta.mimeType)
     ? `https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=application/pdf`
     : `https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`;
