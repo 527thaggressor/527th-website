@@ -98,8 +98,11 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
             </div>
             {campaigns.length > 0 && (
               <div className="camp">
-                <h3><b>{campaigns.length}</b> {d.stat.campaigns}</h3>
-                <ul>{campaigns.map((c) => <li key={c.medal.id}>{c.medal.name}</li>)}</ul>
+                <div>
+                  <h3>{d.stat.campaigns}</h3>
+                  <ul>{campaigns.map((c) => <li key={c.medal.id}>{c.medal.name}</li>)}</ul>
+                </div>
+                <b>{campaigns.length}</b>
               </div>
             )}
             <p className="note">{d.pilot.source}</p>

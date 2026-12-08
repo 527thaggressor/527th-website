@@ -29,6 +29,6 @@ export function CalendarSubscribe({ site, lang, t, open = false }: { site: strin
       <small className="meta">{t.note}</small>
     </div>
   );
-  if (open) return <section className="calsub-prof"><h2 className="disp sub">📅 {t.title}</h2>{body}</section>;
-  return <details className="calsub" data-guide="ops/sub"><summary className="btn s o">📅 {t.title}</summary>{body}</details>;
+  if (open) return <section className="calsub-prof"><h2 className="disp sub">{t.title}</h2>{body}</section>;
+  return <details className="calsub" data-guide="ops/sub"><summary className="btn s o">{t.title}</summary>{body}</details>;
 }

@@ -71,6 +71,8 @@ export function ZoneShell({ lang, page, title, pilots, t, quals }: { lang: strin
           {me.level === "officer" && <Link className="st" href={`/${lang}/zona/admin`} aria-current={page === "admin" ? "page" : undefined}>{t.admin}</Link>}
         </nav>
       </div>
+      {/* Pannello admin: its sections go in a second bar right under this one (Tommy 8/12/2026) */}
+      {page === "admin" && me.level === "officer" && <div className="zsub" id="zsub" />}
     </div>
   );
 }
