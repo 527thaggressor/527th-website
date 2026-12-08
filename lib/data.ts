@@ -271,12 +271,11 @@ export const EVENTS: SquadEvent[] = [
     flights: [{ name: "Buick", number: 1, aircraft: "Qualsiasi", task: "Navigazione", size: 4, pilots: [] }] },
 ];
 export const eventById = (id: string) => EVENTS.find((e) => e.id === id);
-/** Our events plus the ops on the DKS ATO (DKS wins when an event has an op there). */
+/** Our events. An op on the DKS ATO reaches the site only as an event made from it ("Evento da DKS", Tommy 8/12). */
 export async function events(): Promise<SquadEvent[]> {
-  const { dksOps, mergeEvents } = await import("./dks-ato.ts");
-  const [site, dks] = await Promise.all([siteEvents(), dksOps()]);
+  const site = await siteEvents();
   // The sample nights above only feed the static preview; the live site shows real events.
-  return mergeEvents([...(process.env.PREVIEW_EXPORT === "1" ? EVENTS : []), ...site], dks);
+  return [...(process.env.PREVIEW_EXPORT === "1" ? EVENTS : []), ...site].sort((a, b) => a.date.localeCompare(b.date));
 }
 /** Events published with the "Nuovo evento" wizard (database); their picture is served apart. */
 async function siteEvents(): Promise<SquadEvent[]> {

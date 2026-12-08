@@ -21,7 +21,8 @@ export async function restoreAll(b: Backup): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   await k.transaction().execute(async (t) => {
     for (const name of TABLES) {
-      const rows = b.tables[name] ?? [];
+      const rows = b.tables[name];
+      if (!rows) continue;   // a table newer than the backup keeps what it has (e.g. settings)
       await t.deleteFrom(name).execute();
       for (let i = 0; i < rows.length; i += 100) await t.insertInto(name).values(rows.slice(i, i + 100) as never).execute();
       counts[name] = rows.length;

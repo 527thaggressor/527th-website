@@ -224,7 +224,15 @@ export interface LastSeenTable {
   at: string;
 }
 
+export interface SettingsTable {
+  key: string;
+  value: string;          // JSON; secrets encrypted (lib/db/settings.ts)
+  by_name: string | null;
+  updated_at: string;
+}
+
 export interface Database {
+  settings: SettingsTable;
   pilots: PilotsTable;
   profiles: ProfilesTable;
   module_checks: ModuleChecksTable;
@@ -299,5 +307,5 @@ export interface TacviewNamesTable {
   updated_at: string;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "media_uploads", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen", "visit_days", "login_rejects"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "media_uploads", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen", "visit_days", "login_rejects", "settings"] as const;
 export type TableName = (typeof TABLES)[number];

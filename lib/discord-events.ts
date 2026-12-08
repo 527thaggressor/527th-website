@@ -90,6 +90,11 @@ export function opAnnouncement(ev: SquadEvent, st: SignupState, lang: "it" | "en
     ...(ev.op!.files.length ? [{ type: 2 as const, style: 5 as const, label: t2.files, url: `${url}#file` }] : []),
   ];
   if (end < now) return { embeds: [embed], components: [{ type: 1, components: [{ type: 2, style: 5, label: t.site, url }] }] };
+  // From DKS: seats are taken there; our post only links to it (no answer buttons, they'd be overwritten by DKS).
+  if (ev.op!.dks) return { embeds: [embed], components: [{ type: 1, components: [
+    { type: 2, style: 5, label: lang === "en" ? "Take your seat on DKS" : "Prendi il posto su DKS", url: ev.op!.dks.link },
+    { type: 2, style: 5, label: t.site, url }, links[1],
+  ] }] };
   return { embeds: [embed], components: [
     { type: 1, components: [{ type: 2, style: 3, label: t.yes, custom_id: `ev:yes:${ev.id}`, ...btnEmoji(emoji.f_yes) }, { type: 2, style: 2, label: t.maybe, custom_id: `ev:maybe:${ev.id}`, ...btnEmoji(emoji.f_maybe) }, { type: 2, style: 4, label: t.no, custom_id: `ev:no:${ev.id}`, ...btnEmoji(emoji.f_no) }] },
     { type: 1, components: links },
@@ -154,7 +159,11 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   if (!stored.published) { await withdraw(id, meta); return { posted: false }; }
   // Scheduled publication not reached yet: nothing on Discord until then (the sync posts it).
   if (!isLive(stored)) return { posted: false };
-  const targets = targetsOf(ev.op?.channels, eventChannels(await listChannels()));
+  // "Evento da DKS" (Tommy 8/12): the DKS bot announces it; ours only if the editor said so, and never
+  // in the channels where the DKS bot already posts the op.
+  const dks = ev.op?.dks;
+  if (dks && !dks.announce) { if (Object.keys(postsOf(meta)).length) await withdraw(id, meta); return { posted: false }; }
+  const targets = targetsOf(ev.op?.channels, eventChannels(await listChannels())).filter((c) => !dks?.botChannels?.includes(c));
   if (!targets.length) return { posted: false, error: "not-configured" };
   const st = await readSignups(id);
   const msg = announcement(ev, ev.op ? await withDiscordNames(st) : st, "it", Date.now(), ev.op ? await botEmoji() : {}, ev.op ? await seatGroups() : []);
@@ -252,13 +261,14 @@ export async function sendReminders(now = Date.now()): Promise<number> {
     const start = Date.parse(e.event.date), left = (start - now) / 60_000;
     if (!isLive(e)) continue;
     // DM 3 hours before to who said yes (suggested by Ludo, 7/12); not when published less than 3 h ahead.
-    if (e.published && !e.event.cancelled && !e.meta.dm3h && left > 165 && left <= 180) {
+    const remind = e.event.op?.dks?.remind !== false;   // "Evento da DKS": the editor may leave the DM reminders off
+    if (remind && e.published && !e.event.cancelled && !e.meta.dm3h && left > 165 && left <= 180) {
       await setEventMeta(e.id, { dm3h: new Date(now).toISOString() });
       const st = await readSignups(e.id);
       try { await (await import("./notify.ts")).notifyReminder3h(st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id), e.event); } catch { /* bot down */ }
     }
     // DM 15 minutes before to who said yes (each can switch it off in the profile); the sync runs every 10 minutes.
-    if (e.published && !e.event.cancelled && !e.meta.dm15 && left > 0 && left <= 25) {
+    if (remind && e.published && !e.event.cancelled && !e.meta.dm15 && left > 0 && left <= 25) {
       await setEventMeta(e.id, { dm15: new Date(now).toISOString() });
       const st = await readSignups(e.id);
       try { await (await import("./notify.ts")).notifyReminder(st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id), e.event); } catch { /* bot down */ }
@@ -288,6 +298,7 @@ export async function sendReminders(now = Date.now()): Promise<number> {
       continue;
     }
     if (!e.published || e.event.cancelled || e.meta.reminded || left <= 0 || left > 60) continue;
+    if (e.event.op?.dks && (!e.event.op.dks.announce || !e.meta.message)) continue;   // DKS reminds in its own channel
     const st = await readSignups(e.id);
     const ids = st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id);
     const unix = Math.floor(start / 1000);

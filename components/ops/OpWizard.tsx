@@ -14,7 +14,9 @@ import {
   WX, KIND_COLORS, COAL_COLORS, SUPPORT_ROLES, roleName, SITUATION_ROOM, coalRule, missionRule, eventFolder, meetingFolder, SUBFOLDER, noticesFor, newId,
   type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Slot, type Vis, type Meeting, type AgendaItem,
 } from "@/lib/ops";
-import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, type Draft } from "@/lib/op-draft";
+import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, draftFromPlanner, type Draft } from "@/lib/op-draft";
+import type { PlannerOp } from "@/lib/planners/types";
+import { DKS_TX } from "./dks-text";
 export { toEventV2, fromEvent, EMPTY, type Draft };
 import { useMe } from "../Zone";
 import { DiscordEmbed, previewEmoji } from "../DiscordEmbed";
@@ -77,6 +79,14 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   useEffect(() => { fetch("/api/zone/allies", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setAllies(j.list)).catch(() => {}); }, []);
   const [hasQ, setHasQ] = useState(false);
   useEffect(() => { setHasQ(!!new URLSearchParams(location.search).get("id")); }, []);
+  // "Evento normale" / "Evento da DKS" (Tommy 8/12): asked first for a new event; an event made from DKS stays one.
+  const [mode, setMode] = useState<null | "normal" | "dks">(null);
+  type AtoList = { linked: boolean; user?: string | null; stale?: string | null; error?: string; ops: (PlannerOp & { usedBy: { id: string; title: string } | null })[] };
+  const [ato, setAto] = useState<AtoList | null>(null);
+  const [atoLink, setAtoLink] = useState("");
+  const [atoBad, setAtoBad] = useState(false);
+  const loadAto = () => fetch("/api/zone/dks/ops", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { linked: false, ops: [], error: "http" })).then(setAto).catch(() => setAto({ linked: false, ops: [], error: "net" }));
+  useEffect(() => { if (mode !== "normal" && !ato) loadAto(); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cWho, setCWho] = useState("");
   useEffect(() => { fetch("/api/zone/admin/discord-channels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setServers(eventServers(j.servers))).catch(() => {}); }, []);
   useEffect(() => {
@@ -85,7 +95,9 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     if (q) {
       fetch(`/api/zone/events?id=${encodeURIComponent(q)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject()))
         .then((e: { id: string; published: boolean; draft: Partial<Draft>; event: SquadEvent; restricted?: boolean }) => {
-          setD({ ...EMPTY, ...(e.draft.v === 2 ? e.draft : fromEvent(e.event)) }); setId(e.id); setPub(e.published); setRestricted(!!e.restricted);
+          const dd = { ...EMPTY, ...(e.draft.v === 2 ? e.draft : fromEvent(e.event)) } as Draft;
+          setD(dd); setId(e.id); setPub(e.published); setRestricted(!!e.restricted);
+          setMode(dd.dks || e.event.op?.dks ? "dks" : "normal"); if (dd.dks || e.event.op?.dks) setStep(1);
           if (e.event.op) setOrig({ date: e.event.date, op: e.event.op });
         }).catch(() => {});
       return;
@@ -96,9 +108,11 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const set = (p: Partial<Draft>) => { setD((x) => ({ ...x, ...p })); setSaved(""); };
   const ev = useMemo(() => toEventV2(d), [d]);
   const meeting = d.kind === "meeting";
-  const steps = meeting ? w.stepsMeet : w.steps;
+  const DX = DKS_TX[lang];
+  const fromDks = mode === "dks";
+  const steps = fromDks ? DX.steps : meeting ? w.stepsMeet : w.steps;
   // The guide follows the wizard: one topic per step (meetings share one topic, a section per step).
-  const guideTopics: [string, string?][] = meeting
+  const guideTopics: [string, string?][] = fromDks ? [["wiz-event"], ["wiz-event"], ["wiz-publish"]] : meeting
     ? [["wiz-event"], ["wiz-when"], ["wiz-meeting", "presence"], ["wiz-meeting", "agenda"], ["wiz-meeting", "docs"], ["wiz-publish"]]
     : [["wiz-event"], ["wiz-when"], ["wiz-flights"], ["wiz-intel"], ["wiz-files"], ["wiz-publish"]];
   useEffect(() => { followGuide(guideTopics[step]?.[0] ?? "wiz-event"); }, [step, meeting]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -218,7 +232,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const nav = (i: number) => (
     <div className="wnav">
       {i > 0 && <button type="button" className="btn s o" onClick={() => setStep(i - 1)}>← {w.back}</button>}
-      {i < steps.length - 1 && <button type="button" className="btn s" onClick={() => setStep(i + 1)}>{w.next} →</button>}
+      {i < steps.length - 1 && <button type="button" className="btn s" disabled={fromDks && i === 0 && !d.dks} onClick={() => setStep(i + 1)}>{w.next} →</button>}
     </div>
   );
   const pane = (i: number, content: React.ReactNode) => (
@@ -269,6 +283,12 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   );
 
   // ——— step bodies ———
+  const coverBox = <>
+    <div className="gsec" data-guide="wiz-event/cover">
+    <label>{w.cover}<input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) shrink(f).then((image) => set({ image })).catch(() => setSaved("big")); }} /><small className="meta">{w.coverHint}</small></label>
+    {d.image && <div className="opcover sm"><img src={d.image} alt="" /><button type="button" className="x" onClick={() => set({ image: "" })} aria-label={w.remove}>×</button></div>}
+    </div>
+  </>;
   const stepEvent = <>
     <div className="gsec" data-guide="wiz-event/kind">
     <p className="wlab">{w.kind}</p>
@@ -297,10 +317,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     </div>
     <label>{w.title}{d.kind === "campaign" && <small className="meta"> ({lang === "en" ? "optional" : "facoltativo"})</small>}<input value={d.title} placeholder={w.titleHint} onChange={(e) => set({ title: e.target.value })} /></label>
     <label>{w.desc}<textarea rows={3} maxLength={500} value={d.desc} placeholder={w.descHint} onChange={(e) => set({ desc: e.target.value })} /></label>
-    <div className="gsec" data-guide="wiz-event/cover">
-    <label>{w.cover}<input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) shrink(f).then((image) => set({ image })).catch(() => setSaved("big")); }} /><small className="meta">{w.coverHint}</small></label>
-    {d.image && <div className="opcover sm"><img src={d.image} alt="" /><button type="button" className="x" onClick={() => set({ image: "" })} aria-label={w.remove}>×</button></div>}
-    </div>
+    {coverBox}
     {!meeting && accessChips}
     {collabBox}
   </>;
@@ -450,7 +467,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   </div>;
   const stepIntel = <IntelEditor lang={lang} theatre={d.theatre} coals={d.coals} flights={d.fixed} value={d.map} onChange={(map) => set({ map })} restricted={restricted} />;
 
-  const stepFiles = <>
+  const briefBox = <>
     <div className="gsec" data-guide="wiz-files/brief">
     <p className="wlab">{w.briefing}</p>
     <p className="meta">{w.briefingD}</p>
@@ -469,7 +486,8 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     </div>
     {restricted && <p className="meta">🔒 {w.sideLocked}</p>}
     </div>
-    {seeAllBox}
+  </>;
+  const filesBox = <>
     <div className="gsec" data-guide="wiz-files/files">
     <p className="wlab">{w.files}</p>
     <p className="meta">{w.filesD}</p>
@@ -478,6 +496,8 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     <ul className="opfiles">{d.files.filter((f) => !f.slot).map(fileRow)}</ul>
     <p className="meta">📁 Hangar › {folder}</p>
     </div>
+  </>;
+  const modsBox = <>
     <div className="gsec" data-guide="wiz-files/mods">
     <p className="wlab">{w.mods}</p>
     <p className="meta">{w.modsD}</p>
@@ -493,6 +513,12 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
       <button type="button" className="btn s o" disabled={!modText.trim()} onClick={() => { set({ mods: [...d.mods, { name: modText.trim() }] }); setModText(""); }}>+</button>
     </div>
     </div>
+  </>;
+  const stepFiles = <>
+    {briefBox}
+    {seeAllBox}
+    {filesBox}
+    {modsBox}
   </>;
 
   const setAgenda = (agenda: AgendaItem[]) => set({ meeting: { ...d.meeting, agenda } });
@@ -581,7 +607,135 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     </div>
   </>;
 
-  const bodies = meeting ? [stepEvent, stepWhen, stepPresence, stepAgenda, stepDocs, stepPublish] : [stepEvent, stepWhen, stepFlights, stepIntel, stepFiles, stepPublish];
+  // ——— Evento da DKS (Tommy 8/12): 1 Scegli l'op · 2 Completa sul sito · 3 Pubblica ———
+  const when = (iso: string) => `${localTime(iso, lang, "Europe/Rome")} · ${zulu(iso)}`;
+  const hoursTxt = (h: number | null) => (h ? `${String(h).replace(".", ",")} h` : DX.noneV);
+  const SQUAD_ROLES = ["978783760608804894", "978788184618061904"];
+  const pickOp = (o: PlannerOp) => {
+    // "Chi partecipa" pre-filled from the op's squadrons: ours, plus an allied group named in it.
+    const ally = allies.filter((a) => (o.from ?? "").toLowerCase().includes(a.name.toLowerCase())).map((a) => a.role);
+    const access = d.dks?.id === o.id ? d.access : [...new Set([...SQUAD_ROLES, ...ally])];
+    set({ ...draftFromPlanner({ ...d, kind: d.dks ? d.kind : /training|addestr|school/i.test(o.title) ? "training" : d.kind === "meeting" ? "operation" : d.kind }, o, d.dks?.id === o.id ? d.dks : undefined), access, missionKind: /training|addestr|school/i.test(o.title) ? "Training" : "PvE" });
+    setStep(1);
+  };
+  const linkOp = () => {
+    const l = atoLink.trim();
+    const o = ato?.ops.find((x) => !x.usedBy && (l.includes(x.id) || (x.view && l.includes(x.view.split("/").pop()!))));
+    setAtoBad(!o);
+    if (o) { pickOp(o); setAtoLink(""); }
+  };
+  const fmt = (t: string, v: Record<string, string | number>) => Object.entries(v).reduce((a, [k, x]) => a.replace(`{${k}}`, String(x)), t);
+  const dksPick = <div className="gsec">
+    {!ato ? <p className="meta">{DX.loading}</p> : !ato.linked ? <p className="warn">{DX.notLinked} <a href={`/${lang}/zona/admin#integrazioni`}>{DX.toAdmin} →</a></p> : <>
+      <p className="meta">{DX.pickD}</p>
+      {ato.stale && <p className="meta">⚠ {DX.stale.replace("{t}", new Date(ato.stale).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }))}</p>}
+      {!ato.ops.length && <p className="meta">{ato.error && !ato.stale ? DX.err : DX.none}</p>}
+      <div className="dks-ops">
+        {ato.ops.map((o) => {
+          const used = !!o.usedBy && o.usedBy.id !== id;
+          const on = d.dks?.id === o.id;
+          const total = o.fixed.reduce((n, f) => n + f.size, 0), taken = o.seats.filter((x) => !x.key.startsWith("s:")).length;
+          const y = o.answers.filter((a) => a.status === "yes").length, m = o.answers.filter((a) => a.status === "maybe").length, n = o.answers.filter((a) => a.status === "no").length;
+          return (
+            <button type="button" key={o.id} className={`dks-op${on ? " on" : ""}${used ? " off" : ""}`} disabled={used} aria-pressed={on} onClick={() => pickOp(o)}>
+              <span className="dks-radio" aria-hidden />
+              <span><b>{o.title}</b><small>{used ? fmt(DX.used, { t: o.usedBy!.title }) : o.from ?? ""}</small></span>
+              <span>{localTime(o.date, lang, "Europe/Rome")}<small>{mapName(o.theatre, lang)}{o.minutes ? ` · ${hoursTxt(o.minutes / 60)}` : ""}</small></span>
+              <span>{o.server ?? DX.noneV}<small>{DX.server}</small></span>
+              <span>{fmt(DX.flights, { n: o.fixed.length })} · {fmt(DX.seats, { t: taken, n: total })}<small>{fmt(DX.answers, { y, m, n })}</small></span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="wlab">{DX.orLink}</p>
+      <div className="opmod"><input value={atoLink} placeholder={DX.linkHint} onChange={(e) => { setAtoLink(e.target.value); setAtoBad(false); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); linkOp(); } }} /><button type="button" className="btn s o" disabled={!atoLink.trim()} onClick={linkOp}>{DX.link}</button></div>
+      {atoBad && <p className="warn">{DX.linkBad}</p>}
+    </>}
+  </div>;
+  const dk = d.dks;
+  const setDk = (p: Partial<NonNullable<Draft["dks"]>>) => dk && set({ dks: { ...dk, ...p } });
+  const totalSeats = d.fixed.reduce((n, f) => n + f.size, 0);
+  const dksComplete = !dk ? <p className="warn">{DX.pickFirst}</p> : <>
+    <div className="dks-from">
+      <div className="hd"><b>{DX.fromBox} <span className="dks-tag">{DX.ro}</span></b><a className="dks-link" href={dk.link} target="_blank" rel="noopener noreferrer">{DX.changeOn}</a></div>
+      <div className="dks-grid">
+        <label><small>{DX.title}</small><input value={d.title} onChange={(e) => set({ title: e.target.value })} /></label>
+        <div><small>{DX.when}</small>{d.date ? when(ev.date) : DX.noneV}</div>
+        <div><small>{DX.dur}</small>{hoursTxt(d.hours)}</div>
+        <div><small>{DX.map}</small>{mapName(d.theatre, lang)}</div>
+        <div><small>Server</small>{dk.server ?? DX.noneV}</div>
+        <div><small>{DX.repeat}</small>{dk.repeat ?? DX.noneV}</div>
+        <div className="w2"><small>{DX.flightsSeats}</small>{d.fixed.length ? `${d.fixed.map((f) => `${f.name} ${f.number} ${f.aircraft}`).join(" · ")} (${totalSeats})` : DX.noneV}</div>
+        <div><small>{DX.support}</small>{d.support.length ? [...new Set(d.support.map((x) => roleName(x.role, lang)))].join(" · ") : DX.noneV}</div>
+      </div>
+      <p className="dks-note">{DX.roNote}</p>
+    </div>
+    <p className="wlab">{DX.kind}</p>
+    {chips(["training", "operation", "campaign"] as Kind[], (k) => d.kind === k, (kind) => set({ kind, missionKind: kind === "training" ? "Training" : d.missionKind === "Training" ? "PvE" : d.missionKind }), (k) => T.kinds[k], (k) => KIND_COLORS[k])}
+    {d.kind === "campaign" && <div className="opgrid c3">
+      <label>{w.campName}<input value={d.campaign.name} list="op-camps" onChange={(e) => set({ campaign: { ...d.campaign, name: e.target.value } })} /></label>
+      <datalist id="op-camps">{[...new Set(past.flatMap((e) => (e.campaign ? [e.campaign.name] : [])))].map((n) => <option key={n} value={n} />)}</datalist>
+      <label>{w.day}<input type="number" min={1} max={99} value={d.campaign.day} onChange={(e) => set({ campaign: { ...d.campaign, day: Math.max(1, +e.target.value || 1) } })} /></label>
+    </div>}
+    <p className="wlab">{DX.mission}</p>
+    {chips(["PvE", "Training"] as MissionKind[], (k) => d.missionKind === k, (missionKind) => set({ missionKind }), (k) => k)}
+    <p className="meta">{DX.pvpLater}</p>
+    <p className="wlab">{DX.era}</p>
+    {chips(["ww2", "ecw", "lcw", "modern"] as Era[], (k) => d.era === k, (era) => set({ era }), (k) => T.era[k])}
+    {accessChips}
+    <p className="meta"><span className="dks-pre">{DX.accessPre}</span></p>
+    <label>{DX.desc} <span className="dks-pre">{DX.descPre}</span><textarea rows={3} maxLength={500} value={d.desc} onChange={(e) => set({ desc: e.target.value })} /></label>
+    <datalist id="op-mods">{MOD_LIST.map((a) => <option key={a} value={a} />)}</datalist>
+    {modsBox}
+    {briefBox}
+    {filesBox}
+    {dk.image && <label className="wopt"><input type="checkbox" checked={dk.cover} onChange={(e) => setDk({ cover: e.target.checked })} /> <span><b>{DX.cover}</b> <span className="meta">{DX.coverD}</span></span></label>}
+    {coverBox}
+    <label className="wopt"><input type="checkbox" checked={d.debrief} onChange={(e) => set({ debrief: e.target.checked })} /> <span><b>{DX.debrief}</b> <span className="meta">{DX.debriefD}</span></span></label>
+    {collabBox}
+  </>;
+  const dksPublish = <>
+    {!ok && <p className="warn">{dk ? w.missing : DX.pickFirst}</p>}
+    <p className="wlab">{DX.pub}</p>
+    {draftOnly && <p className="meta">{w.refDraft}</p>}
+    {chips(["draft", "now", "later"] as const, (k) => d.publish === k, (publish) => set({ publish }), (k) => ({ draft: w.draft, now: w.now, later: w.later })[k])}
+    {d.publish === "later" && <label>{w.at}<input type="datetime-local" value={d.publishAt} onChange={(e) => set({ publishAt: e.target.value })} /></label>}
+    {dk && <>
+      <p className="wlab">{DX.ann}</p>
+      {chips(["yes", "no"] as const, (k) => (k === "yes") === dk.announce, (k) => setDk({ announce: k === "yes" }), (k) => (k === "yes" ? DX.annYes : DX.annNo))}
+      <p className="dks-note">{DX.annD}</p>
+      <p className="wlab">{DX.ourBot}</p>
+      <div className="dks-box">
+        <label className="wopt"><input type="checkbox" checked={dk.remind} onChange={(e) => setDk({ remind: e.target.checked })} /> <span><b>{DX.remind}</b> {DX.remindD}</span></label>
+        <label className="wopt"><input type="checkbox" checked={dk.nudge} onChange={(e) => setDk({ nudge: e.target.checked })} /> <span><b>{DX.nudge}</b> {DX.nudgeD}</span></label>
+      </div>
+    </>}
+    <div className="wrow">
+      <button type="button" className="btn s o" disabled={saved === "busy" || !dk} onClick={() => save(false)}>{w.saveDraft}</button>
+      {d.publish !== "draft" && !draftOnly && <button type="button" className="btn s" disabled={!ok || !dk || saved === "busy" || (d.publish === "later" && !d.publishAt)} onClick={() => trySave(true)}>{pub ? w.save : w.doPublish}</button>}
+    </div>
+    {saved && saved !== "busy" && <p className={saved === "err" || saved === "big" ? "warn" : "meta ok"} aria-live="polite">{{ draft: w.saved, pub: w.savedPub, later: w.savedLater, err: w.err, big: w.big }[saved]}</p>}
+  </>;
+
+  // The first screen of a new event: normal or from DKS.
+  if (!mode && !hasQ) return (
+    <form className="wizard opwiz" onSubmit={(e) => e.preventDefault()}>
+      <fieldset className="wstep on"><legend>{DX.choose}</legend>
+        <div className="dks-choose">
+          <div className="dks-card"><div className="dks-ico">527</div><h3>{DX.normal}</h3>
+            <ul>{DX.normalL.map((x) => <li key={x}>{x}</li>)}</ul>
+            <button type="button" className="btn s o" onClick={() => { if (d.dks) setD({ ...d, dks: undefined, fixed: [flight("blue")], support: [] }); setMode("normal"); setStep(0); }}>{DX.start} →</button></div>
+          <div className="dks-card"><div className="dks-ico">DKS</div><h3>{DX.fromDks}</h3>
+            <ul>{DX.fromDksL.map((x) => <li key={x}>{x}</li>)}</ul>
+            {ato?.linked ? <span className="dks-ok">● {DX.linkedAs.replace("{u}", ato.user ?? "Joshua Falken")}</span> : ato ? <span className="warn">{DX.notLinked}</span> : null}
+            <button type="button" className="btn s" onClick={() => { if (!d.dks) setD({ ...EMPTY, kind: "operation", missionKind: "PvE", access: SQUAD_ROLES }); setMode("dks"); setStep(0); }}>{DX.start3} →</button></div>
+        </div>
+        <p className="dks-note">{DX.noteChoice}</p>
+      </fieldset>
+    </form>
+  );
+
+  const bodies = fromDks ? [dksPick, dksComplete, dksPublish] : meeting ? [stepEvent, stepWhen, stepPresence, stepAgenda, stepDocs, stepPublish] : [stepEvent, stepWhen, stepFlights, stepIntel, stepFiles, stepPublish];
   return (
     <form className="wizard opwiz" onSubmit={(e) => e.preventDefault()}>
       {saved === "draft" && <SavedBox kind="draft" lang={lang} onClose={() => setSaved("")} />}
