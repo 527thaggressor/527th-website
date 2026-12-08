@@ -22,7 +22,16 @@ const detailEn = (s: string) => { for (const [re, to] of DETAIL_EN) if (re.test(
 
 // Pannello admin > Integrazioni: one card per connector, grouped by kind,
 // with its state, missing variables and what the site does when it's down.
-export function Integrations({ t, lang, err }: { t: T; lang: string; err: string }) {
+export function Integrations({ t, lang, err, officer = true }: { t: T; lang: string; err: string; officer?: boolean }) {
+  const [sent, setSent] = useState<Record<string, string>>({});
+  // Warrants check and report a fault to the officers (Tommy, 8/12/2026).
+  const report = async (id: string) => {
+    const note = prompt(t.reportNote) ?? null;
+    if (note === null) return;
+    setSent((x) => ({ ...x, [id]: "…" }));
+    const r = await fetch("/api/zone/admin/integrations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ report: id, note }) }).then((x) => x.json()).catch(() => null);
+    setSent((x) => ({ ...x, [id]: r?.ok ? (r.sent ? t.reported : t.reportedNoBot) : t.reportErr }));
+  };
   const [data, setData] = useState<{ at: string; services: ConnectorStatus[] } | null>(null);
   const [state, setState] = useState<"" | "busy" | "err">("busy");
   const load = useCallback(() => {
@@ -40,9 +49,10 @@ export function Integrations({ t, lang, err }: { t: T; lang: string; err: string
         {data && <small className="meta">{t.checked} {time(data.at)}</small>}
       </p>
       {state === "err" && <p className="warn">{err}</p>}
-      <DksLink t={t.dks} lang={lang} />
-      <DiscordButtons t={t.dc} />
-      <DiscordChannels t={t.dc.ch} />
+      {!officer && <p className="meta">{t.warrantD}</p>}
+      {officer && <DksLink t={t.dks} lang={lang} />}
+      {officer && <DiscordButtons t={t.dc} />}
+      {officer && <DiscordChannels t={t.dc.ch} />}
       {data && ORDER.map((k) => {
         const list = data.services.filter((s) => s.kind === k);
         if (!list.length) return null;
@@ -59,6 +69,7 @@ export function Integrations({ t, lang, err }: { t: T; lang: string; err: string
                   {s.optional.length > 0 && <small className="meta">{t.optional}: <code>{s.optional.join(", ")}</code></small>}
                   <small className="meta">{t.fallback}: {en ? s.en.fallback : s.fallback}</small>
                   {s.table && <small className="meta">{t.table}: <code>{s.table}</code></small>}
+                  {st !== "ok" && <small>{sent[s.id] ? <span aria-live="polite">{sent[s.id]}</span> : <button type="button" className="btn s o" onClick={() => report(s.id)}>{t.report}</button>}</small>}
                 </li>
               );
             })}</ul>

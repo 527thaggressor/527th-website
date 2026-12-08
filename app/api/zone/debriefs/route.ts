@@ -34,8 +34,8 @@ export async function GET(req: NextRequest) {
   const copies = await copiesOf(evs);
   const summaries = Object.fromEntries(evs.map((e) => [e, copies[`summary@${e}`]?.doc?.url]));
   const edited = editedBy(rows, s.id, confirmed, staff ? summaries : {});
-  const { ADMIN } = await import("@/lib/hangar");
-  return NextResponse.json({ flown: flownBy(rows, s.id).map(pilotView), edited, staff, admin: ADMIN.includes(s.level) }, { headers: NO_STORE });
+  const { canSection } = await import("@/lib/admin-rights");
+  return NextResponse.json({ flown: flownBy(rows, s.id).map(pilotView), edited, staff, admin: canSection(s.level, "debrief") }, { headers: NO_STORE });
 }
 
 // Officers and warrants: "Sollecita" sends the debrief DM again to who was in the flight.
@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
   const ev = await (await import("@/lib/db/events")).getEvent(r.event);
   if (!ev) return NextResponse.json({ error: "not-found" }, { status: 404 });
   await (await import("@/lib/notify")).notifyDebrief(r.pilots.map((p) => p.id), { ...ev.event, id: ev.id }, r.label, true);   // "Sollecita" from an admin: also to who switched debrief DMs off (Tommy 8/12)
+  await (await import("@/lib/audit")).audit(s, { section: "debrief", action: "debrief-nudge", target: `${ev.event.title} · ${r.label}`, targetId: ev.id, details: r.pilots.map((p) => p.name).join(", ") });
   return NextResponse.json({ ok: true, sent: r.pilots.length }, { headers: NO_STORE });
 }
 

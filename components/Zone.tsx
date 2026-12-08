@@ -83,7 +83,7 @@ export function ZoneMenu({ lang, t }: { lang: string; t: Txt }) {
         <div className="dd dsc">
           {items.map(([p, label]) => <MenuItem key={p} href={`/${lang}/zona/${p}`} name={label} desc={t.menuD[p === "pubblicazioni" ? "pubs" : p]} onClick={(e) => go(e, `/${lang}/zona/${p}`)} />)}
           {me?.ref && t.group && <MenuItem href={`/${lang}/zona/gruppo`} name={t.group} desc={t.menuD.gruppo} staff />}
-          {me?.level === "officer" && <MenuItem href={`/${lang}/zona/admin`} name={t.admin} desc={t.menuD.admin} staff />}
+          {!!me && ["officer", "warrant"].includes(me.level) && <MenuItem href={`/${lang}/zona/admin`} name={t.admin} desc={t.menuD.admin} staff />}
         </div>
       </div>
       {me

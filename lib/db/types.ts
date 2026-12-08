@@ -258,11 +258,49 @@ export interface Database {
   last_seen: LastSeenTable;
   visit_days: VisitDaysTable;
   login_rejects: LoginRejectsTable;
+  admin_log: AdminLogTable;
+  admin_requests: AdminRequestsTable;
   pubs: PubsTable;
   pub_sections: PubSectionsTable;
   pub_images: PubImagesTable;
   pub_reads: PubReadsTable;
   pub_parts: PubPartsTable;
+}
+
+// Registro (8/12/2026): append only, see lib/audit.ts.
+export interface AdminLogTable {
+  id: string;
+  at: string;
+  by_id: string | null;     // null: the site itself
+  by_name: string;
+  by_level: string | null;
+  section: string;          // a section of the admin panel, or the page where it happened
+  action: string;           // see lib/audit-labels.ts
+  target: string | null;
+  target_id: string | null;
+  before_v: string | null;
+  after_v: string | null;
+  details: string | null;
+  ref: string | null;       // req:<id> (admin_requests) | role:<id> (role_requests)
+  outcome: string;          // done | pending | approved | denied
+}
+export interface AdminRequestsTable {
+  id: string;
+  kind: string;             // modules-import | presenze-ignore | presenze-medals
+  section: string;
+  summary: string;
+  target: string | null;
+  target_id: string | null;
+  payload: string;          // JSON, what the confirmation runs
+  by_id: string;
+  by_name: string;
+  by_level: string;
+  at: string;
+  state: string;            // pending | approved | denied | failed
+  who_id: string | null;
+  who_name: string | null;
+  done_at: string | null;
+  result: string | null;
 }
 
 // Pubblicazioni (8/12/2026): lib/db/pubs.ts.
@@ -328,5 +366,5 @@ export interface TacviewNamesTable {
   updated_at: string;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "media_uploads", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen", "visit_days", "login_rejects", "settings", "pubs", "pub_sections", "pub_reads"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "media_uploads", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen", "visit_days", "login_rejects", "settings", "pubs", "pub_sections", "pub_reads", "admin_log", "admin_requests"] as const;
 export type TableName = (typeof TABLES)[number];

@@ -120,6 +120,7 @@ export async function POST(req: NextRequest) {
       const row = state.rows.find((x) => x.id === who.id), seat = row?.flight ? seatsOf(ev.op, state).find((x) => x.key === row.flight) : undefined;
       const label = seat ? (seat.size > 1 ? `${seat.label}-${(row!.slot ?? 0) + 1}` : seat.label) : null;
       after(async () => { try { await (await import("@/lib/notify")).notifyMoved(who.id, ev, s.name, label); } catch { /* bot down */ } });
+      if (ev.op.editor !== s.id) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: b.act === "leave" ? "signup-remove" : "signup-move", target: `${ev.title} · ${who.name}`, targetId: who.id, after: label ?? (b.act === "leave" ? "tolto" : null) });
     }
     return NextResponse.json(r.ok ? state : { error: r.error, ...state }, { status: r.ok ? 200 : r.error === "bad" ? 400 : 409, headers: NO_STORE });
   }

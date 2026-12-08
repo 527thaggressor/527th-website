@@ -38,7 +38,7 @@ export function kindOf(name: string): Kind {
   return "other";
 }
 
-/** Site admins (Tommy, 1/12/2026): officers. Warrants will be moderators once the database is in. */
+/** Site admins (Tommy, 1/12/2026): officers. Warrants are moderators: see lib/admin-rights.ts (8/12/2026). */
 export const ADMIN = ["officer"];
 
 // ---------- who can do what with the files (Tommy, 1/12/2026) ----------

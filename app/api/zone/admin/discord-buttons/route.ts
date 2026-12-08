@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { ADMIN } from "@/lib/hangar";
+import { audit, actorOf } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -36,5 +37,6 @@ export async function POST(req: NextRequest) {
     const j = r ? await r.json().catch(() => null) : null;
     return NextResponse.json({ ok: false, want: WANT, error: j?.errors ? JSON.stringify(j.errors).slice(0, 300) : r ? `HTTP ${r.status}` : "no-bot" }, { status: 502, headers: NO_STORE });
   }
+  await audit(actorOf(s), { section: "integrazioni", action: "discord-buttons", after: WANT });
   return NextResponse.json({ ok: true, url: WANT, want: WANT }, { headers: NO_STORE });
 }

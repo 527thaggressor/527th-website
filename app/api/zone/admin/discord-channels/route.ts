@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { ADMIN, STAFF } from "@/lib/hangar";
+import { audit, actorOf } from "@/lib/audit";
 import { addChannel, grouped, listChannels, removeChannel, setDefault, setMedals } from "@/lib/discord-channels";
 
 export const dynamic = "force-dynamic";
@@ -21,24 +22,31 @@ async function admin(req: NextRequest) {
 
 // { id }: add (or read again) a channel by its id.
 export async function POST(req: NextRequest) {
-  if (!(await admin(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = await admin(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const b = (await req.json().catch(() => ({}))) as { id?: unknown };
   const r = await addChannel(typeof b.id === "string" ? b.id.trim() : "");
+  if (r.ok) await audit(actorOf(s), { section: "integrazioni", action: "channel-add", target: `${r.channel.guildName} › #${r.channel.name}`, targetId: r.channel.id });
   return NextResponse.json(r, { status: r.ok ? 200 : 400, headers: NO_STORE });
 }
 
 // { id, def }: ticked by default in Crea evento, or not. { id, medals }: the medal announcements go there.
 export async function PATCH(req: NextRequest) {
-  if (!(await admin(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = await admin(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const b = (await req.json().catch(() => ({}))) as { id?: unknown; def?: unknown; medals?: unknown };
   if (typeof b.id !== "string") return NextResponse.json({ error: "bad" }, { status: 400 });
   if (typeof b.medals === "boolean") await setMedals(b.id, b.medals);
   else await setDefault(b.id, b.def === true);
+  await audit(actorOf(s), typeof b.medals === "boolean" ? { section: "integrazioni", action: "channel-medals", targetId: b.id, target: b.id, after: b.medals ? "sì" : "no" } : { section: "integrazioni", action: "channel-default", targetId: b.id, target: b.id, after: b.def === true ? "sì" : "no" });
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!(await admin(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  await removeChannel(req.nextUrl.searchParams.get("id") ?? "");
+  const s = await admin(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const id = req.nextUrl.searchParams.get("id") ?? "";
+  await removeChannel(id);
+  await audit(actorOf(s), { section: "integrazioni", action: "channel-remove", target: id, targetId: id });
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }

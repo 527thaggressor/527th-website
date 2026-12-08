@@ -68,6 +68,8 @@ export async function POST(req: NextRequest) {
       const r = reg.requests.find((x) => x.id === b.id);
       if (!r) return NextResponse.json({ error: "not found" }, { status: 404 });
       if (r.state !== "pending") return NextResponse.json({ error: "done", request: r }, { status: 409 });
+      // Nobody authorizes themselves (Tommy, 8/12/2026).
+      if (r.by.id === s.id) return NextResponse.json({ error: "self", request: r }, { status: 409 });
       if (b.approve && (await sizeOf(r.path)) >= 0) await removeFile(r.path);
       const done = await updateRegistry((x) => {
         const q = x.requests.find((y) => y.id === b.id)!;
@@ -76,6 +78,7 @@ export async function POST(req: NextRequest) {
         logRow(x, who, b.approve ? "approve" : "deny", q.path);
         return q;
       });
+      await (await import("@/lib/audit")).audit(s, { section: "gestione", action: b.approve ? "file-delete-approved" : "file-delete-denied", target: done.path, details: `chiesta da ${done.by.name}` });
       await toChannel({ content: `${b.approve ? "✅" : "❌"} **${s.name}** ha ${b.approve ? "approvato" : "negato"} la cancellazione di **${fname(done.path)}** chiesta da ${done.by.name}.` });
       return NextResponse.json({ ok: true, request: done });
     }
