@@ -117,6 +117,9 @@ export function Plancia({ items, lang, pilots, count, t }: { items: ListItem[]; 
         {tile("moduli", t.modules, count, L.tiles.moduli)}
         {tile("eventi", t.events, g.todo.length, L.tiles.eventi)}
         {tile("hangar", t.hangar, fresh || (files ? files.length : null), fresh ? L.tiles.hangar : L.tiles.hangarAll)}
+        {tile("greenie", lang === "en" ? "My Greenie" : "La mia Greenie", null, "")}
+        {/* Statistiche di volo dai Tacview (Tommy 8/12/2026): sulla pagina pilota. */}
+        {p && <Link className="ztile" href={`/${lang}/roster/${p.slug}#statistiche-volo`}><b>{lang === "en" ? "My flight statistics" : "Le mie statistiche di volo"}</b><i>{lang === "en" ? "Sorties, kills, records from the Tacviews" : "Sortite, abbattimenti e record dai Tacview"}</i></Link>}
       </div>
       <div className="zgrid">
         <section className="zcard"><h3>{L.myNext}</h3><p className="meta">{L.myNextD}</p>
