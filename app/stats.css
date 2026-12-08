@@ -80,3 +80,16 @@
 .sparams tr.chg td:first-child{border-left:3px solid #e3b53b}
 .sparams input{width:110px}
 .plog{list-style:none;padding:0;margin:6px 0;font-size:14px}.plog li{padding:3px 0;border-bottom:1px solid #ffffff10}
+/* Folding sections of the mission's statistics, key-moment pages, friendly fire (Tommy 8/12). */
+.ssec{margin:4px 0 6px}
+.ssec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}
+.ssec>summary::-webkit-details-marker{display:none}
+.ssec>summary::before{content:"▸";color:var(--red);font-size:14px;transition:transform .15s}
+.ssec[open]>summary::before{transform:rotate(90deg)}
+.ssec>summary h3{margin:14px 0 8px}
+.spager{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 4px;font-size:14px;color:var(--mute)}
+.spager select{margin-left:6px}
+.ffw{color:#f2b01c;font-weight:600}
+.ffbox h4{margin:12px 0 6px;font-size:14px;color:var(--grey);font-weight:600}
+.skp>div.neg b{color:#f2b01c}
+.rpos.neg{color:#f2b01c}

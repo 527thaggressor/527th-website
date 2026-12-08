@@ -34,7 +34,9 @@ export type Refuel = { tanker: string; at: number; contact: number; hooks: numbe
 export type Landing = { at: number; fpm: number; g: number; gEst: boolean; carrier: boolean; place?: string };
 export type Sortie = {
   id: string; pilot: string; ac: string; coal: string; t0: number; t1: number; dur: number; air: boolean;
-  end: "landed" | "lost" | "ejected" | "open";
+  /** lost = shot down, crash = destroyed with nobody's weapon, disconnected = left the server
+   *  in the air (not a loss, Tommy 8/12), open = still flying when the recording ends. */
+  end: "landed" | "lost" | "crash" | "ejected" | "disconnected" | "open";
   maxAlt: number; maxMach: number; maxG: number; gEst: boolean; refuels: Refuel[]; land?: Landing; hidden?: boolean;
 };
 export type Launch = { id: string; at: number; pilot: string; ac: string; weapon: string; aa: boolean; hit: boolean; target?: string;
@@ -95,6 +97,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
   const label = (o: Obj) => o.name || o.type;
   const coalOf = (o: Obj) => (o.color || o.coal || "").toLowerCase();
   const enemy = (x: Obj, y: Obj) => coalOf(x) !== coalOf(y);
+  const fileEnd = Math.max(0, ...objs.map((o) => o.t1));
 
   // Who launched each weapon: Parent=, or the nearest aircraft at launch (within 300 m).
   const shooter = new Map<string, Obj>();
@@ -222,8 +225,11 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
       const last = k === segs.length - 1;
       const killedBy = hits.get(o.id)?.map((w) => shooter.get(w.id)).find(Boolean);
       const chute = last && (o.destroyed || o.removed) ? chutes.find((c) => Math.abs(c.t0 - o.t1) < 15 && (() => { const q = posAt(o, Math.min(c.t0, o.t1)); return q ? dist2(q, { x: c.x[0], y: c.y[0] }) < 800 : false; })()) : undefined;
-      const lost = last && !sg.landed && (o.destroyed || !!killedBy);
-      const end: Sortie["end"] = sg.landed ? "landed" : chute ? "ejected" : lost ? "lost" : "open";
+      // Destroyed while standing on the ground is not a loss (Tommy 8/12): only in the air or moving.
+      const flying = airborneAt(o, Math.max(o.t0, o.t1 - 2));
+      const dead = last && !sg.landed && (o.destroyed || !!killedBy) && flying;
+      const end: Sortie["end"] = sg.landed ? "landed" : !last ? "open" : chute && flying ? "ejected" : dead ? (killedBy ? "lost" : "crash")
+        : o.removed && flying && o.t1 < fileEnd - 5 ? "disconnected" : "open";
       // Highest, fastest, most G.
       let maxAlt = 0, maxMach = 0, maxG = 1, gEst = true;
       const i0 = Math.max(0, idxAt(o, sg.t0)), i1 = Math.max(i0, idxAt(o, sg.t1));
@@ -257,9 +263,9 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
       sorties.push(s);
       if (!sg.air) moments.push({ id: mid("takeoff", sg.t0, o.pilot), at: epoch(a, sg.t0), kind: "takeoff", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(offs, sg.t0) });
       if (sg.landed) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
-      if (end === "lost" || end === "ejected") {
+      if (end === "lost" || end === "ejected" || end === "crash") {
         moments.push({ id: mid("loss", o.t1, o.pilot), at: epoch(a, o.t1), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot) ? killedBy.pilot : undefined,
-          weapon: hits.get(o.id)?.[0]?.name });
+          weapon: hits.get(o.id)?.[0]?.name, tk: killedBy && !enemy(killedBy, o) ? true : undefined, text: end === "crash" ? "crash" : undefined });
         if (chute) moments.push({ id: mid("eject", chute.t0, o.pilot), at: epoch(a, chute.t0), kind: "eject", pilot: o.pilot, ac: label(o), coal: coalOf(o) });
       }
       for (const r of s.refuels) moments.push({ id: mid("refuel", (r.at - epoch(a, 0)) / 1000, o.pilot, r.tanker), at: r.at, kind: "refuel", pilot: o.pilot, ac: label(o), coal: coalOf(o), target: r.tanker, text: `${Math.round(r.contact)} s · ${r.hooks}` });
@@ -301,28 +307,31 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
   }
 
   function touchdown(o: Obj, tl: number): Landing | undefined {
-    const i0 = Math.max(1, idxAt(o, tl - 90)), i1 = Math.max(i0, idxAt(o, tl + 5));
+    const i0 = Math.max(1, idxAt(o, tl - 180)), i1 = Math.max(i0, idxAt(o, tl + 5));
     if (i1 - i0 < 3) return undefined;
-    // The ground: the height while rolling just after the "Landed" mark (not the lowest point
-    // of the last 90 s, which may be a lower taxiway); touchdown = first point within 0.5 m of it.
+    // Height while rolling after the "Landed" mark: the touchdown is not far from it.
     const after: number[] = [];
     for (let i = idxAt(o, tl); i >= 0 && i <= i1; i++) after.push(o.z[i]);
     if (!after.length) return undefined;
     const ground = after.sort((x, y) => x - y)[Math.floor(after.length / 2)];
-    // Runways slope: the wheels are down where the height stops changing (within 0.25 m for 2 s),
-    // near the ground.
+    // Vertical speed between two moments (m/s).
+    const zAt = (t: number) => { const i = Math.min(o.t.length - 1, idxAt(o, t)); return o.z[Math.max(0, i)]; };
+    const vz = (ta: number, tb: number) => (zAt(tb) - zAt(ta)) / (tb - ta);
+    // Touchdown = the first low point where the descent stops short: falling before, then
+    // following the runway (which can slope a little) or bouncing up on the struts.
     let ti = -1;
-    for (let i = i0; i <= i1 && ti < 0; i++) {
-      if (o.z[i] > ground + 3) continue;
-      let k = i, flat = true;
-      while (k < o.t.length - 1 && o.t[k] - o.t[i] < 2) { k++; if (Math.abs(o.z[k] - o.z[i]) > 0.25) { flat = false; break; } }
-      if (flat && o.t[k] - o.t[i] >= 1.5) ti = i;
+    for (let i = i0 + 1; i < i1 && ti < 0; i++) {
+      if (Math.abs(o.z[i] - ground) > 15 || o.z[i] > o.z[i - 1] || o.z[i] > o.z[i + 1]) continue;
+      const t = o.t[i], before = vz(t - 1, t), next = vz(t, t + 1.5);
+      if (before < -0.1 && next >= -1.5 && next - before >= 0.5) ti = i;
     }
     if (ti < 1) return undefined;
-    // Sink rate over the last 1.5 s before the wheels touch.
+    // Sink rate = how fast it was coming down in the last second, measured against the runway
+    // slope (the climb or descent while rolling, once the struts have settled).
     let j = ti - 1;
-    while (j > i0 && o.t[ti] - o.t[j] < 1.5) j--;
-    const vs = (o.z[ti] - o.z[j]) / (o.t[ti] - o.t[j] || 1);
+    while (j > i0 && o.t[ti] - o.t[j] < 1) j--;
+    const runway = vz(o.t[ti] + 1.5, o.t[ti] + 3);
+    const vs = (o.z[ti] - o.z[j]) / (o.t[ti] - o.t[j] || 1) - (Math.abs(runway) < 2 ? runway : 0);
     const t = o.t[ti];
     const gm = o.props.VerticalGForce?.filter(([x]) => x >= t - 0.6 && x <= t + 1.2).map(([, v]) => v) ?? [];
     let g: number, gEst = false;

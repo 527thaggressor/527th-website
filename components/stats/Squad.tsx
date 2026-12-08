@@ -13,11 +13,11 @@ import type { Params } from "@/lib/stats-params";
 
 type L = "it" | "en";
 const S = {
-  it: { lead: "Le statistiche della squadriglia dai Tacview delle missioni. Gli eventi di test non contano.", total: "Totali", ranks: "Classifiche", recs: "Record della squadriglia", recsD: "I primi tre di ogni record.",
+  it: { lead: "Le statistiche della squadriglia dai Tacview delle missioni.", total: "Totali", ranks: "Classifiche", recs: "Record della squadriglia", recsD: "I primi tre di ogni record.",
     r: { sorties: "Sortite", hours: "Ore di volo", aa: "Velivoli abbattuti", ag: "Bersagli a terra", ship: "Navi affondate", surv: "Survivability", survD: "min. 3 sortite", top: "Top Hook", topD: "media voti, min. {n} appontaggi", role: "Ruolo più svolto", roleD: "sortite nel ruolo che fa di più", aar: "Rifornimenti in volo", multi: "Multiruolo", multiD: "tipi di missione diversi", helo: "Elicotteristi", heloD: "ore su elicottero" },
     nobody: "Ancora nessuno.", acAll: "tutti i velivoli", gb: { title: "Greenie Board", lead: "Gli appontaggi dei piloti del 527th con il voto LSO. Clicca una casella per il debrief dell'appontaggio.", pilot: "Pilota", gpa: "Media", traps: "Appontaggi", last: "Ultimi", passes: "passaggi", only: "Solo voti confermati dall'LSO", none: "Nessun appontaggio con questi filtri.", login: "Accedi per vedere il debrief completo dell'appontaggio.", legend: "Legenda" },
     my: { title: "La mia Greenie", trend: "Andamento della media", grades: "Voti", wires: "Cavi presi", dn: "Giorno / notte", day: "Giorno", night: "Notte", list: "I miei appontaggi", none: "Nessun appontaggio nei Tacview, per ora.", all: "Vedi la Greenie Board della squadriglia" } },
-  en: { lead: "The squadron's statistics from the missions' Tacviews. Test events don't count.", total: "Totals", ranks: "Rankings", recs: "Squadron records", recsD: "The top three of each record.",
+  en: { lead: "The squadron's statistics from the missions' Tacviews.", total: "Totals", ranks: "Rankings", recs: "Squadron records", recsD: "The top three of each record.",
     r: { sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", surv: "Survivability", survD: "min. 3 sorties", top: "Top Hook", topD: "grade average, min. {n} traps", role: "Most flown role", roleD: "sorties in their main role", aar: "Air-to-air refuelling", multi: "Multirole", multiD: "different mission types", helo: "Helicopter pilots", heloD: "hours on helicopters" },
     nobody: "Nobody yet.", acAll: "all aircraft", gb: { title: "Greenie Board", lead: "The 527th pilots' carrier landings with the LSO grade. Click a square for the landing debrief.", pilot: "Pilot", gpa: "Average", traps: "Traps", last: "Last", passes: "passes", only: "Only grades confirmed by the LSO", none: "No carrier landings with these filters.", login: "Sign in to see the full landing debrief.", legend: "Legend" },
     my: { title: "My Greenie", trend: "Average over time", grades: "Grades", wires: "Wires caught", dn: "Day / night", day: "Day", night: "Night", list: "My carrier landings", none: "No carrier landings in the Tacviews, for now.", all: "See the squadron's Greenie Board" } },
@@ -35,7 +35,7 @@ function rankRows(log: FlightLog, id: string, topHook: number, last: number): Ro
       case "aa": rows.push({ p, v: t.aa }); break;
       case "ag": rows.push({ p, v: t.ag }); break;
       case "ship": rows.push({ p, v: t.ship }); break;
-      case "surv": if (t.landed + t.lost + t.ejected >= 3) rows.push({ p, v: t.survivability, sub: `${t.landed}/${t.landed + t.lost + t.ejected}` }); break;
+      case "surv": if (t.landed + t.lost + t.ejected + t.crash >= 3) rows.push({ p, v: t.survivability, sub: `${t.landed}/${t.landed + t.lost + t.ejected + t.crash}` }); break;
       case "top": { const P = log.passes.filter((x) => x.p === p && CARRIER_AC.test(x.ac)); const g = gpa(P, last); if (P.filter((x) => x.result === "trap").length >= topHook && g !== null) rows.push({ p, v: g, sub: `${P.length}` }); break; }
       case "role": { const k = byKey(log, p, "task").filter((x) => x.key !== "—")[0]; if (k) rows.push({ p, v: k.sorties, sub: k.key }); break; }
       case "aar": rows.push({ p, v: t.aar }); break;
@@ -73,7 +73,7 @@ export function SquadYear({ log, lang, params }: { log: FlightLog; lang: L; para
   const [f, setF] = useState<Filter>({ year: new Date().getFullYear() });
   const fl = useMemo(() => filterLog(log, f), [log, f]);
   const ps = [...new Set(fl.sorties.map((s) => s.p))];
-  const sum = ps.map((p) => totals(fl, p)).reduce((a, t) => ({ sorties: a.sorties + t.sorties, hours: a.hours + t.hours, aa: a.aa + t.aa, ag: a.ag + t.ag, ship: a.ship + t.ship, landed: a.landed + t.landed, ended: a.ended + t.landed + t.lost + t.ejected, aar: a.aar + t.aar }), { sorties: 0, hours: 0, aa: 0, ag: 0, ship: 0, landed: 0, ended: 0, aar: 0 });
+  const sum = ps.map((p) => totals(fl, p)).reduce((a, t) => ({ sorties: a.sorties + t.sorties, hours: a.hours + t.hours, aa: a.aa + t.aa, ag: a.ag + t.ag, ship: a.ship + t.ship, landed: a.landed + t.landed, ended: a.ended + t.landed + t.lost + t.ejected + t.crash, aar: a.aar + t.aar }), { sorties: 0, hours: 0, aa: 0, ag: 0, ship: 0, landed: 0, ended: 0, aar: 0 });
   const missions = new Set(fl.sorties.map((s) => s.e)).size;
   const tables = useMemo(() => RECORDS.map((d) => ({ d, rows: recordTable(fl, d.id).slice(0, 3) })), [fl]);
   return (
@@ -97,7 +97,7 @@ export function SquadYear({ log, lang, params }: { log: FlightLog; lang: L; para
       <div className="rgrid">{tables.filter((x) => x.rows.length).map(({ d, rows }) => (
         <div key={d.id} className="rtile" style={{ ["--c" as string]: GROUP_COLOR[d.group], cursor: "default" }}>
           <div className="t">{lang === "en" ? d.en : d.it}</div>
-          <ol style={{ margin: "6px 0 0", paddingLeft: 0, listStyle: "none" }}>{rows.map((r, k) => <li key={r.p} style={{ display: "flex", gap: 8, fontSize: 14, padding: "2px 0" }}><span className={`rpos p${k + 1}`}><b>★</b></span><span>{fl.pilots[r.p]?.name}</span><b style={{ marginLeft: "auto" }}>{nf(r.v, lang, 2)}{d.unit ? ` ${d.unit}` : ""}</b></li>)}</ol>
+          <ol style={{ margin: "6px 0 0", paddingLeft: 0, listStyle: "none" }}>{rows.map((r, k) => <li key={r.p} style={{ display: "flex", gap: 8, fontSize: 14, padding: "2px 0" }}>{d.negative ? <span className="rpos neg">{k + 1}°</span> : <span className={`rpos p${k + 1}`}><b>★</b></span>}<span>{fl.pilots[r.p]?.name}</span><b style={{ marginLeft: "auto" }}>{nf(r.v, lang, 2)}{d.unit ? ` ${d.unit}` : ""}</b></li>)}</ol>
         </div>
       ))}</div>
     </div>
