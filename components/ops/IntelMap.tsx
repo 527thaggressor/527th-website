@@ -89,7 +89,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     h += `<rect x="${vb.x - 1e4}" y="${vb.y - 1e4}" width="${vb.w + 2e4}" height="${vb.h + 2e4}" fill="#13243a"/>`;
     if (P.lay.r) {
       const lo = T.relief.lo; h += `<image href="/maps/${T.id}/rilievo.webp" x="${lo.x / 100}" y="${-lo.y / 100}" width="${lo.w / 100}" height="${lo.h / 100}" preserveAspectRatio="none"/>`;
-      if (s <= 4) { const hi = T.relief.hi, u = hi.ch * hi.res / 100, X0 = hi.x0 / 100, Y0 = -hi.y1 / 100;
+      const hi = T.relief.hi; if (hi && s <= 4) { const u = hi.ch * hi.res / 100, X0 = hi.x0 / 100, Y0 = -hi.y1 / 100;
         for (const [r, c, w, hh] of hi.tiles) { const x = X0 + c * u, y = Y0 + r * u, Wt = w * hi.res / 100, Ht = hh * hi.res / 100;
           if (x > vb.x + vb.w || x + Wt < vb.x || y > vb.y + vb.h || y + Ht < vb.y) continue;
           h += `<image href="/maps/${T.id}/ril/r${r}c${c}.webp" x="${x}" y="${y}" width="${Wt}" height="${Ht}" preserveAspectRatio="none"/>`; } }
@@ -117,7 +117,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   }
   function grid(vb: VB, s: number) {
     const stp = vb.w > 3000 ? 1 : vb.w > 900 ? 0.5 : vb.w > 300 ? 1 / 6 : vb.w > 60 ? 1 / 12 : 1 / 60;
-    const lab = (v: number, isLat: boolean) => { let d = Math.floor(v + 1e-9), m = Math.round((v - d) * 60); if (m === 60) { d++; m = 0; } return `${isLat ? "N" : "E"}${pad(d, isLat ? 2 : 3)}°${m ? pad(m, 2) + "'" : ""}`; };
+    const lab = (v0: number, isLat: boolean) => { const v = Math.abs(v0); let d = Math.floor(v + 1e-9), m = Math.round((v - d) * 60); if (m === 60) { d++; m = 0; } return `${isLat ? (v0 < 0 ? "S" : "N") : (v0 < 0 ? "W" : "E")}${pad(d, isLat ? 2 : 3)}°${m ? pad(m, 2) + "'" : ""}`; };
     const [la0, lo0] = ll(vb.x, vb.y + vb.h), [la1, lo1] = ll(vb.x + vb.w, vb.y);
     const A0 = Math.max(T.dem.lat[0], Math.min(la0, la1) - 1), A1 = Math.min(T.dem.lat[1], Math.max(la0, la1) + 1), O0 = Math.max(T.dem.lon[0], Math.min(lo0, lo1) - 1), O1 = Math.min(T.dem.lon[1], Math.max(lo0, lo1) + 1);
     const ds = Math.max(stp / 4, 0.02); let g = "";
@@ -139,7 +139,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     }
     return p;
   }
-  function scheduleLive() { const S = st.current, el = svg.current; clearTimeout(S.timer); if (!el || !props.current.lay.r || S.vb.w * 100 / el.clientWidth > 300) return; S.timer = setTimeout(renderLive, 220); }
+  function scheduleLive() { const S = st.current, el = svg.current; clearTimeout(S.timer); if (!el || !props.current.lay.r || S.vb.w * 100 / el.clientWidth > (T.relief.hi ? 300 : 520)) return; S.timer = setTimeout(renderLive, 220); }
   async function renderLive() {
     const S = st.current, el = svg.current; if (!el) return;
     const seq = ++S.seq, v = { ...S.vb }, dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(el.clientWidth * dpr), H = Math.round(el.clientHeight * dpr), mpp = v.w * 100 / W;
