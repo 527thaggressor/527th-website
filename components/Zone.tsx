@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, createContext, useContext } from "react";
 
 export type Me = { id: string; name: string; modex?: string; avatar?: string; level: string; ref?: boolean } | null;
-type Txt = { group?: string; newEv: string; zone: string; profile: string; modules: string; admin: string; events: string; debriefs: string; greenie?: string; hangar: string; plancia: string; menuD: Record<string, string>; loginT: string; loginD: string; login: string; logout: string; close: string; locked: string };
+type Txt = { group?: string; newEv: string; zone: string; profile: string; modules: string; admin: string; events: string; debriefs: string; greenie?: string; hangar: string; pubs?: string; plancia: string; menuD: Record<string, string>; loginT: string; loginD: string; login: string; logout: string; close: string; locked: string };
 
 // Who is signed in, from /api/auth/me (null when signed out or offline).
 // Re-read when the tab comes back into view, so signing in (or out) in one tab
@@ -69,7 +69,7 @@ export function FlightOpsMenu({ lang, label, items, newEv }: { lang: string; lab
 export function ZoneMenu({ lang, t }: { lang: string; t: Txt }) {
   const me = useMe();
   const [open, setOpen] = useState<string | null>(null);
-  const items: [string, string][] = [["plancia", t.plancia], ["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ["debrief", t.debriefs], ...(t.greenie ? [["greenie", t.greenie] as [string, string]] : []), ["hangar", t.hangar]];
+  const items: [string, string][] = [["plancia", t.plancia], ["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ["debrief", t.debriefs], ...(t.greenie ? [["greenie", t.greenie] as [string, string]] : []), ["hangar", t.hangar], ...(t.pubs ? [["pubblicazioni", t.pubs] as [string, string]] : [])];
   // Signed out here? Check once more (another tab may have signed in) before asking.
   const go = (e: React.MouseEvent, href: string) => {
     if (me) return;
@@ -81,7 +81,7 @@ export function ZoneMenu({ lang, t }: { lang: string; t: Txt }) {
       <div className="zone">
         <button className="zbtn" aria-haspopup="true">{t.zone} <span aria-hidden>▾</span></button>
         <div className="dd dsc">
-          {items.map(([p, label]) => <MenuItem key={p} href={`/${lang}/zona/${p}`} name={label} desc={t.menuD[p]} onClick={(e) => go(e, `/${lang}/zona/${p}`)} />)}
+          {items.map(([p, label]) => <MenuItem key={p} href={`/${lang}/zona/${p}`} name={label} desc={t.menuD[p === "pubblicazioni" ? "pubs" : p]} onClick={(e) => go(e, `/${lang}/zona/${p}`)} />)}
           {me?.ref && t.group && <MenuItem href={`/${lang}/zona/gruppo`} name={t.group} desc={t.menuD.gruppo} staff />}
           {me?.level === "officer" && <MenuItem href={`/${lang}/zona/admin`} name={t.admin} desc={t.menuD.admin} staff />}
         </div>
