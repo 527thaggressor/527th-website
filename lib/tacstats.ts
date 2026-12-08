@@ -54,8 +54,12 @@ export type Pass = {
   track: [number, number][]; prof: [number, number, number][];
   /** Height (ft above the deck) at each point of the track, and where the pattern points are in it (indexes). */
   talt?: number[]; pidx?: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive" | "groove", number>>;
-  /** The approach from up to 10 nm before the groove (m from the ramp, ft, lineup m), when flown behind the ship. */
+  /** Case III: the whole approach, from the marshal stack to the groove (m along the final course, ft, m to the side). Case I: up to 10 nm behind the ship. */
   far?: [number, number, number][];
+  /** The two minutes before the groove (the turn to final and the descent), same units as prof: the charts draw it as far as it fits. */
+  pre?: [number, number, number][];
+  /** AoA along pre + prof (m from the ramp, degrees), when the Tacview has it. */
+  aoaS?: [number, number][];
   /** Groove entry (NATOPS: wings level on final, lined up): metres behind the ramp. `groove` counts the seconds from there. */
   gin?: number;
   /** Height over the ramp when crossing it (ft above the deck, about the hook's: the ideal is ~14 ft on the Hornet). */
@@ -538,19 +542,36 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       // Height over the ramp, the moment it crosses it.
       let ramp: number | undefined;
       for (let u = Math.max(start, end - 8); u <= end + 1; u += 0.05) { const f2 = frame(o, c, u, angled); if (f2 && f2.y >= 0) { ramp = Math.round(Math.max(0, f2.z)); break; } }
-      // The approach from up to 10 nm (Case III: platform, dirty-up, glideslope), when it was behind the ship.
-      const far: [number, number, number][] = [];
-      for (let u = Math.max(t0, start - 420); u < start; u += 3) {
-        const f2 = frame(o, c, u, angled); if (!f2) continue;
-        if (f2.y < 0 && f2.y > -10.5 * NM && Math.abs(f2.x) < 0.35 * -f2.y + 400) far.push([Math.round(f2.y), Math.round(f2.z), Math.round(f2.x)]); else far.length = 0;
-      }
       const sec = epoch(a, start);
       const hourLocal = (new Date(sec).getUTCHours() + new Date(sec).getUTCMinutes() / 60 + (a.refLon + (posAt(c, start)?.x ?? 0) / 111_320) / 15 + 24) % 24;
       const night = hourLocal < 6.5 || hourLocal > 18.5;
       const kase: 1 | 3 = night || brk === null ? 3 : 1;
+      // The approach. Case III: from the marshal stack (up to 40 min before, within 45 nm of the ship) to the groove.
+      // Case I: up to 10 nm behind the ship.
+      const far: [number, number, number][] = [];
+      if (kase === 3) {
+        for (let u = Math.max(t0, start - 2400); u < start; u += 6) {
+          const f2 = frame(o, c, u, angled); if (!f2) continue;
+          if (Math.hypot(f2.x, f2.y) < 45 * NM) far.push([Math.round(f2.y), Math.round(f2.z), Math.round(f2.x)]); else far.length = 0;
+        }
+      } else {
+        for (let u = Math.max(t0, start - 420); u < start; u += 3) {
+          const f2 = frame(o, c, u, angled); if (!f2) continue;
+          if (f2.y < 0 && f2.y > -10.5 * NM && Math.abs(f2.x) < 0.35 * -f2.y + 400) far.push([Math.round(f2.y), Math.round(f2.z), Math.round(f2.x)]); else far.length = 0;
+        }
+      }
+      // Before the groove: the turn to final and the descent, every second (behind the ramp only).
+      const pre: [number, number, number][] = [];
+      const aoaS: [number, number][] = [];
+      for (let u = Math.max(t0, start - 120); u < start; u += 1) {
+        const f2 = frame(o, c, u, angled); if (!f2 || f2.y > 0 || f2.y < -4 * NM) continue;
+        pre.push([Math.round(f2.y), Math.round(f2.z), Math.round(f2.x)]);
+        const al = o.props.AOA ? propAt(o, "AOA", u) : undefined; if (al !== undefined) aoaS.push([Math.round(f2.y), r1(al)]);
+      }
+      if (o.props.AOA) prof.forEach(([y], i) => { const al = propAt(o, "AOA", ptime[i]); if (al !== undefined && i % 2 === 0) aoaS.push([y, r1(al)]); });
       const step = Math.max(1, Math.ceil(prof.length / 60));
       out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true,
-        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: far.filter((_, i) => i % 2 === 0) });
+        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS } : {}) });
     }
   }
   return out;

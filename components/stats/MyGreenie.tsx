@@ -10,6 +10,7 @@ import { withDefaults, range, num, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
 import { GreenieBoard, useDebrief } from "./Squad";
 import { PassDebrief } from "./PassDebrief";
+import { LsoCalls, LsoLegend } from "./LsoCode";
 
 type L = "it" | "en";
 type Sec = "X" | "IM" | "IC" | "AR";
@@ -148,6 +149,7 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
       <div className="swrap pad faults"><h3>{L.faults}</h3><p className="cap" style={{ marginTop: 0 }}>{L.faultsD}</p>
         {faults.length ? <ul>{faults.map((f) => <li key={`${f.code}${f.sec}`}><b>{CODE_NAME[lang][f.code as "HI"]} {SEC_NAME[lang][f.sec]}</b> ({f.code} {lang === "en" ? "at" : "a"} {f.sec}) {L.inN.replace("{k}", String(f.k)).replace("{n}", String(mine.length))}{f.s > 0 && f.r >= f.s * 2 ? `: ${L.double}` : f.s > 0 ? `: ${L.more.replace("{s}", String(Math.round(f.s * 100)))}` : ""}. <span className="meta">{lang === "en" ? "LSO advice" : "Consiglio LSO"}: {TIPS[f.code]?.[lang]}</span></li>)}</ul> : <p className="meta">{L.noFaults}</p>}
       </div>
+      <LsoLegend lang={lang} />
       <div className="mg3">
         <div className="swrap pad"><h3>{L.gGs} <small className="meta">{mine.length} {L.passes}</small></h3>{grid(gsRows)}</div>
         <div className="swrap pad"><h3>{L.gSp} <small className="meta">{mine.length} {L.passes}</small></h3>{hasSpeed ? grid(spRows) : <p className="meta">{L.noSpeed}</p>}</div>
@@ -158,7 +160,7 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
         <table className="stbl natops"><thead><tr><th>{L.date}</th><th>{L.grade}</th>{SECS.map((s) => <th key={s}>{s}</th>)}<th className="r">{L.wire}</th></tr></thead>
           <tbody>{[...mine].reverse().map((x) => { const c = calls(x.comment); return (
             <tr key={x.id} onClick={() => d.show(x)} style={{ cursor: "pointer" }}><td>{dateOf(x)}</td><td><span className="nbar" style={{ background: GRADE_STYLE[x.grade].bg, color: GRADE_STYLE[x.grade].fg, width: `${Math.max(18, ((GRADE_POINTS[x.grade] ?? 1) / 5) * 110)}px` }}>{GRADE_POINTS[x.grade] !== undefined ? String(GRADE_POINTS[x.grade]).replace(".", lang === "en" ? "." : ",") : "–"}</span></td>
-              {SECS.map((s) => <td key={s}>{c.filter((y) => y.sec === s).map((y) => (y.lvl === 1 ? `(${y.code})` : y.code)).join(" ")}</td>)}<td className="r">{x.wire ?? (x.result === "bolter" ? "B" : x.result === "wo" ? "WO" : "—")}</td></tr>); })}</tbody></table>
+              {SECS.map((s) => <td key={s}><LsoCalls lang={lang} sec={s} text={c.filter((y) => y.sec === s).map((y) => (y.lvl === 1 ? `(${y.code})` : y.code)).join(" ")} /></td>)}<td className="r">{x.wire ?? (x.result === "bolter" ? "B" : x.result === "wo" ? "WO" : "—")}</td></tr>); })}</tbody></table>
       </div>
       {d.msg === "login" && <p className="meta">{lang === "en" ? "Sign in to see the full debrief." : "Accedi per vedere il debrief completo."}</p>}
       {d.open && <PassDebrief pass={d.open.pass} params={d.open.params} lang={lang} onClose={() => d.setOpen(null)} />}
