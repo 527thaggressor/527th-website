@@ -3,7 +3,7 @@
 import { useMe } from "@/components/Zone";
 import type { FlightLog } from "@/lib/flight-log";
 import type { Params } from "@/lib/stats-params";
-import { MyGreenie } from "./Squad";
+import { MyGreenie } from "./MyGreenie";
 
 export function ZoneGreenie({ log, lang, params }: { log: FlightLog; lang: "it" | "en"; params: Params }) {
   const me = useMe();
