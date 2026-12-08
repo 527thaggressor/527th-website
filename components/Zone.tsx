@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, createContext, useContext } from "react";
 
 export type Me = { id: string; name: string; modex?: string; avatar?: string; level: string } | null;
-type Txt = { newEv: string; zone: string; profile: string; modules: string; admin: string; events: string; hangar: string; loginT: string; loginD: string; login: string; logout: string; close: string; locked: string };
+type Txt = { newEv: string; zone: string; profile: string; modules: string; admin: string; events: string; hangar: string; plancia: string; menuD: Record<string, string>; loginT: string; loginD: string; login: string; logout: string; close: string; locked: string };
 
 // Who is signed in, from /api/auth/me (null when signed out or offline).
 // Re-read when the tab comes back into view, so signing in (or out) in one tab
@@ -45,11 +45,31 @@ function LoginDialog({ t, open, next, onClose, lang }: { t: Txt; open: boolean; 
   );
 }
 
+/** One entry of a drop-down menu: name, and a short line under it (Tommy 8/12/2026). */
+export const MenuItem = ({ href, name, desc, staff, onClick }: { href: string; name: string; desc: string; staff?: boolean; onClick?: (e: React.MouseEvent) => void }) => (
+  <Link href={href} onClick={onClick} className={staff ? "staff" : undefined}><b>{name}</b><i>{desc}</i></Link>
+);
+
+/** "Flight Ops" menu: Nuovo evento first (officers and warrants), then Operazioni and Intel. */
+export function FlightOpsMenu({ lang, label, items, newEv }: { lang: string; label: string; items: { href: string; name: string; desc: string }[]; newEv: { name: string; desc: string } }) {
+  const me = useMe();
+  const staff = !!me && ["officer", "warrant"].includes(me.level);
+  return (
+    <div className="navdd">
+      <Link href={`/${lang}/operazioni`} className="ndbtn">{label} <span aria-hidden>▾</span></Link>
+      <div className="dd dsc">
+        {staff && <MenuItem href={`/${lang}/zona/nuovo-evento`} name={`+ ${newEv.name}`} desc={newEv.desc} staff />}
+        {items.map((i) => <MenuItem key={i.href} {...i} />)}
+      </div>
+    </div>
+  );
+}
+
 /** "Zona Aggressors" menu with its drop-down, plus the sign-in button / avatar. */
 export function ZoneMenu({ lang, t }: { lang: string; t: Txt }) {
   const me = useMe();
   const [open, setOpen] = useState<string | null>(null);
-  const items: [string, string][] = [["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ["hangar", t.hangar]];
+  const items: [string, string][] = [["plancia", t.plancia], ["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ["hangar", t.hangar]];
   // Signed out here? Check once more (another tab may have signed in) before asking.
   const go = (e: React.MouseEvent, href: string) => {
     if (me) return;
@@ -60,7 +80,10 @@ export function ZoneMenu({ lang, t }: { lang: string; t: Txt }) {
     <LoginCtx.Provider value={(n) => setOpen(n ?? `/${lang}`)}>
       <div className="zone">
         <button className="zbtn" aria-haspopup="true">{t.zone} <span aria-hidden>▾</span></button>
-        <div className="dd">{items.map(([p, label]) => <Link key={p} href={`/${lang}/zona/${p}`} onClick={(e) => go(e, `/${lang}/zona/${p}`)}>{label}</Link>)}<Link className="staff" href={`/${lang}/zona/nuovo-evento`} hidden={!me || !["officer", "warrant"].includes(me.level)}>+ {t.newEv}</Link><Link className="staff" href={`/${lang}/zona/admin`} hidden={!me || me.level !== "officer"}>{t.admin}</Link></div>
+        <div className="dd dsc">
+          {items.map(([p, label]) => <MenuItem key={p} href={`/${lang}/zona/${p}`} name={label} desc={t.menuD[p]} onClick={(e) => go(e, `/${lang}/zona/${p}`)} />)}
+          {me?.level === "officer" && <MenuItem href={`/${lang}/zona/admin`} name={t.admin} desc={t.menuD.admin} staff />}
+        </div>
       </div>
       {me
         ? <span className="meuser">
