@@ -9,6 +9,7 @@ import { When } from "@/components/When";
 import { fromSquadEvent, googleAddLink } from "@/lib/ical";
 import { DebriefBar } from "@/components/ops/DebriefBar";
 import { OpEventHead } from "@/components/ops/OpEventHead";
+import { GuideHost } from "@/components/guide/Guide";
 import { SavedBanner } from "@/components/ops/SavedBanner";
 import { OpEventBody } from "@/components/ops/OpEventBody";
 import { AfterMission } from "@/components/ops/AfterMission";
@@ -47,6 +48,7 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
           </>}
         </div>
       </section>
+      <GuideHost lang={lang} />
       </>
     );
   }
