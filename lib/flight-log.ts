@@ -102,8 +102,10 @@ export type Totals = { sorties: number; hours: number; aa: number; ag: number; s
 export const GRADE_POINTS: Record<Grade, number | null> = { "_OK_": 5, OK: 4, "(OK)": 3, B: 2.5, "---": 2, "B---": 2, WO: 2, OWO: 2, C: 1, FD: null, NH: null };
 
 /** Average of the last N graded passes (DKS/Navy: underlined OK 5 … cut 1; FD and NH don't count). */
+/** Order across missions: the log's events are in date order, times inside a file are the mission's (game) clock. */
+export const ord = (x: { e: number; at: number }) => x.e * 1e13 + x.at;
 export function gpa(passes: LogPass[], last = 10): number | null {
-  const pts = [...passes].sort((a, b) => b.at - a.at).map((x) => (x.shitHot && x.grade !== "_OK_" ? Math.min(4, (GRADE_POINTS[x.grade] ?? 0) + 1) : GRADE_POINTS[x.grade])).filter((v): v is number => v !== null).slice(0, last);
+  const pts = [...passes].sort((a, b) => ord(b) - ord(a)).map((x) => (x.shitHot && x.grade !== "_OK_" ? Math.min(4, (GRADE_POINTS[x.grade] ?? 0) + 1) : GRADE_POINTS[x.grade])).filter((v): v is number => v !== null).slice(0, last);
   return pts.length ? Math.round((pts.reduce((a, b) => a + b, 0) / pts.length) * 100) / 100 : null;
 }
 
@@ -204,9 +206,9 @@ export function recordTable(log: FlightLog, id: string, now = Date.now()): RecEn
     if (b !== undefined && (low || v(b) > 0)) out.push({ p, v: v(b), e: e(b), at: at(b), detail: detail(b) });
   };
   for (const p of pilots) {
-    const S = log.sorties.filter((s) => s.p === p).sort((a, b) => a.t0 - b.t0);
-    const K = log.kills.filter((k) => k.p === p).sort((a, b) => a.at - b.at);
-    const P = log.passes.filter((x) => x.p === p).sort((a, b) => a.at - b.at);
+    const S = log.sorties.filter((s) => s.p === p).sort((a, b) => ord({ e: a.e, at: a.t0 }) - ord({ e: b.e, at: b.t0 }));
+    const K = log.kills.filter((k) => k.p === p).sort((a, b) => ord(a) - ord(b));
+    const P = log.passes.filter((x) => x.p === p).sort((a, b) => ord(a) - ord(b));
     const ev = (e: number) => e;
     switch (id) {
       case "aaSortie": best(p, S, (s) => r(s.aa), (s) => s.e, (s) => s.t0, (s) => s.ac); break;
@@ -223,9 +225,9 @@ export function recordTable(log: FlightLog, id: string, now = Date.now()): RecEn
       }
       case "aaStreak": {
         // Kills in a row between two losses.
-        const L = log.losses.filter((x) => x.p === p).map((x) => x.at);
+        const L = log.losses.filter((x) => x.p === p).map((x) => ord(x));
         let cur = 0, b = 0;
-        const evs = [...K.filter((k) => k.kind === "aa").map((k) => ({ at: k.at, v: k.share })), ...L.map((at) => ({ at, v: -1 }))].sort((a, c) => a.at - c.at);
+        const evs = [...K.filter((k) => k.kind === "aa").map((k) => ({ at: ord(k), v: k.share })), ...L.map((at) => ({ at, v: -1 }))].sort((a, c) => a.at - c.at);
         for (const x of evs) { if (x.v < 0) cur = 0; else { cur += x.v; b = Math.max(b, cur); } }
         if (b > 0) out.push({ p, v: r(b) }); break;
       }
@@ -242,7 +244,7 @@ export function recordTable(log: FlightLog, id: string, now = Date.now()): RecEn
         const v = streak([...new Set(S.map((s) => s.e))].sort((a, b) => Date.parse(log.events[a].date) - Date.parse(log.events[b].date)), (e) => !lostIn.has(e));
         if (v) out.push({ p, v }); break;
       }
-      case "year": { const v = new Set(S.filter((s) => now - s.t0 < 365 * 864e5).map((s) => s.e)).size; if (v) out.push({ p, v }); break; }
+      case "year": { const v = new Set(S.filter((s) => now - Date.parse(log.events[s.e].date) < 365 * 864e5).map((s) => s.e)).size; if (v) out.push({ p, v }); break; }
       case "soft": best(p, S.filter((s) => s.land && !s.land.carrier), (s) => Math.abs(s.land!.fpm), (s) => s.e, (s) => s.t0, (s) => `${s.ac} · ${s.land!.g} G`, true); break;
       case "okStreak": { const v = streak(P, (x) => ["_OK_", "OK"].includes(x.grade)); if (v) out.push({ p, v }); break; }
       case "bestGpa": {
