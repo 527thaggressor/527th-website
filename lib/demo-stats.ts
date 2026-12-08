@@ -3,6 +3,7 @@
 // Board included, to present the site. Generated, never saved: with testing off they
 // are simply not there. Same numbers every time (seeded), so pages don't change on reload.
 import type { MissionStats, Sortie, Moment, Launch, Pass, Grade, PassPoint } from "./tacstats.ts";
+import { lsoComment } from "./tacstats.ts";
 import type { MissionInput, LogPilot } from "./flight-log.ts";
 
 function rng(seed: number) {
@@ -26,7 +27,6 @@ const SHIP_TGT = ["Corvette 1124.4 Grisha", "Frigate 1135M Rezky"];
 const AA_TASKS = ["BARCAP", "SWEEP", "ESCORT", "DCA", "INTERCEPT"];
 const AG_TASKS = ["SEAD", "DEAD", "STRIKE", "CAS", "BAI", "Anti-ship"];
 const GRADES: [Grade, number][] = [["_OK_", 0.06], ["OK", 0.34], ["(OK)", 0.26], ["---", 0.14], ["B", 0.1], ["WO", 0.05], ["C", 0.05]];
-const LSO: Record<string, string> = { "_OK_": "", OK: "(LUL)X", "(OK)": "_LO_IM (HI)IC", "---": "_HI_X _LUR_IM _HI_IC", B: "_HI_IC _HI_AR BOLTER", WO: "_LO_IM _LUL_IC WO", C: "_LO_IC _LO_AR" };
 
 /** About a dozen demo missions over the last months, every member flying in most of them. */
 export function demoMissions(members: LogPilot[], now = Date.now()): MissionInput[] {
@@ -108,16 +108,72 @@ function demoPass(r: () => number, id: string, pilot: string, ac: string, at: nu
   if (bolterFirst) grade = "B";
   const result = grade === "B" ? "bolter" : grade === "WO" ? "wo" : "trap";
   const off = { _OK_: 0.05, OK: 0.15, "(OK)": 0.3, "---": 0.55, B: 0.45, WO: 0.7, C: 0.8 }[grade as string] ?? 0.3;
-  const pt = (k: number): PassPoint => ({ gs: Math.round((r() - 0.4) * off * 2 * 100) / 100, lu: Math.round((r() - 0.5) * off * 2 * 100) / 100, aoa: Math.round((8.1 + (r() - 0.5) * off * 3) * 10) / 10, h: Math.round((r() - 0.4) * off * 40 * k), s: Math.round((r() - 0.5) * off * 12) });
-  // Glideslope profile: 3.5° from 1.5 nm to the ramp, with a little wander.
-  const prof: [number, number, number][] = [];
-  for (let d = -2800; d <= 0; d += 100) prof.push([d, Math.round(Math.tan((3.5 * Math.PI) / 180) * (-d + 58) * 3.28084 + 10 + Math.sin(d / 400) * off * 90 * (-d / 2800)), Math.round(Math.cos(d / 500) * off * 8 * 10) / 10]);
+  // Each pilot has a habit (low in the middle, right at the ramp…), so "Difetti ricorrenti" shows something.
+  const habit = hash(pilot) % 4, hk = (["X", "IM", "IC", "AR"] as const)[habit], hSign = hash(pilot + "s") % 2 ? 1 : -1;
+  const pt = (k: number, key: "X" | "IM" | "IC" | "AR"): PassPoint => {
+    const bias = key === hk && grade !== "_OK_" && r() < 0.6 ? 0.45 * hSign : 0;
+    const gs = Math.round(((r() - 0.45) * off * 2 + bias) * 100) / 100, lu = Math.round((r() - 0.5) * off * 2 * 100) / 100;
+    return { gs, lu, aoa: Math.round((8.1 + (r() - 0.5) * off * 3) * 10) / 10, h: Math.round(gs * 30 * k), s: Math.round(lu * 10) / 10 };
+  };
+  const pts = { X: pt(1, "X"), IM: pt(1, "IM"), IC: pt(0.6, "IC"), AR: pt(0.3, "AR") };
   const night = r() < 0.25;
-  const track: [number, number][] = [];
-  if (!night) for (let a = 0; a <= 180; a += 10) track.push([Math.round(-1900 * Math.cos((a * Math.PI) / 180) - 1900), Math.round(1500 * Math.sin((a * Math.PI) / 180))]);
-  for (let d = night ? -9000 : -3000; d <= 0; d += 150) track.push([Math.round(Math.sin(d / 700) * off * 30), d]);
+  const FT = 3.28084, tan = Math.tan((3.5 * Math.PI) / 180);
+  const glideFt = (d: number) => tan * (-d + 58.5) * FT;
+  // Glideslope from the groove entry (~0.75 nm) to the ramp, following the deviations above.
+  const gin = Math.round(1250 + r() * 400);
+  // Deviations interpolated between the LSO points (X at the start, IM, IC, AR at the ramp).
+  const KN: [number, PassPoint][] = [[1, pts.X], [0.55, pts.IM], [0.25, pts.IC], [0.05, pts.AR], [0, pts.AR]];
+  const devAt = (d: number) => { const f = Math.min(1, -d / gin); for (let i = 0; i < KN.length - 1; i++) { const [fa, a] = KN[i], [fb, b] = KN[i + 1]; if (f <= fa && f >= fb) { const t = fa === fb ? 0 : (f - fb) / (fa - fb); return [b.gs + (a.gs - b.gs) * t, b.lu + (a.lu - b.lu) * t]; } } return [pts.X.gs, pts.X.lu]; };
+  const prof: [number, number, number][] = [];
+  for (let d = -gin; d <= 0; d += 50) { const [g, l] = devAt(d); prof.push([d, Math.round(Math.max(8, glideFt(d) + Math.tan((g * Math.PI) / 180) * -d * FT)), Math.round(Math.tan((l * Math.PI) / 180) * -d * 10) / 10]); }
+  const ramp = Math.max(4, prof[prof.length - 1][1]);
+  // Case I pattern: upwind on the starboard side, break, downwind 1.2 nm abeam, the 180 to the groove.
+  const track: [number, number][] = [], talt: number[] = [];
+  const pidx: NonNullable<Pass["pidx"]> = {};
+  const P = { brk: 780 + r() * 80, dw: 560 + r() * 120, ab: 1.0 + r() * 0.35, n: 420 + r() * 80, f: 320 + r() * 80 };
+  const abX = -P.ab * 1852;
+  const add = (x: number, y: number, z: number) => { track.push([Math.round(x), Math.round(y)]); talt.push(Math.round(z)); };
+  let far: [number, number, number][] | undefined, pre: [number, number, number][] = [];
+  if (!night) {
+    for (let y = -3000; y <= 1200; y += 200) add(300, y, P.brk);
+    pidx.break = track.length - 1;
+    for (let a = 0; a <= 180; a += 15) { const t = (a * Math.PI) / 180; add((300 + abX) / 2 + ((300 - abX) / 2) * Math.cos(t), 1200 + 700 * Math.sin(t), P.brk + (P.dw - P.brk) * (a / 180)); }
+    pidx.downwind = track.length - 1;
+    for (let y = 1200; y >= -gin; y -= 200) { add(abX, y, P.dw); if (pidx.abeam === undefined && y <= 0) pidx.abeam = track.length - 1; }
+    const cx = abX / 2, R = -abX / 2;
+    for (let a = 180; a <= 360; a += 5) { const t = (a * Math.PI) / 180; const z = a < 270 ? P.dw + (P.n - P.dw) * ((a - 180) / 90) : a <= 315 ? P.n + (P.f - P.n) * ((a - 270) / 45) : P.f + (prof[0][1] - P.f) * ((a - 315) / 45); add(cx + R * Math.cos(t), -gin + R * Math.sin(t) * 0.8, z); if (a === 270) pidx.ninety = track.length - 1; if (a === 315) pidx.fortyfive = track.length - 1; }
+    pre = track.slice(pidx.abeam ?? 0).map(([x, y], i) => [y, talt[(pidx.abeam ?? 0) + i], x] as [number, number, number]).filter(([y]) => y < 0);
+  } else {
+    // Case III: holding in the marshal stack (angels A, A+15 nm behind the ship), commence, 4,000 ft/min
+    // to the platform (5,000 ft), 2,000 ft/min to 1,200 ft, dirty-up at 10 nm, glideslope from 3 nm.
+    const NM = 1852, A = 6000 + Math.floor(r() * 4) * 1000, fix = -(A / 1000 + 15) * NM, leg = 4 * NM, rad = 1.2 * NM;
+    const path: [number, number, number][] = [];
+    const wob = (i: number) => Math.sin(i / 7) * off * 80;
+    // One and a half laps: outbound on the left, inbound on the right, back to the fix.
+    const hold = (n: number) => { for (let k = 0; k < n; k++) {
+      for (let y = fix; y >= fix - leg; y -= 400) path.push([y, A + wob(path.length), rad]);
+      for (let a = 0; a <= 180; a += 15) { const t = (a * Math.PI) / 180; path.push([fix - leg - rad * Math.sin(t), A + wob(path.length), rad * Math.cos(t)]); }
+      for (let y = fix - leg; y <= fix; y += 400) path.push([y, A + wob(path.length), -rad]);
+      for (let a = 180; a <= 360; a += 15) { const t = (a * Math.PI) / 180; path.push([fix - rad * Math.sin(t), A + wob(path.length), rad * Math.cos(t)]); }
+    } };
+    hold(2);
+    // Commence: from the fix, straight in.
+    let z = A;
+    for (let y = fix; y < -gin; y += 300) {
+      const dnm = -y / NM, step = 300 / NM;
+      if (z > 5000) z = Math.max(5000, z - 960 * step); else if (dnm > 10) z = Math.max(1200, z - 480 * step); else if (dnm > 3) z = 1200; else z = glideFt(y);
+      path.push([y, z + Math.sin(y / 900) * off * 120, Math.sin(y / 1300) * off * 60 + (dnm > 12 ? Math.sin(y / 5000) * 150 : 0)]);
+    }
+    const cut = path.findIndex(([y], i) => path.slice(i).every(([yy]) => yy > -4 * NM));
+    far = path.slice(0, cut).map(([y, zz, x]) => [Math.round(y), Math.round(zz), Math.round(x)]);
+    pre = path.slice(cut).map(([y, zz, x]) => [Math.round(y), Math.round(zz), Math.round(x)]);
+    for (const [y, zz, x] of path.filter(([y]) => y > -10 * NM)) add(x, y, zz);
+  }
+  pidx.groove = track.length;
+  for (const [y, z, x] of prof) add(x, y, z);
+  const comment = [lsoComment(pts, result, 0.35, 0.7, 0.45, 0.9)].filter(Boolean).join(" ");
   return { id, at, pilot, ac, ship: "CVN_71", case: night ? 3 : 1, night, result, grade, wire: result === "trap" ? (grade === "_OK_" || grade === "OK" ? 3 : 1 + Math.floor(r() * 4)) : undefined,
-    auto: r() < 0.7, shitHot: !night && r() < 0.08, comment: LSO[grade] ?? "", groove: Math.round(15 + r() * 10),
-    pts: { X: pt(1), IM: pt(1), IC: pt(0.6), AR: pt(0.3) }, pattern: night ? {} : { break: Math.round(780 + r() * 80), downwind: Math.round(560 + r() * 120), abeam: Math.round((1.0 + r() * 0.35) * 100) / 100, ninety: Math.round(420 + r() * 80), fortyfive: Math.round(320 + r() * 80) },
-    track, prof };
+    auto: r() < 0.7, shitHot: !night && r() < 0.08, comment, groove: Math.round(14 + r() * 7 + (grade === "---" ? 4 : 0)), gin, ramp,
+    pts, pattern: night ? {} : { break: Math.round(P.brk), downwind: Math.round(P.dw), abeam: Math.round(P.ab * 100) / 100, ninety: Math.round(P.n), fortyfive: Math.round(P.f) },
+    track, talt, pidx, prof, far, pre, aoaS: [...pre, ...prof].filter((_, i) => i % 2 === 0).map(([y]) => [y, Math.round((8.1 + Math.sin(y / 300) * off * 1.2 + (y > -gin ? 0 : -0.6 * Math.min(1, (-gin - y) / 400))) * 10) / 10] as [number, number]) };
 }

@@ -3,7 +3,7 @@
 // from the matching after the mission). Public (Tommy 8/12: the "albo" is public),
 // so only callsigns, never anything private. The pages filter and add it up in the
 // browser (year, last days, campaign, training, single operations, aircraft, type).
-import type { MissionStats, Grade, Sortie } from "./tacstats.ts";
+import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
 
 export type LogEvent = { id: string; title: string; date: string; kind: string; campaign?: string; day?: number };
@@ -17,7 +17,8 @@ export type LogLoss = { e: number; p: number; at: number; by?: string; byId?: st
 /** Friendly fire (Tommy 8/12): kept apart, never a kill. victim = the Tacview name of a friendly human, when it was one. */
 export type LogFF = { e: number; p: number; at: number; target: string; victim?: string; victimId?: string; weapon?: string };
 export type LogShots = { e: number; p: number; weapon: string; aa: boolean; n: number; hits: number };
-export type LogPass = { e: number; p: number; id: string; at: number; ac: string; grade: Grade; wire?: number; night: boolean; case: 1 | 3; shitHot?: boolean; auto: boolean; result: "trap" | "bolter" | "wo"; comment?: string };
+export type LogPass = { e: number; p: number; id: string; at: number; ac: string; grade: Grade; wire?: number; night: boolean; case: 1 | 3; shitHot?: boolean; auto: boolean; result: "trap" | "bolter" | "wo"; comment?: string;
+  pat?: Pass["pattern"]; groove?: number; ramp?: number };
 export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[] };
 
 /** What one mission brings: its stats, who is who, the mission type of each pilot. */
@@ -72,7 +73,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightL
     for (const x of live(m.stats.passes)) {
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined });
+      log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined, pat: x.pattern && Object.keys(x.pattern).length ? x.pattern : undefined, groove: x.groove, ramp: x.ramp });
     }
   }
   return log;

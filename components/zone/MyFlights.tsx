@@ -92,7 +92,7 @@ export function MyFlights({ items, lang }: { items: ListItem[]; lang: string }) 
 
 type HFile = { name: string; dir: string; date: string; source: string };
 
-export function Plancia({ items, lang, pilots, count, t }: { items: ListItem[]; lang: string; pilots: ZonePilot[]; count: number; t: { profile: string; modules: string; events: string; hangar: string; menuD: Record<string, string> } }) {
+export function Plancia({ items, lang, pilots, count, fcount, t }: { items: ListItem[]; lang: string; pilots: ZonePilot[]; count: number; fcount?: Record<string, [number, number]>; t: { profile: string; modules: string; events: string; hangar: string; menuD: Record<string, string> } }) {
   const L = TX[lang === "en" ? "en" : "it"];
   const me = useMe();
   const mine = useMine();
@@ -117,9 +117,9 @@ export function Plancia({ items, lang, pilots, count, t }: { items: ListItem[]; 
         {tile("moduli", t.modules, count, L.tiles.moduli)}
         {tile("eventi", t.events, g.todo.length, L.tiles.eventi)}
         {tile("hangar", t.hangar, fresh || (files ? files.length : null), fresh ? L.tiles.hangar : L.tiles.hangarAll)}
-        {tile("greenie", lang === "en" ? "My Greenie" : "La mia Greenie", null, "")}
+        {tile("greenie", lang === "en" ? "My Greenie" : "La mia Greenie", fcount ? (fcount[me.id]?.[1] ?? 0) : null, lang === "en" ? "traps" : "appontaggi")}
         {/* Statistiche di volo dai Tacview (Tommy 8/12/2026): sulla pagina pilota. */}
-        {p && <Link className="ztile" href={`/${lang}/roster/${p.slug}#statistiche-volo`}><b>{lang === "en" ? "My flight statistics" : "Le mie statistiche di volo"}</b><i>{lang === "en" ? "Sorties, kills, records from the Tacviews" : "Sortite, abbattimenti e record dai Tacview"}</i></Link>}
+        {p && <Link className="ztile" href={`/${lang}/roster/${p.slug}#statistiche-volo`}><b>{lang === "en" ? "My flight statistics" : "Le mie statistiche di volo"}</b><i>{lang === "en" ? "Sorties, kills, records from the Tacviews" : "Sortite, abbattimenti e record dai Tacview"}</i>{fcount && <span className="n">{fcount[me.id]?.[0] ?? 0}<small>{lang === "en" ? "sorties" : "sortite"}</small></span>}</Link>}
       </div>
       <div className="zgrid">
         <section className="zcard"><h3>{L.myNext}</h3><p className="meta">{L.myNextD}</p>
