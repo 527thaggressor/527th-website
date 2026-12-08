@@ -15,6 +15,8 @@ import { useMe } from "../Zone";
 import { uploadFile } from "./upload";
 import { CoordInput, useCoordFormat } from "./CoordInput";
 import { IntelMap } from "./IntelMap";
+import { GuideButton } from "../guide/Guide";
+import { mayJoin } from "@/lib/op-signup";
 import { INTEL_PALETTE, theatreOf, intelColor } from "@/lib/dcs-maps";
 import { formatCoord } from "@/lib/coords";
 
@@ -169,11 +171,11 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const people = st.rows.filter((r) => r.flight);
   return (
     <section className="after" id="debrief">
-      <h2 className="disp sub">{L.title}</h2>
+      <h2 className="disp sub">{L.title}{(d.editor || st.rows.some((r) => r.id === me.id) || mayJoin(ev, me.level)) && <GuideButton topic="after" lang={lang} label={lang === "en" ? "Guide" : "Guida"} />}</h2>
       {mine.map((k) => { const f = flights.find((x) => x.key === k)?.f; return f && (
-        <button type="button" key={k} className="debcall" onClick={() => setForm(k)}><b>⚠ {L.must.replace("{f}", flightName(f))}</b><span>{L.mustD}</span></button>
+        <button type="button" key={k} className="debcall" data-guide="after/debrief" onClick={() => setForm(k)}><b>⚠ {L.must.replace("{f}", flightName(f))}</b><span>{L.mustD}</span></button>
       ); })}
-      <div className="aftgrid">
+      <div className="aftgrid" data-guide="after/post">
         <div className="aftbox">
           <p className="wlab">{L.tacview}</p>
           {post?.tacview ? <a className="ftile" href={fileUrl(post.tacview)}><span className="fi">📈</span><span className="fn">{post.tacview.name}</span><small className="meta">{((post.tacview.size ?? 0) / 1e6).toFixed(1)} MB</small></a> : <p className="meta">{L.noTac}</p>}
@@ -191,7 +193,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           </div>}
         </div>
       </div>
-      {d.editor && tm && tm.pilots.length > 0 && <details className="tacmatch" open={!conf}>
+      {d.editor && tm && tm.pilots.length > 0 && <details className="tacmatch" data-guide="after/tacview" open={!conf}>
         <summary>{L.match} ({tm.pilots.filter((p) => tm.map[p.name] !== AI).length}){conf && <span className="tmok"> · ✓ {L.confirmed.replace("{n}", String(conf.count))}</span>}</summary>
         <p className="meta">{L.matchD2}</p>
         <div className="tmrows">{tm.pilots.filter((p) => tm.map[p.name] !== AI || showAi).map((p) => {
@@ -229,8 +231,8 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           <div className="pickl">{tm.pilots.filter((p) => tm.map[p.name] !== AI).map((p) => { const v = tm.map[p.name]; return <button type="button" key={p.name} className="pickrow" onClick={() => { setTm({ ...tm, map: { ...tm.map, [p.name]: r.id } }); setPick(null); }}><b>{p.name}</b> <small className="meta">{p.aircraft} · {v ? `${L.now} ${nameOf(v)}` : L.free}</small></button>; })}</div>
           <div className="wrow"><button type="button" className="btn s o" onClick={() => setPick(null)}>{L.cancel}</button><button type="button" className="btn s" onClick={() => { setTm({ ...tm, manual: [...new Set([...(tm.manual ?? []), r.id])] }); setPick(null); }}>{L.wasThere}</button></div>
         </div></div>; })()}
-      <p className="wlab">{L.flew}</p>
-      <div className="flew">
+      <p className="wlab" data-guide="after/debrief">{L.flew}</p>
+      <div className="flew" data-guide="after/debrief">
         {flights.map(({ key, f }) => {
           const pilots = people.filter((r) => r.flight === key);
           const more = extra.filter((id) => tm?.flights?.[id] === key);
@@ -256,6 +258,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
         <p className="wlab">{L.votes}</p>
         <ul className="bzlist">{d.feedback.map((f) => <li key={f.id}><b>{f.vote}/10</b> · {f.label}{f.comment && <> · {f.comment}</>} <small className="meta">· {L.from} {f.byName}</small></li>)}</ul>
       </>}
+      <div className="gsec" data-guide="after/intel">
       <p className="wlab" id="intel">{L.intel}</p>
       {TV && d.intel.some((x) => x.lat != null) && <IntelMap theatre={TV} points={d.intel.filter((x) => x.lat != null && x.lon != null).map((x) => ({ id: x.id, lat: x.lat!, lon: x.lon!, label: x.what, color: intelColor(x), approx: x.approx, state: x.state }))} selected={sel} onSelect={setSel} fmt={fmtV} lang={lang} />}
       {!d.intel.length && <p className="meta">{L.noIntel}</p>}
@@ -264,6 +267,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
         {x.desc && <small className="meta"> · {x.desc}</small>}{x.lat != null && x.lon != null && <small className="meta"> · {formatCoord({ lat: x.lat, lon: x.lon }, fmtV)}</small>}<small className="meta"> · {L.from} {x.byName}{x.source === "editor" ? " (editor)" : ""}</small>
         {x.photos.length > 0 && <span className="wrow">{x.photos.map((p) => tile(p, "🖼"))}</span>}</li>)}</ul>
       {op.campaign && <p><a className="btn s o" href={`/${lang}/operazioni/intel/${encodeURIComponent(op.campaign.name)}`}>{L.intelAll} →</a></p>}
+      </div>
       {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={st.rows.filter((r) => r.flight && r.id !== me.id)} tac={!!post?.tacview} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}
       {readOne && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setReadOne(null)}>
         <div className="opmodal-box wide debread">
@@ -344,8 +348,8 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
   const setI = (id: string, p: Partial<IntelDraft>) => setIntel(intel.map((x) => (x.id === id ? { ...x, ...p } : x)));
   return (
     <div className="opmodal" role="dialog" aria-modal>
-      <div className="opmodal-box wide debform">
-        <div className="debhead"><h3>{L.form} · {flightName(flight)}</h3><p className="meta">{flight.aircraft} · {flight.task}{op.campaign ? ` · Day ${op.campaign.day}` : ""}</p>{flight.objective && <p className="meta">{L.objective}: {flight.objective}</p>}</div>
+      <div className="opmodal-box wide debform" data-guide="after/debrief">
+        <div className="debhead"><h3>{L.form} · {flightName(flight)}<GuideButton topic="after" section="debrief" lang={lang} label={lang === "en" ? "Guide" : "Guida"} /></h3><p className="meta">{flight.aircraft} · {flight.task}{op.campaign ? ` · Day ${op.campaign.day}` : ""}</p>{flight.objective && <p className="meta">{L.objective}: {flight.objective}</p>}</div>
         <section><p className="wlab">{L.s1}</p>
           <div className="wrow">{(["success", "partial", "fail"] as Outcome[]).map((o) => <button type="button" key={o} className={`chip outc ${o}${outcome === o ? " on" : ""}`} onClick={() => setOutcome(o)}>{L.outcomes[o]}</button>)}</div>
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={taskText(flight.task, lang)} /></section>

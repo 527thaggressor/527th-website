@@ -2,6 +2,7 @@ import { calendar, events } from "@/lib/data";
 import { upcomingJatf } from "@/lib/jatf";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { DebriefBar } from "@/components/ops/DebriefBar";
+import { OpsGuide } from "@/components/guide/OpsGuide";
 import { OpsList, type ListItem, type ListKind, type SeatLine } from "@/components/ops/OpsList";
 import { seats, endsAt, type Coal, type OpData } from "@/lib/ops";
 import { opsT } from "@/lib/ops-text";
@@ -79,7 +80,7 @@ export default async function Events({ params }: { params: Promise<{ lang: strin
       <div className="in">
         <p className="opk">{lang === "en" ? "Operations" : "Operazioni"}</p>
         <h1 className="disp page">{lang === "en" ? "Operations" : "Operazioni"}</h1>
-        <div className="phead-act opact"><NewEventButton lang={lang} label={zt(lang).newEv} /><CalendarSubscribe site={SITE} lang={lang} t={d.ev.sub} /></div>
+        <div className="phead-act opact"><NewEventButton lang={lang} label={zt(lang).newEv} /><CalendarSubscribe site={SITE} lang={lang} t={d.ev.sub} /><OpsGuide lang={lang} /></div>
         <OpsList items={items} lang={lang} next={next} days={days} />
       </div>
     </section>
