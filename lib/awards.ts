@@ -8,6 +8,7 @@ export type MedalDef = {
   id: string;                 // file name in public/medals/*
   name: string;
   description: string;        // Italian, from Tommy's list
+  en?: { name: string; description: string };   // filled in below from EN_NAME / EN_TEXT
   match: RegExp;              // sheet column header
   series?: Series;            // only the highest level of a series is worn
   ribbonOnly?: boolean;       // no full medal or case
@@ -70,6 +71,72 @@ export const CATALOG: MedalDef[] = [
   ...lvl("shadder", [["shadderstrike2026", "", /^shadder\s*strike/i], ["shadderstrike2026-honors", "con onori", /^shadder\s*hon/i]], "JATF Shadderstrike 2026", "Per chi ha partecipato ad almeno 2 missioni della campagna Shadderstrike 2026 del 1st Bosnian Air Squadron. La spilla con il logo va a chi le ha volate tutte."),
   ...lvl("damascus", [["damascusshield2026", "", /^damascus(\s*shield)?(\s*2026)?$/i], ["damascusshield2026-honors", "con onori", /^damascus.*hon/i]], "Damascus Shield 2026", "Per chi ha partecipato alla campagna Damascus Shield 2026. La versione con onori va a chi ha volato tutte le missioni."),
 ];
+
+// English (Tommy, 8/12/2026: on /en everything is in English, proper names stay).
+const EN_NAME: Record<string, string> = {
+  "Croce di Cavaliere della Croce di Ferro con Fronde di Quercia in Oro, Spade e Diamanti": "Knight's Cross of the Iron Cross with Golden Oak Leaves, Swords and Diamonds",
+  "Fondatore 527th Aggressor": "527th Aggressor Founder",
+  "Cadetto Aggressor": "Aggressor Cadet",
+  "Presenza 527th Aggressor": "527th Aggressor Attendance",
+  "Ombra Aggressor": "Aggressor Shadow",
+  "Pilota abilitato JATF": "JATF Qualified Pilot",
+  "Presenza JATF": "JATF Attendance",
+  "Maestro Aria-Aria": "Air-to-Air Master",
+  "Maestro Aria-Terra": "Air-to-Ground Master",
+  "Esperto Air Force": "Air Force Expert",
+  "Istruttore Air Force": "Air Force Instructor",
+  "Esperto Navy": "Navy Expert",
+  "Istruttore Navy": "Navy Instructor",
+  "Esperto Elicotterista": "Helicopter Expert",
+  "Istruttore Elicotterista": "Helicopter Instructor",
+  "Esperto NATO": "NATO Expert",
+  "Esperto Russo": "Russian Expert",
+  "Esperto Cold War": "Cold War Expert",
+  "Esperto WWII": "WWII Expert",
+  "Host/Tecnico Server": "Server Host/Technician",
+};
+const EN_TEXT: Record<string, string> = {
+  "Per chi ha partecipato all'Operazione Pussyspike (2023).": "For those who took part in Operation Pussyspike (2023).",
+  "Assegnata ad AngelNoBorders durante l'Operazione Pussyspike: con il suo C-130 Hercules, ali gravemente danneggiate e in fiamme dopo l'attacco di due J-11 nemici, ha completato la missione di logistica in Siria atterrando su una pista per elicotteri.": "Awarded to AngelNoBorders during Operation Pussyspike: with his C-130 Hercules, wings badly damaged and on fire after an attack by two enemy J-11s, he completed the logistics mission in Syria by landing on a helicopter strip.",
+  "Conferito agli aggressor fondatori della squadriglia.": "Awarded to the squadron's founding aggressors.",
+  "Conferito ai cadetti neo-aggressor della squadriglia per i primi 6 mesi.": "Awarded to cadets who have just become aggressors, for their first 6 months.",
+  "Conferito agli aggressor dopo il sesto mese in squadriglia. A ogni anniversario si aggiunge una foglia d'acero fino al nono anno, quando si appone una V dorata al valore.": "Awarded to aggressors after their sixth month in the squadron. A maple leaf is added every anniversary up to the ninth year, when a golden V for valour is pinned on.",
+  "Conferito dopo 5 presenze a missioni e/o addestramenti ufficiali. Una stella ogni 5 presenze aggiuntive, fino a 50.": "Awarded after 5 official missions and/or training sessions. One star for every 5 more, up to 50.",
+  "Cornice dorata per chi ha organizzato e ospitato un Food Meet.": "Golden frame for those who organised and hosted a Food Meet.",
+  "Per chi ha partecipato a uno o più ritrovi dal vivo, come scusa per mangiare e bere in compagnia. Una foglia di quercia per ogni partecipazione in più e la posata d'oro a 10 ritrovi.": "For those who came to one or more meet-ups in person, as an excuse to eat and drink together. An oak leaf for every extra meet-up and the golden cutlery at 10.",
+  "CLASSIFICATO": "CLASSIFIED",
+  "Conferita agli aggressor abilitati alle missioni della community JATF, dopo la prima partecipazione soddisfacente a una missione della Joint Air Task Force.": "Awarded to aggressors qualified for JATF community missions, after their first satisfactory Joint Air Task Force mission.",
+  "Conferito dopo 5 presenze a missioni e/o serate addestrative della community JATF. Una stella ogni 5 presenze aggiuntive, fino a 50.": "Awarded after 5 JATF community missions and/or training nights. One star for every 5 more, up to 50.",
+  "Per chi ha partecipato all'evento del quarto compleanno di JATF.": "For those who took part in JATF's fourth birthday event.",
+  "Per chi ha partecipato ad almeno 2 missioni della campagna Iniochos 2025 di LockOn/DCS World Greece. La spilla con il logo va a chi le ha volate tutte.": "For those who flew at least 2 missions of the Iniochos 2025 campaign by LockOn/DCS World Greece. The pin with the logo goes to those who flew them all.",
+  "Per la missione cooperativa tra Flying Donkeys e 527th e l'impegno a cementare l'amicizia tra le due squadriglie. Medaglia condivisa dai due gruppi.": "For the joint mission between the Flying Donkeys and the 527th and the effort to strengthen the friendship between the two squadrons. A medal shared by both groups.",
+  "Per chi contribuisce in modo continuo alla crescita del gruppo creando o modificando missioni, documenti e materiale.": "For those who keep helping the group grow by creating or editing missions, documents and material.",
+  "Per evidente esperienza e abilità nel combattimento aria-aria.": "For proven experience and skill in air-to-air combat.",
+  "Per evidente esperienza e abilità nel combattimento aria-terra.": "For proven experience and skill in air-to-ground combat.",
+  "Esperti in procedure e velivoli ad ala fissa basati a terra (F-16C, A-10C...).": "Experts in the procedures and aircraft of land-based fixed-wing aviation (F-16C, A-10C...).",
+  "I più esperti in velivoli ad ala fissa basati a terra. Abilitati all'insegnamento ufficiale ai cadetti.": "The most experienced pilots on land-based fixed-wing aircraft. Qualified to officially train cadets.",
+  "Esperti in procedure e velivoli imbarcati (F-14B, F/A-18C...).": "Experts in carrier procedures and carrier-based aircraft (F-14B, F/A-18C...).",
+  "I più esperti in velivoli imbarcati. Abilitati all'insegnamento ufficiale ai cadetti.": "The most experienced pilots on carrier-based aircraft. Qualified to officially train cadets.",
+  "Esperti in procedure e velivoli ad ala rotante.": "Experts in rotary-wing procedures and aircraft.",
+  "I più esperti in velivoli ad ala rotante. Abilitati all'insegnamento ufficiale ai cadetti.": "The most experienced pilots on rotary-wing aircraft. Qualified to officially train cadets.",
+  "Esperti in velivoli della coalizione NATO.": "Experts in NATO aircraft.",
+  "Esperti in velivoli del blocco sovietico/russo.": "Experts in Soviet/Russian aircraft.",
+  "Esperti in velivoli della guerra fredda (MiG-15/21, F-86...).": "Experts in Cold War aircraft (MiG-15/21, F-86...).",
+  "Esperti in velivoli a elica della seconda guerra mondiale.": "Experts in World War II propeller aircraft.",
+  "Per chi mette a disposizione hardware o competenze per gestire e migliorare i server del 527th.": "For those who provide hardware or skills to run and improve the 527th servers.",
+  "Per chi ha donato alla raccolta fondi di JATF a Natale 2025.": "For those who donated to the JATF fundraiser at Christmas 2025.",
+  "Per chi ha partecipato ad almeno 2 missioni della campagna Shadderstrike 2026 del 1st Bosnian Air Squadron. La spilla con il logo va a chi le ha volate tutte.": "For those who flew at least 2 missions of the Shadderstrike 2026 campaign by the 1st Bosnian Air Squadron. The pin with the logo goes to those who flew them all.",
+  "Per chi ha partecipato alla campagna Damascus Shield 2026. La versione con onori va a chi ha volato tutte le missioni.": "For those who took part in the Damascus Shield 2026 campaign. The version with honours goes to those who flew every mission.",
+};
+/** English name: base name from EN_NAME, then the level suffix ("anno 3", "con onori"). Proper names stay. */
+export const enName = (it: string): string => {
+  const base = Object.keys(EN_NAME).sort((a, b) => b.length - a.length).find((k) => it === k || it.startsWith(`${k} `));
+  const out = base ? EN_NAME[base] + it.slice(base.length) : it;
+  return out.replace(/\banno (\d+\+?)$/, "year $1").replace(/\bcon onori$/, "with honours");
+};
+for (const m of CATALOG) m.en = { name: enName(m.name), description: EN_TEXT[m.description] ?? m.description };
+export const medalName = (m: MedalDef, lang: "it" | "en") => (lang === "en" && m.en ? m.en.name : m.name);
+export const medalText = (m: MedalDef, lang: "it" | "en") => (lang === "en" && m.en ? m.en.description : m.description);
 
 const SHEET_ORDER = ["founder", "cadet-2", "aggressor", "aggressor-year-", "presenza-", "editordoc", "server-tech",
   "expert-airforce", "expert-airforce-instructor", "expert-navy", "expert-navy-instructor", "expert-helo", "expert-helo-instructor",

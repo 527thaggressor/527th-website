@@ -77,7 +77,7 @@ const NO_CASE = new Set(["damascusshield"]);
 
 export const MEDALS: Medal[] = CATALOG.map((m, i) => ({
   id: m.id, name: m.name,
-  description: { it: m.description, en: m.description },
+  description: { it: m.description, en: m.en?.description ?? m.description },
   ribbon: `/medals/ribbons/${m.id}.webp`,
   ...(m.ribbonOnly ? {} : {
     medal: `/medals/full-medals/${medalKey(m.id)}.webp`,
@@ -202,7 +202,13 @@ export async function pilots(): Promise<PilotView[]> {
   return [...fromSheet.filter((p): p is NonNullable<typeof p> => !!p), ...fromDiscord];
 }
 export const pilotBySlug = async (slug: string) => (await pilots()).find((p) => p.slug === slug);
-export const medal = (id: string) => MEDALS.find((m) => m.id === id);
+/** The medal with its name in the reader's language (descriptions carry both). */
+export const medal = (id: string, lang: "it" | "en" = "it") => {
+  const m = MEDALS.find((x) => x.id === id);
+  if (!m || lang === "it") return m;
+  const def = CATALOG.find((x) => x.id === id);
+  return { ...m, name: def?.en?.name ?? m.name };
+};
 
 export { ALL_AIRCRAFT as AIRCRAFT } from "./dcs.ts";
 import type { Controller } from "./dcs.ts";

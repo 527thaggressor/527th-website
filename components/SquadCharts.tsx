@@ -1,4 +1,5 @@
 import type { YearRow, SectionStats } from "@/lib/squad-stats";
+import { mapName } from "@/lib/dcs";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>["st"];
 
@@ -47,7 +48,7 @@ export function SquadCharts({ t, lang, joins, levels, sections, pilots }: { t: T
         <section key={s.id} className="sqsec">
           <h4 className="mk">{name(s)} <small className="meta">{s.owned} {t.owned} · {s.avg.toLocaleString(lang === "en" ? "en-GB" : "it-IT")} {t.perPilot}</small></h4>
           <div className="mods">{s.top.map((m) => (
-            <div key={m.name} className="mod" title={`${m.name}: ${m.owners}/${pilots}`}><b>{m.name}</b><span className="t"><i style={{ width: `${(m.owners / Math.max(1, pilots)) * 100}%` }} /></span><span className="v">{m.owners}/{pilots}</span></div>
+            <div key={m.name} className="mod" title={`${mapName(m.name, lang)}: ${m.owners}/${pilots}`}><b>{mapName(m.name, lang)}</b><span className="t"><i style={{ width: `${(m.owners / Math.max(1, pilots)) * 100}%` }} /></span><span className="v">{m.owners}/{pilots}</span></div>
           ))}</div>
         </section>
       ))}

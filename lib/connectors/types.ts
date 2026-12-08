@@ -23,6 +23,8 @@ export interface Connector<T = unknown> {
   optional?: string[];
   /** What the site shows when the service is down (IT, shown in the admin panel). */
   fallback: string;
+  /** The same in English, for /en (Tommy 8/12/2026: everything in English on /en). */
+  en: { label: string; fallback: string };
   /** Database table its records will go to (when the database is in). */
   table?: string;
   /** Reads the service and returns normalized records. Absent for services we only browse live (files). */

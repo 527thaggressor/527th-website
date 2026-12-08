@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { mapName } from "@/lib/dcs";
 import type { MatrixRow, Section } from "@/lib/module-matrix";
 import { useMe } from "./Zone";
 import { readMine, clearMine, useMatrix } from "./ModuleMatrix";
@@ -51,7 +52,7 @@ export function ModulePicker({ sections, data, lang, t, owned, who, onSaved }: {
         <fieldset key={g.id}>
           <legend>{lang === "en" ? g.en : g.it} <small>{g.cols.filter((m) => list.includes(m)).length}/{g.cols.length} {owned}</small></legend>
           <div className="chips">{[...g.cols].sort(abc).map((m) => (
-            <label key={m} className={list.includes(m) ? "chip on" : "chip"}><input type="checkbox" checked={list.includes(m)} disabled={have === null} onChange={() => flip(m)} />{m}</label>
+            <label key={m} className={list.includes(m) ? "chip on" : "chip"}><input type="checkbox" checked={list.includes(m)} disabled={have === null} onChange={() => flip(m)} />{mapName(m, lang)}</label>
           ))}</div>
         </fieldset>
       ))}

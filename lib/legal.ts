@@ -13,7 +13,7 @@ const PRIVACY_IT: Doc = {
       "Visita del sito: indirizzo IP, tipo di browser e pagine richieste, registrati nei log tecnici dell'hosting. Le statistiche di visita sono anonime e aggregate e non usano cookie.",
       "Accesso con Discord: ID Discord, nome utente e nickname sul server, avatar e ruoli nel server del 527th. Non riceviamo né la tua email né la password.",
       "Area membri: quello che inserisci tu (frase del profilo, moduli posseduti e preferiti, fuso orario, iscrizioni agli eventi, file caricati nell'Hangar) e un registro di chi ha caricato, rinominato o cancellato i file.",
-      "Ultima visita: quando accedi con Discord registriamo data e ora dell'ultima volta che hai aperto il sito (solo l'ultima, aggiornata al massimo ogni 5 minuti). La vedono solo gli officer, nel pannello admin.",
+      "Ultima visita: quando accedi con Discord registriamo data e ora dell'ultima volta che hai aperto il sito (aggiornata al massimo ogni 5 minuti) e i giorni in cui l'hai aperto, senza orari né pagine. Se provi ad accedere senza un ruolo nel nostro Discord, salviamo il tuo ID e nome Discord e quando ci hai provato, così un officer può farti entrare. Lo vedono solo gli officer, nel pannello admin.",
       "Dati di squadriglia: callsign, modex, livello, qualifiche, medaglie e presenze, presi dal foglio interno della squadriglia e mostrati nel Roster pubblico; la città, solo per la mappa visibile agli admin.",
     ]],
     ["Perché e su quale base", [
@@ -48,7 +48,7 @@ const PRIVACY_EN: Doc = {
       "Visiting the site: IP address, browser type and requested pages, in the hosting's technical logs. Visit statistics are anonymous and aggregated and use no cookies.",
       "Signing in with Discord: Discord ID, username and server nickname, avatar and roles on the 527th server. We never receive your email or password.",
       "Members' area: what you enter yourself (profile quote, owned and favourite modules, time zone, event sign-ups, files uploaded to the Hangar) and a log of who uploaded, renamed or deleted files.",
-      "Last visit: when you're signed in with Discord we record the date and time you last opened the site (only the latest one, updated at most every 5 minutes). Only officers see it, in the admin panel.",
+      "Last visit: when you're signed in with Discord we record the date and time you last opened the site (updated at most every 5 minutes) and the days you opened it, with no times or pages. If you try to sign in without a role on our Discord, we keep your Discord id and name and when you tried, so an officer can let you in. Only officers see it, in the admin panel.",
       "Squadron data: callsign, modex, level, qualifications, medals and attendance, from the squadron's internal sheet and shown in the public Roster; the city, only for the map that admins see.",
     ]],
     ["Why, and on what basis", [
