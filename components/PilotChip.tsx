@@ -31,13 +31,14 @@ export function RibbonRack({ p, lang = "it" }: { p: PilotView; lang?: Lang }) {
   );
 }
 
-export function PilotChip({ p, lang }: { p: PilotView; lang: Lang }) {
+export function PilotChip({ p, lang, topHook }: { p: PilotView; lang: Lang; topHook?: boolean }) {
   return (
     <Link className="pc" href={`/${lang}/roster/${p.slug}`}>
       {/* Top: modex, name and up to 3 aircraft, centred. Below: avatar and rack, half each. */}
       <div className="pt">
         <b><Modex value={p.modex} /><span className="cs">{p.callsign}</span></b>
         {p.combatReady.length > 0 && <span className="cr">{p.combatReady.slice(0, 3).join(" · ")}</span>}
+        {topHook && <span className="tophook" style={{ marginTop: 4 }}>TOP HOOK</span>}
       </div>
       <div className="pb">
         <Avatar src={p.avatar} name={p.callsign} />

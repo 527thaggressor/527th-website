@@ -3,6 +3,7 @@
 // record-personali v1–v3): filters, the pilot's page section, the squadron's "Il nostro anno
 // in volo" with rankings, and the record tiles with their popup ("I tuoi migliori 3" +
 // "Classifica 527th": the 1st on top, then who's ahead of you, you, who's behind).
+import { Dropdown } from "./Dropdown";
 import { useMemo, useState } from "react";
 import { filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, nemesis, victims, type FlightLog, type Filter, type RecEntry, type RecordDef } from "@/lib/flight-log";
 import { taskText } from "@/lib/ops";
@@ -46,15 +47,13 @@ export function FilterBar({ log, f, setF, lang, ac = true }: { log: FlightLog; f
   return (
     <div className="sfilt">
       <span className="lab">{L.year}</span>
-      <select value={f.year ?? ""} onChange={(e) => setF({ ...f, year: e.target.value ? Number(e.target.value) : undefined, days: undefined })}><option value="">{L.all}</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
+      <Dropdown label={L.year} value={String(f.year ?? "")} onChange={(v) => setF({ ...f, year: v ? Number(v) : undefined, days: undefined })} items={[{ v: "", t: L.all }, ...years.map((y) => ({ v: String(y), t: String(y) }))]} />
       <span className="lab">{L.period}</span>
-      <select value={f.days ?? ""} onChange={(e) => setF({ ...f, days: e.target.value ? Number(e.target.value) : undefined, year: undefined })}><option value="">{L.any}</option><option value="30">{L.d30}</option><option value="90">{L.d90}</option><option value="365">{L.d365}</option></select>
+      <Dropdown label={L.period} value={String(f.days ?? "")} onChange={(v) => setF({ ...f, days: v ? Number(v) : undefined, year: undefined })} items={[{ v: "", t: L.any }, { v: "30", t: L.d30 }, { v: "90", t: L.d90 }, { v: "365", t: L.d365 }]} />
       <span className="lab">{L.what}</span>
-      <select value={what} onChange={(e) => { const v = e.target.value; setF({ ...f, kind: v === "training" || v === "ops" ? v : undefined, campaign: v.startsWith("c:") ? v.slice(2) : undefined }); }}>
-        <option value="">{L.allM}</option><option value="training">{L.training}</option><option value="ops">{L.ops}</option>
-        {camps.length > 0 && <optgroup label={L.camp}>{camps.map((c) => <option key={c} value={`c:${c}`}>{c}</option>)}</optgroup>}
-      </select>
-      {ac && <><span className="lab">{L.ac}</span><select value={f.ac ?? ""} onChange={(e) => setF({ ...f, ac: e.target.value || undefined })}><option value="">{L.allAc}</option>{acs.map((a) => <option key={a} value={a}>{a}</option>)}</select></>}
+      <Dropdown label={L.what} value={what} onChange={(v) => setF({ ...f, kind: v === "training" || v === "ops" ? v : undefined, campaign: v.startsWith("c:") ? v.slice(2) : undefined })}
+        items={[{ v: "", t: L.allM }, { v: "training", t: L.training }, { v: "ops", t: L.ops }, ...(camps.length ? [{ g: L.camp, items: camps.map((c) => ({ v: `c:${c}`, t: c })) }] : [])]} />
+      {ac && <><span className="lab">{L.ac}</span><Dropdown label={L.ac} value={f.ac ?? ""} onChange={(v) => setF({ ...f, ac: v || undefined })} items={[{ v: "", t: L.allAc }, ...acs.map((a) => ({ v: a, t: a }))]} /></>}
     </div>
   );
 }
