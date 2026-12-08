@@ -15,6 +15,7 @@ import { useMe } from "../Zone";
 import { uploadFile } from "./upload";
 import { CoordInput, useCoordFormat } from "./CoordInput";
 import { IntelMap } from "./IntelMap";
+import { TaskPicker } from "./TaskPicker";
 import { GuideButton } from "../guide/Guide";
 import { mayJoin } from "@/lib/op-signup";
 import { INTEL_PALETTE, theatreOf, intelColor } from "@/lib/dcs-maps";
@@ -29,12 +30,12 @@ const TX = {
     title: "Post missione e debrief", must: "Devi ancora completare il debrief di {f}", mustD: "Basta che lo faccia uno del volo: clicca qui per compilarlo.", tacview: "Tacview ufficiale", noTac: "Nessun Tacview ancora.", upTac: "Carica il Tacview", files: "File e video dopo la missione", addFiles: "Aggiungi file", addLink: "Aggiungi link (video, foto…)", save: "Salva",
     match: "Abbinamento nomi Tacview", matchD: "Solo i velivoli con pilota umano. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente.", nobody: "— nessuno —", flew: "Chi ha volato", present: "presente", absent: "assente", done: "Debrief completato ✓", missing: "Debrief mancante ✕", read: "Leggi", by: "di", bz: "Bravo Zulu", bzNeg: "Da migliorare", votes: "Voti all'editor", from: "da", intel: "Intel della giornata", intelAll: "Tutto l'Intel della campagna", noIntel: "Nessuna voce Intel per questa giornata.", debFiles: "File del debrief", newTab: "Apri in una nuova scheda", download: "Scarica", close: "Chiudi", del: "Elimina debrief", delSure: "Eliminare il debrief di {f}?", delD: "Si cancellano anche il voto all'editor e i Bravo Zulu dati in questo debrief; l'Intel resta. Il volo potrà rifare il debrief da capo. Non si può annullare.", delYes: "Sì, elimina", deleting: "Elimino…",
     outcomes: { success: "Successo", partial: "Parziale", fail: "Fallita" } as Record<Outcome, string>,
-    form: "Debrief", s1: "1 · Esito", s2: "2 · Statistiche", s2tac: "Statistiche dal Tacview ufficiale: si possono correggere.", s2man: "Nessun Tacview ufficiale: inseriscile a mano o carica il tuo Tacview (diventa quello di tutti).", aa: "Abbattimenti A/A", ag: "Bersagli a terra", losses: "Perdite", ej: "Eiezioni",
-    s3: "3 · Debrief del volo", recon: "Ricostruzione (obbligatoria)", reconHint: "Cosa è successo dal decollo all'atterraggio: ingresso, attacco, minacce, uscita.", points: "Punti chiave (facoltativi)", effect: "Esito", cause: "Causa", fix: "Correzione", addPoint: "Aggiungi punto", objective: "Obiettivo",
-    s4: "4 · Feedback per il mission editor", vote: "Voto alla missione", comment: "Commento", commentNeed: "Con un voto fino a 7 serve due righe di commento: cosa non ha funzionato?",
-    s5: "5 · Bravo Zulu", pos: "Positivo", neg: "Negativo", who: "A chi", reason: "Motivo (facoltativo)", addBz: "Aggiungi",
-    s6: "6 · Intel", intelD: "Solo l'essenziale: posizioni SAM, schermate del TGP… Finisce nell'Intel della campagna.", type: "Tipo", what: "Cosa", desc: "Breve descrizione", coords: "Coordinate", alt: "Quota (ft)", photos: "Foto", addIntel: "Aggiungi voce", side: "Fazione", enemy: "Nemico", friendly: "Alleato", color: "Colore", otherColor: "Altro colore", onMap: "Non ho le coordinate: indica sulla mappa", mapHint: "Clicca dove si trova, più o meno: il segnalino sarà tratteggiato (posizione approssimata).", useHere: "Usa questo punto", approxPos: "Posizione approssimata dalla mappa", moveMap: "Sposta sulla mappa", state: { active: "Attivo", unconfirmed: "Non confermato", destroyed: "Distrutto" },
-    s7: "7 · File", send: "Invia il debrief", sending: "Invio…", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", reconMissing: "Scrivi la ricostruzione.", voteMissing: "Dai un voto da 1 a 10.", tacUp: "Caricamento del Tacview…", tacBad: "Non riesco a leggere questo file Tacview.",
+    form: "Debrief", s0: "1 · Tipo di missione", taskNeed: "obbligatorio", taskHint: "Chi ha creato il volo non l'ha indicato: scegli tu cosa avete fatto. Serve alle statistiche per ruolo.", taskFrom: "Dall'evento. Cambialo se avete fatto altro.", taskChanged: "Cambiato: nell'evento era {t}.", taskReset: "Ripristina", taskMissing: "Scegli il tipo di missione.", taskEv: "evento", s1: "2 · Esito", s2: "3 · Statistiche", s2tac: "Statistiche dal Tacview ufficiale: si possono correggere.", s2man: "Nessun Tacview ufficiale: inseriscile a mano o carica il tuo Tacview (diventa quello di tutti).", aa: "Abbattimenti A/A", ag: "Bersagli a terra", losses: "Perdite", ej: "Eiezioni",
+    s3: "4 · Debrief del volo", recon: "Ricostruzione (obbligatoria)", reconHint: "Cosa è successo dal decollo all'atterraggio: ingresso, attacco, minacce, uscita.", points: "Punti chiave (facoltativi)", effect: "Esito", cause: "Causa", fix: "Correzione", addPoint: "Aggiungi punto", objective: "Obiettivo",
+    s4: "5 · Feedback per il mission editor", vote: "Voto alla missione", comment: "Commento", commentNeed: "Con un voto fino a 7 serve due righe di commento: cosa non ha funzionato?",
+    s5: "6 · Bravo Zulu", pos: "Positivo", neg: "Negativo", who: "A chi", reason: "Motivo (facoltativo)", addBz: "Aggiungi",
+    s6: "7 · Intel", intelD: "Solo l'essenziale: posizioni SAM, schermate del TGP… Finisce nell'Intel della campagna.", type: "Tipo", what: "Cosa", desc: "Breve descrizione", coords: "Coordinate", alt: "Quota (ft)", photos: "Foto", addIntel: "Aggiungi voce", side: "Fazione", enemy: "Nemico", friendly: "Alleato", color: "Colore", otherColor: "Altro colore", onMap: "Non ho le coordinate: indica sulla mappa", mapHint: "Clicca dove si trova, più o meno: il segnalino sarà tratteggiato (posizione approssimata).", useHere: "Usa questo punto", approxPos: "Posizione approssimata dalla mappa", moveMap: "Sposta sulla mappa", state: { active: "Attivo", unconfirmed: "Non confermato", destroyed: "Distrutto" },
+    s7: "8 · File", send: "Invia il debrief", sending: "Invio…", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", reconMissing: "Scrivi la ricostruzione.", voteMissing: "Dai un voto da 1 a 10.", tacUp: "Caricamento del Tacview…", tacBad: "Non riesco a leggere questo file Tacview.",
     matchD2: "Nome Tacview a sinistra, membro a destra. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente, ma puoi cliccarlo e segnarlo presente.",
     signed: "Iscritti", others: "Altri membri", isAi: "È un'IA: non mostrarlo più",
     why: { db: "dal database", name: "dal nome", modex: "dal modex", none: "da assegnare", hand: "scelto a mano" },
@@ -52,12 +53,12 @@ const TX = {
     title: "After the mission and debrief", must: "You still have to complete the debrief of {f}", mustD: "One pilot of the flight is enough: click here to fill it in.", tacview: "Official Tacview", noTac: "No Tacview yet.", upTac: "Upload the Tacview", files: "Files and videos after the mission", addFiles: "Add files", addLink: "Add a link (video, photos…)", save: "Save",
     match: "Tacview name matching", matchD: "Only aircraft with a human pilot. Attendance comes from here: signed up but not in the Tacview counts as absent.", nobody: "— nobody —", flew: "Who flew", present: "present", absent: "absent", done: "Debrief done ✓", missing: "Debrief missing ✕", read: "Read", by: "by", bz: "Bravo Zulu", bzNeg: "To improve", votes: "Ratings for the editor", from: "from", intel: "Intel of the day", intelAll: "All the campaign Intel", noIntel: "No Intel entries for this day.", debFiles: "Debrief files", newTab: "Open in a new tab", download: "Download", close: "Close", del: "Delete debrief", delSure: "Delete the {f} debrief?", delD: "The rating for the editor and the Bravo Zulus given in this debrief go too; the Intel stays. The flight can debrief again from scratch. This can't be undone.", delYes: "Yes, delete", deleting: "Deleting…",
     outcomes: { success: "Success", partial: "Partial", fail: "Failed" } as Record<Outcome, string>,
-    form: "Debrief", s1: "1 · Outcome", s2: "2 · Numbers", s2tac: "Numbers from the official Tacview: you can correct them.", s2man: "No official Tacview: type them in or upload your Tacview (it becomes everyone's).", aa: "A/A kills", ag: "Ground targets", losses: "Losses", ej: "Ejections",
-    s3: "3 · Flight debrief", recon: "Reconstruction (required)", reconHint: "What happened from take-off to landing: ingress, attack, threats, egress.", points: "Key points (optional)", effect: "Outcome", cause: "Cause", fix: "Correction", addPoint: "Add point", objective: "Objective",
-    s4: "4 · Feedback for the mission editor", vote: "Rating", comment: "Comment", commentNeed: "With a rating of 7 or less, give two lines: what didn't work?",
-    s5: "5 · Bravo Zulu", pos: "Positive", neg: "Negative", who: "To", reason: "Why (optional)", addBz: "Add",
-    s6: "6 · Intel", intelD: "Just the essentials: SAM positions, TGP shots… It goes to the campaign Intel.", type: "Type", what: "What", desc: "Short description", coords: "Coordinates", alt: "Altitude (ft)", photos: "Photos", addIntel: "Add entry", side: "Side", enemy: "Enemy", friendly: "Friendly", color: "Colour", otherColor: "Other colour", onMap: "No coordinates: show it on the map", mapHint: "Click roughly where it is: the marker will be dashed (approximate position).", useHere: "Use this point", approxPos: "Approximate position from the map", moveMap: "Move on the map", state: { active: "Active", unconfirmed: "Unconfirmed", destroyed: "Destroyed" },
-    s7: "7 · Files", send: "Send the debrief", sending: "Sending…", cancel: "Close", err: "Couldn't save: try again.", reconMissing: "Write the reconstruction.", voteMissing: "Give a rating from 1 to 10.", tacUp: "Uploading the Tacview…", tacBad: "Can't read this Tacview file.",
+    form: "Debrief", s0: "1 · Mission type", taskNeed: "required", taskHint: "Whoever created the flight didn't set it: pick what you actually flew. It feeds the per-role statistics.", taskFrom: "From the event. Change it if you flew something else.", taskChanged: "Changed: the event said {t}.", taskReset: "Reset", taskMissing: "Pick the mission type.", taskEv: "event", s1: "2 · Outcome", s2: "3 · Numbers", s2tac: "Numbers from the official Tacview: you can correct them.", s2man: "No official Tacview: type them in or upload your Tacview (it becomes everyone's).", aa: "A/A kills", ag: "Ground targets", losses: "Losses", ej: "Ejections",
+    s3: "4 · Flight debrief", recon: "Reconstruction (required)", reconHint: "What happened from take-off to landing: ingress, attack, threats, egress.", points: "Key points (optional)", effect: "Outcome", cause: "Cause", fix: "Correction", addPoint: "Add point", objective: "Objective",
+    s4: "5 · Feedback for the mission editor", vote: "Rating", comment: "Comment", commentNeed: "With a rating of 7 or less, give two lines: what didn't work?",
+    s5: "6 · Bravo Zulu", pos: "Positive", neg: "Negative", who: "To", reason: "Why (optional)", addBz: "Add",
+    s6: "7 · Intel", intelD: "Just the essentials: SAM positions, TGP shots… It goes to the campaign Intel.", type: "Type", what: "What", desc: "Short description", coords: "Coordinates", alt: "Altitude (ft)", photos: "Photos", addIntel: "Add entry", side: "Side", enemy: "Enemy", friendly: "Friendly", color: "Colour", otherColor: "Other colour", onMap: "No coordinates: show it on the map", mapHint: "Click roughly where it is: the marker will be dashed (approximate position).", useHere: "Use this point", approxPos: "Approximate position from the map", moveMap: "Move on the map", state: { active: "Active", unconfirmed: "Unconfirmed", destroyed: "Destroyed" },
+    s7: "8 · Files", send: "Send the debrief", sending: "Sending…", cancel: "Close", err: "Couldn't save: try again.", reconMissing: "Write the reconstruction.", voteMissing: "Give a rating from 1 to 10.", tacUp: "Uploading the Tacview…", tacBad: "Can't read this Tacview file.",
     matchD2: "Tacview name on the left, member on the right. Attendance comes from here: signed up but not in the Tacview counts as absent, but you can click them and mark them present.",
     signed: "Signed up", others: "Other members", isAi: "It's an AI: don't show it again",
     why: { db: "from the database", name: "from the name", modex: "from the modex", none: "to assign", hand: "picked by hand" },
@@ -274,7 +275,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       {readOne && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setReadOne(null)}>
         <div className="opmodal-box wide debread">
           <h3>{L.form} · {readOne.label}</h3>
-          <p className="meta">{readOne.aircraft} · {readOne.task}{op.campaign ? ` · Day ${op.campaign.day}` : ""} · {L.by} {readOne.byName}</p>
+          <p className="meta">{readOne.aircraft} · {readOne.task}{readOne.taskOrig && <span className="chg"> ({L.taskEv}: {readOne.taskOrig})</span>}{op.campaign ? ` · Day ${op.campaign.day}` : ""} · {L.by} {readOne.byName}</p>
           <p><span className={`outc ${readOne.outcome}`}>{L.outcomes[readOne.outcome]}</span> {readOne.outcomeNote}</p>
           <p className="meta">{L.aa} {readOne.stats.aa} · {L.ag} {readOne.stats.ag} · {L.losses} {readOne.stats.losses} · {L.ej} {readOne.stats.ejections}</p>
           <p className="wlab">{L.recon.replace(/ \(.*\)/, "")}</p><p className="pre">{readOne.recon}</p>
@@ -309,6 +310,7 @@ type IntelDraft = { id: string; type: string; what: string; desc: string; pos: L
 function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onClose, onDone, onTac }: { L: L; lang: Lang; ev: SquadEvent; flightKey: string; flight: { name: string; number: number; aircraft: string; task: string; coal: "blue" | "red"; objective?: string }; people: { id: string; name: string }[]; tac: boolean; folder: string; onClose: () => void; onDone: () => void; onTac: (f?: File) => void }) {
   const op = ev.op!;
   const [outcome, setOutcome] = useState<Outcome>("success");
+  const [task, setTask] = useState(flight.task ?? "");
   const [note, setNote] = useState("");
   const [stats, setStats] = useState({ aa: 0, ag: 0, losses: 0, ejections: 0 });
   const [recon, setRecon] = useState("");
@@ -331,12 +333,13 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
     then(out);
   };
   const send = async () => {
+    if (!task.trim()) { document.getElementById("debtask")?.scrollIntoView({ behavior: "smooth", block: "center" }); return setErr(L.taskMissing); }
     if (!recon.trim()) return setErr(L.reconMissing);
     if (!vote) return setErr(L.voteMissing);
     setBusy(true); setErr("");
     const r = await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
       event: ev.id, act: "debrief", flight: flightKey,
-      data: { outcome, outcomeNote: note, stats, recon, points, files },
+      data: { task: task.trim(), outcome, outcomeNote: note, stats, recon, points, files },
       feedback: { vote, comment },
       bz: bz.filter((b) => b.to).map((b) => ({ ...b, toName: people.find((p) => p.id === b.to)?.name })),
       intel: intel.filter((x) => x.what).map((x) => ({ type: x.type, what: x.what, desc: x.desc, lat: x.pos?.lat, lon: x.pos?.lon, approx: !!x.pos && x.approx, side: x.side, color: x.color, alt: x.alt, state: x.state, coal: flight.coal, photos: x.photos })),
@@ -351,10 +354,13 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
   return (
     <div className="opmodal" role="dialog" aria-modal>
       <div className="opmodal-box wide debform" data-guide="after/debrief">
-        <div className="debhead"><h3>{L.form} · {flightName(flight)}<GuideButton topic="after" section="debrief" lang={lang} label={lang === "en" ? "Guide" : "Guida"} /></h3><p className="meta">{flight.aircraft} · {flight.task}{op.campaign ? ` · Day ${op.campaign.day}` : ""}</p>{flight.objective && <p className="meta">{L.objective}: {flight.objective}</p>}</div>
+        <div className="debhead"><h3>{L.form} · {flightName(flight)}<GuideButton topic="after" section="debrief" lang={lang} label={lang === "en" ? "Guide" : "Guida"} /></h3><p className="meta">{flight.aircraft}{task ? ` · ${task}` : ""}{op.campaign ? ` · Day ${op.campaign.day}` : ""}</p>{flight.objective && <p className="meta">{L.objective}: {flight.objective}</p>}</div>
+        <section id="debtask"><p className="wlab">{L.s0}{!flight.task && <span className="req"> {L.taskNeed}</span>}</p>
+          <div className={`tsel${!task.trim() ? " need" : ""}`}><TaskPicker value={task} onChange={setTask} lang={lang} />
+            <p className="meta">{!flight.task ? L.taskHint : task === flight.task ? L.taskFrom : <><span className="chg">{L.taskChanged.replace("{t}", flight.task)}</span> <button type="button" className="lnk" onClick={() => setTask(flight.task)}>{L.taskReset}</button></>}</p></div></section>
         <section><p className="wlab">{L.s1}</p>
           <div className="wrow">{(["success", "partial", "fail"] as Outcome[]).map((o) => <button type="button" key={o} className={`chip outc ${o}${outcome === o ? " on" : ""}`} onClick={() => setOutcome(o)}>{L.outcomes[o]}</button>)}</div>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={taskText(flight.task, lang)} /></section>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={taskText(task, lang)} /></section>
         <section><p className="wlab">{L.s2}</p><p className="meta">{tac ? L.s2tac : L.s2man}</p>
           <div className="opgrid c4">{(["aa", "ag", "losses", "ejections"] as const).map((k) => <label key={k}>{{ aa: L.aa, ag: L.ag, losses: L.losses, ejections: L.ej }[k]}<input type="number" min={0} value={stats[k]} onChange={(e) => setStats({ ...stats, [k]: Math.max(0, +e.target.value || 0) })} /></label>)}</div>
           {!tac && <label className="btn s o opick">{L.upTac}<input type="file" accept=".acmi,.zip" hidden onChange={(e) => onTac(e.target.files?.[0])} /></label>}</section>
