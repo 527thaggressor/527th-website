@@ -43,7 +43,9 @@ export default async function Events({ params }: { params: Promise<{ lang: strin
   const lang = (isLang(l) ? l : "it") as Lang;
   const d = t(lang), T = opsT(lang);
   const all = await events();
-  const cal = calendar(await upcomingJatf(), all);
+  // Allied groups' events (read from the channel where their bot posts them): listed like JATF, a click opens their link.
+  const [jatf, theirs] = await Promise.all([upcomingJatf(), import("@/lib/allies-store").then((m) => m.upcomingAllyEvents()).catch(() => [])]);
+  const cal = calendar([...jatf, ...theirs], all);
   const ops = all.filter((e) => e.op);
   let stats: Record<string, ListStats> = {};
   if (ops.length && process.env.DATABASE_URL) {

@@ -44,7 +44,22 @@ test("who may join", () => {
   assert.ok(mayJoin(ev(), "aggressor"));
   assert.ok(!mayJoin(ev(), "guest"));
   assert.ok(!mayJoin({ ...ev(), access: ["978788184618061904"] }, "aggressor"));
-  assert.ok(mayJoin({ ...ev(), access: ["1067424482890891344"] }, "guest"));
+  // Guests only where one of their groups is invited (Tommy 8/12: before, a guest could join anything).
+  assert.ok(!mayJoin({ ...ev(), access: ["1067424482890891344"] }, "guest"));
+  assert.ok(!mayJoin({ ...ev(), access: ["1067424482890891344"] }, "guest", ["1245443080304463935"]));
+  assert.ok(mayJoin({ ...ev(), access: ["1067424482890891344"] }, "guest", ["1067424482890891344"]));
+});
+test("seats kept for the squadron or one group", () => {
+  const FD = "1067424482890891344";
+  const e = ev(["blue"]);
+  e.op!.fixed = [{ ...e.op!.fixed[0], for: FD }, { ...e.op!.fixed[0], id: "b2", for: "527" }];
+  const guest = { id: "5", name: "donkey", level: "guest", roles: [FD] };
+  const agg = { id: "6", name: "spin", level: "aggressor", roles: [] };
+  assert.ok(planOp(e, empty, guest, { act: "take", flight: "b1", slot: 0 }).ok);
+  assert.deepEqual(planOp(e, empty, guest, { act: "take", flight: "b2", slot: 0 }), { ok: false, error: "reserved" });
+  assert.deepEqual(planOp(e, empty, agg, { act: "take", flight: "b1", slot: 0 }), { ok: false, error: "reserved" });
+  assert.deepEqual(planOp(e, empty, guest, { act: "reserve", target: "b2", on: true }), { ok: false, error: "reserved" });
+  assert.ok(planOp(e, empty, agg, { act: "take", flight: "b2", slot: 0 }).ok);
 });
 
 test("editor/admin move: may change coalition and ignore holds", () => {
