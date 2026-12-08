@@ -223,6 +223,23 @@ export interface Database {
   pm_log: PmLogTable;
   tacview_names: TacviewNamesTable;
   last_seen: LastSeenTable;
+  visit_days: VisitDaysTable;
+  login_rejects: LoginRejectsTable;
+}
+
+// Membri e accessi (8/12/2026).
+export interface VisitDaysTable {
+  discord_id: string;
+  day: string;            // YYYY-MM-DD (UTC)
+}
+export interface LoginRejectsTable {
+  discord_id: string;
+  name: string;
+  in_server: number;      // 1: in our Discord with no role · 0: not in our Discord
+  tries: number;
+  first_at: string;
+  last_at: string;
+  dismissed: number;      // 1: "Ignora" (a new try shows it again)
 }
 
 // Presenze e medaglie with the database as the reference (7/12/2026).
@@ -257,5 +274,5 @@ export interface TacviewNamesTable {
   updated_at: string;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen", "visit_days", "login_rejects"] as const;
 export type TableName = (typeof TABLES)[number];

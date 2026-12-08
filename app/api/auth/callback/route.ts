@@ -4,6 +4,7 @@ import { fromRoles, GUEST_ROLES, avatarUrl, type Member } from "@/lib/discord";
 import { parseNickname } from "@/lib/nickname";
 import { pilots } from "@/lib/data";
 import { applyPermissions } from "@/lib/permissions";
+import { noteReject, clearReject } from "@/lib/db/rejects";
 
 // Discord sends the user back here. Only members of the squadron server with a
 // squadron role (Officer, Warrant Officer, Aggressor, Cadetto) get a session.
@@ -27,6 +28,7 @@ export async function GET(req: NextRequest) {
   // Roles and server nickname, read with the squadron bot.
   const mr = await fetch(`https://discord.com/api/v10/guilds/${guild}/members/${user.id}`, { headers: { Authorization: `Bot ${bot}` } });
   // Not in our server: a guest of an allied group may come in through their own (Tommy 8/12).
+  const plain = user.global_name || user.username;
   const member: Member = mr.ok ? ((await mr.json()) as Member) : { user, roles: [] };
   const { allies, viaTheirServer } = await import("@/lib/allies-store");
   const groups = await allies().catch(() => []);
@@ -34,12 +36,14 @@ export async function GET(req: NextRequest) {
   let discordLevel = fromRoles(member.roles).level ?? (member.roles?.some((r) => GUEST_ROLES.includes(r) || groups.some((a) => a.role === r)) ? "guest" : undefined);
   let via: string | undefined;
   if (!discordLevel) { via = (await viaTheirServer(user.id, groups, true))?.role; if (via) discordLevel = "guest"; }
-  if (!mr.ok && !via) return fail("member");
+  // Neither in our Discord nor in an allied one: noted for Pannello admin > Membri e accessi > Respinti (8/12/2026).
+  if (!mr.ok && !via) { if (mr.status === 404) await noteReject(user.id, plain, false); return fail("member"); }
   // A level set by hand in the admin panel wins; a blocked member doesn't get in.
   const over = await applyPermissions({ id: user.id, name: "", level: discordLevel ?? "", exp: 0 });
   if (!over) return fail("blocked");
   const level = over.level || undefined;
-  if (!level) return fail("member");
+  if (!level) { await noteReject(user.id, parseNickname(member.nick || plain).callsign || plain, true); return fail("member"); }
+  await clearReject(user.id);
   // Signed in under the squadron callsign (from the sheet) even if the Discord name differs.
   const nick = parseNickname(member.nick || user.global_name || user.username);
   const known = level === "guest" ? undefined : (await pilots().catch(() => [])).find((p) => p.discordId === user.id);
