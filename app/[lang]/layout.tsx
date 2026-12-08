@@ -8,6 +8,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "../globals.css";
 import "../ops.css";
+import "../stats.css";
 
 // Headings: Chakra Petch 600; text: Saira (Tommy, 30/11/2026). The group name
 // is SU-30SM (public/fonts, non-commercial licence: fine for our own site).

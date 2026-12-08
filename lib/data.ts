@@ -229,6 +229,7 @@ export type SquadEvent = {
   dksId?: string;     // id of the op on the DKS ATO (set by the ATO import, or by "Collega op DKS" in the wizard)
   dksOp?: string;     // the op is on the DKS ATO: sign-ups happen there (link to the board)
   dksFrom?: string;   // who posted it on DKS (squadron · coalition)
+  test?: boolean;     // test event (Tommy 8/12): shown, but out of statistics, attendance and medals (set from EventMeta.test)
   op?: import("./ops.ts").OpData;   // v2 wizard (6/12/2026): coalitions, flights, support roles, files, mods, meeting
 };
 /** Flight callsigns drawn at random for new flights (Tommy's list to come). */
