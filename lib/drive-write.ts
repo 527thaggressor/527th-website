@@ -24,3 +24,10 @@ export async function driveSave(path: string[], name: string, mime: string, byte
 export async function driveTrash(id: string): Promise<boolean> {
   return (await call({ action: "trash", id })).ok;
 }
+
+/** A Google Doc in Hangar/<path…> made from HTML; with the id of one made before, it is rewritten in place. */
+export async function driveDoc(path: string[], name: string, html: string, id?: string): Promise<{ id: string; url: string }> {
+  const r = await call({ action: "doc", path, name, html, ...(id ? { id } : {}) });
+  if (!r.ok || !r.id) throw new Error(r.error ?? "drive");
+  return { id: r.id, url: r.url ?? `https://docs.google.com/document/d/${r.id}/edit` };
+}

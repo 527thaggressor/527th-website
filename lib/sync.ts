@@ -112,6 +112,12 @@ JOBS.push({
   },
 });
 
+// Debriefs on Drive (lib/debrief-drive.ts): the copies that failed or never started.
+JOBS.push({
+  source: "drive.debrief",
+  async run() { return (await import("./debrief-drive.ts")).driveJob(); },
+});
+
 // Icons of the announcement as emoji of the bot (lib/discord-emoji.ts): uploads the missing ones.
 JOBS.push({
   source: "discord.emoji",
