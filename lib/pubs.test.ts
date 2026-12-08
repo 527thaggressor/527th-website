@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { splitBook, markChanges, blockTexts, revisionTable } from "./pubs-convert.ts";
-import { cadetSees, dirKey, guessCode, canPublish } from "./pubs.ts";
+import { splitBook, markChanges, blockTexts, revisionTable, coverTitle } from "./pubs-convert.ts";
+import { cadetSees, dirKey, guessCode, canPublish, pairedPdf } from "./pubs.ts";
 
 const DOC = `<p>Cover</p><table><tr><td><p><strong>REV</strong></p></td><td><p>Release Date</p></td><td><p>Edited by</p></td><td><p>Changes</p></td></tr><tr><td><p>01</p></td><td><p>29/08/2024</p></td><td><p>Staff</p></td><td></td></tr><tr><td><p>02</p></td><td><p>06/09/2024</p></td><td><p>Staff</p></td><td><p>Added 4.5</p></td></tr><tr><td></td><td></td><td></td><td></td></tr></table>
 <h2><a id="_A"></a>PART A</h2><h3>1 – Intro</h3><p>Intro text, see <a href="#_RTB">10.4.6</a>.</p><h4>1.1 – Scope</h4><p>Scope.</p><h5>1.1.1 – Detail</h5><p>Inside.</p>
@@ -44,4 +44,14 @@ test("who publishes, and the code from the file name", () => {
   assert.equal(canPublish("aggressor", ["navy-expert"]), false);
   assert.equal(canPublish("cadet", ["navy-instructor"]), false);
   assert.equal(guessCode("JATF-OM-R00_ENG.docx").code, "JATF-OM");
+});
+
+test("the title from the cover, the PDF next to the manual", () => {
+  assert.equal(coverTitle(`<p>JOINT AIR TASK FORCE</p><p><a id="x"></a><strong>OPERATIONS MANUAL</strong></p><p><strong>A / B / C / D</strong></p><p><strong>REVISION 04</strong></p>`), "Operations Manual");
+  assert.equal(coverTitle(`<p><strong>REVISION 04</strong></p>`), "");
+  assert.equal(guessCode("JATF-OM-R00_ENG.docx").title, "JATF-OM");
+  const files = [{ path: "w", name: "JATF-OM-R00_ENG.docx", dir: "Manuali" }, { path: "p", name: "JATF-OM-R04.pdf", dir: "Manuali" }, { path: "q", name: "CV Ops.pdf", dir: "Manuali" }];
+  assert.equal(pairedPdf(files, "Manuali", "JATF-OM"), "p");
+  assert.equal(pairedPdf(files, "Manuali", "527-IFR"), null);
+  assert.equal(pairedPdf(files.slice(0, 2), "Manuali", ""), "p");
 });

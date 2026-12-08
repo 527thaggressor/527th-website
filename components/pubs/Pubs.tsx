@@ -11,12 +11,12 @@ import type { HangarFile } from "@/lib/ftp";
 export const PX = {
   it: { title: "Pubblicazioni", lead: "Manuali, procedure e documenti della squadriglia.", off: "Le Pubblicazioni hanno bisogno del Drive e del database del sito.", err: "Non riesco a leggere le Pubblicazioni: riprova tra poco.", none: "Ancora niente qui: le pubblicazioni arrivano dalla cartella Hangar › Pubblicazioni del Drive.",
     open: "Apri", rev: "Revisione", released: "Uscita", read: "Hai letto {n} paragrafi su {t}", files: "file", other: "Altri file", front: "Frontespizio",
-    doc: "Documento", docT: "Titolo", code: "Codice", uploaded: "Caricato", pdf: "Scarica il PDF completo", word: "Scarica il Word", revs: "Revisioni", hl: "Evidenzia le modifiche dell'ultima versione",
-    who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
+    doc: "Documento", docT: "Titolo", code: "Codice", uploaded: "Caricato", pdf: "Scarica il PDF completo", revs: "Revisioni", hl: "Evidenzia le modifiche dell'ultima versione",
+    who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
   en: { title: "Publications", lead: "The squadron's manuals, procedures and documents.", off: "Publications need the site's Drive and database.", err: "Couldn't read the Publications: try again shortly.", none: "Nothing here yet: publications come from the Hangar › Pubblicazioni folder on Drive.",
     open: "Open", rev: "Revision", released: "Released", read: "You read {n} of {t} paragraphs", files: "files", other: "Other files", front: "Front matter",
-    doc: "Document", docT: "Title", code: "Code", uploaded: "Uploaded", pdf: "Download the full PDF", word: "Download the Word file", revs: "Revisions", hl: "Highlight the changes of the latest version",
-    who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", gone: "This page is gone: maybe it changed with a new revision." },
+    doc: "Document", docT: "Title", code: "Code", uploaded: "Uploaded", pdf: "Download the full PDF", revs: "Revisions", hl: "Highlight the changes of the latest version",
+    who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", gone: "This page is gone: maybe it changed with a new revision." },
 };
 type Lx = (typeof PX)["it"];
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
@@ -24,7 +24,7 @@ const size = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? 
 export const fileUrl = (id: string, inline = false) => `/api/zone/files/download?src=drive&path=${encodeURIComponent(id)}${inline ? "&inline=1" : ""}`;
 
 export type PubFile = HangarFile & { cadets: boolean; word: boolean };
-export type PubBook = { key: string; driveId: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; parts: { sid: string; title: string }[]; first: string | null; pages: number; read: number };
+export type PubBook = { key: string; driveId: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; parts: { sid: string; title: string; n: number; chapters: { sid: string; title: string }[] }[]; pdf: string | null; first: string | null; pages: number; read: number };
 export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean }[]; manage: boolean; staff: boolean; write: boolean };
 
 export function usePubIndex(): [PubIndex | null | "off" | "err", () => void] {
@@ -57,54 +57,148 @@ export function Viewer({ f, L, onClose }: { f: HangarFile; L: Lx; onClose: () =>
 }
 
 // ---------- the section ----------
-export function PubsIndex({ lang }: { lang: string }) {
+// As the approved preview (pubblicazioni-v3/v4, 8/12): search on top, the manuals as a big card
+// with one column per part (A/B/C/D, a part not written yet is dashed), then the Drive folders
+// as sections that open and close, files in a grid of cards, subfolders as rows inside.
+type Hit = { key: string; sid: string; title: string; book: string; bit: string };
+
+export function PubsIndex({ lang, title, lead }: { lang: string; title: string; lead: string }) {
   const L = PX[lang === "en" ? "en" : "it"];
   const [d] = usePubIndex();
   const [view, setView] = useState<HangarFile | null>(null);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<Hit[] | null>(null);
   const base = `/${lang}/zona/pubblicazioni`;
-  if (d === null) return <p className="meta">…</p>;
-  if (d === "off" || d === "err") return <p className="meta">{d === "off" ? L.off : L.err}</p>;
+  useEffect(() => {
+    const w = q.trim();
+    if (w.length < 2) { setHits(null); return; }
+    const t = setTimeout(() => fetch(`/api/zone/pubs?q=${encodeURIComponent(w)}`, { cache: "no-store" }).then(async (r) => setHits(r.ok ? ((await r.json()) as { hits: Hit[] }).hits : [])).catch(() => setHits([])), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const head = (
+    <div className="pubhead">
+      <div><h2 className="disp zh">{title}</h2><p className="lead">{lead}</p></div>
+      <div className="pubtools">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L.search} aria-label={L.search} />
+        {d && typeof d === "object" && d.manage && <Link className="btn s" href={`/${lang}/zona/hangar#pubblicazioni`}>{L.manage}</Link>}
+      </div>
+    </div>
+  );
+  if (d === null) return <>{head}<p className="meta">…</p></>;
+  if (d === "off" || d === "err") return <>{head}<p className="meta">{d === "off" ? L.off : L.err}</p></>;
   const tops = [...new Set(d.dirs.map((x) => x.path.split("/")[0]))];
   const loose = d.files.filter((f) => !f.dir);
-  if (!d.books.length && !d.files.length) return <p className="meta">{L.none}</p>;
+  const w = q.trim().toLowerCase();
+  const fileHits = w.length >= 2 ? d.files.filter((f) => f.name.toLowerCase().includes(w)) : [];
   return (
     <div className="pubs">
-      {d.books.map((b) => (
-        <div key={b.key} className="pbook">
-          <div className="pbh">
-            <span className="pcode">{b.code || "DOC"}</span>
-            <div className="pbt"><h3 className="disp">{b.title}</h3><p className="meta">{[b.rev && `${L.rev} ${b.rev}`, b.date && `${L.released} ${b.date}`].filter(Boolean).join(" · ")}</p></div>
-            {b.first && <Link className="btn s" href={`${base}/${b.key}/${b.first}`}>{L.open}</Link>}
-          </div>
-          {b.parts.length > 0 && <div className="pparts">{b.parts.map((p) => <Link key={p.sid} href={`${base}/${b.key}/${p.sid}`}>{p.sid === "front" ? L.front : p.title}</Link>)}</div>}
-          {b.receipts && b.pages > 0 && <div className="pread"><span className="meta">{fill(L.read, { n: b.read, t: b.pages })}</span><div className="pbar"><i style={{ width: `${(b.read / b.pages) * 100}%` }} /></div></div>}
+      {head}
+      {w.length >= 2 ? (
+        <div className="psearch">
+          {hits === null ? <p className="meta">…</p> : !hits.length && !fileHits.length ? <p className="meta">{L.noHits}</p> : null}
+          {!!hits?.length && <ul className="phits">{hits.map((h) => (
+            <li key={`${h.key}/${h.sid}`}><Link href={`${base}/${h.key}/${h.sid}`}><b>{h.title}</b><span className="meta">{h.book}</span></Link><p>{h.bit}</p></li>
+          ))}</ul>}
+          {fileHits.length > 0 && <Files list={fileHits} onView={setView} lang={lang} L={L} />}
         </div>
-      ))}
-      {tops.map((t) => <Folder key={t} path={t} d={d} L={L} onView={setView} />)}
-      {loose.length > 0 && <details className="psec" open><summary>{L.other} <small className="meta">{loose.length} {L.files}</small></summary><Files list={loose} onView={setView} lang={lang} /></details>}
+      ) : <>
+        {!d.books.length && !d.files.length && <p className="meta">{L.none}</p>}
+        {d.books.map((b) => <BookCard key={b.key} b={b} base={base} L={L} />)}
+        {tops.map((t) => <Folder key={t} path={t} d={d} L={L} lang={lang} onView={setView} />)}
+        {loose.length > 0 && <Section name={L.other} count={`${loose.length} ${L.files}`} crumb="Drive › Pubblicazioni" open><Files list={loose} onView={setView} lang={lang} L={L} /></Section>}
+      </>}
       {view && <Viewer f={view} L={L} onClose={() => setView(null)} />}
     </div>
   );
 }
 
-function Folder({ path, d, L, onView }: { path: string; d: PubIndex; L: Lx; onView: (f: HangarFile) => void }) {
-  const name = path.split("/").pop()!;
-  const subs = d.dirs.map((x) => x.path).filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes("/"));
-  const here = d.files.filter((f) => f.dir === path);
-  const count = d.files.filter((f) => f.dir === path || f.dir.startsWith(`${path}/`)).length;
-  if (!count) return null;
+/** "PART A: REGULATIONS AND RESOURCES" → A, "Regulations and Resources". */
+const SMALL = new Set(["and", "or", "of", "the", "to", "for", "in", "on", "a", "an", "e", "di", "del", "della", "per", "il", "la"]);
+const KEEP = /^(ATC|GCI|AWACS|JTAC|AAR|IFR|VFR|SOP|RT|CAS|SRS|DCS|JATF|OM|SEAD|DEAD|BVR|WVR|ACM|BFM|CSAR|AI)$/;
+export function partName(title: string) {
+  const m = /^\s*PART[EI]?\s+([A-Z])\b\s*[:.\-–—]?\s*(.*)$/i.exec(title);
+  if (!m) return { L: "", name: title };
+  const rest = m[2].trim();
+  const name = rest === rest.toUpperCase()
+    ? rest.split(/(\s+|\/)/).map((x, i) => (KEEP.test(x) || !/[A-Z]/.test(x) ? x : i > 0 && SMALL.has(x.toLowerCase()) ? x.toLowerCase() : x.charAt(0) + x.slice(1).toLowerCase())).join("")
+    : rest;
+  return { L: m[1].toUpperCase(), name };
+}
+const MONTHS = { it: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"], en: ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"] };
+const dayOf = (s: string, it: boolean) => { const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s.trim()); return m ? `${+m[1]} ${(it ? MONTHS.it : MONTHS.en)[+m[2] - 1] ?? m[2]} ${m[3]}` : s; };
+
+function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
+  const parts = b.parts.filter((p) => p.sid !== "front");
   return (
-    <details className={path.includes("/") ? "psec sub" : "psec"} open={!path.includes("/")}>
-      <summary>{name} <small className="meta">{count} {L.files}</small></summary>
-      {subs.map((s) => <Folder key={s} path={s} d={d} L={L} onView={onView} />)}
-      {here.length > 0 && <Files list={here} onView={onView} lang="" />}
+    <div className="pbig">
+      <div className="pbh">
+        <span className="pcode">{b.code || "DOC"}</span>
+        <Link className="pbt" href={`${base}/${b.key}${b.first ? `/${b.first}` : ""}`}><h3 className="disp">{b.title}</h3></Link>
+        {(b.rev || b.date) && <span className="prevpill">{[b.rev && `REV ${b.rev}`, b.date && dayOf(b.date, L === PX.it)].filter(Boolean).join(" · ")}</span>}
+        {b.pdf && <a className="btn s o pfull" href={fileUrl(b.pdf)} download>{L.full}</a>}
+      </div>
+      {parts.length > 0 && <div className="pcols">{parts.map((p) => {
+        const { L: letter, name } = partName(p.title);
+        if (!p.n) return <div key={p.sid} className="pcol off"><span className="pL">{letter || "·"}</span><h4>{name}</h4><p className="meta">{fill(L.notYet, { r: b.rev })}</p></div>;
+        return (
+          <div key={p.sid} className="pcol">
+            <Link href={`${base}/${b.key}/${p.sid}`} className="pcolh"><span className="pL">{letter || "·"}</span><h4>{name}</h4></Link>
+            <p className="meta">{fill(L.chapters, { c: p.chapters.length, n: p.n })}</p>
+            <ul>{p.chapters.map((c) => <li key={c.sid}><Link href={`${base}/${b.key}/${c.sid}`}>{c.title.replace(/\s+[–—-]\s+/, " ")}</Link></li>)}</ul>
+          </div>
+        );
+      })}</div>}
+      {b.receipts && b.pages > 0 && <div className="pread"><span className="meta">{fill(L.read, { n: b.read, t: b.pages })}</span><div className="pbar"><i style={{ width: `${(b.read / b.pages) * 100}%` }} /></div></div>}
+    </div>
+  );
+}
+
+function Section({ name, count, crumb, open, sub, children }: { name: string; count: string; crumb?: string; open?: boolean; sub?: boolean; children: React.ReactNode }) {
+  return (
+    <details className={sub ? "psub" : "psec"} open={open}>
+      <summary><span className="par" aria-hidden /><b>{name}</b><small className="meta">{count}</small>{crumb && <span className="pcrumb meta">{crumb}</span>}</summary>
+      <div className="pbody">{children}</div>
     </details>
   );
 }
 
-function Files({ list, onView, lang }: { list: HangarFile[]; onView: (f: HangarFile) => void; lang: string }) {
-  const day = (s?: string) => (s && !isNaN(Date.parse(s)) ? new Date(s).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric" }) : "");
-  return <ul className="hlist">{list.map((f) => <li key={f.path}><FileLink f={f} onView={onView} /><span /><span className="meta">{f.url ? "" : size(f.size)}</span><span className="meta">{day(f.date)}</span></li>)}</ul>;
+function Folder({ path, d, L, lang, onView }: { path: string; d: PubIndex; L: Lx; lang: string; onView: (f: HangarFile) => void }) {
+  const name = path.split("/").pop()!;
+  const subs = d.dirs.map((x) => x.path).filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes("/"))
+    .filter((p) => d.files.some((f) => f.dir === p || f.dir.startsWith(`${p}/`)));
+  const here = d.files.filter((f) => f.dir === path);
+  const total = d.files.filter((f) => f.dir === path || f.dir.startsWith(`${path}/`)).length;
+  if (!total) return null;
+  const top = !path.includes("/");
+  const count = [subs.length && fill(subs.length === 1 ? L.sub1 : L.subs, { n: subs.length }), here.length && `${here.length} ${L.files}`].filter(Boolean).join(" · ");
+  return (
+    <Section name={name} count={count} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} open={top} sub={!top}>
+      {subs.map((s) => <Folder key={s} path={s} d={d} L={L} lang={lang} onView={onView} />)}
+      {here.length > 0 && <Files list={here} onView={onView} lang={lang} L={L} />}
+    </Section>
+  );
+}
+
+const KIND: Record<string, [string, string]> = { pdf: ["PDF", ""], doc: ["DOC", "doc"], docx: ["DOC", "doc"], odt: ["DOC", "doc"], txt: ["TXT", "doc"], md: ["TXT", "doc"], rtf: ["DOC", "doc"],
+  xls: ["XLS", "xls"], xlsx: ["XLS", "xls"], ods: ["XLS", "xls"], csv: ["CSV", "xls"], ppt: ["PPT", ""], pptx: ["PPT", ""], odp: ["PPT", ""],
+  png: ["IMG", "img"], jpg: ["IMG", "img"], jpeg: ["IMG", "img"], gif: ["IMG", "img"], webp: ["IMG", "img"], zip: ["ZIP", "zip"], rar: ["ZIP", "zip"], "7z": ["ZIP", "zip"], miz: ["MIZ", "zip"] };
+const TYPE: Record<string, { it: string; en: string }> = { PDF: { it: "PDF", en: "PDF" }, DOC: { it: "Documento", en: "Document" }, TXT: { it: "Testo", en: "Text" }, XLS: { it: "Excel", en: "Spreadsheet" }, CSV: { it: "Tabella", en: "Table" },
+  PPT: { it: "Presentazione", en: "Presentation" }, IMG: { it: "Immagine", en: "Picture" }, ZIP: { it: "Archivio", en: "Archive" }, MIZ: { it: "Missione DCS", en: "DCS mission" }, WEB: { it: "Modulo online", en: "Online form" } };
+
+function Files({ list, onView, lang, L }: { list: HangarFile[]; onView: (f: HangarFile) => void; lang: string; L: Lx }) {
+  const it = L === PX.it;
+  return (
+    <div className="pfiles">{list.map((f) => {
+      const ext = (/\.([a-z0-9]+)$/i.exec(f.name)?.[1] ?? "").toLowerCase();
+      const [k, cls] = f.url ? ["WEB", "web"] : KIND[ext] ?? [ext.toUpperCase().slice(0, 4) || "FILE", "zip"];
+      const name = f.url ? f.name : f.name.replace(/\.[a-z0-9]+$/i, "");
+      const sub = [TYPE[k]?.[it ? "it" : "en"] ?? k, !f.url && f.size ? size(f.size) : ""].filter(Boolean).join(" · ");
+      const inner = <><span className={`pic ${cls}`}>{k}</span><span className="pft"><b>{name}</b><i>{sub}</i></span></>;
+      if (f.url) return <a key={f.path} className="pfile" href={f.url} target="_blank" rel="noopener noreferrer" lang={lang}>{inner}</a>;
+      if (viewOf(f.name)) return <a key={f.path} className="pfile" href={fileUrl(f.path, true)} onClick={(e) => { e.preventDefault(); onView(f); }}>{inner}</a>;
+      return <a key={f.path} className="pfile" href={fileUrl(f.path)} download>{inner}</a>;
+    })}</div>
+  );
 }
 
 // ---------- reading a manual ----------
@@ -203,7 +297,7 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
             {m.rev && <div className="kv"><span className="meta">{L.rev}</span><b>{m.rev}</b></div>}
             {m.date && <div className="kv"><span className="meta">{L.released}</span><span>{m.date}</span></div>}
             {book.uploaded && <div className="kv"><span className="meta">{L.uploaded}</span><span>{new Date(book.uploaded.at).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric" })}{book.uploaded.by ? `, ${book.uploaded.by}` : ""}</span></div>}
-            <p className="pdl">{m.pdf ? <a className="btn s" href={fileUrl(m.pdf)} download>{L.pdf}</a> : <a className="btn s o" href={fileUrl(book.driveId)} download>{L.word}</a>}</p>
+            {m.pdf && <p className="pdl"><a className="btn s" href={fileUrl(m.pdf)} download>{L.pdf}</a></p>}
           </div>
           <div className="zcard"><h4>{L.revs}</h4>
             {!!m.revs?.length && <div className="prevs">{m.revs.map((r) => <div key={r.rev}><b>{r.rev}</b><span className="meta">{r.date}</span><span>{r.note}</span></div>)}</div>}
