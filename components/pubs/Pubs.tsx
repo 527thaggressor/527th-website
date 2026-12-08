@@ -3,7 +3,6 @@
 // Pubblicazioni on Drive. On top the Word manuals (the JATF Operations Manual first), read
 // paragraph by paragraph; below, every folder as a section that opens, subfolders inside.
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { viewOf } from "@/lib/hangar";
 import type { HangarFile } from "@/lib/ftp";
@@ -209,7 +208,6 @@ const HL = "527-pubs-hl";
 
 export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: string; sid?: string }) {
   const L = PX[lang === "en" ? "en" : "it"];
-  const router = useRouter();
   const base = `/${lang}/zona/pubblicazioni`;
   const [book, setBook] = useState<BookData | null | "err">(null);
   const [page, setPage] = useState<Page | null | "gone">(null);
@@ -220,11 +218,23 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
   useEffect(() => {
     fetch(`/api/zone/pubs?book=${encodeURIComponent(bookKey)}`, { cache: "no-store" }).then(async (r) => setBook(r.ok ? await r.json() : "err")).catch(() => setBook("err"));
   }, [bookKey]);
-  const cur = sid ?? (book && book !== "err" ? book.toc[0]?.sid : undefined);
+  // Changing page only swaps the text in the middle (Tommy 8/12): no new page from the server,
+  // the address follows with pushState, and the old text stays until the new one arrives.
+  const [at, setAt] = useState<string | undefined>(sid);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    const back = () => { const m = window.location.pathname.split("/zona/pubblicazioni/")[1]?.split("/"); if (m?.[0] === bookKey) setAt(m[1] ? decodeURIComponent(m[1]) : undefined); };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [bookKey]);
+  const cur = at ?? (book && book !== "err" ? book.toc[0]?.sid : undefined);
   useEffect(() => {
     if (!cur) return;
-    setPage(null);
-    fetch(`/api/zone/pubs?book=${encodeURIComponent(bookKey)}&s=${encodeURIComponent(cur)}`, { cache: "no-store" }).then(async (r) => setPage(r.ok ? await r.json() : "gone")).catch(() => setPage("gone"));
+    let live = true;
+    setLoading(true);
+    fetch(`/api/zone/pubs?book=${encodeURIComponent(bookKey)}&s=${encodeURIComponent(cur)}`, { cache: "no-store" })
+      .then(async (r) => { const v = r.ok ? await r.json() : "gone"; if (live) setPage(v); }).catch(() => live && setPage("gone")).finally(() => live && setLoading(false));
+    return () => { live = false; };
   }, [bookKey, cur]);
   // Read receipts: a page counts as read after a few seconds on it.
   useEffect(() => {
@@ -240,7 +250,10 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
     if (!page || page === "gone") return;
     const h = decodeURIComponent(window.location.hash.slice(1));
     const el = h ? document.getElementById(h) : null;
-    if (el) el.scrollIntoView({ block: "start" }); else window.scrollTo(0, 0);
+    if (el) { el.scrollIntoView({ block: "start" }); return; }
+    // Back to the title of the new page, only if it is out of sight.
+    const top = body.current?.closest(".pgrid")?.getBoundingClientRect().top ?? 0;
+    if (top < 0) body.current?.closest(".preader")?.scrollIntoView({ block: "start" });
   }, [page]);
   const byId = useMemo(() => new Map(book && book !== "err" ? book.toc.map((t) => [t.sid, t]) : []), [book]);
   if (book === "err") return <p className="meta">{L.err}</p>;
@@ -253,7 +266,14 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
   const openSids = new Set(chain.map((c) => c.sid));
   const kids = (p: string | null) => toc.filter((t) => t.parent === p);
   const name = (t: TocItem) => (t.sid === "front" ? L.front : t.title);
-  const go = (s: string, hash = "") => router.push(`${base}/${book.key}/${s}${hash}`);
+  const go = (s: string, hash = "") => {
+    window.history.pushState(null, "", `${base}/${book.key}/${s}${hash}`);
+    setAt(s);
+  };
+  // A link to another page of this manual: same text swap, and still a real link (new tab, copy).
+  const P = ({ s, children }: { s: string; children: React.ReactNode }) => (
+    <a href={`${base}/${book.key}/${s}`} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); if (s !== cur) go(s); }}>{children}</a>
+  );
   const onClick = (e: React.MouseEvent) => {
     const a = (e.target as Element).closest("a[data-s]");
     if (!a) return;
@@ -269,25 +289,25 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
   const tree = (p: string | null) => (
     <ul>{kids(p).map((t) => (
       <li key={t.sid} className={`d${t.depth}${t.sid === cur ? " on" : ""}${book.read.includes(t.sid) ? " done" : ""}`}>
-        <Link href={`${base}/${book.key}/${t.sid}`}>{name(t)}</Link>
+        <P s={t.sid}>{name(t)}</P>
         {openSids.has(t.sid) && kids(t.sid).length > 0 && tree(t.sid)}
       </li>
     ))}</ul>
   );
   return (
     <div className="preader">
-      <p className="pcrumbs"><Link href={base}>{L.back}</Link> › <Link href={`${base}/${book.key}/${toc[0]?.sid ?? ""}`}>{m.title}</Link>{chain.slice(0, -1).map((c) => <span key={c.sid}> › <Link href={`${base}/${book.key}/${c.sid}`}>{name(c)}</Link></span>)}</p>
+      <p className="pcrumbs"><Link href={base}>{L.back}</Link> › <P s={toc[0]?.sid ?? ""}>{m.title}</P>{chain.slice(0, -1).map((c) => <span key={c.sid}> › <P s={c.sid}>{name(c)}</P></span>)}</p>
       <div className="pgrid">
         <aside className="ptree">{tree(null)}</aside>
-        <main className={`pbody${hl ? " hlchg" : ""}`}>
+        <main className={`pbody${hl ? " hlchg" : ""}${loading && page ? " pload" : ""}`}>
           <h1 className="disp ptitle">{here ? name(here) : ""}</h1>
           {page === "gone" ? <p className="meta">{L.gone}</p> : !page ? <p className="meta">…</p> : <>
             <div ref={body} className="phtml" onClick={onClick} dangerouslySetInnerHTML={{ __html: page.html }} />
-            {empty && kids(page.sid).length > 0 && <div className="pkids"><p className="k">{L.contents}</p><ul>{kids(page.sid).map((k) => <li key={k.sid}><Link href={`${base}/${book.key}/${k.sid}`}>{name(k)}</Link></li>)}</ul></div>}
+            {empty && kids(page.sid).length > 0 && <div className="pkids"><p className="k">{L.contents}</p><ul>{kids(page.sid).map((k) => <li key={k.sid}><P s={k.sid}>{name(k)}</P></li>)}</ul></div>}
           </>}
           <div className="ppager">
-            {i > 0 ? <Link href={`${base}/${book.key}/${toc[i - 1].sid}`}>← {name(toc[i - 1])}</Link> : <span />}
-            {i >= 0 && i < toc.length - 1 ? <Link href={`${base}/${book.key}/${toc[i + 1].sid}`}>{name(toc[i + 1])} →</Link> : <span />}
+            {i > 0 ? <P s={toc[i - 1].sid}>← {name(toc[i - 1])}</P> : <span />}
+            {i >= 0 && i < toc.length - 1 ? <P s={toc[i + 1].sid}>{name(toc[i + 1])} →</P> : <span />}
           </div>
         </main>
         <aside className="pside">
