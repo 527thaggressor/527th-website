@@ -7,6 +7,7 @@ import { LogoutAll } from "./LogoutAll";
 import { FileRequests } from "./FileRequests";
 import { Integrations } from "./Integrations";
 import { AdminPresenze } from "./AdminPresenze";
+import { AdminAllies } from "./Allies";
 import { ADMIN } from "@/lib/hangar";
 import { SECTIONS as MOD_SECTIONS } from "@/lib/module-matrix";
 import { Permissions, MemberModules, MediaAdmin, DataManager } from "./AdminDb";
@@ -16,9 +17,9 @@ type T = ReturnType<typeof import("@/lib/zone").zt>;
 type Row = { id: string; name: string; modex: string | null; level: string; quals: string[]; joined: string | null; avatar: string | null; lastSeen?: string | null };
 type Perm = { level: string | null; blocked: boolean; note: string | null; by: string | null; at: string };
 type Data = { bot: boolean; joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; members: Row[]; perms: Record<string, Perm>; superAdmin?: boolean; supers?: string[]; lab?: boolean };
-const SECTIONS_ = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "presenze", "dati", "media", "integrazioni", "sicurezza", "testing"] as const;
+const SECTIONS_ = ["statistiche", "membri", "alleati", "file", "gestione", "permessi", "moduli", "presenze", "dati", "media", "integrazioni", "sicurezza", "testing"] as const;
 type Sec = (typeof SECTIONS_)[number];
-const SELF: Sec[] = ["file", "gestione", "presenze", "integrazioni", "media", "dati", "testing"];   // sections that load their own data
+const SELF: Sec[] = ["alleati", "file", "gestione", "presenze", "integrazioni", "media", "dati", "testing"];   // sections that load their own data
 
 // Admin panel for officers: sections on the left, the chosen one on the right
 // (the address keeps it, e.g. #membri). Data only from /api/zone/admin.
@@ -95,6 +96,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
           <Permissions search={<input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />} t={t.db} members={data.members} perms={data.perms ?? {}} levelNames={levelNames} me={me!.id} officer={ADMIN.includes(me!.level)} supers={data.supers ?? []} q={q} />
         </>}
         {sec === "presenze" && <AdminPresenze lang={lang} />}
+        {sec === "alleati" && <AdminAllies lang={lang} />}
         {sec === "media" && <MediaAdmin t={t.db} />}
         {sec === "dati" && <DataManager t={t.db} levelNames={levelNames} lang={lang} />}
         {sec === "sicurezza" && <LogoutAll lang={lang === "en" ? "en" : "it"} />}

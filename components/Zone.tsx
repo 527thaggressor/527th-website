@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, createContext, useContext } from "react";
 
-export type Me = { id: string; name: string; modex?: string; avatar?: string; level: string } | null;
-type Txt = { newEv: string; zone: string; profile: string; modules: string; admin: string; events: string; hangar: string; loginT: string; loginD: string; login: string; logout: string; close: string; locked: string };
+export type Me = { id: string; name: string; modex?: string; avatar?: string; level: string; ref?: boolean } | null;
+type Txt = { group?: string; newEv: string; zone: string; profile: string; modules: string; admin: string; events: string; hangar: string; loginT: string; loginD: string; login: string; logout: string; close: string; locked: string };
 
 // Who is signed in, from /api/auth/me (null when signed out or offline).
 // Re-read when the tab comes back into view, so signing in (or out) in one tab
@@ -60,7 +60,7 @@ export function ZoneMenu({ lang, t }: { lang: string; t: Txt }) {
     <LoginCtx.Provider value={(n) => setOpen(n ?? `/${lang}`)}>
       <div className="zone">
         <button className="zbtn" aria-haspopup="true">{t.zone} <span aria-hidden>▾</span></button>
-        <div className="dd">{items.map(([p, label]) => <Link key={p} href={`/${lang}/zona/${p}`} onClick={(e) => go(e, `/${lang}/zona/${p}`)}>{label}</Link>)}<Link className="staff" href={`/${lang}/zona/nuovo-evento`} hidden={!me || !["officer", "warrant"].includes(me.level)}>+ {t.newEv}</Link><Link className="staff" href={`/${lang}/zona/admin`} hidden={!me || me.level !== "officer"}>{t.admin}</Link></div>
+        <div className="dd">{items.map(([p, label]) => <Link key={p} href={`/${lang}/zona/${p}`} onClick={(e) => go(e, `/${lang}/zona/${p}`)}>{label}</Link>)}<Link className="staff" href={`/${lang}/zona/nuovo-evento`} hidden={!me || !(["officer", "warrant"].includes(me.level) || me.ref)}>+ {t.newEv}</Link><Link className="staff" href={`/${lang}/zona/gruppo`} hidden={!me || !(me.ref || me.level === "officer")}>{t.group ?? "Il mio gruppo"}</Link><Link className="staff" href={`/${lang}/zona/admin`} hidden={!me || me.level !== "officer"}>{t.admin}</Link></div>
       </div>
       {me
         ? <span className="meuser">

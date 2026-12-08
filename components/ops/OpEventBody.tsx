@@ -12,6 +12,8 @@ import { liveHolds, supportKey, seatsOf, mayJoin, type OpState } from "@/lib/op-
 import { GuideButton } from "../guide/Guide";
 import { dcsDefaults } from "@/lib/callsigns";
 import { PARTICIPANT_ROLES } from "@/lib/dcs";
+import { fitsSeat, seatForLabel, SQUAD } from "@/lib/allies";
+import { mayEdit } from "@/lib/ops";
 import { useMe, useLogin } from "../Zone";
 import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
@@ -25,10 +27,10 @@ const TX = {
     coalT: "Conferma la coalizione", coalQ: "Stai scegliendo il ruolo {r} per la coalizione {c}. Confermi?", coalNote: "Una volta scelta la coalizione non potrai più passare all'altra.", yes: "Confermo", no: "Annulla",
     leaveT: "Lasci il posto?", leaveQ: "C'è qualcuno in riserva su {f}: il posto passa a lui e perderai la priorità.", leaveOk: "Lascia il posto",
     dyn: "Voli dinamici", openFl: "Apri un volo", openD: "Scegli aereo e callsign: gli altri si uniscono ai posti liberi.", aircraft: "Aereo", callsign: "Callsign", number: "N°", size: "Aerei", task: "Ruolo", objective: "Obiettivo (facoltativo)", pos: "Il tuo posto", create: "Apri e prendi il posto {p}", maxReached: "Numero massimo di voli raggiunto.", noLimit: "senza limite",
-    err: { taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
+    err: { reserved: "Posto riservato a un altro gruppo.", taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
     yourCoal: "La tua coalizione:", objectiveL: "Obiettivo",
-    you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
-    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.", apollo: "Importa risposte da Apollo", apolloD: "Incolla il link del messaggio dell'evento Apollo (tasto destro sul messaggio › Copia link messaggio). Ci sono / Non ci sono / Forse passano qui per chi è nel Discord e può partecipare; chi ha già risposto sul sito resta com'è.", apolloGo: "Importa", apolloDone: "Importati", apolloAlready: "Già risposto sul sito", apolloDenied: "Non ammessi a questo evento", apolloNone: "Non trovati nel Discord", apolloErr: "Non riesco a leggere quel messaggio: dev'essere un evento del bot Apollo.", seeAll: "Vede tutto", seeAllT: "Vede i briefing e i file di entrambe le coalizioni (lo vedi solo tu come editor)", seeAllAlso: "Vedono tutto anche",
+    kept: "riservato a {g}", notForYou: "Riservato a {g}", jointWith: "Evento congiunto con {g}", guestsFrom: "Aperto a {g}", collabs: "Collaboratori", you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
+    otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, i collaboratori, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.", apollo: "Importa risposte da Apollo", apolloD: "Incolla il link del messaggio dell'evento Apollo (tasto destro sul messaggio › Copia link messaggio). Ci sono / Non ci sono / Forse passano qui per chi è nel Discord e può partecipare; chi ha già risposto sul sito resta com'è.", apolloGo: "Importa", apolloDone: "Importati", apolloAlready: "Già risposto sul sito", apolloDenied: "Non ammessi a questo evento", apolloNone: "Non trovati nel Discord", apolloErr: "Non riesco a leggere quel messaggio: dev'essere un evento del bot Apollo.", seeAll: "Vede tutto", seeAllT: "Vede i briefing e i file di entrambe le coalizioni (lo vedi solo tu come editor)", seeAllAlso: "Vedono tutto anche",
     clsNote: "Classified: file riservati alla coalizione {c}, si aprono per tutti a fine missione.", guide: "Guida", filter: "Filtra", jets: "Aerei", helos: "Elicotteri", all: "tutti", onlyFree: "Solo posti liberi", modsFrom: "I tuoi moduli vengono dal profilo", haveSeat: "{n} con un posto", allowedMine: "solo quelli ammessi, prima i tuoi",
   },
   en: {
@@ -39,15 +41,15 @@ const TX = {
     coalT: "Confirm the coalition", coalQ: "You're picking {r} for the {c} coalition. Confirm?", coalNote: "Once you pick a coalition you can't move to the other one.", yes: "Confirm", no: "Cancel",
     leaveT: "Leave the seat?", leaveQ: "Someone is in reserve on {f}: the seat goes to them and you lose your priority.", leaveOk: "Leave the seat",
     dyn: "Dynamic flights", openFl: "Open a flight", openD: "Pick aircraft and callsign: the others join the open seats.", aircraft: "Aircraft", callsign: "Callsign", number: "No.", size: "Aircraft", task: "Role", objective: "Objective (optional)", pos: "Your seat", create: "Open and take seat {p}", maxReached: "Most flights already open.", noLimit: "no limit",
-    err: { taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
+    err: { reserved: "Seat kept for another group.", taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
     yourCoal: "Your coalition:", objectiveL: "Objective",
-    you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
-    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.", apollo: "Import answers from Apollo", apolloD: "Paste the link of the Apollo event message (right click on the message › Copy Message Link). Attending / Not attending / Maybe come here for who is in the Discord and may join; who already answered on the site stays as is.", apolloGo: "Import", apolloDone: "Imported", apolloAlready: "Already answered on the site", apolloDenied: "Not allowed in this event", apolloNone: "Not found in the Discord", apolloErr: "Can't read that message: it must be an Apollo bot event.", seeAll: "Sees all", seeAllT: "Sees both coalitions' briefings and files (only you as the editor see this)", seeAllAlso: "Also seeing all",
+    kept: "kept for {g}", notForYou: "Kept for {g}", jointWith: "Joint event with {g}", guestsFrom: "Open to {g}", collabs: "Collaborators", you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
+    otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, collaborators, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.", apollo: "Import answers from Apollo", apolloD: "Paste the link of the Apollo event message (right click on the message › Copy Message Link). Attending / Not attending / Maybe come here for who is in the Discord and may join; who already answered on the site stays as is.", apolloGo: "Import", apolloDone: "Imported", apolloAlready: "Already answered on the site", apolloDenied: "Not allowed in this event", apolloNone: "Not found in the Discord", apolloErr: "Can't read that message: it must be an Apollo bot event.", seeAll: "Sees all", seeAllT: "Sees both coalitions' briefings and files (only you as the editor see this)", seeAllAlso: "Also seeing all",
     clsNote: "Classified: files for the {c} coalition only; they open for everyone when the mission ends.", guide: "Guide", filter: "Filter", jets: "Aircraft", helos: "Helicopters", all: "all", onlyFree: "Only open seats", modsFrom: "Your modules come from your profile", haveSeat: "{n} with a seat", allowedMine: "only the allowed ones, yours first",
   },
 };
-type Me = { id: string; name: string; level: string; modules: string[] };
-type State = OpState & { me?: Me; see?: { all: boolean; editor: boolean; list?: SeeAll; lab?: boolean } };
+type Me = { id: string; name: string; level: string; modules: string[]; roles?: string[]; edit?: boolean };
+type State = OpState & { me?: Me; allies?: { role: string; name: string; short: string; color?: string }[]; collab?: { id: string; name: string }[]; see?: { all: boolean; editor: boolean; list?: SeeAll; lab?: boolean } };
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const ext = (n: string) => (n.split(".").pop() ?? "").toLowerCase();
 const viewable = (n: string) => ["png", "jpg", "jpeg", "webp", "gif", "pdf"].includes(ext(n));
@@ -177,6 +179,17 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const byName = (id: string) => st.rows.find((r) => r.id === id)?.name ?? "";
   const isHelo = (a: string) => /AH-64|UH-1|CH-47|Mi-8|Mi-24|Ka-50|SA342|OH-58|UH-60|Gazelle/i.test(a);
   const canAct = (coal: Coal) => open && (!pvp || !myCoal || myCoal === coal);
+  // Seats kept for the squadron or for one allied group (cooperation v2): who else sees them, can't take them.
+  const allies = st.allies ?? [];
+  const forOf = (key: string): string | undefined => {
+    const f = op.fixed.find((x) => x.id === key);
+    if (f) return f.for;
+    const o = st.flights.find((x) => x.key === key);
+    if (o) return op.dyn.find((r) => r.coal === ((o.coal as Coal) ?? "blue"))?.for;
+    return op.support.find((x) => supportKey(x.id) === key)?.for;
+  };
+  const fits = (key: string) => staff || fitsSeat(forOf(key), { level: me?.level, roles: st.me?.roles });
+  const keptTag = (key: string) => { const g = seatForLabel(forOf(key), allies); return g ? <small className="kept">{L.kept.replace("{g}", g)}</small> : null; };
   const takeBtn = (key: string, slot: number, coal: Coal, roleName: string, mineHold: boolean) =>
     <button type="button" className="btn s" disabled={busy} onClick={() => guard(coal, roleName, () => (mine?.flight ? leaveGuard(() => send({ act: "take", flight: key, slot })) : send({ act: "take", flight: key, slot })))}>{mineHold ? L.confirmSeat : L.take}</button>;
   const seatRow = (key: string, slot: number, coal: Coal, name: string, roleName: string) => {
@@ -188,7 +201,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       <div key={slot} className={`sl${isMe ? " you" : r ? "" : " free"}${h && !r ? " held" : ""}${r && omni.has(r.id) ? " omni-n" : ""}`}>
         <span>{name}</span>
         <b>{isMe ? L.you : r ? <>{r.name}{eye(r.id)}</> : h ? (mineHold ? L.heldMine : L.held).replace("{n}", st.reserves.find((x) => x.user === h.user)?.name ?? "—").replace("{t}", hm(h.until)) : L.free.toLowerCase()}</b>
-        {canAct(coal) && !isMe && !r && (!h || mineHold) && takeBtn(key, slot, coal, roleName, mineHold)}
+        {canAct(coal) && fits(key) && !isMe && !r && (!h || mineHold) && takeBtn(key, slot, coal, roleName, mineHold)}
       </div>
     );
   };
@@ -199,7 +212,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     const txt = list.length ? `${full ? L.full + " · " : ""}${list.length} ${L.inRes} (${list.map((r) => r.name).join(", ")})` : L.full;
     return (
       <div className="res" data-guide="event/reserve"><span>{txt}</span>
-        {canAct(coal) && <button type="button" className={`btn s o${on ? " on" : ""}`} disabled={busy} title={L.reserveD.replace("{h}", `${Math.round(op.holdMin / 6) / 10} h`)} onClick={() => guard(coal, label(key), () => send({ act: "reserve", target: key, on: !on }))}>{on ? L.inReserve : L.reserve}</button>}
+        {canAct(coal) && fits(key) && <button type="button" className={`btn s o${on ? " on" : ""}`} disabled={busy} title={L.reserveD.replace("{h}", `${Math.round(op.holdMin / 6) / 10} h`)} onClick={() => guard(coal, label(key), () => send({ act: "reserve", target: key, on: !on }))}>{on ? L.inReserve : L.reserve}</button>}
       </div>
     );
   };
@@ -211,7 +224,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     const by = f.opened ? st.flights.find((x) => x.key === f.key)?.by : undefined;
     return (
       <article key={f.key} className={`flc${mineHere ? " mine" : ""}${onlyOwned && !has ? " dim" : ""}`}>
-        <h4><span>{flightName(f)}</span>{me && st.me && <span className={has ? "own" : "own no"}>{has ? L.owned : L.notOwned}</span>}</h4>
+        <h4><span>{flightName(f)}{keptTag(f.key)}</span>{me && st.me && <span className={has ? "own" : "own no"}>{has ? L.owned : L.notOwned}</span>}</h4>
         <p className="ac">{f.aircraft} · <span title={taskText(f.task, lang)}>{f.task}</span>{by ? ` · ${L.openedBy} ${byName(by)}` : ""}</p>
         {f.objective && <p className="obj">{L.objectiveL}: {f.objective}</p>}
         {Array.from({ length: f.size }, (_, i) => seatRow(f.key, i, f.coal, `${flightName(f)}-${i + 1}`, `${flightName(f)}-${i + 1}`))}
@@ -232,14 +245,14 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     const label2 = s.total ? `${taken} / ${s.total + supTotal}` : `${taken}`;
     const nRes = st.reserves.filter((r) => (allFlights.find((f) => f.key === r.target)?.coal ?? op.support.find((x) => supportKey(x.id) === r.target)?.coal) === c).length;
     const sup = op.support.filter((x) => x.coal === c);
-    const canOpenFl = canAct(c) && rule && (rule.max == null || nOpen < rule.max);
+    const canOpenFl = canAct(c) && rule && (staff || fitsSeat(rule.for, { level: me?.level, roles: st.me?.roles })) && (rule.max == null || nOpen < rule.max);
     const other = pvp && myCoal && myCoal !== c;
     return (
       <div key={c} className={`oside ${c === "blue" ? "b" : "r"}`}>
         <h3 data-guide={pvp ? "event/pvp" : undefined}><span>{pvp && <span className={`opl ${c === "blue" ? "b" : "r"}`}>{T.coal[c].toUpperCase()}</span>} {pvp ? T.coalLong[c] : L.flights}</span><small>{label2} {L.seats}{nRes ? ` · ${nRes} ${L.inRes}` : ""}</small></h3>
         {fixed.length > 0 && <div className="fl">{fixed.map(flightCard)}</div>}
         {rule && <>
-          <div className="dynh" data-guide="event/dyn"><b>{L.dyn} · {rule.max == null ? `${nOpen} ${nOpen === 1 ? L.opened1 : L.opened} · ${L.noLimit}` : (nOpen === 1 ? L.nOf1 : L.nOf).replace("{n}", String(nOpen)).replace("{m}", String(rule.max))}</b><span className="meta">{rule.aircraft.length ? `${L.allowed}: ${rule.aircraft.join(", ")}` : L.anyAc} · {rule.perFlight} {L.size.toLowerCase()}</span></div>
+          <div className="dynh" data-guide="event/dyn"><b>{L.dyn} · {rule.max == null ? `${nOpen} ${nOpen === 1 ? L.opened1 : L.opened} · ${L.noLimit}` : (nOpen === 1 ? L.nOf1 : L.nOf).replace("{n}", String(nOpen)).replace("{m}", String(rule.max))}</b><span className="meta">{rule.aircraft.length ? `${L.allowed}: ${rule.aircraft.join(", ")}` : L.anyAc} · {rule.perFlight} {L.size.toLowerCase()}{seatForLabel(rule.for, allies) ? ` · ${L.kept.replace("{g}", seatForLabel(rule.for, allies))}` : ""}</span></div>
           <div className="fl" data-guide="event/dyn">
             {dynFl.map(flightCard)}
             {canOpenFl ? <button type="button" className="openf" onClick={() => { const a = rule.aircraft.find((x) => ownsAircraft(x, modules)) ?? rule.aircraft[0] ?? "F/A-18C"; setForm({ coal: c, aircraft: a, name: dcsDefaults(a)[0], number: 1, size: rule.perFlight, task: "CAS", objective: "", pos: 1 }); }}>
@@ -258,9 +271,9 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
             return (
               <div key={x.id} className={`rr${isMe ? " you" : ""}`}>
                 <span>{x.role}</span>
-                <span><b>{x.callsign}{x.number ? ` ${x.number}` : ""}</b>{x.station && <span className="st"> · {x.station}</span>}</span>
+                <span><b>{x.callsign}{x.number ? ` ${x.number}` : ""}</b>{x.station && <span className="st"> · {x.station}</span>}{keptTag(key)}</span>
                 <span className={r ? "" : "free"}>{isMe ? L.you : r ? r.name : L.free.toLowerCase()}{nr.length ? <small className="rq"> · {nr.length} {L.inRes}</small> : null}</span>
-                <span>{canAct(c) && !isMe && (!r ? (!h || h.user === me?.id) && takeBtn(key, 0, c, `${x.role} ${x.callsign}`, h?.user === me?.id)
+                <span>{canAct(c) && fits(key) && !isMe && (!r ? (!h || h.user === me?.id) && takeBtn(key, 0, c, `${x.role} ${x.callsign}`, h?.user === me?.id)
                   : <button type="button" className={`btn s o${onR ? " on" : ""}`} disabled={busy} onClick={() => guard(c, `${x.role} ${x.callsign}`, () => send({ act: "reserve", target: key, on: !onR }))}>{onR ? L.inReserve : L.reserve}</button>)}</span>
               </div>
             );
@@ -275,12 +288,19 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const myFl = mine?.flight ? allFlights.find((f) => f.key === mine.flight) : undefined;
   const mySup = mine?.flight ? op.support.find((x) => supportKey(x.id) === mine.flight) : undefined;
   const myRes = st.reserves.filter((r) => r.user === me?.id);
-  const canEdit = !!me && (staff || op.editor === me.id);
+  const canEdit = !!me && (st.me?.edit ?? mayEdit(op, me));
+  const canRepost = !!me && (staff || op.editor === me.id);
   // The guide: only for who may sign up to this event or edit it (Tommy 8/12).
   const guideOk = !!me && (canEdit || !!mine || mayJoin(ev, me.level));
   const formRule = form ? op.dyn.find((r) => r.coal === form.coal) : undefined;
+  const groups = allies.filter((g) => ev.access?.includes(g.role) && !g.role.startsWith("-")).map((g) => g.name);
+  const collabNames = (st.collab ?? []).map((x) => x.name);
   return (
     <>
+      {(groups.length > 0 || collabNames.length > 0) && <p className="opgroups meta">
+        {groups.length > 0 && <span>{(op.joint ? L.jointWith : L.guestsFrom).replace("{g}", groups.join(", "))}</span>}
+        {collabNames.length > 0 && canEdit && <span>{L.collabs}: {collabNames.join(", ")}</span>}
+      </p>}
       {((mine?.flight || myRes.length > 0) || canEdit) && <div className="opbar">
       {(mine?.flight || myRes.length > 0) && <div className={`opme c-${myCoal ?? "blue"}`}>
         {pvp && myCoal && <span className={`opl ${myCoal === "blue" ? "b" : "r"}`}>{T.coal[myCoal].toUpperCase()}</span>}
@@ -289,7 +309,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         {open && <span className="wrow"><a className="btn s o" href="#voli">{L.change}</a>{mine?.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>}</span>}
       </div>}
       {canEdit && <p className="opedit" data-guide="event-edit/manage">{guideOk && <GuideButton topic="event-edit" lang={lang} label={L.guide} />}<a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
-        <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>
+        {canRepost && <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>}
         <span className="meta">{repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>}
       {canEdit && !over && st.see?.lab && <details className="opmanage" data-guide="event-edit/manage"><summary>⤓ {L.apollo}</summary><p className="meta">{L.apolloD}</p>
         <div className="opmod"><input value={apUrl} placeholder="https://discord.com/channels/…" onChange={(e) => setApUrl(e.target.value)} /><button type="button" className="btn s" disabled={busy || !apUrl.trim()} onClick={importApollo}>{busy ? "…" : L.apolloGo}</button></div>

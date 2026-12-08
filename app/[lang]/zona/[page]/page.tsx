@@ -25,6 +25,7 @@ import { HangarManage } from "@/components/FtpBrowser";
 import { EventWizard, NewEventButton, SiteEvents } from "@/components/EventWizard";
 import { t as dict } from "@/lib/i18n";
 import { NotifyPrefs } from "@/components/ops/NotifyPrefs";
+import { MyGroup } from "@/components/Allies";
 
 export function generateStaticParams() {
   return LANGS.flatMap((lang) => ZONE_PAGES.map((page) => ({ lang, page })));
@@ -53,15 +54,15 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   // Small Discord pictures next to each pilot in the module table (public data).
   const avatars = page === "moduli" ? Object.fromEntries((await pilots()).flatMap((p) => (p.avatar && p.modex ? [[p.modex, p.avatar]] : []))) : {};
   const PRESET = PREVIEW && (page === "moduli" || page === "profilo") ? sample(await pilots()) : undefined;
-  const title = { profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv }[page as (typeof ZONE_PAGES)[number]];
-  const lead = { profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, hangar: t.hangarD, "nuovo-evento": t.newEvD }[page as (typeof ZONE_PAGES)[number]];
+  const title = { profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group }[page as (typeof ZONE_PAGES)[number]];
+  const lead = { profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, hangar: t.hangarD, "nuovo-evento": t.newEvD, gruppo: t.groupD }[page as (typeof ZONE_PAGES)[number]];
   return (
     <section className="band zonep">
       <div className="in">
         <span className="k">{t.zone}</span>
         <h1 className="disp page">{title}</h1>
         <p className="lead">{lead}</p>
-        <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi"}>
+        <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi" || page === "gruppo" || page === "nuovo-evento"}>
           {page === "profilo" && <MottoField label={t.motto} hint={t.mottoHint} saved={t.mottoNote} save={t.mottoSave} done={t.mottoDone} local={t.mottoLocal} />}
           {page === "profilo" && <TopModules options={SECTIONS.filter((s) => s.id !== "map" && s.id !== "addon").flatMap((s) => s.cols)} t={t.top} />}
           {page === "profilo" && <CalendarSubscribe site={SITE} lang={lang} t={dict(lang).ev.sub} open />}
@@ -72,6 +73,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
           {page === "admin" && <AdminPanel t={t} lang={lang} levelNames={t.adm.lv} qualNames={dict(lang).quals} />}
           {page === "eventi" && <NewEventButton lang={lang} label={t.newEv} />}
           {page === "eventi" && <SiteEvents t={t.db} lang={lang} />}
+          {page === "gruppo" && <MyGroup lang={lang} />}
           {page === "nuovo-evento" && <EventWizard t={t} lang={lang} types={dict(lang).types} site={SITE} />}
           {page === "eventi" && (await events()).slice(0, 4).map((e) => (
             <article key={e.id} className="zev">
