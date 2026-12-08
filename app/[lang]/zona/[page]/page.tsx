@@ -23,6 +23,7 @@ import { MyFlights, Plancia } from "@/components/zone/MyFlights";
 import { opsItems } from "@/lib/ops-items";
 import { t as dict } from "@/lib/i18n";
 import { NotifyPrefs } from "@/components/ops/NotifyPrefs";
+import { MyGroup } from "@/components/Allies";
 
 export function generateStaticParams() {
   return LANGS.flatMap((lang) => ZONE_PAGES.map((page) => ({ lang, page })));
@@ -30,7 +31,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ lang: string; page: string }> }) {
   const { lang: l, page } = await params;
   const t = zt(isLang(l) ? l : "it");
-  const title = ({ plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv } as Record<string, string>)[page];
+  const title = ({ plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group } as Record<string, string>)[page];
   return { robots: { index: false }, ...(title ? { title } : {}) };
 }
 
@@ -61,8 +62,8 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   const zp: ZonePilot[] = all.map((p) => ({ discordId: p.discordId, callsign: p.callsign, modex: p.modex ?? "", slug: p.slug, level: p.level, quals: p.qualifications, attendance: p.attendance,
     ribbons: p.medals.flatMap((m) => { const d = medal(m.medal); return d ? [{ id: d.id, name: d.name, src: d.ribbon }] : []; }) }));
   const items = page === "plancia" || page === "eventi" ? (await opsItems(lang)).items.filter((i) => i.end > Date.now() - 60 * 86400_000) : [];
-  const title = { plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv }[page as (typeof ZONE_PAGES)[number]];
-  const lead = { plancia: "", profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, hangar: t.hangarD, "nuovo-evento": t.newEvD }[page as (typeof ZONE_PAGES)[number]];
+  const title = { plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group }[page as (typeof ZONE_PAGES)[number]];
+  const lead = { plancia: "", profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, hangar: t.hangarD, "nuovo-evento": t.newEvD, gruppo: t.groupD }[page as (typeof ZONE_PAGES)[number]];
   // Nuovo evento now lives under Flight Ops (Tommy 8/12/2026): no Zona header there.
   if (page === "nuovo-evento") return (
     <section className="band zonep">
@@ -70,7 +71,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
         <span className="k">Flight Ops</span>
         <h1 className="disp page">{title}</h1>
         <p className="lead">{lead}</p>
-        <MembersOnly t={t} next={`/${lang}/zona/${page}`}>
+        <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests>
           <SiteEvents t={t.db} lang={lang} />
           <EventWizard t={t} lang={lang} types={dict(lang).types} site={SITE} />
         </MembersOnly>
@@ -82,7 +83,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
     <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, hangar: t.hangar, admin: t.admin }} />
     <section className="band zonep">
       <div className="in">
-        <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi"}>
+        <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi" || page === "gruppo"}>
           {page !== "plancia" && <h2 className="disp zh">{title}</h2>}
           {lead && <p className="lead">{lead}</p>}
           {page === "plancia" && <Plancia items={items} lang={lang} pilots={zp} count={all.length} t={{ profile: t.profile, modules: t.modules, events: t.events, hangar: t.hangar, menuD: t.menuD }} />}
@@ -99,6 +100,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
           {page === "moduli" && <ModuleMatrix sections={SECTIONS} groups={[["jet", "fc"], ["helo", "ww2", "mod"], ["map", "addon"]]} data={PRESET} avatars={avatars} lang={lang} t={t} />}
           {page === "admin" && <AdminPanel t={t} lang={lang} levelNames={t.adm.lv} qualNames={dict(lang).quals} />}
           {page === "eventi" && <MyFlights items={items} lang={lang} />}
+          {page === "gruppo" && <MyGroup lang={lang} />}
           {page === "hangar" && <OmmGuide t={t.omm} />}
           {page === "hangar" && <RequestDialog t={t.adm.fm} lang={lang} />}
           {page === "hangar" && <HangarManage t={t.adm.ftp} lang={lang} label={t.manage} />}

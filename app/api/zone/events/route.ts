@@ -13,11 +13,23 @@ async function staff(req: NextRequest) {
   const s = await readSession(req);
   return s && STAFF.includes(s.level) ? s : null;
 }
+/** Officers and warrants; also collaborators of an event and referents of an allied group (Tommy 8/12),
+ *  who reach only their events (checked per event below). */
+async function editor(req: NextRequest) {
+  const s = await readSession(req);
+  if (!s) return null;
+  if (STAFF.includes(s.level)) return { s, staff: true, referent: false };
+  const { allies } = await import("@/lib/allies-store");
+  const referent = (await allies()).some((a) => a.referents.includes(s.id));
+  return { s, staff: false, referent };
+}
 
 // Events made with the wizard (officers and warrants): ?id=… one, else all, drafts too.
 export async function GET(req: NextRequest) {
-  const s = await staff(req);
-  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const who = await editor(req);
+  if (!who) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = who.s;
+  const { mayEdit } = await import("@/lib/ops");
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const m = await import("@/lib/db/events");
   const id = req.nextUrl.searchParams.get("id");
@@ -25,13 +37,14 @@ export async function GET(req: NextRequest) {
     if (id) {
       const e = await m.getEvent(id);
       if (!e) return NextResponse.json({ error: "not-found" }, { status: 404 });
+      if (!who.staff && !mayEdit(e.event.op, s)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
       // PvP: the other sides' briefings and the "Vede tutto" list only for the editor and who sees all (Tommy 7/12).
       const { viewer, forWizard } = await import("@/lib/see-all");
       const full = !e.event.op || (await viewer(e.event.op, s)).all;
       return NextResponse.json(forWizard(e, full), { headers: NO_STORE });
     }
     // The list without pictures, which can be big.
-    const all = (await m.listEvents()).map((e) => ({ id: e.id, published: e.published, cancelled: !!e.event.cancelled, title: e.event.title, date: e.event.date, type: e.event.type, kind: e.event.op?.kind, campaign: e.event.op?.campaign, by: e.by, editor: e.event.op?.editor, at: e.at }));
+    const all = (await m.listEvents()).filter((e) => who.staff || mayEdit(e.event.op, s)).map((e) => ({ id: e.id, published: e.published, cancelled: !!e.event.cancelled, title: e.event.title, date: e.event.date, type: e.event.type, kind: e.event.op?.kind, campaign: e.event.op?.campaign, by: e.by, editor: e.event.op?.editor, collab: e.event.op?.collab, at: e.at }));
     return NextResponse.json(all, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }
@@ -40,8 +53,9 @@ const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^\w\s-]/g
 
 // Save a draft or publish: { id?, published, draft, event }.
 export async function POST(req: NextRequest) {
-  const s = await staff(req);
-  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const who = await editor(req);
+  if (!who) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = who.s;
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const text = await req.text();
   if (text.length > MAX) return NextResponse.json({ error: "too-big" }, { status: 413 });
@@ -58,6 +72,13 @@ export async function POST(req: NextRequest) {
   id ||= `${slug(ev.title)}-${newId().slice(-5)}`;
   try {
     const was = await m.getEvent(id);
+    // Not officer/warrant: a collaborator edits only their events; a referent may also start a
+    // joint event as a draft, which one of our editors publishes (Tommy 8/12).
+    if (!who.staff) {
+      const ops = await import("@/lib/ops");
+      if (was ? !ops.mayEdit(was.event.op, s) : !who.referent || !ev.op) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+      if (!was?.published && b.published === true) return NextResponse.json({ error: "publish" }, { status: 403 });
+    }
     // v2: an edit of a published event keeps the changelog line (public, "Aggiornato") and tells who's concerned.
     let notify: null | { kinds: import("@/lib/ops").Notice[]; touched: string[]; text: string } = null;
     if (ev.op) {
@@ -72,6 +93,9 @@ export async function POST(req: NextRequest) {
       }
       // The "Vede tutto" list is changed only by the editor.
       if (before?.editor && before.editor !== s.id) { ev.op.seeAll = before.seeAll; (b.draft as Record<string, unknown>).seeAll = was?.draft.seeAll ?? before.seeAll; }
+      // Collaborators: added and removed by the editor, officers and warrants; a collaborator can't change the list.
+      if (before && before.editor !== s.id && !who.staff) { ev.op.collab = before.collab; (b.draft as Record<string, unknown>).collab = before.collab ?? []; }
+      if (ev.op.collab) ev.op.collab = [...new Set(ev.op.collab.filter((x) => typeof x === "string" && /^\d{15,21}$/.test(x)))].slice(0, 20);
       const text = typeof b.change === "string" ? b.change.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 300) : "";
       if (was?.published && b.published === true && before) {
         if (!text) return NextResponse.json({ error: "change" }, { status: 400 });
