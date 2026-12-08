@@ -3,6 +3,7 @@
 // Zulu positive (public, with author) and negative (editor/staff and the pilot, who
 // never sees who gave it), Intel for the campaign, the official Tacview.
 import type { EvFile, Coal, OpData } from "./ops.ts";
+import { isHumanName } from "./acmi.ts";
 
 export type Outcome = "success" | "partial" | "fail";
 export type KeyPoint = { effect: string; cause: string; fix: string };
@@ -45,10 +46,10 @@ export function pendingFor(op: OpData, rows: { id: string; flight: string | null
 export function tacviewPilots(text: string) {
   const out = new Map<string, { name: string; aircraft: string; coal?: string }>();
   for (const line of text.split(/\r?\n/)) {
-    if (!/Type=[^,]*Air/.test(line) || !line.includes("Pilot=")) continue;
+    if (!/(?:^|,)Type=Air\+/.test(line) || !line.includes("Pilot=")) continue;   // aircraft only, not Ground+AntiAircraft
     const field = (k: string) => { const m = new RegExp(`(?:^|,)${k}=((?:\\\\,|[^,])*)`).exec(line); return m ? m[1].replace(/\\,/g, ",").trim() : ""; };
     const name = field("Pilot");
-    if (!name || /^[A-Za-z]+[- ]?\d[-\d ]*$/.test(name) || /^(Pilot|AI)\b/i.test(name)) continue;
+    if (!isHumanName(name)) continue;
     if (!out.has(name)) out.set(name, { name, aircraft: field("Name"), coal: field("Coalition") || undefined });
   }
   return [...out.values()];
@@ -59,6 +60,10 @@ export function guessUser(tac: string, users: { id: string; name: string; modex?
   const t = tac.toLowerCase().replace(/[^a-z0-9]/g, "");
   const exact = users.find((u) => { const n = u.name.toLowerCase().replace(/[^a-z0-9]/g, ""); return n.length > 2 && (t.includes(n) || n.includes(t)); });
   if (exact) return exact.id;
+  // A short form of the name as a word of its own ("Cuda 3-1 {527th} iena" → ienatom).
+  const words = tac.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !/^\d+$/.test(w) && w !== "527th");
+  const short = users.find((u) => { const n = u.name.toLowerCase().replace(/[^a-z0-9]/g, ""); return words.some((w) => n.startsWith(w)); });
+  if (short) return short.id;
   const mx = users.find((u) => u.modex && new RegExp(`(^|\\D)${u.modex}(\\D|$)`).test(tac));
   return mx?.id ?? "";
 }

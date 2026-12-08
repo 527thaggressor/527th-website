@@ -11,13 +11,17 @@ export type EventMeta = { channel?: string; message?: string; guildEvent?: strin
   /** One announcement per channel (Tommy 7/12): channel id → message, or removed by hand. `channel`/`message`/`removed` above are the first one, kept for older events. */
   posts?: Record<string, { message?: string; removed?: boolean; thread?: string }>;
   /** Title at the last Discord update (to rename the threads). */
-  title?: string };
+  title?: string;
+  /** Test event (Tommy 8/12): stays on the site, never counts for statistics, attendance, medals. Kept here so an edit never loses it. */
+  test?: boolean;
+  /** Made from an old Tacview in the admin panel ("Importa Tacview"): never announced. */
+  imported?: boolean };
 export type StoredEvent = { id: string; published: boolean; draft: Record<string, unknown>; event: SquadEvent; meta: EventMeta; by: string | null; at: string };
 type Data = { published?: boolean; draft?: Record<string, unknown>; event?: SquadEvent; meta?: EventMeta };
 
 const fromRow = (r: { id: string; data: string; created_by: string | null; updated_at: string }): StoredEvent => {
   const d = parse<Data>(r.data, {});
-  return { id: r.id, published: !!d.published, draft: d.draft ?? {}, event: { ...(d.event as SquadEvent), id: r.id }, meta: d.meta ?? {}, by: r.created_by, at: r.updated_at };
+  return { id: r.id, published: !!d.published, draft: d.draft ?? {}, event: { ...(d.event as SquadEvent), id: r.id, ...(d.meta?.test ? { test: true } : {}) }, meta: d.meta ?? {}, by: r.created_by, at: r.updated_at };
 };
 
 export async function listEvents(): Promise<StoredEvent[]> {
@@ -35,7 +39,7 @@ export async function saveEvent(e: { id: string; published: boolean; draft: Reco
   const k = await db();
   const old = await k.selectFrom("events").select(["created_by", "data"]).where("id", "=", e.id).executeTakeFirst();
   const meta = parse<Data>(old?.data, {}).meta;   // the Discord links survive an edit
-  const row = { id: e.id, starts_at: e.event.date, title: e.event.title.slice(0, 200), data: json({ published: e.published, draft: e.draft, event: { ...e.event, id: e.id }, meta }), created_by: old?.created_by ?? by, updated_at: now() };
+  const row = { id: e.id, starts_at: e.event.date, title: e.event.title.slice(0, 200), data: json({ published: e.published, draft: e.draft, event: { ...e.event, id: e.id, test: undefined }, meta }), created_by: old?.created_by ?? by, updated_at: now() };
   await k.transaction().execute(async (t) => {
     await t.deleteFrom("events").where("id", "=", e.id).execute();
     await t.insertInto("events").values(row).execute();

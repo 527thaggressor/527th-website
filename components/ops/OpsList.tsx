@@ -15,7 +15,7 @@ export type ListKind = "campaign" | "operation" | "training" | "meeting" | "jatf
 export type SeatLine = { coal: Coal; text: string; pct: number | null };
 export type ListItem = {
   id: string; kind: ListKind; title: string; date: string; end: number; href?: string; external?: boolean; image?: string; theatre?: string; mission?: string;
-  seats: SeatLine[]; cancelled?: boolean; updated?: boolean; campaign?: { name: string; day: number }; org?: string;
+  seats: SeatLine[]; cancelled?: boolean; test?: boolean; updated?: boolean; campaign?: { name: string; day: number }; org?: string;
   hours?: number | null; coals?: Coal[]; tags?: string[]; names?: Record<string, string>; aircraft?: string[];
   done?: { flown: number; blue: number; red: number; files: number; tacview: boolean; debriefs: number | null; flights: number };
 };
@@ -141,7 +141,7 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
     const body = <>
       <Cover it={i} />
       <span className="oc-b">
-        <span className="oc-k">{tag(i.kind, kindText)}{i.cancelled && <span className="otg cancel">{L.cancelled}</span>}{i.updated && <span className="opdot" title={L.updated}>● {L.updated}</span>}</span>
+        <span className="oc-k">{tag(i.kind, kindText)}{i.cancelled && <span className="otg cancel">{L.cancelled}</span>}{i.test && <span className="ttag">TEST</span>}{i.updated && <span className="opdot" title={L.updated}>● {L.updated}</span>}</span>
         <b className="oc-t">{i.title}</b>
         <span className="oc-m">{when}</span>
         {coalPills(i)}

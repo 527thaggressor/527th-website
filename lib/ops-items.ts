@@ -59,7 +59,7 @@ export async function opsItems(lang: Lang) {
     return {
       id: e.id, kind, title: e.title, date: e.date, end: op ? endsAt(e.date, op.hours) : Date.parse(e.date) + (e.minutes ?? 180) * 60_000,
       href: `/${lang}/operazioni/${e.id}`, image: e.image, theatre: mapName(e.theatre, lang) || undefined, mission: op?.missionKind ?? e.mission, seats: seatsL,
-      cancelled: e.cancelled, updated: !!last && Date.now() - Date.parse(last.at) < 48 * 3600_000, campaign: op?.campaign,
+      cancelled: e.cancelled, test: e.test, updated: !!last && Date.now() - Date.parse(last.at) < 48 * 3600_000, campaign: op?.campaign,
       hours: op ? op.hours ?? null : e.minutes ? e.minutes / 60 : undefined, coals: op && !meeting ? op.coals : undefined, tags,
       names: st?.names, aircraft: op ? [...new Set(op.fixed.map((f) => f.aircraft))] : undefined,
       done: st ? { flown: st.flown, blue: st.taken.blue, red: st.taken.red, files: st.files, tacview: st.tacview, debriefs: op?.debrief ? st.debriefs : null, flights: st.flightsFlown } : undefined,

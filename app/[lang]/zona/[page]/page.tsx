@@ -26,6 +26,8 @@ import { t as dict } from "@/lib/i18n";
 import { NotifyPrefs } from "@/components/ops/NotifyPrefs";
 import { MyGroup } from "@/components/Allies";
 import { MyDebriefs } from "@/components/zone/MyDebriefs";
+import { ZoneGreenie } from "@/components/stats/ZoneGreenie";
+import { withDefaults } from "@/lib/stats-params";
 
 export function generateStaticParams() {
   return LANGS.flatMap((lang) => ZONE_PAGES.map((page) => ({ lang, page })));
@@ -33,7 +35,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ lang: string; page: string }> }) {
   const { lang: l, page } = await params;
   const t = zt(isLang(l) ? l : "it");
-  const title = ({ plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, debrief: t.debriefs, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group } as Record<string, string>)[page];
+  const title = ({ plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, debrief: t.debriefs, greenie: t.greenie, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group } as Record<string, string>)[page];
   return { robots: { index: false }, ...(title ? { title } : {}) };
 }
 
@@ -63,9 +65,11 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   // The pilot header of the Zona (layout B, Tommy 8/12/2026): public roster data only.
   const zp: ZonePilot[] = all.map((p) => ({ discordId: p.discordId, callsign: p.callsign, modex: p.modex ?? "", slug: p.slug, level: p.level, quals: p.qualifications, attendance: p.attendance,
     ribbons: p.medals.flatMap((m) => { const d = medal(m.medal); return d ? [{ id: d.id, name: d.name, src: d.ribbon }] : []; }) }));
+  const gfs = page === "greenie" && process.env.DATABASE_URL ? await import("@/lib/db/flight-stats") : null;
+  const [glog, gprm] = gfs ? await Promise.all([gfs.flightLog().catch(() => null), gfs.params().catch(() => ({}))]) : [null, {}];
   const items = page === "plancia" || page === "eventi" ? (await opsItems(lang)).items.filter((i) => i.end > Date.now() - 60 * 86400_000) : [];
-  const title = { plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, debrief: t.debriefs, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group }[page as (typeof ZONE_PAGES)[number]];
-  const lead = { plancia: "", profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, debrief: t.debriefsD, hangar: t.hangarD, "nuovo-evento": t.newEvD, gruppo: t.groupD }[page as (typeof ZONE_PAGES)[number]];
+  const title = { plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, debrief: t.debriefs, greenie: t.greenie, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group }[page as (typeof ZONE_PAGES)[number]];
+  const lead = { plancia: "", profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, debrief: t.debriefsD, greenie: t.greenieD, hangar: t.hangarD, "nuovo-evento": t.newEvD, gruppo: t.groupD }[page as (typeof ZONE_PAGES)[number]];
   // Nuovo evento now lives under Flight Ops (Tommy 8/12/2026): no Zona header there.
   if (page === "nuovo-evento") return (
     <section className="band zonep">
@@ -75,6 +79,8 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
         <p className="lead">{lead}</p>
         <div className="opact"><OpsGuide lang={lang} host={false} topic="wiz-current" label={lang === "en" ? "Create event guide" : "Guida a Crea evento"} /></div>
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests>
+          {/* Serata già volata, anche fuori dagli eventi (Tommy 8/12/2026): dal Tacview nasce l'evento passato. */}
+          <p className="zcard" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}><span>{lang === "en" ? "Already flown, maybe on another server? Upload the Tacview: it becomes a past event with name matching, attendance, statistics and debriefs." : "Già volata, magari su un altro server? Carica il Tacview: diventa un evento passato con abbinamento dei nomi, presenze, statistiche e debrief."}</span><a className="btn s o" href={`/${lang}/zona/admin#tacview`}>{lang === "en" ? "Event from a Tacview" : "Evento da Tacview"}</a></p>
           <SiteEvents t={t.db} lang={lang} />
           <EventWizard t={t} lang={lang} types={dict(lang).types} site={SITE} />
         </MembersOnly>
@@ -83,7 +89,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   );
   return (
     <>
-    <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, hangar: t.hangar, admin: t.admin }} />
+    <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, greenie: t.greenie, hangar: t.hangar, admin: t.admin }} />
     <section className="band zonep">
       <div className="in">
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi" || page === "gruppo"}>
@@ -105,6 +111,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
           {page === "eventi" && <MyFlights items={items} lang={lang} />}
           {page === "gruppo" && <MyGroup lang={lang} />}
           {page === "debrief" && <MyDebriefs lang={lang} />}
+          {page === "greenie" && (glog ? <ZoneGreenie log={glog} lang={lang} params={withDefaults(gprm)} /> : <p className="meta">{lang === "en" ? "Statistics need the database." : "Le statistiche hanno bisogno del database."}</p>)}
           {page === "hangar" && <OmmGuide t={t.omm} />}
           {page === "hangar" && <RequestDialog t={t.adm.fm} lang={lang} />}
           {page === "hangar" && <HangarManage t={t.adm.ftp} lang={lang} label={t.manage} />}

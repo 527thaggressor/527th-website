@@ -6,7 +6,9 @@ import { db, now, newId, json, parse } from "./index.ts";
 export type ItemKind =
   | "reserve" | "hold" | "debrief" | "feedback" | "bz" | "intel" | "post" | "tacmap" | "attend"
   | "proposal" | "poll" | "vote" | "idea" | "ideavote" | "live" | "hand" | "decision" | "action" | "notes"
-  | "prefs" | "notified" | "dchan" | "allies" | "drive";
+  | "prefs" | "notified" | "dchan" | "allies" | "drive"
+  /** Tacview statistics of the mission (lib/tacstats.ts) and the "Standard e parametri" (event "-"). */
+  | "stats" | "params";
 export type Item<D = Record<string, unknown>> = { id: string; event: string; kind: ItemKind; owner: string | null; ref: string | null; data: D; at: string };
 
 const toItem = <D,>(r: { id: string; event_id: string; kind: string; owner: string | null; ref: string | null; data: string; at: string }): Item<D> =>

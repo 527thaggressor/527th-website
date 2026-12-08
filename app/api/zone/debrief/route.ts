@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
     intel: op.coals.length < 2 || isOver(ev.event.date, op.hours) || (await (await import("@/lib/see-all")).viewer(op, s)).all ? of<Intel>("intel") : [],
     post: (of<Post>("post")[0] ?? { files: [], links: [] }) as Post,
     tacmap: (of<TacMap>("tacmap")[0] ?? null) as TacMap | null,
+    test: !!ev.meta.test,
     // The Drive copies, only for the editor and the admins (for the others Drive is just the archive).
     ...(editor ? { drive: Object.fromEntries(all.filter((i) => i.kind === "drive").map((i) => [i.ref ?? "", i.data])), driveOn: (await import("@/lib/drive-write")).driveWriteReady() } : {}),
     ...(editor ? await attendanceInfo(ev.id, op.kind) : {}),
@@ -210,6 +211,8 @@ export async function POST(req: NextRequest) {
   // +1 to everyone present (Tacview names matched + signed up marked present by hand).
   async function confirmAttendance(tm: TacMap, col: "squadron" | "jatf") {
     const pm = await import("@/lib/db/presenze");
+    // Test events never give attendance (and so never medals): Tommy 8/12.
+    if (ev!.meta.test) return NextResponse.json({ error: "test" }, { status: 409 });
     if (!(await pm.masterInfo())) return NextResponse.json({ error: "not-master" }, { status: 409 });
     const { readOpState } = await import("@/lib/db/op");
     const { guildMembers } = await import("@/lib/discord");

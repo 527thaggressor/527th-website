@@ -1,0 +1,229 @@
+"use client";
+// "Statistiche" of a mission (Tommy 8/12/2026, previews statistiche-tacview v2–v3):
+// numbers per pilot, the key moments with light filters (A/A, A/G, take-offs,
+// landings, losses, deleted, modified…), the A/A launches with the geometry, the
+// carrier passes. Editor and admins correct everything: delete a duplicate, edit,
+// add a moment by hand or from the Tacview, add a second Tacview (merged by time).
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { MissionStats as MS, Moment, Pass } from "@/lib/tacstats";
+import { live } from "@/lib/tacstats";
+import type { TacMap } from "@/lib/debrief";
+import type { Params } from "@/lib/stats-params";
+import { GSquare, PassDebrief } from "./Greenie";
+import { acName, weaponName } from "@/lib/flight-log";
+
+type Data = { stats: MS | null; editor: boolean; staff: boolean; test: boolean; params: Params };
+const FT = 3.28084;
+const hms = (ms: number) => new Date(ms).toISOString().slice(11, 19);
+const nm = (m?: number) => (m === undefined ? "—" : (m / 1852).toFixed(1).replace(".", ","));
+const r2 = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+
+/** Reads a Tacview in the browser, works out the statistics and saves them (merged with what's there if asked). */
+export async function tacviewStats(event: string, text: string, fileName: string, add: boolean): Promise<boolean> {
+  const { analyze, merge } = await import("@/lib/tacstats");
+  const cur = await fetch(`/api/zone/stats?event=${encodeURIComponent(event)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Data | null;
+  const st = analyze(text, fileName, cur?.params);
+  const next = add && cur?.stats ? merge(cur.stats, st) : st;
+  const r = await fetch("/api/zone/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, act: "save", stats: next }) }).catch(() => null);
+  return !!r?.ok;
+}
+
+const T = {
+  it: { title: "Statistiche della missione", none: "Ancora nessuna statistica: si calcolano da sole quando si carica il Tacview ufficiale.", files: "Dai Tacview", add: "Aggiungi un altro Tacview", addD: "Unito per orario: lo stesso evento non viene mai contato due volte.", reading: "Leggo il Tacview…", bad: "Non riesco a leggere questo Tacview.",
+    pilot: "Pilota", ac: "Velivolo", sorties: "Sortite", hours: "Ore", aa: "Abb. A/A", ag: "Bersagli", ships: "Navi", lost: "Perso", aar: "Rifornimenti", traps: "Appontaggi", notMatched: "non abbinato",
+    moments: "Momenti chiave", all: "Tutti", fAA: "A/A", fAG: "A/G", fTo: "Decolli", fLand: "Atterraggi", fLoss: "Perdite ed eiezioni", fFF: "Fuoco amico", fAar: "Rifornimenti", fTrap: "Appontaggi", fDel: "Eliminati", fEd: "Modificati",
+    kinds: { takeoff: "DECOLLO", landing: "ATTERR.", aa: "A/A", ag: "A/G", ship: "NAVE", loss: "PERSO", eject: "EIEZIONE", refuel: "AAR", trap: "TRAP", manual: "A MANO" } as Record<string, string>,
+    from: "da", shared: "condiviso", at: "a", del: "Elimina", restore: "Ripristina", edit: "Modifica", addM: "Aggiungi momento", fromTac: "Collega un evento del Tacview", byHand: "A mano", pick: "— scegli un lancio del Tacview —",
+    time: "Ora (Z)", kind: "Tipo", target: "Bersaglio", weapon: "Arma", share: "Quota (0–1)", note: "Nota", save: "Salva", cancel: "Annulla", by: "Abbattuto da",
+    launches: "Lanci aria-aria", launchesG: "Lanci aria-superficie", ltg: { tgt: "Bersaglio", dist: "Distanza", alt: "Quota di sgancio", spd: "Velocità", miss: "a {m} m dal bersaglio" }, lt: { time: "Ora", pilot: "Pilota", ac: "Velivolo", wpn: "Arma", tgt: "Bersaglio", dist: "Distanza", asp: "Aspetto", talt: "Quota bers.", tspd: "Vel. bers.", spd: "Propria vel.", alt: "Propria quota", res: "Esito", hit: "colpito", miss: "mancato" },
+    passes: "Appontaggi", open: "Apri il debrief dell'appontaggio", pilots: "Piloti", end: "Fine volo", ff: "Fuoco amico", ffD: "A parte: non conta come abbattimento né come bersaglio.", ffNone: "Nessun fuoco amico in questa missione.", ffShot: "colpito da", ffKill: "ha colpito",
+    per: "Per pagina", prev: "‹ Prec.", next: "Succ. ›", page: "pag.",
+    ends: { landed: "Rientrato", lost: "Abbattuto", crash: "Schianto", ejected: "Eiettato", disconnected: "Disconnesso", open: "Fine registrazione" } as Record<string, string>,
+    clear: "Ricalcola da capo", clearSure: "Cancellare le statistiche di questa missione? Si rifanno ricaricando il Tacview.", edited: "modificato da {by}", manual: "aggiunto a mano", sortHidden: "Sortita eliminata" },
+  en: { title: "Mission statistics", none: "No statistics yet: they're worked out when the official Tacview is uploaded.", files: "From the Tacviews", add: "Add another Tacview", addD: "Merged by time: the same event is never counted twice.", reading: "Reading the Tacview…", bad: "Can't read this Tacview.",
+    pilot: "Pilot", ac: "Aircraft", sorties: "Sorties", hours: "Hours", aa: "A/A kills", ag: "Targets", ships: "Ships", lost: "Lost", aar: "Refuellings", traps: "Traps", notMatched: "not matched",
+    moments: "Key moments", all: "All", fAA: "A/A", fAG: "A/G", fTo: "Take-offs", fLand: "Landings", fLoss: "Losses and ejections", fFF: "Friendly fire", fAar: "Refuelling", fTrap: "Traps", fDel: "Deleted", fEd: "Modified",
+    kinds: { takeoff: "TAKE-OFF", landing: "LANDING", aa: "A/A", ag: "A/G", ship: "SHIP", loss: "LOST", eject: "EJECTION", refuel: "AAR", trap: "TRAP", manual: "BY HAND" } as Record<string, string>,
+    from: "from", shared: "shared", at: "at", del: "Delete", restore: "Restore", edit: "Edit", addM: "Add a moment", fromTac: "Link a Tacview event", byHand: "By hand", pick: "— pick a launch from the Tacview —",
+    time: "Time (Z)", kind: "Kind", target: "Target", weapon: "Weapon", share: "Share (0–1)", note: "Note", save: "Save", cancel: "Cancel", by: "Shot down by",
+    launches: "Air-to-air launches", launchesG: "Air-to-surface launches", ltg: { tgt: "Target", dist: "Range", alt: "Release altitude", spd: "Speed", miss: "{m} m from the target" }, lt: { time: "Time", pilot: "Pilot", ac: "Aircraft", wpn: "Weapon", tgt: "Target", dist: "Range", asp: "Aspect", talt: "Tgt alt", tspd: "Tgt speed", spd: "Own speed", alt: "Own alt", res: "Result", hit: "hit", miss: "missed" },
+    passes: "Carrier passes", open: "Open the landing debrief", pilots: "Pilots", end: "End of flight", ff: "Friendly fire", ffD: "Kept apart: never a kill or a target.", ffNone: "No friendly fire in this mission.", ffShot: "hit by", ffKill: "hit",
+    per: "Per page", prev: "‹ Prev", next: "Next ›", page: "p.",
+    ends: { landed: "Back home", lost: "Shot down", crash: "Crash", ejected: "Ejected", disconnected: "Disconnected", open: "Recording ended" } as Record<string, string>,
+    clear: "Work out again", clearSure: "Delete this mission's statistics? Upload the Tacview again to rebuild them.", edited: "edited by {by}", manual: "added by hand", sortHidden: "Sortie deleted" },
+};
+
+export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { event: string; lang: string; tm: TacMap | null; names: (id: string) => string; readAcmi: (f: File) => Promise<string>; onText?: (text: string) => Promise<void> }) {
+  const L = T[lang === "en" ? "en" : "it"];
+  const [d, setD] = useState<Data | null>(null);
+  const [flt, setFlt] = useState("all");
+  const [per, setPer] = useState(15);
+  const [pg, setPg] = useState(0);
+  const [msg, setMsg] = useState("");
+  const [form, setForm] = useState<Partial<Moment> | null>(null);
+  const [pass, setPass] = useState<Pass | null>(null);
+  const load = () => fetch(`/api/zone/stats?event=${encodeURIComponent(event)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => {});
+  useEffect(() => { load(); }, [event]); // eslint-disable-line react-hooks/exhaustive-deps
+  const st = d?.stats;
+  const member = (tac?: string) => { const id = tac ? tm?.map[tac] : undefined; return id && id !== "__ai" ? names(id) : null; };
+  const who = (tac?: string) => member(tac) ?? tac ?? "—";
+  const rows = useMemo(() => {
+    if (!st) return [];
+    const ms = live(st.moments);
+    return Object.entries(st.pilots).map(([tac, p]) => {
+      const ss = live(st.sorties).filter((s) => s.pilot === tac);
+      const sum = (k: string) => ms.filter((m) => m.pilot === tac && m.kind === k && !m.tk).reduce((a, m) => a + (m.share ?? 1), 0);
+      return { tac, ac: p.ac, sorties: ss.length, hours: ss.reduce((a, s) => a + s.dur, 0) / 3600, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), lost: ss.filter((s) => s.end === "lost" || s.end === "ejected" || s.end === "crash").length,
+        ends: ss.map((s) => s.end),
+        aar: ss.reduce((a, s) => a + s.refuels.length, 0), traps: live(st.passes).filter((x) => x.pilot === tac && x.result === "trap").length };
+    }).filter((r) => r.sorties || r.aa || r.ag).sort((a, b) => who(a.tac).localeCompare(who(b.tac)));
+  }, [st, tm]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!d) return null;
+  const post = async (body: Record<string, unknown>) => { const r = await fetch("/api/zone/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, ...body }) }); if (r.ok) await load(); return r.ok; };
+  const addTac = async (f?: File) => {
+    if (!f) return;
+    setMsg(L.reading);
+    try { const text = await readAcmi(f); const ok = await tacviewStats(event, text, f.name, true); if (ok) await onText?.(text); setMsg(ok ? "" : L.bad); load(); } catch { setMsg(L.bad); }
+  };
+  const FILTERS: [string, string, (m: Moment) => boolean][] = [
+    ["all", L.all, (m) => !m.hidden], ["aa", L.fAA, (m) => !m.hidden && m.kind === "aa" && !m.tk], ["ag", L.fAG, (m) => !m.hidden && (m.kind === "ag" || m.kind === "ship") && !m.tk],
+    ["to", L.fTo, (m) => !m.hidden && m.kind === "takeoff"], ["land", L.fLand, (m) => !m.hidden && m.kind === "landing"], ["loss", L.fLoss, (m) => !m.hidden && (m.kind === "loss" || m.kind === "eject")], ["ff", L.fFF, (m) => !m.hidden && !!m.tk],
+    ["aar", L.fAar, (m) => !m.hidden && m.kind === "refuel"], ["trap", L.fTrap, (m) => !m.hidden && m.kind === "trap"], ["del", L.fDel, (m) => !!m.hidden], ["ed", L.fEd, (m) => !!m.edited || !!m.manual],
+  ];
+  const fn = FILTERS.find((x) => x[0] === flt)![2];
+  const text = (m: Moment) => {
+    const p = <b>{who(m.pilot)}</b>;
+    switch (m.kind) {
+      case "aa": case "ag": case "ship": return <>{p} · {m.target}{m.targetPilot ? ` (${who(m.targetPilot)})` : ""} · {m.weapon ? weaponName(m.weapon) : ""}{m.dist ? ` · ${nm(m.dist)} nm` : ""}{m.with ? <span className="meta"> · {L.shared} {r2(m.share ?? 1)} ({m.with.map(who).join(", ")})</span> : null}{m.tk ? <b className="ffw"> · ⚠ {L.ff.toLowerCase()}</b> : ""}</>;
+      case "loss": return <>{p} ({m.ac}){m.text === "crash" ? ` · ${L.ends.crash.toLowerCase()}` : ""}{m.by ? <> · {L.by} {m.byPilot ? who(m.byPilot) : m.by}{m.weapon ? ` · ${m.weapon}` : ""}</> : null}{m.tk ? <b className="ffw"> · ⚠ {L.ff.toLowerCase()}</b> : ""}</>;
+      case "refuel": return <>{p} · {m.target} · {m.text}</>;
+      case "trap": return <>{p} · {m.target} · {m.text}</>;
+      default: return <>{p}{m.ac ? ` · ${acName(m.ac)}` : ""}{m.place ? ` · ${m.place}` : ""}{m.target ? ` · ${m.target}` : ""}{m.text ? ` · ${m.text}` : ""}</>;
+    }
+  };
+  const unlinked = st ? st.launches.filter((l) => !l.hit) : [];
+  // Key moments a page at a time (Tommy 8/12: 15, 30, 60 or all).
+  const list = st ? st.moments.filter(fn) : [];
+  const pages = per ? Math.max(1, Math.ceil(list.length / per)) : 1;
+  const page = Math.min(pg, pages - 1);
+  const shown = per ? list.slice(page * per, page * per + per) : list;
+  const endsText = (es: string[]) => { const c = new Map<string, number>(); for (const e of es) c.set(e, (c.get(e) ?? 0) + 1); return [...c.entries()].map(([e, n]) => `${L.ends[e] ?? e}${n > 1 ? ` ×${n}` : ""}`).join(" · "); };
+  return (
+    <div className="stx" id="statistiche">
+      <h3>{L.title}</h3>
+      {!st && <p className="meta">{L.none}</p>}
+      {st && <p className="sub">{L.files}: {st.files.map((f) => f.name).join(" · ")}</p>}
+      {d.editor && (
+        <div className="sfilt">
+          <label className="btn s o opick">{L.add}<input type="file" accept=".acmi,.zip" hidden onChange={(e) => addTac(e.target.files?.[0])} /></label>
+          <span className="meta">{L.addD}</span>
+          {st && <button type="button" className="btn s o" onClick={() => confirm(L.clearSure) && post({ act: "clear" })}>{L.clear}</button>}
+          {msg && <span className="meta">{msg}</span>}
+        </div>
+      )}
+      {st && <>
+        <Sec title={L.pilots} n={rows.length}>
+        <div className="swrap"><table className="stbl">
+          <thead><tr><th>{L.pilot}</th><th>{L.ac}</th><th className="r">{L.sorties}</th><th className="r">{L.hours}</th><th className="r">{L.aa}</th><th className="r">{L.ag}</th><th className="r">{L.ships}</th><th className="r">{L.lost}</th><th className="r">{L.aar}</th><th className="r">{L.traps}</th><th>{L.end}</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.tac}><td>{member(r.tac) ?? <>{r.tac} <span className="meta">({L.notMatched})</span></>}</td><td>{acName(r.ac)}</td><td className="r">{r.sorties}</td><td className="r">{r.hours.toFixed(1).replace(".", ",")}</td><td className="r">{r2(r.aa)}</td><td className="r">{r2(r.ag)}</td><td className="r">{r2(r.ship)}</td><td className="r">{r.lost}</td><td className="r">{r.aar}</td><td className="r">{r.traps}</td><td className="meta">{endsText(r.ends)}</td></tr>)}</tbody>
+        </table></div>
+        </Sec>
+
+        <Sec title={L.moments} n={st.moments.filter((m) => !m.hidden).length}>
+        <div className="schips">{FILTERS.map(([k, n, f]) => <button type="button" key={k} className={flt === k ? "on" : ""} onClick={() => { setFlt(k); setPg(0); }}>{n} <span className="meta">{st.moments.filter(f).length}</span></button>)}</div>
+        {d.editor && !form && <div className="sfilt"><button type="button" className="btn s o" onClick={() => setForm({ kind: "aa", at: st.start })}>{L.addM}</button></div>}
+        {form && <MomentForm L={L} form={form} setForm={setForm} pilots={Object.keys(st.pilots)} who={who} launches={unlinked} onSave={async (m) => { if (await post({ act: "moment", moment: m })) setForm(null); }} />}
+        <div className="swrap"><table className="stbl">
+          <tbody>{shown.map((m) => (
+            <tr key={m.id} className={`${m.hidden ? "hid" : ""}${m.edited || m.manual ? " ed" : ""}`}>
+              <td className="meta" style={{ whiteSpace: "nowrap" }}>{hms(m.at)}</td>
+              <td><span className={`mk-kind mk-${m.kind}`}>{L.kinds[m.kind]}</span></td>
+              <td>{text(m)}{(m.edited || m.manual) && <span className="meta"> · {m.manual ? L.manual : L.edited.replace("{by}", m.edited!.by)}</span>}</td>
+              {d.editor && <td><div className="sacts">
+                {!m.hidden && <button type="button" onClick={() => setForm(m)}>{L.edit}</button>}
+                <button type="button" onClick={() => post({ act: "hide", what: "moment", id: m.id, hidden: !m.hidden })}>{m.hidden ? L.restore : L.del}</button>
+              </div></td>}
+            </tr>))}</tbody>
+        </table></div>
+        <div className="spager">
+          <label>{L.per} <select value={per} onChange={(e) => { setPer(Number(e.target.value)); setPg(0); }}>{[15, 30, 60, 0].map((n) => <option key={n} value={n}>{n || L.all}</option>)}</select></label>
+          {pages > 1 && <>
+            <button type="button" className="btn s o" disabled={page === 0} onClick={() => setPg(page - 1)}>{L.prev}</button>
+            <span className="meta">{L.page} {page + 1}/{pages}</span>
+            <button type="button" className="btn s o" disabled={page >= pages - 1} onClick={() => setPg(page + 1)}>{L.next}</button>
+          </>}
+        </div>
+        </Sec>
+
+        {st.launches.some((l) => l.aa) && <Sec title={L.launches} n={st.launches.filter((l) => l.aa).length}>
+          <div className="swrap"><table className="stbl">
+            <thead><tr><th>{L.lt.time}</th><th>{L.lt.pilot}</th><th>{L.lt.ac}</th><th>{L.lt.wpn}</th><th>{L.lt.tgt}</th><th className="r">{L.lt.dist}</th><th className="r">{L.lt.asp}</th><th className="r">{L.lt.talt}</th><th className="r">{L.lt.tspd}</th><th className="r">{L.lt.spd}</th><th className="r">{L.lt.alt}</th><th>{L.lt.res}</th></tr></thead>
+            <tbody>{st.launches.filter((l) => l.aa).map((l) => (
+              <tr key={l.id}><td className="meta">{hms(l.at)}</td><td>{who(l.pilot)}</td><td>{acName(l.ac)}</td><td>{weaponName(l.weapon)}</td><td>{l.target ?? "—"}</td>
+                <td className="r">{l.dist ? `${nm(l.dist)} nm` : "—"}</td><td className="r">{l.aspect !== undefined ? `${l.aspect}°` : "—"}</td>
+                <td className="r">{l.tAlt !== undefined ? `${Math.round(l.tAlt * FT).toLocaleString("it")} ft` : "—"}</td><td className="r">{l.tSpd !== undefined ? `${l.tSpd} kt` : "—"}</td>
+                <td className="r">{l.spd !== undefined ? `${l.spd} kt` : "—"}</td><td className="r">{l.alt !== undefined ? `${Math.round(l.alt * FT).toLocaleString("it")} ft` : "—"}</td>
+                <td className={l.hit ? "ev-ok" : "meta"}>{l.hit ? L.lt.hit : L.lt.miss}</td></tr>))}</tbody>
+          </table></div>
+        </Sec>}
+
+        {st.launches.some((l) => !l.aa) && <Sec title={L.launchesG} n={st.launches.filter((l) => !l.aa).length}>
+          <div className="swrap"><table className="stbl">
+            <thead><tr><th>{L.lt.time}</th><th>{L.lt.pilot}</th><th>{L.lt.ac}</th><th>{L.lt.wpn}</th><th>{L.ltg.tgt}</th><th className="r">{L.ltg.dist}</th><th className="r">{L.ltg.alt}</th><th className="r">{L.ltg.spd}</th><th>{L.lt.res}</th></tr></thead>
+            <tbody>{st.launches.filter((l) => !l.aa).map((l) => (
+              <tr key={l.id}><td className="meta">{hms(l.at)}</td><td>{who(l.pilot)}</td><td>{acName(l.ac)}</td><td>{weaponName(l.weapon)}</td><td>{l.target ?? "—"}</td>
+                <td className="r">{l.dist ? `${nm(l.dist)} nm` : "—"}</td>
+                <td className="r">{l.alt !== undefined ? `${Math.round(l.alt * FT).toLocaleString("it")} ft` : "—"}</td><td className="r">{l.spd !== undefined ? `${l.spd} kt` : "—"}</td>
+                <td className={l.hit ? "ev-ok" : "meta"}>{l.hit ? L.lt.hit : l.miss !== undefined ? `${L.lt.miss} · ${L.ltg.miss.replace("{m}", String(l.miss))}` : L.lt.miss}</td></tr>))}</tbody>
+          </table></div>
+        </Sec>}
+
+        {st.passes.length > 0 && <Sec title={L.passes} n={live(st.passes).length}>
+          <div className="swrap"><table className="stbl"><tbody>{st.passes.map((p) => (
+            <tr key={p.id} className={p.hidden ? "hid" : ""}>
+              <td style={{ width: 44 }}><GSquare p={p} onClick={() => setPass(p)} title={L.open} /></td>
+              <td><b>{who(p.pilot)}</b> · {acName(p.ac)} · {p.ship} · <span className="lso">{p.comment || p.grade}</span></td>
+              <td className="meta">{hms(p.at)}</td>
+              {d.editor && <td><div className="sacts"><button type="button" onClick={() => post({ act: "hide", what: "pass", id: p.id, hidden: !p.hidden })}>{p.hidden ? L.restore : L.del}</button></div></td>}
+            </tr>))}</tbody></table></div>
+        </Sec>}
+      </>}
+      {pass && <PassDebrief pass={{ ...pass, pilot: who(pass.pilot) }} params={d.params} lang={lang} canEdit={d.editor} onClose={() => setPass(null)} onSave={async (u) => { await post({ act: "pass", id: pass.id, ...u }); setPass(null); }} />}
+    </div>
+  );
+}
+
+function MomentForm({ L, form, setForm, pilots, who, launches, onSave }: { L: (typeof T)["it"]; form: Partial<Moment>; setForm: (m: Partial<Moment> | null) => void; pilots: string[]; who: (t?: string) => string; launches: MS["launches"]; onSave: (m: Partial<Moment>) => void }) {
+  const set = (k: keyof Moment, v: unknown) => setForm({ ...form, [k]: v });
+  const time = form.at ? new Date(form.at).toISOString().slice(11, 19) : "";
+  const setTime = (v: string) => { const base = new Date(form.at ?? Date.now()); const [h, m, s] = v.split(":").map(Number); base.setUTCHours(h || 0, m || 0, s || 0); set("at", base.getTime()); };
+  return (
+    <div className="sform">
+      {!form.id && launches.length > 0 && <label style={{ gridColumn: "1/-1" }}>{L.fromTac}
+        <select value={form.ref ?? ""} onChange={(e) => { const l = launches.find((x) => x.id === e.target.value); if (l) setForm({ ...form, ref: l.id, kind: "aa", at: l.at, pilot: l.pilot, ac: l.ac, weapon: l.weapon, target: l.target, dist: l.dist }); else setForm({ ...form, ref: undefined }); }}>
+          <option value="">{L.pick}</option>{launches.map((l) => <option key={l.id} value={l.id}>{new Date(l.at).toISOString().slice(11, 19)} · {who(l.pilot)} · {l.weapon} → {l.target ?? "?"}</option>)}
+        </select></label>}
+      <label>{L.time}<input value={time} onChange={(e) => setTime(e.target.value)} placeholder="hh:mm:ss" /></label>
+      <label>{L.kind}<select value={form.kind} onChange={(e) => set("kind", e.target.value)}>{Object.entries(L.kinds).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+      <label>{L.pilot}<select value={form.pilot ?? ""} onChange={(e) => set("pilot", e.target.value)}><option value="">—</option>{pilots.map((p) => <option key={p} value={p}>{who(p)}</option>)}</select></label>
+      <label>{L.target}<input value={form.target ?? ""} onChange={(e) => set("target", e.target.value)} /></label>
+      <label>{L.weapon}<input value={form.weapon ?? ""} onChange={(e) => set("weapon", e.target.value)} /></label>
+      <label>{L.share}<input value={form.share ?? ""} onChange={(e) => set("share", e.target.value)} placeholder="1" /></label>
+      <label style={{ gridColumn: "1/-1" }}>{L.note}<input value={form.text ?? ""} onChange={(e) => set("text", e.target.value)} /></label>
+      <div style={{ gridColumn: "1/-1", display: "flex", gap: 8 }}>
+        <button type="button" className="btn s" onClick={() => onSave(form)}>{L.save}</button>
+        <button type="button" className="btn s o" onClick={() => setForm(null)}>{L.cancel}</button>
+      </div>
+    </div>
+  );
+}
+
+/** A section that folds and unfolds (Tommy 8/12: every section of the mission's statistics). */
+function Sec({ title, n, children, open = true }: { title: string; n?: number; children: ReactNode; open?: boolean }) {
+  return (
+    <details className="ssec" open={open}>
+      <summary><h3>{title}{n !== undefined && <span className="meta"> · {n}</span>}</h3></summary>
+      {children}
+    </details>
+  );
+}
