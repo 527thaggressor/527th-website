@@ -82,6 +82,11 @@ export async function notifyDebrief(users: string[], ev: SquadEvent, flight: str
   await dmMany(users, "debrief", { title: `📝 Debrief da completare · ${flight}`, text: `${ev.title}: il debrief del tuo volo manca ancora. Basta che lo faccia uno del volo.`, url: url(ev, "#debrief"), color: RED, button: "Compila il debrief" });
 }
 
+/** A debrief deleted by someone else (the editor or an admin): its author is asked to write it again (Tommy 8/12). */
+export async function notifyDebriefDeleted(user: string, ev: SquadEvent, flight: string, by: string) {
+  await dmMany([user], "debrief", { title: `🗑️ Debrief eliminato · ${flight}`, text: `${ev.title}: ${by} ha eliminato il debrief che avevi compilato per ${flight}. Va compilato di nuovo.`, url: url(ev, "#debrief"), color: RED, button: "Compila il debrief" });
+}
+
 export async function notifyFeedback(editor: string, ev: SquadEvent, flight: string, vote: number, comment?: string) {
   await dmMany([editor], "feedback", { title: `⭐ ${vote}/10 da ${flight} · ${ev.title}`, text: comment || "Nessun commento.", url: url(ev, "#debrief"), color: vote <= 7 ? YEL : GREEN });
 }
