@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   if (!r || r.debrief) return NextResponse.json({ error: "not-found" }, { status: 404 });
   const ev = await (await import("@/lib/db/events")).getEvent(r.event);
   if (!ev) return NextResponse.json({ error: "not-found" }, { status: 404 });
-  await (await import("@/lib/notify")).notifyDebrief(r.pilots.map((p) => p.id), { ...ev.event, id: ev.id }, r.label);
+  await (await import("@/lib/notify")).notifyDebrief(r.pilots.map((p) => p.id), { ...ev.event, id: ev.id }, r.label, true);   // "Sollecita" from an admin: also to who switched debrief DMs off (Tommy 8/12)
   return NextResponse.json({ ok: true, sent: r.pilots.length }, { headers: NO_STORE });
 }
 
