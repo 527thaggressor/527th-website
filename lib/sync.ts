@@ -133,6 +133,22 @@ JOBS.push({
   },
 });
 
+// DKS (Tommy 8/12): the session renews itself here (twice a day), then the events made
+// from a DKS op take the op's latest data (date, flights, seats, answers) and, once flown, its Tacview.
+JOBS.push({
+  source: "dks.session",
+  async run() {
+    const { renewDks } = await import("./dks-session.ts");
+    const m = await renewDks();
+    if (m && !m.ok) throw new Error(m.error ?? "sessione DKS non valida");
+    return m ? 1 : 0;
+  },
+});
+JOBS.push({
+  source: "dks.events",
+  async run() { return (await import("./planner-events.ts")).syncPlannerEvents(); },
+});
+
 const connectorJob = (c: Connector): SyncJob => ({
   source: c.id,
   async run() {
@@ -140,6 +156,7 @@ const connectorJob = (c: Connector): SyncJob => ({
     // A planner without its login (ATO) has nothing to import yet: not an error.
     if (c.kind === "planner" && missingEnv({ env: c.optional ?? [] }).length) return 0;
     const p = await c.pull!();
+    if (p.idle) return 0;
     if (!p.live) throw new Error(p.error ?? "servizio non raggiungibile: resta l'ultima copia");
     await saveSnapshot(c.id, JSON.stringify(p.records));
     return p.records.length;

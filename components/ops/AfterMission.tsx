@@ -23,6 +23,7 @@ import { INTEL_PALETTE, theatreOf, intelColor } from "@/lib/dcs-maps";
 import { formatCoord } from "@/lib/coords";
 import { MissionShots } from "../media/MissionShots";
 import { MissionStats, tacviewStats } from "../stats/MissionStats";
+import { DKS_TX } from "./dks-text";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null;
   att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string };
@@ -114,6 +115,9 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [delBusy, setDelBusy] = useState(false);
   const [statsKey, setStatsKey] = useState(0);
   const pendingRan = useRef(false);
+  // "Evento da DKS" (Tommy 8/12): the original Tacview DKS keeps for the op, read like an uploaded one.
+  const dksRan = useRef(false);
+  const [dksTac, setDksTac] = useState<"" | "busy" | "err">("");
   // A second Tacview (merged in the statistics): its pilots join the name matching.
   const morePilots = async (text: string) => {
     if (!tm || !d) return;
@@ -177,6 +181,19 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     } catch { setMsg(L.tacBad); }
   };
   // Arrived from "Importa Tacview" (Pannello admin): the file chosen there is read now.
+  const DX = DKS_TX[lang];
+  const fromDks = async () => {
+    if (!op.dks?.tacview) return;
+    setDksTac("busy");
+    try {
+      const r = await fetch(`/api/zone/dks/tacview?event=${encodeURIComponent(ev.id)}`);
+      if (!r.ok) throw new Error("http");
+      await upTac(new File([await r.blob()], op.dks.tacview.name));
+      setDksTac("");
+    } catch { setDksTac("err"); }
+  };
+  // The editor (or an admin) opening the page after the mission: taken by itself, once.
+  if (!dksRan.current && op.dks?.tacview && !post?.tacview && d.editor) { dksRan.current = true; setTimeout(() => { void fromDks(); }, 0); }
   if (!pendingRan.current) { pendingRan.current = true; const pf = takePendingTacview(ev.id); if (pf) setTimeout(() => { void upTac(pf); }, 0); }
   const upFiles = async (list: FileList | null) => {
     if (!list) return;
@@ -199,6 +216,8 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
         <div className="aftbox">
           <p className="wlab">{L.tacview}</p>
           {post?.tacview ? <a className="ftile" href={fileUrl(post.tacview)}><span className="fi">📈</span><span className="fn">{post.tacview.name}</span><small className="meta">{((post.tacview.size ?? 0) / 1e6).toFixed(1)} MB</small></a> : <p className="meta">{L.noTac}</p>}
+          {op.dks?.tacview && !post?.tacview && <p className="meta">{DX.tacD} <button type="button" className="btn s" disabled={dksTac === "busy"} onClick={() => void fromDks()}>{dksTac === "busy" ? DX.tacBusy : DX.tacGo}</button></p>}
+          {dksTac === "err" && <p className="warn">{DX.tacBad}</p>}
           {(d.editor || !post?.tacview) && <label className="btn s o opick">{L.upTac}<input type="file" accept=".acmi,.zip" hidden onChange={(e) => upTac(e.target.files?.[0])} /></label>}
           {msg && <p className="meta">{msg}</p>}
         </div>

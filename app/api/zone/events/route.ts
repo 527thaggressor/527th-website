@@ -97,6 +97,12 @@ export async function POST(req: NextRequest) {
       if (before?.editor && before.editor !== s.id) { ev.op.seeAll = before.seeAll; (b.draft as Record<string, unknown>).seeAll = was?.draft.seeAll ?? before.seeAll; }
       // Collaborators: added and removed by the editor, officers and warrants; a collaborator can't change the list.
       if (before && before.editor !== s.id && !who.staff) { ev.op.collab = before.collab; (b.draft as Record<string, unknown>).collab = before.collab ?? []; }
+      // "Evento da DKS": what the sync keeps on the link (who answered on DKS, DMs sent, Tacview) is the server's, not the wizard's.
+      if (ev.op.dks) {
+        const keep = before?.dks?.id === ev.op.dks.id ? before.dks : undefined;
+        ev.op.dks = { ...ev.op.dks, answers: keep?.answers, seated: keep?.seated, nudged: keep?.nudged, tacview: keep?.tacview, synced: keep?.synced, botChannels: keep?.botChannels, gone: keep?.gone };
+        if (typeof ev.op.dks.link !== "string" || !/^https:\/\//.test(ev.op.dks.link)) return NextResponse.json({ error: "bad" }, { status: 400 });
+      }
       if (ev.op.collab) ev.op.collab = [...new Set(ev.op.collab.filter((x) => typeof x === "string" && /^\d{15,21}$/.test(x)))].slice(0, 20);
       const text = typeof b.change === "string" ? b.change.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 300) : "";
       if (was?.published && b.published === true && before) {
@@ -110,6 +116,11 @@ export async function POST(req: NextRequest) {
     // Published (or edited while published): the Discord post goes out or follows; back to draft: it goes away.
     if (b.published === true || was?.published) await afterChange(id);
     else revalidatePath("/", "layout");
+    // From DKS: seats and answers are read at once (then every 10 minutes by the sync).
+    if (ev.op?.dks && (!was || was.event.op?.dks?.id !== ev.op.dks.id || b.published === true)) {
+      const eid = id;
+      after(async () => { try { await (await import("@/lib/planner-events")).syncPlannerEvents(eid); } catch { /* DKS down: the sync retries */ } });
+    }
     if (notify) {
       const n = notify, full = { ...(ev as SquadEvent), id };
       after(async () => { try { await (await import("@/lib/notify")).notifyChange(full, n.kinds, n.touched, n.text); } catch { /* bot down */ } });
