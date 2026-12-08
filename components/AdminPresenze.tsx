@@ -4,7 +4,7 @@
 // thresholds (3 at a time), then the pilots like in the sheet, missions still to
 // confirm, the Tacview names the site remembers and the register of every change.
 import { useEffect, useMemo, useState } from "react";
-import { CATALOG, medalDef } from "@/lib/awards";
+import { CATALOG, medalDef, medalName } from "@/lib/awards";
 import { isAuto } from "@/lib/attendance";
 
 type Col = "squadron" | "jatf" | "food";
@@ -50,6 +50,8 @@ const TX = {
 
 const post = (body: object) => fetch("/api/zone/presenze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => ({})) }));
 const rib = (id: string) => `/medals/ribbons/${id}.webp`;
+/** Medal name in the panel's language. */
+const mname = (id: string, lang: string) => { const m = medalDef(id); return m ? medalName(m, lang === "en" ? "en" : "it") : id; };
 
 export function AdminPresenze({ lang }: { lang: string }) {
   const L = TX[lang === "en" ? "en" : "it"];
@@ -97,7 +99,7 @@ export function AdminPresenze({ lang }: { lang: string }) {
 
       {d.news.length > 0 && <div className="pmnews">
         <p className="wlab">★ {L.news} ({d.news.length})</p>
-        <ul>{shown.map((n, i) => { const m = medalDef(n.id); return <li key={`${n.log}${i}`}><img src={rib(n.id)} alt="" /><span><b>{n.name}</b> {L.gave} <b>{m?.name ?? n.id}</b> <small className="meta">· {n.why} · {fmt(n.at)}</small></span></li>; })}</ul>
+        <ul>{shown.map((n, i) => { return <li key={`${n.log}${i}`}><img src={rib(n.id)} alt="" /><span><b>{n.name}</b> {L.gave} <b>{mname(n.id, lang)}</b> <small className="meta">· {n.why} · {fmt(n.at)}</small></span></li>; })}</ul>
         <div className="wrow">
           {d.news.length > 3 && <button type="button" className="linkish" onClick={() => setAll(!all)}>{all ? L.less : L.more.replace("{n}", String(d.news.length - 3))}</button>}
           <button type="button" className="btn s o" onClick={() => act({ act: "seen" }, () => "")}>{L.seen}</button>
@@ -116,7 +118,7 @@ export function AdminPresenze({ lang }: { lang: string }) {
             <td><b>{p.name}</b></td><td>{p.modex}</td>
             <td className="n">{p.att.squadron}</td><td className="n">{p.att.jatf}</td><td className="n">{p.att.food}</td>
             <td>{p.since ? fmt(p.since, false) : "—"}</td>
-            <td><div className="pmrack">{p.awards.map((id) => <img key={id} src={rib(id)} alt={medalDef(id)?.name ?? id} title={medalDef(id)?.name ?? id} />)}</div></td>
+            <td><div className="pmrack">{p.awards.map((id) => <img key={id} src={rib(id)} alt={mname(id, lang)} title={mname(id, lang)} />)}</div></td>
             <td><button type="button" className="btn s o" disabled={!d.master} onClick={() => setEdit(p)}>{L.edit}</button></td>
           </tr>)}</tbody>
         </table></div>
@@ -152,12 +154,12 @@ export function AdminPresenze({ lang }: { lang: string }) {
           {l.event && <p><a className="linkish" href={`/${lang}/operazioni/${encodeURIComponent(l.event)}#debrief`}>{L.open} →</a></p>}
         </details>))}</div>)}
 
-      {edit && <PilotEditor L={L} p={edit} names={d.names.filter((n) => n.id && n.id === edit.discordId)} fmt={fmt} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setMsg(L.saved); load(); }} onForget={(name) => act({ act: "forget", name }, () => "")} />}
+      {edit && <PilotEditor lang={lang} L={L} p={edit} names={d.names.filter((n) => n.id && n.id === edit.discordId)} fmt={fmt} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setMsg(L.saved); load(); }} onForget={(name) => act({ act: "forget", name }, () => "")} />}
     </div>
   );
 }
 
-function PilotEditor({ L, p, names, fmt, onClose, onSaved, onForget }: { L: (typeof TX)["it"]; p: Pilot; names: Name[]; fmt: (s: string, t?: boolean) => string; onClose: () => void; onSaved: () => void; onForget: (n: string) => void }) {
+function PilotEditor({ lang, L, p, names, fmt, onClose, onSaved, onForget }: { lang: string; L: (typeof TX)["it"]; p: Pilot; names: Name[]; fmt: (s: string, t?: boolean) => string; onClose: () => void; onSaved: () => void; onForget: (n: string) => void }) {
   const [name, setName] = useState(p.name);
   const [modex, setModex] = useState(p.modex);
   const [since, setSince] = useState(p.since.length === 7 ? `${p.since}-01` : p.since);
@@ -198,11 +200,11 @@ function PilotEditor({ L, p, names, fmt, onClose, onSaved, onForget }: { L: (typ
         </div>)}</div>
         {changed && <label>{L.note}<input value={note} onChange={(e) => setNote(e.target.value)} /></label>}
         <p className="wlab">{L.auto}</p><p className="meta">{L.autoD}</p>
-        <div className="pmrack">{autos.map((id) => <img key={id} src={rib(id)} alt={medalDef(id)?.name ?? id} title={medalDef(id)?.name ?? id} />)}</div>
+        <div className="pmrack">{autos.map((id) => <img key={id} src={rib(id)} alt={mname(id, lang)} title={mname(id, lang)} />)}</div>
         <p className="wlab">{L.manual}</p>
         <div className="pmman">{choices.map((m) => <label key={m.id} className="chk" title={m.description}>
           <input type="checkbox" checked={manual.includes(m.id)} onChange={(e) => setManual(e.target.checked ? [...manual, m.id] : manual.filter((x) => x !== m.id))} />
-          <img src={rib(m.id)} alt="" /> {m.name}</label>)}</div>
+          <img src={rib(m.id)} alt="" /> {medalName(m, lang === "en" ? "en" : "it")}</label>)}</div>
         <p className="wlab">{L.hist}</p>
         {!hist ? <p className="meta">…</p> : !hist.length ? <p className="meta">{L.histNone}</p> : <ul className="pmhist">{hist.map((h, i) => <li key={i}>
           <b className={h.delta > 0 ? "up" : "down"}>{h.delta > 0 ? `+${h.delta}` : h.delta}</b> {colName[h.col] ?? h.col} <small className="meta">· {fmt(h.at)} · {h.event ? L.byEvent : L.byHand}{h.note ? ` · ${h.note}` : ""}{h.by ? ` · ${h.by}` : ""}</small></li>)}</ul>}

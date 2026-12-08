@@ -1,4 +1,6 @@
 import { Avatar } from "@/components/Avatar";
+import { pageMeta, langOf } from "@/lib/page-meta";
+import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { pilots, pilotBySlug, medal, MEDAL_BY_QUAL } from "@/lib/data";
@@ -6,7 +8,7 @@ import { t, formatMonth, formatMonthShort, isLang, LANGS, type Lang } from "@/li
 import { Modex } from "@/components/PilotChip";
 import { MedalBoard } from "@/components/MedalBoard";
 import { capped, serviceTime } from "@/lib/stats";
-import { isCampaign, CATALOG } from "@/lib/awards";
+import { isCampaign, CATALOG, medalName, medalText } from "@/lib/awards";
 import { PATCHES, patchPairs } from "@/lib/patches";
 import { ww2Sides } from "@/lib/module-matrix";
 import { modulesOf } from "@/lib/modules-store";
@@ -18,6 +20,12 @@ export const revalidate = 600;
 export async function generateStaticParams() {
   const ps = await pilots();
   return LANGS.flatMap((lang) => ps.map((p) => ({ lang, slug: p.slug })));
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string; slug: string }> }): Promise<Metadata> {
+  const { lang: l, slug } = await params;
+  const p = await pilotBySlug(slug);
+  return pageMeta(langOf(l), `/roster/${slug}`, p?.callsign);
 }
 
 export default async function PilotPage({ params }: { params: Promise<{ lang: string; slug: string }> }) {
@@ -33,7 +41,7 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
   const ready = fav.length ? fav : p.combatReady;
   const en = lang === "en";
   const items = p.medals.flatMap((a) => {
-    const m = medal(a.medal);
+    const m = medal(a.medal, lang);
     return m ? [{ medal: m, frame: a.frame, date: a.date ? formatMonth(a.date, lang) : "", by: a.by ?? "", description: m.description[lang] }] : [];
   });
   const founder = p.medals.some((a) => a.medal === "founder");
@@ -103,7 +111,7 @@ function QualTip({ cls, label, medal, en }: { cls: string; label: string; medal?
   if (!m) return <span className={cls}>{label}</span>;
   return (
     <span className={cls + " qt"} tabIndex={0}>{label}
-      <span className="qtip" role="tooltip"><b>{m.name}</b>{m.description}<a href="#medagliere">{en ? "All the details: click (tap) the medal in the Medal case below" : "Tutti i dettagli: clicca (tocca) la medaglia nel Medagliere qui sotto"}</a></span>
+      <span className="qtip" role="tooltip"><b>{medalName(m, en ? "en" : "it")}</b>{medalText(m, en ? "en" : "it")}<a href="#medagliere">{en ? "All the details: click (tap) the medal in the Medal case below" : "Tutti i dettagli: clicca (tocca) la medaglia nel Medagliere qui sotto"}</a></span>
     </span>
   );
 }

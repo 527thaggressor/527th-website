@@ -27,7 +27,12 @@ import { NotifyPrefs } from "@/components/ops/NotifyPrefs";
 export function generateStaticParams() {
   return LANGS.flatMap((lang) => ZONE_PAGES.map((page) => ({ lang, page })));
 }
-export const metadata = { robots: { index: false } };
+export async function generateMetadata({ params }: { params: Promise<{ lang: string; page: string }> }) {
+  const { lang: l, page } = await params;
+  const t = zt(isLang(l) ? l : "it");
+  const title = ({ plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv } as Record<string, string>)[page];
+  return { robots: { index: false }, ...(title ? { title } : {}) };
+}
 
 export const revalidate = 300;
 // The static preview has no server and no database: there the table gets made-up

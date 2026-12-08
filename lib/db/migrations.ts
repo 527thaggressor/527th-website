@@ -312,6 +312,67 @@ export const MIGRATIONS: Record<string, Migration> = {
     },
     async down() { /* the rows are gone: a new import brings back what the sheet has */ },
   },
+  // Membri e accessi (Tommy, 8/12/2026): the days each person opened the site (first
+  // visit and "giorni sul sito"), and who tried to sign in without a role.
+  "2026-12-08-01-site-access": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("visit_days")
+        .addColumn("discord_id", ID, (c) => c.notNull())
+        .addColumn("day", "varchar(10)", (c) => c.notNull())
+        .addPrimaryKeyConstraint("visit_days_pk", ["discord_id", "day"])
+        .execute();
+      // What last_seen already knows: one day each, the first time is unknown before today.
+      const seen = (await k.selectFrom("last_seen").selectAll().execute()) as { discord_id: string; at: string }[];
+      if (seen.length) await k.insertInto("visit_days").values(seen.map((r) => ({ discord_id: r.discord_id, day: r.at.slice(0, 10) }))).execute();
+      await k.schema.createTable("login_rejects")
+        .addColumn("discord_id", ID, (c) => c.primaryKey())
+        .addColumn("name", "varchar(100)", (c) => c.notNull())
+        .addColumn("in_server", "integer", (c) => c.notNull())
+        .addColumn("tries", "integer", (c) => c.notNull())
+        .addColumn("first_at", T, (c) => c.notNull())
+        .addColumn("last_at", T, (c) => c.notNull())
+        .addColumn("dismissed", "integer", (c) => c.notNull())
+        .execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.dropTable("login_rejects").ifExists().execute();
+      await k.schema.dropTable("visit_days").ifExists().execute();
+      },
+    },
+  // Pictures uploaded from the site (Tommy, 8/12/2026): from Pannello admin > Foto e livree, and
+  // the members' screenshots from the debrief. The file sits on the 527's Google Drive
+  // (Hangar/Media/<module>/), written through the Apps Script; caption and "featured" stay
+  // in media_captions, keyed by the picture's address (/api/media/<id>).
+  "2026-12-08-20-media-uploads": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("media_uploads")
+        .addColumn("id", "varchar(32)", (c) => c.primaryKey())
+        .addColumn("drive_id", "varchar(100)", (c) => c.notNull())
+        .addColumn("kind", "varchar(8)", (c) => c.notNull())          // photo | livery
+        .addColumn("module", "varchar(60)", (c) => c.notNull())
+        .addColumn("livery", "varchar(100)")                             // livery name (kind livery)
+        .addColumn("map", "varchar(60)")
+        .addColumn("event_id", "varchar(64)")
+        .addColumn("event_title", "varchar(200)")
+        .addColumn("shot_on", "varchar(10)")                             // YYYY-MM-DD: the mission's day, or the upload's
+        .addColumn("author_id", ID)
+        .addColumn("author_name", "varchar(100)")
+        .addColumn("source", "varchar(8)", (c) => c.notNull())         // admin | debrief
+        .addColumn("by_id", ID, (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)", (c) => c.notNull())
+        .addColumn("width", "integer")
+        .addColumn("height", "integer")
+        .addColumn("bytes", "integer")
+        .addColumn("seen_by", "varchar(100)")                           // members' uploads: the admin who looked at it
+        .addColumn("seen_at", T)
+        .addColumn("created_at", T, (c) => c.notNull())
+        .execute();
+      await k.schema.createIndex("media_uploads_event").on("media_uploads").column("event_id").execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.dropTable("media_uploads").ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

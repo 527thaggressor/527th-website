@@ -2,6 +2,7 @@
 // the Operazioni page and the Zona Aggressors (Plancia, I miei voli). Moved out of the page 8/12/2026.
 import { calendar, events } from "@/lib/data";
 import { upcomingJatf } from "@/lib/jatf";
+import { mapName } from "@/lib/dcs";
 import type { Lang } from "@/lib/i18n";
 import type { ListItem, ListKind, SeatLine } from "@/components/ops/OpsList";
 import { seats, endsAt, type Coal, type OpData } from "@/lib/ops";
@@ -55,7 +56,7 @@ export async function opsItems(lang: Lang) {
     const tags = op && !meeting ? [op.missionKind, op.era ? T.era[op.era] : "", ...(op.wx ?? []).map((w) => T.wx[w])].filter(Boolean) as string[] : [];
     return {
       id: e.id, kind, title: e.title, date: e.date, end: op ? endsAt(e.date, op.hours) : Date.parse(e.date) + (e.minutes ?? 180) * 60_000,
-      href: `/${lang}/operazioni/${e.id}`, image: e.image, theatre: e.theatre || undefined, mission: op?.missionKind ?? e.mission, seats: seatsL,
+      href: `/${lang}/operazioni/${e.id}`, image: e.image, theatre: mapName(e.theatre, lang) || undefined, mission: op?.missionKind ?? e.mission, seats: seatsL,
       cancelled: e.cancelled, updated: !!last && Date.now() - Date.parse(last.at) < 48 * 3600_000, campaign: op?.campaign,
       hours: op ? op.hours ?? null : e.minutes ? e.minutes / 60 : undefined, coals: op && !meeting ? op.coals : undefined, tags,
       names: st?.names, aircraft: op ? [...new Set(op.fixed.map((f) => f.aircraft))] : undefined,

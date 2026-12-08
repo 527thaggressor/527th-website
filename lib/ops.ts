@@ -102,6 +102,8 @@ export const TASKS: Task[] = [
 ];
 export const taskText = (id: string, lang: Lang) => { const t = TASKS.find((x) => x.id === id); return t ? (lang === "en" ? t.en : t.it) : ""; };
 export const SUPPORT_ROLES = ["Commander", "AWACS", "GCI", "ATC", "JTAC", "Istruttore", "LSO", "Tanker"];
+/** A support role as the reader sees it: "Istruttore" is "Instructor" on /en (the role is saved as typed). */
+export const roleName = (r: string, lang: string) => (lang === "en" && /^istruttore$/i.test(r.trim()) ? "Instructor" : r);
 
 /** Seats of one coalition: fixed seats are counted; dynamic flights add max × perFlight, or make it unlimited. */
 export type Seats = { taken: number; total: number | null; fixedTotal: number; dynFlights: number; dynMax: number | null };
