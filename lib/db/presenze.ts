@@ -62,6 +62,13 @@ async function recompute(keys?: string[]): Promise<{ key: string; name: string; 
 }
 const newsOf = (d: Awaited<ReturnType<typeof recompute>>, why: string): News[] =>
   d.flatMap((x) => x.changes.filter((c) => c.id).map((c) => ({ key: x.key, name: x.name, id: c.id!, why })));
+/** The bot's announcement of the ribbons a change gave or took (lib/medal-announce.ts). */
+async function announce(d: Awaited<ReturnType<typeof recompute>>, ctx: import("../medal-announce.ts").Ctx) {
+  if (!d.length) return;
+  const { announceMedals } = await import("../medal-announce.ts");
+  const ps = await readPm();
+  await announceMedals(d, ps.map((p) => ({ key: p.key, name: p.name, modex: p.modex, discordId: p.discordId, att: p.att })), ctx);
+}
 const detOf = (d: Awaited<ReturnType<typeof recompute>>) => d.flatMap((x) => x.changes.map((c) => `${x.name}: ${c.text} (automatico)`));
 
 /** Sync job: the ribbons that come with time (anniversaries). Logged once, with the yellow box. */
@@ -69,6 +76,7 @@ export async function autoJob(): Promise<number> {
   if (!(await masterInfo())) return 0;
   const d = await recompute();
   if (d.length) await (async () => { const k = await db(); await log(k, "Sito (automatico)", "auto", `nastrini automatici aggiornati: ${d.length} ${d.length === 1 ? "pilota" : "piloti"}`, detOf(d), newsOf(d, "anniversario nel gruppo")); })();
+  await announce(d, { kind: "auto" });
   return d.length;
 }
 
@@ -146,6 +154,7 @@ export async function editPilot(key: string, e: Edit, who: string): Promise<{ ok
   });
   const d = await recompute([key]);
   await log(k, who, "edit", `ha modificato ${e.name ?? p.name}${e.note ? ` («${e.note.trim().slice(0, 120)}»)` : ""}`, [...det, ...d.flatMap((x) => x.changes.map((c) => `${c.text} (automatico)`))], newsOf(d, "dopo una modifica a mano"));
+  await announce(d, { kind: "hand", by: who });
   return { ok: true };
 }
 
@@ -209,6 +218,7 @@ export async function confirmEvent(c: Confirm, who: string): Promise<{ count: nu
   det.push(...detOf(d));
   const news = newsOf(d, `dalle presenze ${COLNAME[c.col]}, ${c.title}`);
   await log(k, who, "confirm", `presenze ${COLNAME[c.col]} confermate per «${c.title}» (${keys.length} piloti)`, det, news, c.event);
+  await announce(d, { kind: "event", title: c.title });
   return { count: keys.length, news: news.length };
 }
 
@@ -230,6 +240,7 @@ export async function undoEvent(event: string, title: string, who: string): Prom
   });
   const d = await recompute([...new Set(prev.map((r) => r.pilot_key))]);
   await log(k, who, "undo", `ha annullato la conferma presenze di «${title}» (−1 a ${prev.length} piloti)`, [...det, ...detOf(d)], [], event);
+  await announce(d, { kind: "event", title });
   return prev.length;
 }
 
