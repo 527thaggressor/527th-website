@@ -61,19 +61,20 @@ function mission() {
   // Parro (Su-27, human, red) shot down by ienatom at 760, ejects.
   const flanker = lin([-2000, 175000, 8000], [-2000, 175000 - 280 * 760, 8000], 0, 760);
   const m3 = (t: number): [number, number, number] => { const s = viper(740)!, e = flanker(760)!; const f = (t - 740) / 20; return [s[0] + (e[0] - s[0]) * f, s[1] + (e[1] - s[1]) * f, s[2] + (e[2] - s[2]) * f]; };
-  // Ned (F/A-18C) traps on the carrier, ship heading north at 10 m/s; final course = heading − 9°.
+  // Ned (F/A-18C) traps on the carrier, ship heading north at 10 m/s; final course = heading − 9,7°
+  // (the landing line crosses the ramp 9 m to starboard; a parked jet sits at 22 m).
   const shipPos = (t: number): [number, number, number] => [50000, 20000 + 10 * t, 0];
-  const crs = (-9 * Math.PI) / 180;
+  const crs = (-9.7 * Math.PI) / 180;
   const ned = (t: number): [number, number, number] => {
     // 2000 m behind the ramp at 1300, on a 3.5° glideslope at 70 m/s relative to the ship, touches down at ~1328.6, stops in 2 s.
     const s = shipPos(t);
-    const ramp = [s[0], s[1] - 160];
-    const touch = 73;
+    const ramp = [s[0] + 9, s[1] - 160];
+    const touch = 80;   // the wheels come within 5 ft of the deck ~25 m before: read as ~55 m
     const d = Math.max(-2000 + 70 * (t - 1300), -2000);   // along the final course, from the ramp
     const along = t < 1300 + (2000 + touch) / 70 ? d : touch + Math.min(30, (t - 1300 - (2000 + touch) / 70) * 15);
     const run = touch - Math.min(along, touch);
-    const z = 19.5 + 3 + Math.tan((3.5 * Math.PI) / 180) * run;
-    return [ramp[0] + Math.sin(crs) * along, ramp[1] + Math.cos(crs) * along, along >= touch ? 19.5 : z];
+    const z = 22 + Math.tan((3.5 * Math.PI) / 180) * run;
+    return [ramp[0] + Math.sin(crs) * along, ramp[1] + Math.cos(crs) * along, along >= touch ? 22 : z];
   };
   const chute = lin([-2000, 175000 - 280 * 760, 7900], [-2000, 175000 - 280 * 760, 500], 762, 900);
   const objs: O[] = [

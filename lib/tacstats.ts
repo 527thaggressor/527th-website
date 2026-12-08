@@ -39,11 +39,11 @@ export type Sortie = {
 };
 export type Launch = { id: string; at: number; pilot: string; ac: string; weapon: string; aa: boolean; hit: boolean; target?: string;
   dist?: number; aspect?: number; tAlt?: number; tSpd?: number; alt?: number; spd?: number };
-export type PassPoint = { gs: number; lu: number; aoa?: number };
+export type PassPoint = { gs: number; lu: number; aoa?: number; h?: number; s?: number };   // h: ft above/below the glideslope, s: m right/left of the centreline
 export type Grade = "_OK_" | "OK" | "(OK)" | "B" | "---" | "B---" | "WO" | "OWO" | "C" | "FD" | "NH";
 export type Pass = {
   id: string; at: number; pilot: string; ac: string; ship: string; case: 1 | 3; night: boolean; result: "trap" | "bolter" | "wo";
-  grade: Grade; wire?: number; auto: boolean; shitHot?: boolean; comment: string; groove?: number;
+  grade: Grade; wire?: number; tdY?: number; auto: boolean; shitHot?: boolean; comment: string; groove?: number;
   pts: Partial<Record<"X" | "IM" | "IC" | "AR", PassPoint>>;
   pattern: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive", number>>;
   /** Track around the ship (m, ramp at 0,0, final course up) and glideslope profile (m from the ramp, ft, lineup m). */
@@ -231,18 +231,25 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
       const mach = o.props.Mach?.filter(([t]) => t >= sg.t0 && t <= sg.t1).map(([, v]) => v) ?? [];
       const gs = o.props.VerticalGForce?.filter(([t]) => t >= sg.t0 && t <= sg.t1).map(([, v]) => v) ?? [];
       if (gs.length) { maxG = Math.max(...gs); gEst = false; }
+      // Estimates from positions (Tacview has no G meter or Mach in DCS files): speeds over
+      // 3 s, and a value counts only when it holds for 2 s, so jumps in the recording don't make records.
+      const ms: number[] = [], gz: number[] = [];
       let prev: ReturnType<typeof velAt> | null = null;
-      for (let t = sg.t0; t <= sg.t1; t += 1) {
-        const v = velAt(o, t, 1);
+      // Not the first and last 20 s: a catapult shot or an arrested landing are not turns.
+      for (let t = sg.t0 + 20; t <= sg.t1 - 20; t += 1) {
+        const v = velAt(o, t, 3);
         const z = posAt(o, t)?.z ?? 0;
-        if (!mach.length) maxMach = Math.max(maxMach, v.tas / sound(z));
-        if (!gs.length && prev && v.tas > 60) {
-          // G from the change of velocity in one second (an estimate: Tacview has positions, not the G meter).
-          const ax = v.vx - prev.vx, ay = v.vy - prev.vy, az = v.vz - prev.vz + 9.81;
-          maxG = Math.max(maxG, Math.min(12, Math.hypot(ax, ay, az) / 9.81));
-        }
+        ms.push(v.tas / sound(z));
+        if (prev && v.tas > 60) {
+          const w = velAt(o, t, 1.5), q = velAt(o, t - 1, 1.5);
+          const ax = w.vx - q.vx, ay = w.vy - q.vy, az = w.vz - q.vz + 9.81;
+          gz.push(Math.hypot(ax, ay, az) / 9.81);
+        } else gz.push(1);
         prev = v;
       }
+      const held = (xs: number[], n: number) => { let m = 0; for (let i = 0; i + n <= xs.length; i++) m = Math.max(m, Math.min(...xs.slice(i, i + n))); return m; };
+      if (!mach.length) maxMach = Math.min(2.6, held(ms, 3));
+      if (!gs.length) maxG = Math.max(1, Math.min(10, held(gz, 2)));
       if (mach.length) maxMach = Math.max(...mach);
       const s: Sortie = { id: `s:${Math.round(epoch(a, sg.t0) / 1000)}:${o.pilot}`.slice(0, 120), pilot: o.pilot, ac: label(o), coal: coalOf(o), t0: epoch(a, sg.t0), t1: epoch(a, sg.t1), dur: Math.round(sg.t1 - sg.t0), air: sg.air,
         end, maxAlt: Math.round(maxAlt), maxMach: r1(maxMach, 2), maxG: r1(maxG), gEst, refuels: refuels(o, sg.t0, sg.t1) };
@@ -310,7 +317,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
     if (gm.length) g = Math.max(...gm);
     else { gEst = true; let k = ti + 1; while (k < i1 && o.t[k] - t < 0.5) k++; const after = (o.z[k] - o.z[ti]) / (o.t[k] - t || 1); g = 1 + Math.max(0, after - vs) / Math.max(0.2, o.t[k] - o.t[j]) / 9.81; }
     const p = { x: o.x[ti], y: o.y[ti] };
-    const carrier = ships.some((s) => { const q = posAt(s, t); return !!q && dist2(p, q) < 250; });
+    const carrier = o.z[ti] > 8 && o.z[ti] < 40 && carriers.some((s) => { const q = posAt(s, t); return !!q && dist2(p, q) < 250; });
     return { at: epoch(a, t), fpm: Math.round(vs * 60 * FT), g: r1(Math.min(9, g), 2), gEst, carrier };
   }
 
@@ -343,11 +350,13 @@ function frame(o: Obj, s: Obj, t: number, angled: number) {
   if (!p || !q) return null;
   const h = ((shipHdg(s, t) - angled) * Math.PI) / 180;
   const hs = (shipHdg(s, t) * Math.PI) / 180;
-  // The ramp is about 160 m aft of the ship's reference point.
-  const rx = q.x - Math.sin(hs) * 160, ry = q.y - Math.cos(hs) * 160;
+  // The ramp is about 160 m aft of the ship's reference point; the landing-area centreline
+  // crosses it ~9 m to starboard (fitted on 20 passes of our Tacviews, Supercarrier Nimitz).
+  const rx = q.x - Math.sin(hs) * 160 + Math.cos(hs) * 9, ry = q.y - Math.cos(hs) * 160 - Math.sin(hs) * 9;
   const dx = p.x - rx, dy = p.y - ry;
   const along = dx * Math.sin(h) + dy * Math.cos(h), side = dx * Math.cos(h) - dy * Math.sin(h);
-  return { y: along, x: side, z: (p.z - 19.5) * FT };
+  // 22 m: height of a parked jet's reference point on a Nimitz deck in DCS (measured on our Tacviews).
+  return { y: along, x: side, z: (p.z - 22) * FT };
 }
 
 const DEV = (v: number, lo: number, hi: number) => (Math.abs(v) < lo ? 0 : Math.abs(v) < hi ? 1 : 2);
@@ -363,7 +372,8 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
   let inG: number | null = null;
   for (let t = t0; t <= t1; t += 0.5) {
     const f = frame(o, c, t, angled);
-    const groove = !!f && f.y < 50 && f.y > -1.3 * NM && Math.abs(f.x) < 250 && f.z < 700;
+    // Flying (not taxiing on the deck): faster than the ship by 70 kt and above the deck.
+    const groove = !!f && f.y < 50 && f.y > -1.3 * NM && Math.abs(f.x) < 250 && f.z < 700 && (f.y > -40 || f.z > 15) && (() => { const v = velAt(o, t, 1), sv = velAt(c, t, 4); return Math.hypot(v.vx - sv.vx, v.vy - sv.vy) > 36; })();
     if (groove && inG === null) inG = t;
     if ((!groove || t + 0.5 > t1) && inG !== null) {
       const start = inG; inG = null;
@@ -373,9 +383,15 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       for (let u = t - 2; u <= Math.min(t1, t + 12); u += 0.25) {
         const f2 = frame(o, c, u, angled);
         if (!f2) continue;
-        if (onDeck === null && f2.z < 12 && f2.y > 0 && f2.y < 260) onDeck = u;
+        if (onDeck === null && f2.z < 5 && f2.y > 0 && f2.y < 260) {
+          // Refine to 1/50 s: at 60 m/s a quarter of a second is a whole wire.
+          onDeck = u;
+          for (let w = u - 0.25; w < u; w += 0.02) { const f3 = frame(o, c, w, angled); if (f3 && f3.z < 5 && f3.y > 0) { onDeck = w; break; } }
+        }
         if (onDeck !== null && u - onDeck < 6) { const v = velAt(o, u, 1), sv = velAt(c, u, 4); if (Math.hypot(v.vx - sv.vx, v.vy - sv.vy) < 15) stopped = true; }
       }
+      // Left the server right after touching down on the deck (the file ends there): a trap, as DKS counts it.
+      if (onDeck !== null && !stopped && o.t1 - onDeck < 6 && (o.removed || o.t1 >= t1 - 1)) { const fe = frame(o, c, o.t1, angled); if (fe && fe.z < 5 && fe.y > 0 && fe.y < 200) stopped = true; }
       const result: Pass["result"] = stopped ? "trap" : onDeck !== null ? "bolter" : "wo";
       const pts: Pass["pts"] = {};
       const prof: [number, number, number][] = [];
@@ -391,9 +407,10 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
         if (!pt) return undefined;
         const [y, z, x] = pt;
         const run = touchY - y;
-        const gs = deg(Math.atan2(z / FT - 3, run)) - glide;   // hook ~3 m below the eye
+        const gs = deg(Math.atan2(z / FT, run)) - glide;
         const lu = deg(Math.atan2(x, run));
-        return { gs: r1(gs, 2), lu: r1(lu, 2) };
+        const h = z - Math.tan((glide * Math.PI) / 180) * run * FT;
+        return { gs: r1(gs, 2), lu: r1(lu, 2), h: Math.round(h), s: r1(x, 1) };
       };
       for (const [k, d] of [["X", 0.75 * NM], ["IM", 0.5 * NM], ["IC", 0.25 * NM], ["AR", 60]] as const) { const v = at(d); if (v) pts[k] = v; }
       // AoA (when the file has it): average over each part of the groove.
@@ -401,19 +418,20 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
         const vs = prof.flatMap(([y], i) => (-y <= d0 * NM && -y >= d1 * NM ? [propAt(o, "AOA", ptime[i])] : [])).filter((v): v is number => v !== undefined);
         if (vs.length && pts[k]) pts[k]!.aoa = r1(vs.reduce((x, y) => x + y, 0) / vs.length);
       }
-      let wire: number | undefined;
+      let wire: number | undefined, tdY: number | undefined;
       if (onDeck !== null && stopped) {
         const f2 = frame(o, c, onDeck, angled);
-        if (f2) { const step = (w4 - w1) / 3; wire = Math.max(1, Math.min(4, Math.round((f2.y - w1) / step) + 1)); }
+        if (f2) { tdY = Math.round(f2.y); const step = (w4 - w1) / 3; wire = Math.max(1, Math.min(4, Math.round((f2.y - w1) / step) + 1)); }
       }
       // Grade: deviations at the ramp or in close are worse; cut for the dangerous ones.
-      const dv = (k: "X" | "IM" | "IC" | "AR") => { const v = pts[k]; return v ? Math.max(DEV(v.gs, gsLo, gsHi), DEV(v.lu, luLo, luHi)) : 0; };
+      // At the ramp a metre is a big angle: there the deviation is judged in feet and metres.
+      const dv = (k: "X" | "IM" | "IC" | "AR") => { const v = pts[k]; if (!v) return 0; return k === "AR" ? Math.max(DEV(v.h ?? 0, 5, 10), DEV(v.s ?? 0, 3, 6)) : Math.max(DEV(v.gs, gsLo, gsHi), DEV(v.lu, luLo, luHi)); };
       const worst = Math.max(dv("X"), dv("IM"), dv("IC"), dv("AR"));
       const ar = pts.AR;
       let grade: Grade;
       if (result === "wo") grade = "WO";
       else if (result === "bolter") grade = worst >= 2 ? "B---" : "B";
-      else if (ar && (ar.gs < -gsHi * 1.5 || Math.abs(ar.lu) > luHi * 2)) grade = "C";
+      else if (ar && ((ar.h ?? 0) < -12 || Math.abs(ar.s ?? 0) > 9)) grade = "C";
       else grade = worst >= 2 ? "---" : worst === 1 ? "(OK)" : "OK";
       // Pattern before the groove (Case I): break, downwind, abeam, 90, 45.
       const pattern: Pass["pattern"] = {};
@@ -443,7 +461,7 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       const night = hourLocal < 6.5 || hourLocal > 18.5;
       const kase: 1 | 3 = night || brk === null ? 3 : 1;
       const step = Math.max(1, Math.ceil(prof.length / 60));
-      out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, auto: true,
+      out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true,
         comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, pts, pattern, track: track.slice(-180), prof: prof.filter((_, i) => i % step === 0) });
     }
   }
@@ -455,7 +473,7 @@ export function lsoComment(pts: Pass["pts"], result: Pass["result"], gsLo: numbe
   const parts: string[] = [];
   for (const k of ["X", "IM", "IC", "AR"] as const) {
     const v = pts[k]; if (!v) continue;
-    const g = DEV(v.gs, gsLo, gsHi), l = DEV(v.lu, luLo, luHi);
+    const g = k === "AR" ? DEV(v.h ?? 0, 5, 10) : DEV(v.gs, gsLo, gsHi), l = k === "AR" ? DEV(v.s ?? 0, 3, 6) : DEV(v.lu, luLo, luHi);
     const mark = (code: string, lvl: number) => (lvl === 1 ? `(${code})` : `_${code}_`);
     if (g) parts.push(mark(v.gs > 0 ? "HI" : "LO", g) + k);
     if (l) parts.push(mark(v.lu > 0 ? "LUR" : "LUL", l) + k);
