@@ -56,6 +56,11 @@ export function targetsOf(chosen: string[] | undefined, list: Pick<DChannel, "id
   return def.length ? def : list.slice(0, 1).map((x) => x.id);
 }
 
+/** The channels events can go to: the «Medagliere» ones are only for the medals (Tommy 8/12/2026). */
+export const eventChannels = <C extends Pick<DChannel, "medals">>(list: C[]) => list.filter((c) => !c.medals);
+export const eventServers = <S extends { channels: Pick<DChannel, "medals">[] }>(gs: S[]) =>
+  gs.map((g) => ({ ...g, channels: eventChannels(g.channels) })).filter((g) => g.channels.length) as S[];
+
 /** Servers first ours (the env channel's), then by name; inside, by section and channel. */
 export function grouped(list: DChannel[]): { guild: string; guildName: string; channels: DChannel[] }[] {
   const home = list.find((x) => x.env)?.guild;
