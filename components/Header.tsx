@@ -26,6 +26,8 @@ export function Header({ lang }: { lang: Lang }) {
               <Link href={`/${lang}/roster`} className="ndbtn">{d.squadron} <span aria-hidden>▾</span></Link>
               <div className="dd dsc">
                 <MenuItem href={`/${lang}/roster`} name={d.pilotsMenu} desc={d.pilotsD} />
+                <MenuItem href={`/${lang}/squadriglia/statistiche`} name={d.yearMenu} desc={d.yearD} />
+                <MenuItem href={`/${lang}/squadriglia/greenie`} name={d.greenie} desc={d.greenieD} />
                 <MenuItem href={`/${lang}/media/livree`} name={d.liveries} desc={d.liveriesD} />
               </div>
             </div>

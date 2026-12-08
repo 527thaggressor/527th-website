@@ -31,7 +31,7 @@ export const findPilot = (list: ZonePilot[], me: Me | undefined) =>
 
 export const cap = (n: number) => (n >= 50 ? "50+" : String(n));
 
-type Tx = { zone: string; plancia: string; profile: string; modules: string; events: string; debriefs: string; hangar: string; admin: string };
+type Tx = { zone: string; plancia: string; profile: string; modules: string; events: string; debriefs: string; greenie: string; hangar: string; admin: string };
 const NUM = {
   it: { welcome: "bentornato", att: "presenze", jatf: "missioni JATF", mods: "moduli", ribbons: "nastrini", lv: { officer: "Officer", warrant: "Warrant Officer", aggressor: "Aggressor", cadet: "Cadetto", guest: "Ospite" } as Record<string, string> },
   en: { welcome: "welcome back", att: "attendance", jatf: "JATF missions", mods: "modules", ribbons: "ribbons", lv: { officer: "Officer", warrant: "Warrant Officer", aggressor: "Aggressor", cadet: "Cadet", guest: "Guest" } as Record<string, string> },
@@ -46,7 +46,7 @@ export function ZoneShell({ lang, page, title, pilots, t, quals }: { lang: strin
   const p = findPilot(pilots, me);
   const big = page === "plancia";
   const guest = me.level === "guest";
-  const tabs: [string, string][] = guest ? [["eventi", t.events]] : [["plancia", t.plancia], ["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ["debrief", t.debriefs], ["hangar", t.hangar]];
+  const tabs: [string, string][] = guest ? [["eventi", t.events]] : [["plancia", t.plancia], ["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ["debrief", t.debriefs], ["greenie", t.greenie], ["hangar", t.hangar]];
   const modex = p?.modex || me.modex;
   return (
     <div className={`zhero${big ? " big" : ""}`}>
