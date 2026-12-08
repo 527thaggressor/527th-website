@@ -7,6 +7,7 @@ import type { Lang } from "@/lib/i18n";
 import { opsT } from "@/lib/ops-text";
 import { KIND_COLORS, endsAt } from "@/lib/ops";
 import { When } from "../When";
+import { OpsGuide } from "../guide/OpsGuide";
 import { CoverZoom } from "./CoverZoom";
 import { TranslateScope, TranslateBar, Tr } from "./Translate";
 import { eventTexts } from "@/lib/translate";
@@ -45,6 +46,7 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
         {op.mods.length > 0 && <div className="modbox"><b>{L.mods}</b><ul>{op.mods.map((m) => <li key={m.name}>{m.name}{m.info && <> · {/^https?:\/\//.test(m.info) ? <a href={m.info} target="_blank" rel="noopener noreferrer">{m.info}</a> : <span className="meta">{m.info}</span>}</>}</li>)}</ul></div>}
         {recent && <p className="opupd"><b>{L.updated}</b> · {new Date(last.at).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })} · <Tr k="upd">{last.text}</Tr></p>}
         <p className="addcal"><span className="meta">{L.addCal}:</span> <a className="btn s o" href={google} target="_blank" rel="noopener noreferrer">Google</a> <a className="btn s o" href={ics}>iCal</a></p>
+        <div className="opact"><OpsGuide lang={lang} host={false} topic={over && !e.cancelled ? "after" : "event"} label={lang === "en" ? (over ? "After the mission guide" : "Event guide") : over ? "Guida al dopo missione" : "Guida all'evento"} /></div>
       </div>
       {e.image && <CoverZoom src={e.image} alt={e.title} />}
     </header>

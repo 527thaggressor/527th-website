@@ -1,3 +1,4 @@
+import { OpsGuide } from "@/components/guide/OpsGuide";
 import { notFound } from "next/navigation";
 import { LANGS, isLang, type Lang } from "@/lib/i18n";
 import { zt, ZONE_PAGES } from "@/lib/zone";
@@ -71,6 +72,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
         <span className="k">Flight Ops</span>
         <h1 className="disp page">{title}</h1>
         <p className="lead">{lead}</p>
+        <div className="opact"><OpsGuide lang={lang} host={false} topic="wiz-current" label={lang === "en" ? "Create event guide" : "Guida a Crea evento"} /></div>
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests>
           <SiteEvents t={t.db} lang={lang} />
           <EventWizard t={t} lang={lang} types={dict(lang).types} site={SITE} />
