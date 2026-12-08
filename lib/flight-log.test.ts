@@ -86,3 +86,14 @@ test("friendly fire is kept apart; crash and disconnect are not 'shot down'", as
   assert.equal(recordTable(l, "ffTotal")[0].v, 1);
   assert.equal(recordTable(l, "ffFree").find((x) => x.p === b)?.v, 2);
 });
+
+test("Landing Board: runway landings graded 5 → 1, go-arounds apart (Tommy 8/12)", async () => {
+  const { demoMissions } = await import("./demo-stats.ts");
+  const members = [{ id: "a", name: "Alpha" }, { id: "b", name: "Bravo" }, { id: "c", name: "Charlie" }];
+  const l = buildLog(demoMissions(members, Date.parse("2026-12-08T00:00:00Z")), members);
+  assert.ok(l.landings.length > 5);
+  for (const x of l.landings) {
+    if (x.ga) assert.equal(x.pts, null);
+    else assert.ok(x.pts !== null && x.pts >= 0 && x.pts <= 5, JSON.stringify(x));
+  }
+});

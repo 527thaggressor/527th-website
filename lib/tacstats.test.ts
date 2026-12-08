@@ -186,3 +186,17 @@ test("LSO shorthand and its translation", () => {
   assert.equal(c, "(HI)X _LUL_IC");
   assert.equal(lsoTranslate(c, "it"), "un po' alto all'inizio, molto allineato a sinistra vicino");
 });
+
+test("Landing grade: perfect, off the runway, a big bounce", async () => {
+  const { gradeLanding } = await import("./landing.ts");
+  const { withDefaults } = await import("./stats-params.ts");
+  const P = withDefaults({});
+  const base = { at: 0, fpm: -250, g: 1, gEst: true, carrier: false, aoa: 12, pitch: 10, drift: 1, rw: { ab: "X", name: "31", len: 3000, wid: 45, along: 420, cross: 1, aim: 400 } };
+  const ok = gradeLanding(base, "F-16C", P);
+  assert.equal(ok.pts, 5); assert.ok(ok.star);
+  assert.equal(gradeLanding({ ...base, rw: { ...base.rw, along: -20 } }, "F-16C", P).pts, 1);
+  const b = gradeLanding({ ...base, bounce: { h: 1.5, s: 2 } }, "F-16C", P);
+  assert.equal(b.pts, 4); assert.ok(b.big && !b.star);
+  const long = gradeLanding({ ...base, rw: { ...base.rw, along: 1400 } }, "F-16C", P);
+  assert.ok(long.long); assert.equal(long.pts, 4);
+});

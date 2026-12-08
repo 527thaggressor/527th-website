@@ -14,6 +14,7 @@
 //   the LSO; DCS's "no comms" is ignored: only the landing counts.
 import { parseAcmi, idxAt, posAt, velAt, propAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
 import { withDefaults, num, range, type Params } from "./stats-params.ts";
+import { readLanding, type RunwayLanding } from "./landing.ts";
 
 export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
 export type Moment = {
@@ -31,7 +32,9 @@ export type Moment = {
   hidden?: boolean; edited?: { by: string; at: string }; manual?: boolean; ref?: string;
 };
 export type Refuel = { tanker: string; at: number; contact: number; hooks: number; fuel?: number };
-export type Landing = { at: number; fpm: number; g: number; gEst: boolean; carrier: boolean; place?: string };
+/** A landing: on a carrier only rate and G (the trap is in passes); on a runway everything the
+ *  Landing Board grades (lib/landing.ts). */
+export type Landing = RunwayLanding;
 export type Sortie = {
   id: string; pilot: string; ac: string; coal: string; t0: number; t1: number; dur: number; air: boolean;
   /** lost = shot down, crash = destroyed with nobody's weapon, disconnected = left the server
@@ -296,7 +299,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
       if (mach.length) maxMach = Math.max(...mach);
       const s: Sortie = { id: `s:${Math.round(epoch(a, sg.t0) / 1000)}:${o.pilot}`.slice(0, 120), pilot: o.pilot, ac: label(o), coal: coalOf(o), t0: epoch(a, sg.t0), t1: epoch(a, sg.t1), dur: Math.round(sg.t1 - sg.t0), air: sg.air,
         end, maxAlt: Math.round(maxAlt), maxMach: r1(maxMach, 2), maxG: r1(maxG), gEst, refuels: refuels(o, sg.t0, sg.t1) };
-      if (sg.landed) s.land = touchdown(o, sg.t1);
+      if (sg.landed) { s.land = touchdown(o, sg.t1); if (s.land && !s.land.place) { const pl = placeOf(ons, sg.t1, true); if (pl) s.land.place = pl; } }
       sorties.push(s);
       if (!sg.air) moments.push({ id: mid("takeoff", sg.t0, o.pilot), at: epoch(a, sg.t0), kind: "takeoff", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(offs, sg.t0) });
       if (sg.landed) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
@@ -376,7 +379,11 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
     else { gEst = true; let k = ti + 1; while (k < i1 && o.t[k] - t < 0.5) k++; const after = (o.z[k] - o.z[ti]) / (o.t[k] - t || 1); g = 1 + Math.max(0, after - vs) / Math.max(0.2, o.t[k] - o.t[j]) / 9.81; }
     const p = { x: o.x[ti], y: o.y[ti] };
     const carrier = o.z[ti] > 8 && o.z[ti] < 40 && carriers.some((s) => { const q = posAt(s, t); return !!q && dist2(p, q) < 250; });
-    return { at: epoch(a, t), fpm: Math.round(vs * 60 * FT), g: r1(Math.min(9, g), 2), gEst, carrier };
+    const base = { at: epoch(a, t), fpm: Math.round(vs * 60 * FT), g: r1(Math.min(9, g), 2), gEst, carrier };
+    if (carrier) return base;
+    // On a runway: the Landing Board's reading (contact from the AGL, bounces, attitude, approach).
+    const rl = readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P }, false);
+    return rl ? { ...rl, g: base.g, gEst: base.gEst } : base;
   }
 
   // Carrier passes, graded from the trajectory.

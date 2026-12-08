@@ -76,6 +76,6 @@ async function readLog(): Promise<FlightLog> {
   }
   if (mode.on) inputs.push(...(await import("../demo-stats.ts")).demoMissions(members));
   inputs.sort((a, b) => Date.parse(a.event.date) - Date.parse(b.event.date));
-  return buildLog(inputs, members);
+  return buildLog(inputs, members, (await readParams().catch(() => ({ values: {} }))).values);
 }
 export const flightLog = unstable_cache(readLog, ["flight-log"], { revalidate: 900, tags: [STATS_TAG, "pilots"] });

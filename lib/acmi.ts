@@ -21,13 +21,17 @@ export type Obj = {
   removed: boolean; destroyed: boolean;
   /** Samples: time, x/y metres from the reference point (east/north), altitude (m), heading (deg, NaN if unknown). */
   t: number[]; x: number[]; y: number[]; z: number[]; hdg: number[];
+  /** Aircraft only, for the landings (Landing Board, Tommy 8/12): pitch (deg) and DCS's flat
+   *  coordinates U/V (m) of each sample, NaN where the file doesn't write them. */
+  pitch?: number[]; u?: number[]; v?: number[];
   /** Extra telemetry when the file has it: name → [time, value][]. */
   props: Record<string, [number, number][]>;
 };
 export type AcmiEvent = { t: number; type: string; ids: string[]; text: string };
 export type Acmi = { ref: string; refLon: number; refLat: number; title: string; duration: number; objects: Map<string, Obj>; events: AcmiEvent[] };
 
-const PROPS = ["IAS", "TAS", "Mach", "AOA", "VerticalGForce", "LandingGear", "FuelWeight", "FuelVolume", "OnGround"];
+const PROPS = ["IAS", "TAS", "Mach", "AOA", "VerticalGForce", "LandingGear", "FuelWeight", "FuelVolume", "OnGround", "AGL"];
+const air = (o: Obj) => o.kind === "plane" || o.kind === "helo";
 const M_PER_DEG = 111_320;
 
 export function kindOf(type: string): Kind {
@@ -119,7 +123,7 @@ export function parseAcmi(text: string): Acmi {
       else if (k === "Coalition") o.coal = v;
       else if (k === "Color") o.color = v;
       else if (k === "Parent") o.parent = v.toLowerCase();
-      else if (PROPS.includes(k)) { const num = Number(v); if (isFinite(num)) (o.props[k] ??= []).push([t, num]); }
+      else if (PROPS.includes(k) && (k !== "AGL" || air(o))) { const num = Number(v); if (isFinite(num)) (o.props[k] ??= []).push([t, num]); }
     }
     if (!o) { o = { id, type: "", kind: "other", name: "", pilot: "", group: "", coal: "", color: "", t0: t, t1: t, removed: false, destroyed: false, t: [], x: [], y: [], z: [], hdg: [], props: {} }; objects.set(id, o); }
     if (t > o.t1) o.t1 = t;
@@ -127,17 +131,23 @@ export function parseAcmi(text: string): Acmi {
       const parts = tpos.split("|");
       // prev[9] = how many fields this object writes (3, 6 or 9): later lines may write fewer.
       const prev = last.get(id) ?? [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, 0];
-      for (let i = 0; i < parts.length && i < 9; i++) if (parts[i] !== "") prev[i] = Number(parts[i]);
+      // Kept in one layout whatever the form: lon, lat, alt, roll, pitch, yaw, U, V, heading.
+      const slot = parts.length === 5 ? [0, 1, 2, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7, 8];
+      for (let i = 0; i < parts.length && i < 9; i++) if (parts[i] !== "") prev[slot[i]] = Number(parts[i]);
       prev[9] = Math.max(prev[9], parts.length);
       last.set(id, prev);
       const lon = prev[0], lat = prev[1], alt = prev[2];
       if (!isFinite(lon) || !isFinite(lat)) continue;
-      const hdg = prev[9] >= 9 ? prev[8] : prev[9] >= 6 ? prev[5] : NaN;
+      const hdg = isFinite(prev[8]) ? prev[8] : prev[9] >= 6 ? prev[5] : NaN;
       const x = lon * M_PER_DEG * cosLat, y = lat * M_PER_DEG;
       const k = o.t.length;
       // Same time twice: keep the newest values.
-      if (k && o.t[k - 1] === t) { o.x[k - 1] = x; o.y[k - 1] = y; o.z[k - 1] = alt; o.hdg[k - 1] = hdg; }
-      else { o.t.push(t); o.x.push(x); o.y.push(y); o.z.push(isFinite(alt) ? alt : (k ? o.z[k - 1] : 0)); o.hdg.push(hdg); }
+      const pit = prev[4], u = prev[6], vv = prev[7];
+      if (k && o.t[k - 1] === t) { o.x[k - 1] = x; o.y[k - 1] = y; o.z[k - 1] = alt; o.hdg[k - 1] = hdg; if (o.pitch) { o.pitch[k - 1] = pit; o.u![k - 1] = u; o.v![k - 1] = vv; } }
+      else {
+        o.t.push(t); o.x.push(x); o.y.push(y); o.z.push(isFinite(alt) ? alt : (k ? o.z[k - 1] : 0)); o.hdg.push(hdg);
+        if (air(o)) { if (!o.pitch) { o.pitch = new Array(k).fill(NaN); o.u = new Array(k).fill(NaN); o.v = new Array(k).fill(NaN); } o.pitch.push(pit); o.u!.push(u); o.v!.push(vv); }
+      }
     }
   }
   for (const o of objects.values()) if (!o.t.length) o.t0 = o.t1;
