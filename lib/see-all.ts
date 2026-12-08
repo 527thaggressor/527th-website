@@ -2,6 +2,7 @@
 // coalitions of a PvP event, and what the wizard may show and change for the others.
 import type { OpData, EvFile } from "./ops.ts";
 import { seesAll, allFiles, isSideFile } from "./ops.ts";
+import { keepSide, type OpMap } from "./intel-map.ts";
 
 type Who = { id: string; level: string };
 
@@ -22,7 +23,9 @@ export function forWizard<T extends { draft: Record<string, unknown>; event: { o
   const strip = (files: unknown) => (Array.isArray(files) ? (files as EvFile[]).filter((f) => !isSideFile(f)) : files);
   const { seeAll: _s, ...draft } = e.draft as Record<string, unknown> & { seeAll?: unknown };
   const { seeAll: _o, ...rest } = op;
-  return { ...e, draft: { ...draft, files: strip(draft.files) }, event: { ...e.event, op: { ...rest, files: strip(op.files) as EvFile[] } }, restricted: true };
+  // Intel map: only the elements shared by both coalitions (Tommy 8/12).
+  const map = (m: unknown) => (m && typeof m === "object" && Array.isArray((m as OpMap).els) ? { ...(m as OpMap), els: (m as OpMap).els.filter((x) => x.vis === "all") } : m);
+  return { ...e, draft: { ...draft, files: strip(draft.files), map: map(draft.map) }, event: { ...e.event, op: { ...rest, files: strip(op.files) as EvFile[], map: map(op.map) as OpMap | undefined } }, restricted: true };
 }
 
 /** Saving from a restricted wizard: the coalition files and the "Vede tutto" list stay as they were. */
@@ -36,4 +39,7 @@ export function keepHidden(op: OpData, draft: Record<string, unknown>, before: {
   const oldDraft = Array.isArray(before.draft.files) ? (before.draft.files as EvFile[]).filter(isSideFile) : side;
   draft.files = [...dfiles.filter((f) => !isSideFile(f)), ...oldDraft];
   draft.seeAll = before.draft.seeAll ?? old.seeAll;
+  const shared = (v: string) => v === "all";
+  op.map = keepSide(op.map, old.map, shared);
+  draft.map = keepSide(draft.map as OpMap | undefined, (before.draft.map as OpMap | undefined) ?? old.map, shared);
 }

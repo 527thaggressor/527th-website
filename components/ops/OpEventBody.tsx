@@ -3,6 +3,7 @@
 // the other coalition's tab is a CLASSIFIED folder until the mission ends), then
 // the flights, Blue on the left and Red on the right, with sign-up, reserves and
 // dynamic flights. Signed-out visitors see the same board without buttons.
+import { EventIntel } from "./EventIntel";
 import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
@@ -319,6 +320,11 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
           <div className="ctabs" role="tablist">{op.coals.map((c) => <button type="button" role="tab" key={c} aria-selected={tab === c} className={`c-${c}${tab === c ? " on" : ""}`} onClick={() => setTab(c)}>{T.coal[c]} · {files.filter((f) => f.vis === c).length} file</button>)}</div>
           {coalTab(tab)}
         </>}
+      </section>}
+
+      {op.map?.on && me && <section className="opintel-sec" id="intel" data-guide="event/intel">
+        <h2 className="disp sub">Intel{guideOk && <GuideButton topic="event" section="intel" lang={lang} label={L.guide} />}</h2>
+        <EventIntel ev={ev} lang={lang} />
       </section>}
 
       <section className="opboard" id="voli">
