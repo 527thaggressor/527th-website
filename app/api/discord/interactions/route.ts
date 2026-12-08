@@ -74,10 +74,16 @@ export async function POST(req: Request) {
   const m = i.member;
   const home = process.env.DISCORD_GUILD_ID;
   const outside = !!home && !!i.guild_id && i.guild_id !== home;
-  const roles = outside ? (await homeRoles(home!, m.user.id)) : m.roles ?? [];
+  let roles = outside ? (await homeRoles(home!, m.user.id)) : m.roles ?? [];
   const link = `${process.env.SITE_URL ?? "https://527th.it"}/${i.locale?.startsWith("it") ? "it" : "en"}/operazioni/${id}`;
-  if (outside && !roles) return ephemeral(`${t.outside} ${link}`);
-  const level = fromRoles(roles!).level ?? (roles!.some((r) => GUEST_ROLES.includes(r)) ? "guest" : undefined);
+  // A click from an allied group's server: their role there counts as the group (Tommy 8/12, Gruppi alleati).
+  const groups = await (await import("@/lib/allies-store")).allies().catch(() => []);
+  if (outside) {
+    const g = groups.find((a) => a.guild === i.guild_id && a.guildRole && m.roles?.includes(a.guildRole));
+    if (g) roles = [...(roles ?? []), g.role];
+  }
+  if (outside && !roles?.length) return ephemeral(`${t.outside} ${link}`);
+  const level = fromRoles(roles!).level ?? (roles!.some((r) => GUEST_ROLES.includes(r) || groups.some((a) => a.role === r)) ? "guest" : undefined);
   const access = ev.access?.length ? ev.access : SQUAD_ONLY;
   if (!level || (!roles!.some((r) => access.includes(r)) && !["officer", "warrant"].includes(level))) return ephemeral(outside ? `${t.outside} ${link}` : t.denied);
   try {
@@ -107,5 +113,5 @@ export async function POST(req: Request) {
   after(async () => { try { await (await import("@/lib/discord-events")).refreshAnnouncement(id); } catch { /* Discord down */ } });
   // Answer by redrawing the announcement with the new sign-up.
   const img = typeof stored.draft.image === "string" && stored.draft.image.startsWith("data:") ? `/api/events/${stored.id}/image?v=${Date.parse(stored.at)}` : ev.image;
-  return NextResponse.json({ type: 7, data: announcement({ ...ev, image: img }, ev.op ? await withDiscordNames(await readSignups(id)) : await readSignups(id), "it", Date.now(), ev.op ? await quickEmoji() : {}) });
+  return NextResponse.json({ type: 7, data: announcement({ ...ev, image: img }, ev.op ? await withDiscordNames(await readSignups(id)) : await readSignups(id), "it", Date.now(), ev.op ? await quickEmoji() : {}, ev.op ? await (await import("@/lib/discord-events")).seatGroups() : []) });
 }

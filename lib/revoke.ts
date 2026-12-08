@@ -35,9 +35,22 @@ export async function readSession(req: NextRequest): Promise<Session | null> {
   if (after && (s.iat ?? 0) < after) return null;
   // The level of the sign-in is checked again on the Discord copy (10 minutes old at most):
   // a role taken away signs the member out, a new role counts at once.
-  const now = await discordLevel(s.id);
+  let now = await discordLevel(s.id);
+  // Guests of an allied group (Tommy 8/12): a group added in Gruppi alleati, or someone who
+  // came in through their own server (our bot there), stays a guest while that holds.
+  if (now === "" && s.level === "guest") now = (await stillGuest(s)) ? "guest" : "";
   const out = await applyPermissions(now === undefined ? s : { ...s, level: now });
   return out?.level ? out : null;
+}
+
+async function stillGuest(s: Session): Promise<boolean> {
+  try {
+    const { whoIs, viaTheirServer } = await import("./allies-store.ts");
+    const w = await whoIs({ id: s.id });
+    if (w.groups.length) return true;
+    if (!s.via) return false;
+    return (await viaTheirServer(s.id, w.list.filter((a) => a.role === s.via)))?.role === s.via;
+  } catch { return true; }   // Discord or the database down: keep what the cookie says
 }
 
 export const canRevoke = () => !!(edge() && process.env.VERCEL_API_TOKEN);

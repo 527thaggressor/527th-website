@@ -12,7 +12,9 @@ export async function GET(req: NextRequest) {
   const key = process.env.AUTH_SECRET ?? "";
   const s = await readSession(req);
   if (s) await touchLastSeen(s.id);   // last visit, for officers (at most every 5 min)
-  const res = NextResponse.json(s ? { id: s.id, name: s.name, modex: s.modex, avatar: s.avatar, level: s.level } : null, { headers: { "Cache-Control": "no-store" } });
+  // Referent of an allied group (Tommy 8/12): "Il mio gruppo" and joint event drafts.
+  const ref = s ? await (await import("@/lib/allies-store")).allies().then((l) => l.some((a) => a.referents.includes(s.id))).catch(() => false) : false;
+  const res = NextResponse.json(s ? { id: s.id, name: s.name, modex: s.modex, avatar: s.avatar, level: s.level, ...(ref ? { ref } : {}) } : null, { headers: { "Cache-Control": "no-store" } });
   if (s && s.exp - Date.now() < (KEEP - 1) * DAY) {
     res.cookies.set(COOKIE, sign({ ...s, iat: s.iat ?? Date.now(), exp: Date.now() + KEEP * DAY }, key), { httpOnly: true, secure: true, sameSite: "lax", maxAge: KEEP * 86400, path: "/" });
   }
