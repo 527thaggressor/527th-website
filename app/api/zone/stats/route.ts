@@ -23,10 +23,20 @@ export async function GET(req: NextRequest) {
   const s = await readSession(req);
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const q = req.nextUrl.searchParams;
+  // Demo passes of the "Modalità testing": generated, not saved; only while testing is on.
+  if (q.get("pass") && (q.get("event") ?? "").startsWith("demo-")) {
+    const fs = await import("@/lib/db/flight-stats");
+    if (!(await fs.readTestMode()).on) return NextResponse.json({ error: "not-found" }, { status: 404 });
+    const { pilots } = await import("@/lib/data");
+    const members = (await pilots().catch(() => [])).map((p) => ({ id: p.discordId, name: p.callsign, modex: p.modex ?? undefined, slug: p.slug }));
+    const m = (await import("@/lib/demo-stats")).demoMissions(members).find((x) => x.event.id === q.get("event"));
+    const pass = m?.stats.passes.find((x) => x.id === q.get("pass"));
+    return pass ? NextResponse.json({ pass, params: (await fs.readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
+  }
   // The Greenie Board is public (Tommy 8/12): without login, only one pass of a published event.
   if (!s) {
     const ev = q.get("pass") ? await load(q.get("event") ?? "") : null;
-    if (!ev || ev.meta.test) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    if (!ev || (ev.meta.test && !(await (await import("@/lib/db/flight-stats")).readTestMode()).on)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     const it = await (await import("@/lib/db/flight-stats")).statsItem(ev.id);
     const pass = it?.data.passes.find((x) => x.id === q.get("pass"));
     return pass ? NextResponse.json({ pass, params: (await (await import("@/lib/db/flight-stats")).readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
