@@ -56,6 +56,8 @@ export type OpData = {
   channels?: string[];           // Discord channels of the announcement; none = the default ones (Tommy 7/12)
   thread?: boolean;              // open a Discord thread under each announcement (Tommy 7/12)
   seeAll?: SeeAll;               // PvP: who sees both coalitions' briefings and files besides the editor (Tommy 7/12)
+  /** Intel map of the event (Tommy 8/12): never in the pages, served apart by /api/zone/intel-map for each viewer's coalition. */
+  map?: import("./intel-map.ts").OpMap;
   collab?: string[];             // collaborators (Discord ids): edit the event like the editor (Tommy 8/12)
   joint?: boolean;               // organised together with the invited allied groups (Tommy 8/12)
 };

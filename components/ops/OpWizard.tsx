@@ -1,6 +1,6 @@
 "use client";
 // Crea evento v2 (design decided with Tommy on 6/12/2026). Missions: Evento →
-// Quando e dove → Voli e ruoli → Briefing e file → Pubblica. Meetings: Evento →
+// Quando e dove → Voli e ruoli → Intel → Briefing e file → Pubblica. Meetings: Evento →
 // Quando e dove → Chi partecipa → Ordine del giorno → Documenti → Pubblica.
 // The whole width is the form; the preview is only in the last step.
 import { useEffect, useMemo, useState } from "react";
@@ -22,6 +22,7 @@ import { SavedBox } from "./SavedBanner";
 import { AircraftOptions } from "../AircraftOptions";
 import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
+import { IntelEditor } from "./IntelEditor";
 import { uploadFile } from "./upload";
 import { targetsOf, type DChannel } from "@/lib/discord-channels";
 import { GuideButton, GuideHost, followGuide } from "../guide/Guide";
@@ -99,7 +100,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   // The guide follows the wizard: one topic per step (meetings share one topic, a section per step).
   const guideTopics: [string, string?][] = meeting
     ? [["wiz-event"], ["wiz-when"], ["wiz-meeting", "presence"], ["wiz-meeting", "agenda"], ["wiz-meeting", "docs"], ["wiz-publish"]]
-    : [["wiz-event"], ["wiz-when"], ["wiz-flights"], ["wiz-files"], ["wiz-publish"]];
+    : [["wiz-event"], ["wiz-when"], ["wiz-flights"], ["wiz-intel"], ["wiz-files"], ["wiz-publish"]];
   useEffect(() => { followGuide(guideTopics[step]?.[0] ?? "wiz-event"); }, [step, meeting]); // eslint-disable-line react-hooks/exhaustive-deps
   const folder = meeting ? meetingFolder(d.title, d.date || ev.date) : eventFolder(d.title || ev.title, d.kind === "campaign" && d.campaign.name ? d.campaign : undefined);
   const ok = !!((d.title || (d.kind === "campaign" && d.campaign.name)) && d.date && d.time);
@@ -136,7 +137,11 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     const e = (await r.json()) as { draft: Partial<Draft>; event: SquadEvent };
     if (e.draft.v !== 2) { e.draft = fromEvent(e.event); if (e.draft.v !== 2) return; }
     const keep = { date: d.date, time: d.time, campaign: d.kind === "campaign" ? { ...d.campaign } : e.draft.campaign ?? d.campaign, publish: d.publish, publishAt: "", repeat: EMPTY.repeat };
-    set({ ...EMPTY, ...e.draft, ...keep, files: [], imported: from, fixed: (e.draft.fixed ?? []).map((f) => ({ ...f, id: newId("f") })) });
+    const ids = new Map<string, string>();
+    const fixed = (e.draft.fixed ?? []).map((f) => { const id = newId("f"); ids.set(f.id, id); return { ...f, id }; });
+    // The Intel map comes along too; its links to flights follow the flights' new ids.
+    const map = e.draft.map && { ...e.draft.map, els: e.draft.map.els.map((x) => (x.flight ? { ...x, flight: ids.get(x.flight) } : x)) };
+    set({ ...EMPTY, ...e.draft, ...keep, files: [], imported: from, fixed, map });
   };
 
   // ——— flights ———
@@ -443,6 +448,8 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     <datalist id="op-members">{members.map((m) => <option key={m.id} value={m.name}>{m.modex}</option>)}</datalist>
     {!!sa.users?.length && <ul className="opfiles">{sa.users.map((u) => <li key={u} className="opfile"><span className="nm">👁 {members.find((m) => m.id === u)?.name ?? u}</span><button type="button" className="x" aria-label={w.remove} onClick={() => setSa({ users: sa.users!.filter((x) => x !== u) })}>×</button></li>)}</ul>}
   </div>;
+  const stepIntel = <IntelEditor lang={lang} theatre={d.theatre} coals={d.coals} flights={d.fixed} value={d.map} onChange={(map) => set({ map })} restricted={restricted} />;
+
   const stepFiles = <>
     <div className="gsec" data-guide="wiz-files/brief">
     <p className="wlab">{w.briefing}</p>
@@ -574,7 +581,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     </div>
   </>;
 
-  const bodies = meeting ? [stepEvent, stepWhen, stepPresence, stepAgenda, stepDocs, stepPublish] : [stepEvent, stepWhen, stepFlights, stepFiles, stepPublish];
+  const bodies = meeting ? [stepEvent, stepWhen, stepPresence, stepAgenda, stepDocs, stepPublish] : [stepEvent, stepWhen, stepFlights, stepIntel, stepFiles, stepPublish];
   return (
     <form className="wizard opwiz" onSubmit={(e) => e.preventDefault()}>
       {saved === "draft" && <SavedBox kind="draft" lang={lang} onClose={() => setSaved("")} />}

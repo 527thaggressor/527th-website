@@ -4,7 +4,9 @@
 // live from real elevations down to ~15 m), points coloured by whoever adds them.
 // Filled-edge diamond = position from coordinates; dashed = approximate (clicked on the map);
 // "?" = unconfirmed; grey = destroyed. Drawn in the theatre's own projection, like the F10 map.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { measure as drawMeasure } from "@/lib/map-draw";
+import type { LL } from "@/lib/intel-map";
 import type { Lang } from "@/lib/i18n";
 import { formatCoord, toMgrs, type CoordFormat } from "@/lib/coords";
 import { fromDcs, insideMap, toDcs, type Theatre } from "@/lib/dcs-maps";
@@ -14,8 +16,8 @@ type Geo = { land: string; bd: string; ap: [string, number, number][] };
 type VB = { x: number; y: number; w: number; h: number };
 
 const TX = {
-  it: { simple: "Semplice", relief: "Rilievo", ap: "Aeroporti", bd: "Confini", grid: "Griglia", st: { active: "Confermati", unconfirmed: "Non confermati", destroyed: "Distrutti" }, edge: "LIMITE MAPPA DCS", move: "Muovi il mouse sulla mappa", out: "fuori mappa", pick: "Clicca sulla mappa dove si trova, più o meno", home: "Tutta la mappa", zin: "Zoom avanti", zout: "Zoom indietro", lCoord: "Posizione da coordinate", lApprox: "Posizione approssimata", lUnc: "Non confermato", lDes: "Distrutto", lEdge: "Limite mappa DCS", help: "Rotellina o + / − per lo zoom, trascina per spostarti", map: "Mappa Intel" },
-  en: { simple: "Plain", relief: "Relief", ap: "Airfields", bd: "Borders", grid: "Grid", st: { active: "Confirmed", unconfirmed: "Unconfirmed", destroyed: "Destroyed" }, edge: "DCS MAP EDGE", move: "Move the mouse over the map", out: "off the map", pick: "Click on the map where it roughly is", home: "Whole map", zin: "Zoom in", zout: "Zoom out", lCoord: "Position from coordinates", lApprox: "Approximate position", lUnc: "Unconfirmed", lDes: "Destroyed", lEdge: "DCS map edge", help: "Wheel or + / − to zoom, drag to move", map: "Intel map" },
+  it: { simple: "Semplice", relief: "Rilievo", ap: "Aeroporti", bd: "Confini", grid: "Griglia", st: { active: "Confermati", unconfirmed: "Non confermati", destroyed: "Distrutti" }, edge: "LIMITE MAPPA DCS", move: "Muovi il mouse sulla mappa", out: "fuori mappa", pick: "Clicca sulla mappa dove si trova, più o meno", home: "Tutta la mappa", zin: "Zoom avanti", zout: "Zoom indietro", lCoord: "Posizione da coordinate", lApprox: "Posizione approssimata", lUnc: "Non confermato", lDes: "Distrutto", lEdge: "Limite mappa DCS", help: "Rotellina o + / − per lo zoom, trascina per spostarti", map: "Mappa Intel", meas: "Misura", radius: "Raggio", mm: { ab: "A→B", drag: "Trascina", fixed: "Fisso" }, mh: { ab: "Clicca il primo punto e il secondo · Esc per togliere", drag: "Tieni premuto sul centro e trascina · Esc per togliere", fixed: "Scrivi il raggio e clicca il centro · Esc per togliere" } },
+  en: { simple: "Plain", relief: "Relief", ap: "Airfields", bd: "Borders", grid: "Grid", st: { active: "Confirmed", unconfirmed: "Unconfirmed", destroyed: "Destroyed" }, edge: "DCS MAP EDGE", move: "Move the mouse over the map", out: "off the map", pick: "Click on the map where it roughly is", home: "Whole map", zin: "Zoom in", zout: "Zoom out", lCoord: "Position from coordinates", lApprox: "Approximate position", lUnc: "Unconfirmed", lDes: "Destroyed", lEdge: "DCS map edge", help: "Wheel or + / − to zoom, drag to move", map: "Intel map", meas: "Measure", radius: "Radius", mm: { ab: "A→B", drag: "Drag", fixed: "Fixed" }, mh: { ab: "Click the first point and the second · Esc to clear", drag: "Hold on the centre and drag · Esc to clear", fixed: "Type the radius and click the centre · Esc to clear" } },
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const pad = (v: number, n: number) => String(v).padStart(n, "0");
@@ -31,9 +33,25 @@ export function Diamond({ color, approx, state, size = 16 }: { color: string; ap
   return <svg width={size} height={size} viewBox="-9 -9 18 18" aria-hidden dangerouslySetInnerHTML={{ __html: diamond(color, approx, state, 5.5) }} />;
 }
 
-export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang }: {
+/** Extra layers drawn over the map (the event Intel): map units, units per pixel, view width. */
+export type Overlay = (px: (lat: number, lon: number) => number[], s: number, vbw: number) => string;
+type Meas = { mode: "" | "ab" | "drag" | "fixed"; a: LL | null; b: LL | null; r: number; done?: boolean };
+
+export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit }: {
   theatre: Theatre; points: MapPoint[]; selected?: string | null; onSelect?: (id: string | null) => void;
   onPick?: (lat: number, lon: number) => void; pickAt?: [number, number] | null; fmt: CoordFormat; lang: Lang;
+  /** Event Intel (8/12): extra layers, first view, more chips, things over the map, no legend / state chips / built-in airfields. */
+  overlay?: Overlay; start?: { lat: number; lon: number; w: number } | null; chips?: ReactNode; under?: ReactNode; noLeg?: boolean; hideState?: boolean; noAp?: boolean;
+  /** Dragging what carries data-h="id|key" (the editor's handles): position and screen offset from the start. */
+  onDrag?: (h: string, lat: number, lon: number, d: { dx: number; dy: number; end: boolean; s: number }) => void;
+  /** Right click (editor): position, where on screen, what was under it (data-id / data-ap). */
+  onContext?: (lat: number, lon: number, x: number, y: number, hit: { id?: string; ap?: string }) => void;
+  /** Click with the element or airfield under it (editor tools). */
+  onHit?: (lat: number, lon: number, hit: { id?: string; ap?: string }) => boolean;
+  /** Clicks place things (editor tools): crosshair cursor and no selection. */
+  crosshair?: boolean;
+  /** The measuring tool (Tommy 8/12: point to point, radius by dragging, fixed radius). */
+  measure?: boolean; tall?: boolean;
 }) {
   const L = TX[lang];
   const svg = useRef<SVGSVGElement>(null), ro = useRef<HTMLDivElement>(null);
@@ -42,9 +60,11 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   const [hide, setHide] = useState<Record<string, boolean>>({});
   const FULL: VB = { x: T.bounds.w / 100, y: -T.bounds.n / 100, w: (T.bounds.e - T.bounds.w) / 100, h: (T.bounds.n - T.bounds.s) / 100 };
   const home = (): VB => ({ x: FULL.x - FULL.w * 0.03, y: FULL.y - FULL.h * 0.09, w: FULL.w * 1.06, h: FULL.h * 1.17 });
-  const st = useRef({ vb: home(), live: null as null | { url: string; v: VB }, seq: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, tiles: new Map<string, Promise<Float32Array | null>>(), land: "", bd: "" });
-  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick });
-  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick };
+  const first = (): VB => { if (!start) return home(); const d = toDcs(T, start.lat, start.lon); return { x: d.y / 100 - start.w / 2, y: -d.x / 100 - start.w * 0.3, w: start.w, h: start.w * 0.6 }; };
+  const [ms, setMs] = useState<Meas>({ mode: "", a: null, b: null, r: 20 });
+  const st = useRef({ vb: first(), live: null as null | { url: string; v: VB }, seq: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, tiles: new Map<string, Promise<Float32Array | null>>(), land: "", bd: "" });
+  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit });
+  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit };
 
   useEffect(() => { fetch(`/maps/${T.id}/geo.json`).then((r) => r.json()).then(setGeo).catch(() => {}); }, [T.id]);
   useEffect(() => {
@@ -81,12 +101,14 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     h += `<path d="${out}" fill="#07080a" fill-opacity=".72" fill-rule="evenodd"/><path d="${out}" fill="url(#hat)" fill-rule="evenodd"/>`;
     h += `<rect x="${FULL.x}" y="${FULL.y}" width="${FULL.w}" height="${FULL.h}" fill="none" stroke="#f3b223" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
     h += `<text x="${FULL.x + FULL.w / 2}" y="${FULL.y + FULL.h + 16 * s}" text-anchor="middle" font-size="${11 * s}" font-weight="700" fill="#f3b223" font-family="Chakra Petch,sans-serif" letter-spacing=".08em">${L.edge}</text>`;
-    if (P.lay.a) for (const [n, x, y] of geo.ap) h += `<g transform="translate(${y / 100} ${-x / 100}) scale(${s})"><title>${esc(n)}</title><circle r="5" fill="#141518" stroke="#c9ced6" stroke-width="1.5"/><path d="M-3 0H3M0-3V3" stroke="#c9ced6" stroke-width="1.2"/>${vb.w < 3200 ? `<text x="8" y="4" font-size="11" fill="#c9ced6" font-family="Saira,sans-serif" paint-order="stroke" stroke="#13243a" stroke-width="3">${esc(n)}</text>` : ""}</g>`;
+    if (P.lay.a && !noAp) for (const [n, x, y] of geo.ap) h += `<g transform="translate(${y / 100} ${-x / 100}) scale(${s})"><title>${esc(n)}</title><circle r="5" fill="#141518" stroke="#c9ced6" stroke-width="1.5"/><path d="M-3 0H3M0-3V3" stroke="#c9ced6" stroke-width="1.2"/>${vb.w < 3200 ? `<text x="8" y="4" font-size="11" fill="#c9ced6" font-family="Saira,sans-serif" paint-order="stroke" stroke="#13243a" stroke-width="3">${esc(n)}</text>` : ""}</g>`;
     for (const p of P.points) {
       if (P.hide[p.state]) continue;
       const [x, y] = px(p.lat, p.lon), on = P.selected === p.id;
       h += `<g transform="translate(${x} ${y}) scale(${s})" data-id="${esc(p.id)}" style="cursor:pointer"><circle r="14" fill="transparent"/>${on ? '<circle r="16" fill="none" stroke="#f3b223" stroke-width="2"/>' : ""}${diamond(p.color, p.approx, p.state)}<text y="22" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff" font-family="Chakra Petch,sans-serif" paint-order="stroke" stroke="#000" stroke-width="3">${esc(p.label)}</text></g>`;
     }
+    if (P.overlay) h += P.overlay(px, s, vb.w);
+    if (P.ms.mode) h += drawMeasure({ px, s, view: { op: 1, size: 1, apNames: "icao", labels: true } }, { mode: P.ms.mode, a: P.ms.a, b: P.ms.b, r: P.ms.r });
     if (P.pickAt) { const [x, y] = px(P.pickAt[0], P.pickAt[1]); h += `<g transform="translate(${x} ${y}) scale(${s})" pointer-events="none"><circle r="20" fill="none" stroke="#fff" stroke-opacity=".5" stroke-dasharray="2 3"/>${diamond("#f3b223", true, "active")}</g>`; }
     const nm = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100].find((v) => v * 18.52 / s > 70) ?? 100, Lb = nm * 18.52, x0 = vb.x + vb.w - Lb - 58 * s, y0 = vb.y + vb.h - 14 * s;
     h += `<g><rect x="${x0 - 6 * s}" y="${y0 - 16 * s}" width="${Lb + 12 * s}" height="${24 * s}" fill="#0a0b0d" fill-opacity=".85"/><path d="M${x0} ${y0 - 4 * s}V${y0}H${x0 + Lb}V${y0 - 4 * s}" fill="none" stroke="#eceef1" stroke-width="1.5" vector-effect="non-scaling-stroke"/><text x="${x0 + Lb / 2}" y="${y0 - 6 * s}" text-anchor="middle" font-size="${10.5 * s}" fill="#eceef1" font-family="Chakra Petch,sans-serif">${nm} NM</text></g>`;
@@ -157,24 +179,49 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     const obs = new ResizeObserver(() => draw()); obs.observe(el);
     const toSvg = (e: { clientX: number; clientY: number }) => { const r = el.getBoundingClientRect(), v = st.current.vb, s = v.w / el.clientWidth; return [v.x + (e.clientX - r.left) * s, v.y + (e.clientY - r.top) * s]; };
     const wheel = (e: WheelEvent) => { e.preventDefault(); const [x, y] = toSvg(e); zoom(e.deltaY > 0 ? 1.25 : 0.8, x, y); };
-    let dr: null | { x: number; y: number; vx: number; vy: number; mv: boolean; t: Element } = null;
-    const down = (e: PointerEvent) => { dr = { x: e.clientX, y: e.clientY, vx: st.current.vb.x, vy: st.current.vb.y, mv: false, t: e.target as Element }; el.setPointerCapture(e.pointerId); };
+    let dr: null | { x: number; y: number; vx: number; vy: number; mv: boolean; t: Element; h: string | null; m: boolean } = null;
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0) return;   // right click = the editor's menu (contextmenu), not a click
+      const t = e.target as Element, P = props.current, h = P.onDrag ? t.closest?.("[data-h]")?.getAttribute("data-h") ?? null : null;
+      // measuring by dragging: the centre where the button goes down
+      const m = P.ms.mode === "drag" && !h;
+      if (m) { const [x, y] = toSvg(e), p = ll(x, y); setMs((q) => ({ ...q, a: p, b: p })); }
+      dr = { x: e.clientX, y: e.clientY, vx: st.current.vb.x, vy: st.current.vb.y, mv: false, t, h, m }; el.setPointerCapture(e.pointerId);
+    };
     const move = (e: PointerEvent) => {
       const [x, y] = toSvg(e), [la, lo] = ll(x, y), P = props.current;
       if (ro.current) ro.current.innerHTML = `${esc(formatCoord({ lat: la, lon: lo }, P.fmt === "mgrs" ? "dms" : P.fmt))}<br><span>MGRS</span> ${esc(toMgrs({ lat: la, lon: lo }))}${insideMap(T, la, lo) ? "" : ` <span style="color:#f3b223">· ${L.out}</span>`}`;
-      if (!dr) return; const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
+      if (!dr) { if (P.ms.mode === "ab" && P.ms.a && !P.ms.done) setMs((q) => ({ ...q, b: [la, lo] })); return; }
+      const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) dr.mv = true;
+      if (dr.m) { setMs((q) => ({ ...q, b: [la, lo] })); return; }
+      if (dr.h && P.onDrag) { if (dr.mv) P.onDrag(dr.h, la, lo, { dx, dy, end: false, s: st.current.vb.w / el.clientWidth }); return; }
       if (dr.mv) { const s = st.current.vb.w / el.clientWidth; st.current.vb = { ...st.current.vb, x: dr.vx - dx * s, y: dr.vy - dy * s }; draw(); }
     };
     const up = (e: PointerEvent) => {
-      if (dr && !dr.mv) { const P = props.current, g = dr.t.closest?.("[data-id]");
-        if (g && P.onSelect) P.onSelect(g.getAttribute("data-id"));
+      const P = props.current;
+      if (dr?.h && dr.mv && P.onDrag) { const [x, y] = toSvg(e), [la, lo] = ll(x, y); P.onDrag(dr.h, la, lo, { dx: e.clientX - dr.x, dy: e.clientY - dr.y, end: true, s: st.current.vb.w / el.clientWidth }); dr = null; return; }
+      if (dr && !dr.mv && P.ms.mode && !dr.h) {
+        const [x, y] = toSvg(e), p = ll(x, y);
+        if (P.ms.mode === "fixed") setMs((q) => ({ ...q, a: p, b: null }));
+        else if (P.ms.mode === "ab") setMs((q) => (!q.a || q.done ? { ...q, a: p, b: null, done: false } : { ...q, b: p, done: true }));
+        dr = null; return;
+      }
+      if (dr && !dr.mv && !dr.m && P.onHit) { const [x, y] = toSvg(e), [la, lo] = ll(x, y), t = dr.t;
+        if (P.onHit(la, lo, { id: t.closest?.("[data-id]")?.getAttribute("data-id") ?? undefined, ap: t.closest?.("[data-ap]")?.getAttribute("data-ap") ?? undefined })) { dr = null; return; } }
+      if (dr && !dr.mv && !dr.m) { const g = dr.t.closest?.("[data-id]");
+        if (g && P.onSelect && !P.crosshair) P.onSelect(g.getAttribute("data-id"));
         else if (P.onPick) { const [x, y] = toSvg(e), [la, lo] = ll(x, y); if (insideMap(T, la, lo)) P.onPick(la, lo); }
         else P.onSelect?.(null); }
       dr = null;
     };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMs((q) => ({ ...q, a: null, b: null, done: false })); };
+    window.addEventListener("keydown", key);
+    const ctx = (e: MouseEvent) => { const P = props.current; if (!P.onContext) return; e.preventDefault(); const [x, y] = toSvg(e), [la, lo] = ll(x, y), t = e.target as Element, r = el.getBoundingClientRect();
+      P.onContext(la, lo, e.clientX - r.left, e.clientY - r.top, { id: t.closest?.("[data-id]")?.getAttribute("data-id") ?? undefined, ap: t.closest?.("[data-ap]")?.getAttribute("data-ap") ?? undefined }); };
+    el.addEventListener("contextmenu", ctx);
     el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
-    return () => { obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
+    return () => { el.removeEventListener("contextmenu", ctx); window.removeEventListener("keydown", key); obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo]);
   function zoom(f: number, cx?: number, cy?: number) {
@@ -196,31 +243,36 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   const chip = (on: boolean) => `chip${on ? " on" : ""}`;
   return (
     <div className="imap">
-      <div className={`imapbox${onPick ? " pick" : ""}`}>
+      <div className={`imapbox${onPick || crosshair || ms.mode ? " pick" : ""}${tall ? " tall" : ""}`}>
         <svg ref={svg} role="img" aria-label={L.map} />
         <div className="imaplay">
           <span className="seg"><button type="button" className={chip(!lay.r)} onClick={() => setLay({ ...lay, r: false })}>{L.simple}</button><button type="button" className={chip(lay.r)} onClick={() => setLay({ ...lay, r: true })}>{L.relief}</button></span>
-          <button type="button" className={chip(lay.a)} onClick={() => setLay({ ...lay, a: !lay.a })}>✈ {L.ap}</button>
+          {!noAp && <button type="button" className={chip(lay.a)} onClick={() => setLay({ ...lay, a: !lay.a })}>✈ {L.ap}</button>}
           <button type="button" className={chip(lay.b)} onClick={() => setLay({ ...lay, b: !lay.b })}>{L.bd}</button>
           <button type="button" className={chip(lay.g)} onClick={() => setLay({ ...lay, g: !lay.g })}>{L.grid}</button>
-          {!onPick && (["active", "unconfirmed", "destroyed"] as const).map((k) => <button type="button" key={k} className={chip(!hide[k])} onClick={() => setHide({ ...hide, [k]: !hide[k] })}>{{ active: "◆", unconfirmed: "?", destroyed: "✕" }[k]} {L.st[k]}</button>)}
+          {chips}
+          {measure && <span className="seg imeas"><button type="button" className={chip(!!ms.mode)} onClick={() => setMs((q) => ({ ...q, mode: q.mode ? "" : "ab", a: null, b: null }))} title={L.meas}>📏 {L.meas}</button>
+            {ms.mode && <>{(["ab", "drag", "fixed"] as const).map((k) => <button type="button" key={k} className={chip(ms.mode === k)} onClick={() => setMs((q) => ({ ...q, mode: k, a: null, b: null, done: false }))}>{L.mm[k]}</button>)}
+              {ms.mode === "fixed" && <label className="imr"><input type="number" min={1} max={300} value={ms.r} onChange={(e) => setMs((q) => ({ ...q, r: Math.max(1, Math.min(300, +e.target.value || 1)) }))} aria-label={L.radius} /> NM</label>}</>}</span>}
+          {!onPick && !hideState && (["active", "unconfirmed", "destroyed"] as const).map((k) => <button type="button" key={k} className={chip(!hide[k])} onClick={() => setHide({ ...hide, [k]: !hide[k] })}>{{ active: "◆", unconfirmed: "?", destroyed: "✕" }[k]} {L.st[k]}</button>)}
         </div>
         <div className="imapctl">
           <button type="button" aria-label={L.zin} onClick={() => zoom(0.6)}>+</button>
           <button type="button" aria-label={L.zout} onClick={() => zoom(1.6)}>−</button>
           <button type="button" aria-label={L.home} title={L.home} onClick={() => { st.current.vb = home(); draw(); }}>⌂</button>
         </div>
-        {onPick && <div className="imappick">{L.pick}</div>}
+        {under}{onPick && <div className="imappick">{L.pick}</div>}
+        {ms.mode && <div className="imappick">{L.mh[ms.mode]}</div>}
         <div className="imapro" ref={ro}>{L.move}</div>
       </div>
-      <div className="imapleg">
+      {!noLeg && <div className="imapleg">
         <span><Diamond color="#e5202e" state="active" />{L.lCoord}</span>
         <span><Diamond color="#e5202e" approx state="active" />{L.lApprox}</span>
         <span><Diamond color="#e5202e" state="unconfirmed" />{L.lUnc}</span>
         <span><Diamond color="#e5202e" state="destroyed" />{L.lDes}</span>
         <span><svg width="26" height="10" aria-hidden><path d="M1 5H25" stroke="#f3b223" strokeWidth="2" /></svg>{L.lEdge}</span>
         <span className="meta">{L.help}</span>
-      </div>
+      </div>}
     </div>
   );
 }
