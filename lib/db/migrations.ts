@@ -387,6 +387,63 @@ export const MIGRATIONS: Record<string, Migration> = {
       await k.schema.dropTable("settings").ifExists().execute();
     },
   },
+  // Pubblicazioni (Tommy 8/12/2026): manuals and documents in Hangar › Pubblicazioni on Drive.
+  // pubs: one row per published file (drive id) with its switches; Word manuals ("book") also
+  // carry title, revisions and their pages in pub_sections, pictures in pub_images. pub_reads:
+  // who read which page, and which text (hash): a page changed by a new revision is unread again.
+  // pub_parts: the pieces of a file being uploaded (the host takes 4.5 MB per request).
+  "2026-12-08-22-pubs": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("pubs")
+        .addColumn("key", ID, (c) => c.primaryKey())
+        .addColumn("drive_id", "varchar(100)", (c) => c.notNull())
+        .addColumn("kind", "varchar(8)", (c) => c.notNull())          // book | file | dir
+        .addColumn("receipts", "integer", (c) => c.notNull().defaultTo(0))
+        .addColumn("cadets", "integer", (c) => c.notNull().defaultTo(0))
+        .addColumn("data", "text", (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+      await k.schema.createIndex("pubs_drive").on("pubs").column("drive_id").execute();
+      await k.schema.createTable("pub_sections")
+        .addColumn("pub_key", ID, (c) => c.notNull())
+        .addColumn("pos", "integer", (c) => c.notNull())
+        .addColumn("sid", "varchar(80)", (c) => c.notNull())
+        .addColumn("depth", "integer", (c) => c.notNull())
+        .addColumn("parent", "varchar(80)")
+        .addColumn("title", "varchar(300)", (c) => c.notNull())
+        .addColumn("html", "text", (c) => c.notNull())
+        .addColumn("hash", "varchar(16)", (c) => c.notNull())
+        .addPrimaryKeyConstraint("pub_sections_pk", ["pub_key", "sid"])
+        .execute();
+      await k.schema.createTable("pub_images")
+        .addColumn("pub_key", ID, (c) => c.notNull())
+        .addColumn("n", "integer", (c) => c.notNull())
+        .addColumn("mime", "varchar(40)", (c) => c.notNull())
+        .addColumn("data", "text", (c) => c.notNull())
+        .addPrimaryKeyConstraint("pub_images_pk", ["pub_key", "n"])
+        .execute();
+      await k.schema.createTable("pub_reads")
+        .addColumn("pub_key", ID, (c) => c.notNull())
+        .addColumn("sid", "varchar(80)", (c) => c.notNull())
+        .addColumn("discord_id", ID, (c) => c.notNull())
+        .addColumn("hash", "varchar(16)", (c) => c.notNull())
+        .addColumn("at", T, (c) => c.notNull())
+        .addPrimaryKeyConstraint("pub_reads_pk", ["pub_key", "sid", "discord_id"])
+        .execute();
+      await k.schema.createTable("pub_parts")
+        .addColumn("upload", ID, (c) => c.notNull())
+        .addColumn("n", "integer", (c) => c.notNull())
+        .addColumn("by_id", ID, (c) => c.notNull())
+        .addColumn("data", "text", (c) => c.notNull())
+        .addColumn("at", T, (c) => c.notNull())
+        .addPrimaryKeyConstraint("pub_parts_pk", ["upload", "n"])
+        .execute();
+    },
+    async down(k: Kysely<any>) {
+      for (const t of ["pubs", "pub_sections", "pub_images", "pub_reads", "pub_parts"]) await k.schema.dropTable(t).ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

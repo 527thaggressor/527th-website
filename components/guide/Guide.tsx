@@ -38,18 +38,28 @@ export function GuideButton({ topic, section, lang, label, big }: { topic: strin
   );
 }
 
-/** **bold**, "- " bullets, paragraphs split by a blank line. */
+/** **bold**, `code`, [links](https://…), "- " bullets, "1. " numbered steps, paragraphs split by a blank line. */
 function md(src: string): ReactNode {
-  const inline = (s: string) => s.split(/(\*\*[^*]+\*\*)/).map((p, i) => (p.startsWith("**") && p.endsWith("**") ? <b key={i}>{p.slice(2, -2)}</b> : <Fragment key={i}>{p}</Fragment>));
+  const inline = (s: string) => s.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:[^)\s]+\))/).map((p, i) => {
+    if (p.startsWith("**") && p.endsWith("**")) return <b key={i}>{p.slice(2, -2)}</b>;
+    if (p.startsWith("`") && p.endsWith("`")) return <code key={i}>{p.slice(1, -1)}</code>;
+    const a = /^\[([^\]]+)\]\((https?:[^)\s]+)\)$/.exec(p);
+    return a ? <a key={i} href={a[2]} target="_blank" rel="noopener noreferrer">{a[1]} ↗</a> : <Fragment key={i}>{p}</Fragment>;
+  });
   return src.split(/\n\s*\n/).map((block, i) => {
     const lines = block.split("\n");
     const out: ReactNode[] = [];
     let list: string[] = [];
-    const flush = () => { if (list.length) out.push(<ul key={`u${out.length}`}>{list.map((l, j) => <li key={j}>{inline(l)}</li>)}</ul>); list = []; };
+    let ol: ReactNode[][] = [];
+    const flush = () => { if (list.length) { const ul = <ul key={`u${out.length}`}>{list.map((l, j) => <li key={j}>{inline(l)}</li>)}</ul>; if (ol.length) ol[ol.length - 1].push(ul); else out.push(ul); } list = []; };
+    const flushOl = () => { flush(); if (ol.length) out.push(<ol key={`o${out.length}`}>{ol.map((x, j) => <li key={j}>{x}</li>)}</ol>); ol = []; };
     for (const l of lines) {
+      const n = /^\d+\. (.*)$/.exec(l);
       if (l.startsWith("- ")) list.push(l.slice(2));
-      else { flush(); if (l.trim()) out.push(<p key={`p${out.length}`}>{inline(l)}</p>); }
+      else if (n) { flush(); ol.push([<Fragment key="t">{inline(n[1])}</Fragment>]); }
+      else { flushOl(); if (l.trim()) out.push(<p key={`p${out.length}`}>{inline(l)}</p>); }
     }
+    flushOl();
     flush();
     return <Fragment key={i}>{out}</Fragment>;
   });
