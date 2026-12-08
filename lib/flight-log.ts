@@ -15,7 +15,7 @@ export type LogSortie = { e: number; p: number; ac: string; task: string; t0: nu
 export type LogKill = { e: number; p: number; at: number; kind: "aa" | "ag" | "ship"; share: number; target: string; weapon?: string; dist?: number; tAlt?: number; helo?: boolean; sead?: boolean };
 export type LogLoss = { e: number; p: number; at: number; by?: string; byId?: string; weapon?: string };
 export type LogShots = { e: number; p: number; weapon: string; aa: boolean; n: number; hits: number };
-export type LogPass = { e: number; p: number; id: string; at: number; ac: string; grade: Grade; wire?: number; night: boolean; case: 1 | 3; shitHot?: boolean; auto: boolean; result: "trap" | "bolter" | "wo" };
+export type LogPass = { e: number; p: number; id: string; at: number; ac: string; grade: Grade; wire?: number; night: boolean; case: 1 | 3; shitHot?: boolean; auto: boolean; result: "trap" | "bolter" | "wo"; comment?: string };
 export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[] };
 
 /** What one mission brings: its stats, who is who, the mission type of each pilot. */
@@ -60,7 +60,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightL
     for (const x of live(m.stats.passes)) {
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      log.passes.push({ e, p, id: x.id, at: x.at, ac: x.ac, grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result });
+      log.passes.push({ e, p, id: x.id, at: x.at, ac: x.ac, grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined });
     }
   }
   return log;
