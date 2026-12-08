@@ -2,7 +2,8 @@
 // rifiniture-statistiche-v1/2): the main totals with the position in the squadron, the most
 // flown aircraft, the most flown role and the last carrier passes. Pilots who never trap get
 // no Greenie box here (a board for runway landings is being designed in its own thread).
-import { totals, totalRank, byKey, ord, type FlightLog } from "@/lib/flight-log";
+import { totals, totalRank, byKey, ord, posLabel, type FlightLog } from "@/lib/flight-log";
+import { taskText, taskCode } from "@/lib/ops";
 import { GSquare } from "./Greenie";
 
 type L = "it" | "en";
@@ -11,7 +12,7 @@ const T = {
   en: { title: "Flight statistics", all: "All flight statistics ↓", sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", surv: "Survivability", survD: "sorties back at base", pos: "{n}th in the squadron", ac: "Most flown aircraft", role: "Most flown role", of: "{n} of {t} sorties", nS: "{n} sorties", greenie: "Greenie · last passes", avg: "average {v}" },
 };
 const nf = (v: number, lang: L) => v.toLocaleString(lang === "en" ? "en-GB" : "it-IT", { maximumFractionDigits: 1 });
-const posText = (n: number, lang: L) => (lang === "en" ? `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"} in the squadron` : T.it.pos.replace("{n}", String(n)));
+const posText = (n: number, lang: L) => (lang === "en" ? `${posLabel(n, "en")} in the squadron` : T.it.pos.replace("{n}", String(n)));
 
 export function PilotSummary({ log, pilotId, lang, last = 10 }: { log: FlightLog; pilotId: string; lang: L; last?: number }) {
   const L = T[lang];
@@ -41,7 +42,7 @@ export function PilotSummary({ log, pilotId, lang, last = 10 }: { log: FlightLog
       </div>
       <div className="fly2">
         {ac && <div><span className="l">{L.ac}</span><b>{ac.key}</b><small>{L.nS.replace("{n}", String(ac.sorties))} · {nf(ac.hours, lang)} h</small></div>}
-        {role && <div><span className="l">{L.role}</span><b>{role.key}</b><small>{L.of.replace("{n}", String(role.sorties)).replace("{t}", String(t.sorties))}</small></div>}
+        {role && <div><span className="l">{L.role}</span><b title={taskText(role.key, lang) || undefined}>{taskCode(role.key)}</b><small>{L.of.replace("{n}", String(role.sorties)).replace("{t}", String(t.sorties))}</small></div>}
         {passes.length > 0 && <div><span className="l">{L.greenie}</span><span className="gmini">{[...passes].reverse().map((x) => <GSquare key={x.id} p={x} />)}</span>{t.gpa !== null && <small>{L.avg.replace("{v}", nf(t.gpa, lang))}</small>}</div>}
       </div>
     </div>

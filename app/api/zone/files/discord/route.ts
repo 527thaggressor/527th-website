@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { ftpReady, fileStream, safePath } from "@/lib/ftp";
-import { driveReady, driveFile } from "@/lib/gdrive";
+import { driveReady, driveFile, isPubsFolder } from "@/lib/gdrive";
 import { canSee, dirsOf } from "@/lib/hangar";
 import { readCapped } from "@/lib/capped";
 
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   try {
     if (src === "drive") {
       if (!driveReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
-      const f = await driveFile(path, (dirs) => canSee(dirs, s.level));
+      const f = await driveFile(path, (dirs) => canSee(dirs, s.level) && !(s.level === "cadet" && !!dirs.length && isPubsFolder(dirs[0])));
       if (!f) return NextResponse.json({ error: "not found" }, { status: 404 });
       data = await readCapped(f.body, MAX);
     } else {
