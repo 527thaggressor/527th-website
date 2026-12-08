@@ -9,7 +9,8 @@ import { Integrations } from "./Integrations";
 import { AdminPresenze } from "./AdminPresenze";
 import { ADMIN } from "@/lib/hangar";
 import { SECTIONS as MOD_SECTIONS } from "@/lib/module-matrix";
-import { Permissions, MemberModules, MediaAdmin, DataManager } from "./AdminDb";
+import { Permissions, MemberModules, DataManager } from "./AdminDb";
+import { MediaAdmin } from "./media/MediaAdmin";
 import { MembersAccess, type AccessData } from "./AdminAccess";
 import type { YearRow, SectionStats } from "@/lib/squad-stats";
 
@@ -60,7 +61,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
           <Permissions search={<input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />} t={t.db} members={[...data.members, ...(data.guests ?? []).map((g) => ({ id: g.id, name: g.name, modex: null, level: g.byHand ? "" : "guest", avatar: g.avatar })), ...(data.blocked ?? []).filter((b) => !data.members.some((m) => m.id === b.id)).map((b) => ({ id: b.id, name: b.name, modex: null, level: b.level ?? "", avatar: b.avatar }))]} perms={data.perms ?? {}} levelNames={levelNames} me={me!.id} officer={ADMIN.includes(me!.level)} supers={data.supers ?? []} q={q} />
         </>}
         {sec === "presenze" && <AdminPresenze lang={lang} />}
-        {sec === "media" && <MediaAdmin t={t.db} />}
+        {sec === "media" && <MediaAdmin lang={lang} />}
         {sec === "dati" && <DataManager t={t.db} levelNames={levelNames} lang={lang} />}
         {sec === "sicurezza" && <LogoutAll lang={lang === "en" ? "en" : "it"} />}
         {/* Testing: only for LAB_USERS (lib/lab/access.ts). Empty when nothing is being tried out. */}
