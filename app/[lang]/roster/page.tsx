@@ -1,10 +1,17 @@
 import { MembersMap } from "@/components/MembersMap";
+import { pageMeta, langOf, navTitle } from "@/lib/page-meta";
+import type { Metadata } from "next";
 import { pilots, LEVELS } from "@/lib/data";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { PilotChip } from "@/components/PilotChip";
 import { profiles } from "@/lib/profiles";
 
 export const revalidate = 600;
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const lang = langOf((await params).lang);
+  return pageMeta(lang, "/roster", navTitle(lang, "pilots"));
+}
 
 export default async function Roster({ params }: { params: Promise<{ lang: string }> }) {
   const { lang: l } = await params;

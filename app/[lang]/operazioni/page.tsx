@@ -1,3 +1,5 @@
+import { pageMeta, langOf, navTitle } from "@/lib/page-meta";
+import type { Metadata } from "next";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { DebriefBar } from "@/components/ops/DebriefBar";
 import { OpsGuide } from "@/components/guide/OpsGuide";
@@ -11,6 +13,11 @@ import { CalendarSubscribe } from "@/components/CalendarSubscribe";
 const SITE = process.env.SITE_URL ?? "https://527th.it";
 
 export const revalidate = 300;
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const lang = langOf((await params).lang);
+  return pageMeta(lang, "/operazioni", navTitle(lang, "events"));
+}
 
 export default async function Events({ params }: { params: Promise<{ lang: string }> }) {
   const { lang: l } = await params;

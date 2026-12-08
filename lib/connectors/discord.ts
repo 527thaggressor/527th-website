@@ -14,7 +14,8 @@ export const toMember = (m: Member): DiscordMember => {
 // Expert qualifications, nicknames (modex + callsign), avatars.
 export const discord: Connector<DiscordMember> = {
   id: "discord", label: "Discord (bot)", kind: "data", env: ["DISCORD_BOT_TOKEN", "DISCORD_GUILD_ID"],
-  fallback: "Senza bot restano i dati del foglio, senza avatar né ruoli", table: "snapshots (discord)",
+  fallback: "Senza bot restano i dati del foglio, senza avatar né ruoli",
+  en: { label: "Discord (bot)", fallback: "Without the bot the sheet data stays, with no avatars or roles" }, table: "snapshots (discord)",
   async pull() {
     const { members } = await guildMembers();
     return { records: members.map(toMember), live: members.length > 0, at: now(), error: members.length ? undefined : "nessun membro letto" };

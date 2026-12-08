@@ -94,6 +94,8 @@ const PICKED: string[] = [
   "/liveries/uh1-crate-drop.webp",
   "/liveries/bf109-camo-winter.webp",
 ];
-export type Shot = { src: string; aircraft?: string; desc?: string };
+export type Shot = { src: string; aircraft?: string; desc?: string;
+  /** Uploaded from the site (8/12/2026): map, mission and its day, who took it (and their pilot page). */
+  map?: string; mission?: string; eventId?: string; date?: string; by?: string; bySlug?: string };
 export const SHOTS: Shot[] = [...new Set([...PICKED, ...LIVERIES.map((l) => l.src)])]
   .map((src) => ({ src, aircraft: LIVERIES.find((l) => l.src === src)?.aircraft }));

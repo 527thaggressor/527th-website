@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { pageMeta, langOf, navTitle } from "@/lib/page-meta";
+import type { Metadata } from "next";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { SOCIAL, PROMO_VIDEO } from "@/lib/social";
 import { shotsView, liveriesView } from "@/lib/media-view";
@@ -7,6 +9,11 @@ import { MediaCover } from "@/components/MediaCover";
 import { instagramPosts, IG_PROFILE } from "@/lib/instagram";
 
 export const revalidate = 600;   // new pictures in the Drive folder show up on their own
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const lang = langOf((await params).lang);
+  return pageMeta(lang, "/media", navTitle(lang, "media"));
+}
 
 export default async function Media({ params }: { params: Promise<{ lang: string }> }) {
   const { lang: l } = await params;
@@ -45,7 +52,7 @@ export default async function Media({ params }: { params: Promise<{ lang: string
         </div>
       )}
       <h2 className="disp shots-h">{d.media.shots}</h2>
-      <Slideshow shots={SHOTS} all={d.home.all} />
+      <Slideshow shots={SHOTS} all={d.home.all} lang={l} />
     </div></section>
   );
 }

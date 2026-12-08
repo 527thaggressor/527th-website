@@ -4,6 +4,7 @@ import { fromRoles, GUEST_ROLES, avatarUrl, type Member } from "@/lib/discord";
 import { parseNickname } from "@/lib/nickname";
 import { pilots } from "@/lib/data";
 import { applyPermissions } from "@/lib/permissions";
+import { noteReject, clearReject } from "@/lib/db/rejects";
 
 // Discord sends the user back here. Only members of the squadron server with a
 // squadron role (Officer, Warrant Officer, Aggressor, Cadetto) get a session.
@@ -26,7 +27,9 @@ export async function GET(req: NextRequest) {
   const user = (await me.json()) as Member["user"];
   // Roles and server nickname, read with the squadron bot.
   const mr = await fetch(`https://discord.com/api/v10/guilds/${guild}/members/${user.id}`, { headers: { Authorization: `Bot ${bot}` } });
-  if (!mr.ok) return fail("member");
+  // Not in our Discord: noted for Pannello admin > Membri e accessi > Respinti (8/12/2026).
+  const plain = user.global_name || user.username;
+  if (!mr.ok) { if (mr.status === 404) await noteReject(user.id, plain, false); return fail("member"); }
   const member = (await mr.json()) as Member;
   // Squadron members by level; allied groups sign in as guests, for events only.
   const discordLevel = fromRoles(member.roles).level ?? (member.roles?.some((r) => GUEST_ROLES.includes(r)) ? "guest" : undefined);
@@ -34,7 +37,8 @@ export async function GET(req: NextRequest) {
   const over = await applyPermissions({ id: user.id, name: "", level: discordLevel ?? "", exp: 0 });
   if (!over) return fail("blocked");
   const level = over.level || undefined;
-  if (!level) return fail("member");
+  if (!level) { await noteReject(user.id, parseNickname(member.nick || plain).callsign || plain, true); return fail("member"); }
+  await clearReject(user.id);
   // Signed in under the squadron callsign (from the sheet) even if the Discord name differs.
   const nick = parseNickname(member.nick || user.global_name || user.username);
   const known = level === "guest" ? undefined : (await pilots().catch(() => [])).find((p) => p.discordId === user.id);
