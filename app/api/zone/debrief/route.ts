@@ -119,6 +119,19 @@ export async function POST(req: NextRequest) {
     if (op.editor) after(async () => { try { await (await import("@/lib/notify")).notifyFeedback(op.editor!, { ...ev.event, id: ev.id }, label, vote, comment); } catch { /* bot down */ } });
     return done();
   }
+  if (b.act === "delete-debrief") {
+    // The author, the event editor or an admin. The flight's vote to the editor and the Bravo Zulu given in that
+    // debrief go with it, so the flight can be debriefed again from scratch; the Intel stays (it belongs to the campaign).
+    const d = (await it.items(ev.id, ["debrief"])).find((x) => x.id === clip(b.id, 64));
+    if (!d) return NextResponse.json({ error: "not-found" }, { status: 404 });
+    if (d.owner !== s.id && !editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    await it.deleteItem(d.id);
+    if (d.owner && d.ref) {
+      await it.deleteItems(ev.id, ["feedback"], d.owner, d.ref);
+      for (const z of await it.items<BravoZulu>(ev.id, ["bz"])) if (z.owner === d.owner && z.data.flight === d.ref) await it.deleteItem(z.id);
+    }
+    return done();
+  }
   if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (b.act === "post") {
     const p = b.post ?? {};
