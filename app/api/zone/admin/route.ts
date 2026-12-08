@@ -8,7 +8,10 @@ import { permissions, isSuper, superAdmins } from "@/lib/permissions";
 import { joinsByYear, levels, sectionStats } from "@/lib/squad-stats";
 import { ADMIN } from "@/lib/hangar";
 import { canLab } from "@/lib/lab/access";
-import { readLastSeen } from "@/lib/db/last-seen";
+import { readLastSeen, readVisits, type Visits } from "@/lib/db/last-seen";
+import { readRejects, signupCounts, type Reject } from "@/lib/db/rejects";
+import { guestsOf } from "@/lib/access";
+import { levelOf, nameOf } from "@/lib/members";
 
 export const dynamic = "force-dynamic";
 // Admin panel data (Zona Aggressors > Pannello admin): officers only, never in the page HTML.
@@ -25,11 +28,27 @@ export async function GET(req: NextRequest) {
   const rank = ["officer", "warrant", "aggressor", "cadet"];
   squad.sort((a, b) => rank.indexOf(a.level) - rank.indexOf(b.level) || a.name.localeCompare(b.name));
   // Ticks and hand-made levels from the database (empty until it answers).
-  const [matrix, perms, seen] = await Promise.all([matrixRows().catch(() => []), permissions().catch(() => ({})), readLastSeen().catch(() => ({} as Record<string, string>))]);
+  const [matrix, perms, seen, visits, rejects, signups] = await Promise.all([
+    matrixRows().catch(() => []), permissions().catch(() => ({} as Awaited<ReturnType<typeof permissions>>)), readLastSeen().catch(() => ({} as Record<string, string>)),
+    readVisits().catch(() => ({} as Record<string, Visits>)), readRejects().catch(() => [] as Reject[]), signupCounts().catch(() => ({} as Record<string, number>)),
+  ]);
   for (const m of squad) m.lastSeen = seen[m.id] ?? null;
+  // Membri e accessi (8/12/2026): guests only if they really used the site.
+  const access = (id: string) => ({ lastSeen: seen[id] ?? null, first: visits[id]?.first ?? null, days: visits[id]?.days ?? 0, events: signups[id] ?? 0 });
+  const guests = guestsOf(members, perms, (m) => avatarUrl(m, guild, 64) ?? null).filter((g) => seen[g.id] || visits[g.id]).map((g) => ({ ...g, ...access(g.id) }));
+  const byId = new Map(members.map((m) => [m.user.id, m]));
+  const blocked = Object.entries(perms).filter(([, p]) => p.blocked).map(([id, p]) => {
+    const m = byId.get(id);
+    return { id, name: m ? nameOf(m) : id, avatar: m ? avatarUrl(m, guild, 64) ?? null : null, level: levelOf(m) ?? null, note: p.note, ...access(id) };
+  });
+  // Refused sign-ins, unless the person has a level now (role given or guest by hand).
+  const refused = rejects.filter((r) => !levelOf(byId.get(r.id)) && !perms[r.id]).map((r) => ({ ...r, inServer: r.inServer && byId.has(r.id) }));
+  const used = new Set([...Object.keys(seen), ...Object.keys(visits)]);
+  const month = Date.now() - 30 * 864e5;
+  const counts = { used: used.size, active: Object.values(seen).filter((at) => Date.parse(at) >= month).length };
   return NextResponse.json({
     bot: members.length > 0,
     joins: joinsByYear(members), levels: levels(members), sections: sectionStats(SECTIONS, matrix), pilots: matrix.length,
-    members: squad, perms, matrix, superAdmin: isSuper(s.id), supers: superAdmins(), lab: canLab(s.id),
+    members: squad.map((m) => ({ ...m, ...access(m.id) })), guests, blocked, rejects: refused, counts, perms, matrix, superAdmin: isSuper(s.id), supers: superAdmins(), lab: canLab(s.id),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
