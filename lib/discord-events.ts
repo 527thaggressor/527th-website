@@ -143,7 +143,7 @@ export const pendingPost = (meta: EventMeta, targets: string[]) => { const p = p
 export async function refreshAnnouncement(id: string, o: { force?: boolean } = {}): Promise<{ posted: boolean; error?: string }> {
   const guild = process.env.DISCORD_GUILD_ID;
   if (!process.env.DISCORD_BOT_TOKEN || !process.env.DATABASE_URL) return { posted: false, error: "not-configured" };
-  const [{ getEvent, setEventMeta }, { readSignups }, { listChannels, targetsOf }] = await Promise.all([import("./db/events.ts"), import("./db/signups.ts"), import("./discord-channels.ts")]);
+  const [{ getEvent, setEventMeta }, { readSignups }, { listChannels, targetsOf, eventChannels }] = await Promise.all([import("./db/events.ts"), import("./db/signups.ts"), import("./discord-channels.ts")]);
   const stored = await getEvent(id);
   if (!stored) return { posted: false, error: "not-found" };
   const { meta } = stored;
@@ -152,7 +152,7 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   if (!stored.published) { await withdraw(id, meta); return { posted: false }; }
   // Scheduled publication not reached yet: nothing on Discord until then (the sync posts it).
   if (!isLive(stored)) return { posted: false };
-  const targets = targetsOf(ev.op?.channels, await listChannels());
+  const targets = targetsOf(ev.op?.channels, eventChannels(await listChannels()));
   if (!targets.length) return { posted: false, error: "not-configured" };
   const st = await readSignups(id);
   const msg = announcement(ev, ev.op ? await withDiscordNames(st) : st, "it", Date.now(), ev.op ? await botEmoji() : {}, ev.op ? await seatGroups() : []);
@@ -242,8 +242,8 @@ async function imageData(ev: SquadEvent): Promise<string | null> {
 /** Sync job: one reminder per event, an hour before the start (with the muster time), tagging who said yes. */
 export async function sendReminders(now = Date.now()): Promise<number> {
   if (!process.env.DISCORD_BOT_TOKEN) return 0;
-  const [{ listEvents, setEventMeta }, { readSignups }, { listChannels, targetsOf }] = await Promise.all([import("./db/events.ts"), import("./db/signups.ts"), import("./discord-channels.ts")]);
-  const channels = await listChannels();
+  const [{ listEvents, setEventMeta }, { readSignups }, { listChannels, targetsOf, eventChannels }] = await Promise.all([import("./db/events.ts"), import("./db/signups.ts"), import("./discord-channels.ts")]);
+  const channels = eventChannels(await listChannels());
   if (!channels.length) return 0;
   let sent = 0;
   for (const e of await listEvents()) {
