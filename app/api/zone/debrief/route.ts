@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
   const ev = await load(q.get("event") ?? "");
   if (!ev) return NextResponse.json({ error: "not-found" }, { status: 404 });
   const op = ev.event.op!;
-  const all = await it.items(ev.id, ["debrief", "feedback", "bz", "intel", "post", "tacmap"]);
+  const all = await it.items(ev.id, ["debrief", "feedback", "bz", "intel", "post", "tacmap", "drive"]);
   const editor = op.editor === s.id || isStaff(s.level);
   const of = <D,>(k: string) => all.filter((i) => i.kind === k).map((i) => ({ id: i.id, owner: i.owner, at: i.at, ...(i.data as D) }));
   return NextResponse.json({
@@ -55,6 +55,8 @@ export async function GET(req: NextRequest) {
     intel: op.coals.length < 2 || isOver(ev.event.date, op.hours) || (await (await import("@/lib/see-all")).viewer(op, s)).all ? of<Intel>("intel") : [],
     post: (of<Post>("post")[0] ?? { files: [], links: [] }) as Post,
     tacmap: (of<TacMap>("tacmap")[0] ?? null) as TacMap | null,
+    // The Drive copies, only for the editor and the admins (for the others Drive is just the archive).
+    ...(editor ? { drive: Object.fromEntries(all.filter((i) => i.kind === "drive").map((i) => [i.ref ?? "", i.data])), driveOn: (await import("@/lib/drive-write")).driveWriteReady() } : {}),
     ...(editor ? await attendanceInfo(ev.id, op.kind) : {}),
   }, { headers: NO_STORE });
 }
@@ -110,7 +112,7 @@ export async function POST(req: NextRequest) {
       points: (Array.isArray(d.points) ? d.points : []).slice(0, 12).map((p: Record<string, unknown>) => ({ effect: clip(p.effect, 500), cause: clip(p.cause, 500), fix: clip(p.fix, 500) })).filter((p: { effect: string }) => p.effect),
       files: files(d.files), byName: s.name,
     };
-    await it.addItem(ev.id, "debrief", s.id, deb, flight);
+    const saved = await it.addItem(ev.id, "debrief", s.id, deb, flight);
     await it.addItem(ev.id, "feedback", s.id, { flight, label, vote, comment: comment || undefined, byName: s.name } satisfies Feedback, flight);
     const people = new Set([...st.rows.map((r) => r.id), ...Object.values(tm?.map ?? {})]);
     for (const z of (Array.isArray(b.bz) ? b.bz : []).slice(0, 20)) {
@@ -119,6 +121,8 @@ export async function POST(req: NextRequest) {
       await it.addItem(ev.id, "bz", s.id, { to, toName: clip(z.toName, 60), kind: z.kind === "neg" ? "neg" : "pos", reason: clip(z.reason, 300) || undefined, byName: s.name, flight } satisfies BravoZulu, to);
     }
     for (const x of (Array.isArray(b.intel) ? b.intel : []).slice(0, 30)) await saveIntel(x, "debrief");
+    // The archive copy on Drive (lib/debrief-drive.ts); if Drive is down the sync tries again.
+    after(async () => { try { await (await import("@/lib/debrief-drive")).archiveDebrief(ev.id, saved.id); } catch { /* sync retries */ } });
     if (op.editor) after(async () => { try { await (await import("@/lib/notify")).notifyFeedback(op.editor!, { ...ev.event, id: ev.id }, label, vote, comment); } catch { /* bot down */ } });
     return done();
   }
@@ -129,6 +133,7 @@ export async function POST(req: NextRequest) {
     if (!d) return NextResponse.json({ error: "not-found" }, { status: 404 });
     if (d.owner !== s.id && !editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
     await it.deleteItem(d.id);
+    after(async () => { try { await (await import("@/lib/debrief-drive")).trashDebriefDoc(ev.id, d.id); } catch { /* */ } });
     if (d.owner && d.ref) {
       await it.deleteItems(ev.id, ["feedback"], d.owner, d.ref);
       for (const z of await it.items<BravoZulu>(ev.id, ["bz"])) if (z.owner === d.owner && z.data.flight === d.ref) await it.deleteItem(z.id);
@@ -137,7 +142,34 @@ export async function POST(req: NextRequest) {
     if (owner && owner !== s.id) after(async () => { try { await (await import("@/lib/notify")).notifyDebriefDeleted(owner, { ...ev.event, id: ev.id }, label, s.name); } catch { /* bot down */ } });
     return done();
   }
+  if (b.act === "edit-debrief") {
+    // Officers and warrants correct any debrief (Tommy 8/12): the text, never who wrote it. The Drive copy is rewritten.
+    if (!isStaff(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const d = (await it.items<Debrief>(ev.id, ["debrief"])).find((x) => x.id === clip(b.id, 64));
+    if (!d) return NextResponse.json({ error: "not-found" }, { status: 404 });
+    const x = b.data ?? {};
+    const recon = clip(x.recon, 6000) || d.data.recon;
+    const next: Debrief = { ...d.data, task: clip(x.task, 40) || d.data.task, outcome: (["success", "partial", "fail"].includes(x.outcome) ? x.outcome : d.data.outcome) as Outcome, outcomeNote: clip(x.outcomeNote, 1000) || undefined,
+      stats: { ...d.data.stats, aa: num(x.stats?.aa ?? d.data.stats.aa), ag: num(x.stats?.ag ?? d.data.stats.ag), losses: num(x.stats?.losses ?? d.data.stats.losses), ejections: num(x.stats?.ejections ?? d.data.stats.ejections) }, recon,
+      points: Array.isArray(x.points) ? x.points.slice(0, 12).map((p: Record<string, unknown>) => ({ effect: clip(p.effect, 500), cause: clip(p.cause, 500), fix: clip(p.fix, 500) })).filter((p: { effect: string }) => p.effect) : d.data.points,
+      edits: [...(d.data.edits ?? []), { by: s.name, at: new Date().toISOString() }].slice(-20) };
+    await it.updateItem(d.id, next);
+    after(async () => { try { await (await import("@/lib/debrief-drive")).archiveDebrief(ev.id, d.id); } catch { /* sync retries */ } });
+    return done();
+  }
   if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (b.act === "drive") {
+    // Editor and admins: write again every document of the event and the summary (button "Risalva tutto su Drive").
+    const dd = await import("@/lib/debrief-drive");
+    const { driveWriteReady } = await import("@/lib/drive-write");
+    if (!driveWriteReady()) return NextResponse.json({ error: "drive-off" }, { status: 503 });
+    let bad = 0;
+    if (b.all) for (const d of await it.items(ev.id, ["debrief"])) { const r = await dd.archiveDebrief(ev.id, d.id); if (!r?.doc || r.err) bad++; }
+    const r = await dd.archiveSummary(ev.id);
+    if (!r?.doc || r.err) bad++;
+    revalidatePath(`/it/operazioni/${ev.id}`);
+    return NextResponse.json({ ok: !bad, bad, summary: r?.doc?.url }, { headers: NO_STORE });
+  }
   if (b.act === "post") {
     const p = b.post ?? {};
     const tac = files(p.tacview ? [p.tacview] : [])[0];
@@ -197,6 +229,8 @@ export async function POST(req: NextRequest) {
     const all = [...op.fixed.map((f) => ({ key: f.id, name: flightName(f) })), ...st.flights.map((f) => ({ key: f.key, name: flightName(f) }))];
     const flights = Object.entries(tm.flights ?? {}).map(([id, k]) => `${info(id).name}: non iscritto, nel volo ${all.find((f) => f.key === k)?.name ?? k}`);
     const r = await pm.confirmEvent({ event: ev!.id, title: ev!.event.title, col, present, names, ai, flights }, s!.name);
+    // The mission summary on Drive is written when the attendance is confirmed (Tommy 8/12).
+    after(async () => { try { await (await import("@/lib/debrief-drive")).archiveSummary(ev!.id); } catch { /* sync retries */ } });
     revalidatePilots();
     return NextResponse.json({ ok: true, ...r }, { headers: NO_STORE });
   }
