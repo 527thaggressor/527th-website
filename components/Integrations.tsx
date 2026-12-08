@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { ConnectorStatus } from "@/lib/connectors";
+import { DksLink } from "./DksLink";
 import { DiscordButtons } from "./DiscordButtons";
 import { DiscordChannels } from "./DiscordChannels";
 
@@ -39,6 +40,7 @@ export function Integrations({ t, lang, err }: { t: T; lang: string; err: string
         {data && <small className="meta">{t.checked} {time(data.at)}</small>}
       </p>
       {state === "err" && <p className="warn">{err}</p>}
+      <DksLink t={t.dks} lang={lang} />
       <DiscordButtons t={t.dc} />
       <DiscordChannels t={t.dc.ch} />
       {data && ORDER.map((k) => {

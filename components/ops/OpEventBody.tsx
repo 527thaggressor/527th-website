@@ -18,6 +18,7 @@ import { mayEdit } from "@/lib/ops";
 import { useMe, useLogin } from "../Zone";
 import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
+import { DKS_TX } from "./dks-text";
 
 const TX = {
   it: {
@@ -28,7 +29,7 @@ const TX = {
     coalT: "Conferma la coalizione", coalQ: "Stai scegliendo il ruolo {r} per la coalizione {c}. Confermi?", coalNote: "Una volta scelta la coalizione non potrai più passare all'altra.", yes: "Confermo", no: "Annulla",
     leaveT: "Lasci il posto?", leaveQ: "C'è qualcuno in riserva su {f}: il posto passa a lui e perderai la priorità.", leaveOk: "Lascia il posto",
     dyn: "Voli dinamici", openFl: "Apri un volo", openD: "Scegli aereo e callsign: gli altri si uniscono ai posti liberi.", aircraft: "Aereo", callsign: "Callsign", number: "N°", size: "Aerei", task: "Ruolo", objective: "Obiettivo (facoltativo)", pos: "Il tuo posto", create: "Apri e prendi il posto {p}", maxReached: "Numero massimo di voli raggiunto.", noLimit: "senza limite",
-    err: { reserved: "Posto riservato a un altro gruppo.", taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
+    err: { reserved: "Posto riservato a un altro gruppo.", taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", dks: "I posti si prendono su DKS.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
     yourCoal: "La tua coalizione:", objectiveL: "Obiettivo",
     kept: "riservato a {g}", notForYou: "Riservato a {g}", jointWith: "Evento congiunto con {g}", guestsFrom: "Aperto a {g}", collabs: "Collaboratori", you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
     otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, i collaboratori, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.", apollo: "Importa risposte da Apollo", apolloD: "Incolla il link del messaggio dell'evento Apollo (tasto destro sul messaggio › Copia link messaggio). Ci sono / Non ci sono / Forse passano qui per chi è nel Discord e può partecipare; chi ha già risposto sul sito resta com'è.", apolloGo: "Importa", apolloDone: "Importati", apolloAlready: "Già risposto sul sito", apolloDenied: "Non ammessi a questo evento", apolloNone: "Non trovati nel Discord", apolloErr: "Non riesco a leggere quel messaggio: dev'essere un evento del bot Apollo.", seeAll: "Vede tutto", seeAllT: "Vede i briefing e i file di entrambe le coalizioni (lo vedi solo tu come editor)", seeAllAlso: "Vedono tutto anche",
@@ -42,7 +43,7 @@ const TX = {
     coalT: "Confirm the coalition", coalQ: "You're picking {r} for the {c} coalition. Confirm?", coalNote: "Once you pick a coalition you can't move to the other one.", yes: "Confirm", no: "Cancel",
     leaveT: "Leave the seat?", leaveQ: "Someone is in reserve on {f}: the seat goes to them and you lose your priority.", leaveOk: "Leave the seat",
     dyn: "Dynamic flights", openFl: "Open a flight", openD: "Pick aircraft and callsign: the others join the open seats.", aircraft: "Aircraft", callsign: "Callsign", number: "No.", size: "Aircraft", task: "Role", objective: "Objective (optional)", pos: "Your seat", create: "Open and take seat {p}", maxReached: "Most flights already open.", noLimit: "no limit",
-    err: { reserved: "Seat kept for another group.", taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
+    err: { reserved: "Seat kept for another group.", taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", dks: "Seats are taken on DKS.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
     yourCoal: "Your coalition:", objectiveL: "Objective",
     kept: "kept for {g}", notForYou: "Kept for {g}", jointWith: "Joint event with {g}", guestsFrom: "Open to {g}", collabs: "Collaborators", you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
     otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, collaborators, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.", apollo: "Import answers from Apollo", apolloD: "Paste the link of the Apollo event message (right click on the message › Copy Message Link). Attending / Not attending / Maybe come here for who is in the Discord and may join; who already answered on the site stays as is.", apolloGo: "Import", apolloDone: "Imported", apolloAlready: "Already answered on the site", apolloDenied: "Not allowed in this event", apolloNone: "Not found in the Discord", apolloErr: "Can't read that message: it must be an Apollo bot event.", seeAll: "Sees all", seeAllT: "Sees both coalitions' briefings and files (only you as the editor see this)", seeAllAlso: "Also seeing all",
@@ -65,8 +66,19 @@ function Countdown({ to, lang, words }: { to: number; lang: Lang; words?: boolea
 }
 
 export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang; initial: OpState }) {
-  const L = TX[lang], T = opsT(lang);
+  const L = TX[lang], T = opsT(lang), DX = DKS_TX[lang];
   const op = ev.op!;
+  // "Evento da DKS" (Tommy 8/12): flights, seats and answers come from DKS; every seat button opens the op there.
+  const dks = op.dks;
+  const [dksMsg, setDksMsg] = useState<"" | "busy" | "ok" | "err">("");
+  const [unlinkAsk, setUnlinkAsk] = useState(false);
+  const dksAct = async (act: "sync" | "unlink") => {
+    setDksMsg("busy"); setUnlinkAsk(false);
+    const r = await fetch("/api/zone/dks/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act }) }).catch(() => null);
+    if (!r?.ok) return setDksMsg("err");
+    location.reload();
+  };
+  const dksLink = (label: string, cls = "btn s") => dks && <a className={cls} href={dks.link} target="_blank" rel="noopener noreferrer">{label}</a>;
   const me = useMe();
   const login = useLogin();
   const [st, setSt] = useState<State>(initial);
@@ -202,11 +214,12 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       <div key={slot} className={`sl${isMe ? " you" : r ? "" : " free"}${h && !r ? " held" : ""}${r && omni.has(r.id) ? " omni-n" : ""}`}>
         <span>{name}</span>
         <b>{isMe ? L.you : r ? <>{r.name}{eye(r.id)}</> : h ? (mineHold ? L.heldMine : L.held).replace("{n}", st.reserves.find((x) => x.user === h.user)?.name ?? "—").replace("{t}", hm(h.until)) : L.free.toLowerCase()}</b>
-        {canAct(coal) && fits(key) && !isMe && !r && (!h || mineHold) && takeBtn(key, slot, coal, roleName, mineHold)}
+        {dks ? open && !r && dksLink(DX.take) : canAct(coal) && fits(key) && !isMe && !r && (!h || mineHold) && takeBtn(key, slot, coal, roleName, mineHold)}
       </div>
     );
   };
   const reserveLine = (key: string, coal: Coal, full: boolean) => {
+    if (dks) return null;   // DKS has no reserves
     const list = st.reserves.filter((r) => r.target === key);
     const on = list.some((r) => r.user === me?.id);
     if (!full && !list.length) return null;
@@ -274,7 +287,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
                 <span>{roleName(x.role, lang)}</span>
                 <span><b>{x.callsign}{x.number ? ` ${x.number}` : ""}</b>{x.station && <span className="st"> · {x.station}</span>}{keptTag(key)}</span>
                 <span className={r ? "" : "free"}>{isMe ? L.you : r ? r.name : L.free.toLowerCase()}{nr.length ? <small className="rq"> · {nr.length} {L.inRes}</small> : null}</span>
-                <span>{canAct(c) && fits(key) && !isMe && (!r ? (!h || h.user === me?.id) && takeBtn(key, 0, c, `${roleName(x.role, lang)} ${x.callsign}`, h?.user === me?.id)
+                <span>{dks ? open && !r && dksLink(DX.take) : canAct(c) && fits(key) && !isMe && (!r ? (!h || h.user === me?.id) && takeBtn(key, 0, c, `${roleName(x.role, lang)} ${x.callsign}`, h?.user === me?.id)
                   : <button type="button" className={`btn s o${onR ? " on" : ""}`} disabled={busy} onClick={() => guard(c, `${roleName(x.role, lang)} ${x.callsign}`, () => send({ act: "reserve", target: key, on: !onR }))}>{onR ? L.inReserve : L.reserve}</button>)}</span>
               </div>
             );
@@ -308,18 +321,27 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         {pvp && myCoal && <span className={`opl ${myCoal === "blue" ? "b" : "r"}`}>{T.coal[myCoal].toUpperCase()}</span>}
         <span>{mine?.flight ? <>{L.signedAs} <b>{myFl ? `${flightName(myFl)}-${(mine.slot ?? 0) + 1} · ${myFl.aircraft} · ${myFl.task}` : mySup ? `${roleName(mySup.role, lang)} ${mySup.callsign}${mySup.number ? ` ${mySup.number}` : ""}` : label(mine.flight)}</b></> : null}
           {myRes.length > 0 && <>{mine?.flight ? " · " : ""}{L.resOn} <b>{myRes.map((r) => label(r.target)).join(", ")}</b></>}</span>
-        {open && <span className="wrow"><a className="btn s o" href="#voli">{L.change}</a>{mine?.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>}</span>}
+        {open && (dks ? <span className="wrow">{dksLink(DX.changeSeat, "btn s o")}{dksLink(DX.leave, "btn s o")}</span>
+          : <span className="wrow"><a className="btn s o" href="#voli">{L.change}</a>{mine?.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>}</span>)}
       </div>}
       {canEdit && <p className="opedit" data-guide="event-edit/manage">{guideOk && <GuideButton topic="event-edit" lang={lang} label={L.guide} />}<a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
-        {canRepost && <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>}
-        <span className="meta">{repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>}
+        {dks && <button type="button" className="btn s o" disabled={dksMsg === "busy"} onClick={() => dksAct("sync")}>{DX.resync}</button>}
+        {dks && <button type="button" className="btn s o" disabled={dksMsg === "busy"} onClick={() => setUnlinkAsk(true)}>{DX.unlink}</button>}
+        {canRepost && (!dks || dks.announce) && <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>}
+        <span className="meta">{dksMsg === "err" ? DX.resyncErr : repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>}
       {staff && <p className="opedit"><label className="meta" title={lang === "en" ? "Stays on the site but does not count for statistics, attendance, medals or medal announcements" : "Resta sul sito ma non conta per statistiche, presenze, medagliere e annunci medaglie"}><input type="checkbox" checked={isTest} disabled={busy} onChange={(e) => { const v = e.target.checked; setIsTest(v); fetch("/api/zone/stats", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ act: "test", event: ev.id, on: v }) }).then((r) => { if (!r.ok) setIsTest(!v); }).catch(() => setIsTest(!v)); }} /> {lang === "en" ? "Test event (excluded from statistics, attendance and medals)" : "Evento di test (escluso da statistiche, presenze e medagliere)"}</label></p>}
       {canEdit && !over && st.see?.lab && <details className="opmanage" data-guide="event-edit/manage"><summary>⤓ {L.apollo}</summary><p className="meta">{L.apolloD}</p>
         <div className="opmod"><input value={apUrl} placeholder="https://discord.com/channels/…" onChange={(e) => setApUrl(e.target.value)} /><button type="button" className="btn s" disabled={busy || !apUrl.trim()} onClick={importApollo}>{busy ? "…" : L.apolloGo}</button></div>
         {apRep === "err" && <p className="warn">{L.apolloErr}</p>}
         {apRep && apRep !== "err" && <ul className="meta">{([["done", L.apolloDone], ["already", L.apolloAlready], ["denied", L.apolloDenied], ["unmatched", L.apolloNone]] as const).map(([k, t]) => apRep[k].length > 0 && <li key={k}><b>{t} ({apRep[k].length}):</b> {apRep[k].join(", ")}</li>)}</ul>}
       </details>}
-      {canEdit && !over && (() => {
+      {canEdit && !over && dks && (() => {
+        const people = st.rows.filter((r) => r.flight || r.rsvp === "yes" || r.rsvp === "maybe");
+        const seatName = (r: { flight: string | null; slot: number | null }) => { const x = seatsOf(op, st).find((y) => y.key === r.flight); return x ? (x.size > 1 ? `${x.label}-${(r.slot ?? 0) + 1}` : x.label) : L.noSeat; };
+        return people.length > 0 && <details className="opmanage" data-guide="event-edit/manage"><summary>⇄ {DX.manageRo} ({people.length})</summary><p className="meta">{DX.manageRoD}</p>
+          <ul>{people.map((r) => <li key={r.id}><b>{r.name}</b> <span className="meta">{seatName(r)}{r.rsvp === "maybe" ? ` · ${L.rsvp[1]}` : ""}</span></li>)}</ul></details>;
+      })()}
+      {canEdit && !over && !dks && (() => {
         // Editor, officers and warrants: move or remove anyone who answered (Tommy 6/12).
         const seats = seatsOf(op, st);
         const label = (key: string | null, slot: number | null) => { const x = seats.find((y) => y.key === key); return x ? (x.size > 1 ? `${x.label}-${(slot ?? 0) + 1}` : x.label) : L.noSeat; };
@@ -351,6 +373,9 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
 
       <section className="opboard" id="voli">
         <h2 className="disp sub">{L.flights}{guideOk && <GuideButton topic="event" section="seats" lang={lang} label={L.guide} />}</h2>
+        {dks && <div className="dks-banner"><span className="dks-tag">DKS</span><span>{DX.banner}</span></div>}
+        {dks && open && mine?.rsvp === "yes" && !dks.answers?.includes(mine.id) && <p className="meta dks-pend">🎯 {DX.pendingMe} {dksLink(DX.take)}</p>}
+        {dks && open && mine?.rsvp === "no" && dks.answers?.includes(mine.id) && <p className="warn">{DX.noToo}</p>}
         <div className="oprsvp" data-guide="event/answers">
           {rsvp.map((x) => <button type="button" key={x.k} className={`${x.k}${mine?.rsvp === x.k ? " on" : ""}`} disabled={!open || busy} onClick={() => send({ act: "rsvp", rsvp: x.k })}>{x.label} <b>{x.names.length}</b></button>)}
           {me === null && !ev.cancelled && !over && <button type="button" className="btn s" onClick={() => login(`/${lang}/operazioni/${ev.id}`)}>{L.login}</button>}
@@ -368,7 +393,12 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         <div className={`sides${pvp ? "" : " one"}`} data-guide="event/seats">{op.coals.map(coalCol)}</div>
         <h2 className="disp sub">{L.answered}</h2>
         <div className="opwho" data-guide="event/answers">
-          {rsvp.map((x) => <div key={x.k} className={x.k}><b>{x.label} · {x.names.length}</b>{x.k === "yes" ? <>{L.haveSeat.replace("{n}", String(st.rows.filter((r) => r.rsvp === "yes" && r.flight).length))}{x.names.length ? ": " : ""}{nameList(x.rows)}</> : x.names.length ? nameList(x.rows) : "—"}</div>)}
+          {rsvp.map((x) => <div key={x.k} className={x.k}><b>{x.label} · {x.names.length}</b>{x.k === "yes" && dks ? (() => {
+            const onDks = x.rows.filter((r) => dks.answers?.includes(r.id)), toTake = x.rows.filter((r) => !dks.answers?.includes(r.id));
+            const withSeat = onDks.filter((r) => r.flight || dks.seated?.includes(r.id));
+            return <>{DX.withSeat.replace("{n}", String(withSeat.length))}{onDks.length ? ": " : ""}{nameList(onDks)}
+              {toTake.length > 0 && <><br /><span className="dks-take">{DX.toTake.replace("{n}", String(toTake.length))} {nameList(toTake)}</span></>}</>;
+          })() : x.k === "yes" ? <>{L.haveSeat.replace("{n}", String(st.rows.filter((r) => r.rsvp === "yes" && r.flight).length))}{x.names.length ? ": " : ""}{nameList(x.rows)}</> : x.names.length ? nameList(x.rows) : "—"}</div>)}
         </div>
       </section>
 
@@ -398,6 +428,15 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
           <div className="opmodal-box wide viewer">
             <div className="vh"><b>{view.name}</b><span className="wrow"><a className="btn s o" href={fileUrl(view, true)} target="_blank" rel="noopener noreferrer">{L.newTab} ↗</a><a className="btn s o" href={fileUrl(view, false)}>{L.download}</a><button type="button" className="x" onClick={() => setView(null)} aria-label={L.close}>×</button></span></div>
             {ext(view.name) === "pdf" ? <iframe src={fileUrl(view, true)} title={view.name} /> : <img src={fileUrl(view, true)} alt={view.name} />}
+          </div>
+        </div>
+      )}
+      {unlinkAsk && (
+        <div className="opmodal" role="dialog" aria-modal>
+          <div className="opmodal-box">
+            <h3>{DX.unlinkQ}</h3>
+            <p>{DX.unlinkD}</p>
+            <div className="wrow"><button type="button" className="btn s o" onClick={() => setUnlinkAsk(false)}>{DX.cancel}</button><button type="button" className="btn s" onClick={() => dksAct("unlink")}>{DX.unlinkOk}</button></div>
           </div>
         </div>
       )}

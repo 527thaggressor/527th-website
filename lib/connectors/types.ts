@@ -12,7 +12,7 @@ export type Kind = "data" | "files" | "planner" | "infra";
 export type Health = { ok: boolean; ms: number; detail?: string };
 
 /** What a sync run gets from a service: records already in our own shape. */
-export type Pull<T> = { records: T[]; live: boolean; at: string; error?: string };
+export type Pull<T> = { records: T[]; live: boolean; at: string; error?: string; idle?: boolean };   // idle: nothing to import yet (not set up), not an error
 
 export interface Connector<T = unknown> {
   id: string;
