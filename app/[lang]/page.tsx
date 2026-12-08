@@ -103,8 +103,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
             {h.tiles.map((x, i) => (
               <div className="tile" key={x.k}>
                 <Image src={TILE_IMG[i]} alt="" width={64} height={64} />
-                <span className="k">{x.k}</span>
-                <h3>{x.t}</h3>
+                <div className="hd"><span className="k">{x.k}</span><h3>{x.t}</h3></div>
                 <p>{x.d}</p>
               </div>
             ))}
@@ -128,6 +127,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
             <div className="jlogos">
               <Image src="/img/jatf.webp" alt="Joint Air Task Force" width={120} height={120} />
               <figure><Image src="/img/jatf_council.webp" alt="JATF Board of Directors" width={120} height={120} /><figcaption>{h.council}</figcaption></figure>
+              <figure><Image src="/img/jatf_cyber.webp" alt="JATF Cyber Operations" width={120} height={120} /><figcaption>{h.cyber}</figcaption></figure>
             </div>
             <div className="jn"><b>{fmt(total("jatf"))}</b><span>{d.counters.jatf}</span></div>
           </div>

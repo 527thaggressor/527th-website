@@ -264,7 +264,7 @@
 .ofilt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:var(--bg);border:1px solid var(--line);border-radius:3px}
 .ofilt .lbl{font:600 12px var(--display);color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
 .ofilt .sep{margin-left:10px}
-.ofilt .chip{font:500 13px var(--text);color:var(--grey);padding:6px 12px}.ofilt .chip.on{color:#fff}
+.ofilt .chip{font:500 14px var(--text);color:var(--grey);padding:0 12px}.ofilt .chip.on{color:#fff}
 /* cards */
 .osec{display:grid;gap:10px}
 .osub{font:600 14px var(--display);color:#fff;text-transform:uppercase;letter-spacing:.05em;margin:0}

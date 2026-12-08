@@ -9,8 +9,8 @@
 .sfilt select,.sfilt input{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:6px 8px;font:inherit;font-size:14px}
 .sfilt .lab{font-size:11.5px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
 .schips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.schips button{background:var(--bg2);border:1px solid var(--line);color:var(--grey);border-radius:2px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
-.schips button.on{color:#fff;background:rgba(236,27,48,.15);box-shadow:inset 0 -2px 0 var(--red)}
+.schips button{background:var(--bg2);border:1px solid var(--line);color:var(--grey);border-radius:2px;padding:0 12px;height:28px;font:inherit;font-size:14px;cursor:pointer}
+.schips button.on{color:#fff;background:rgba(236,27,48,.12);border-color:var(--red)}
 .stbl{width:100%;border-collapse:collapse;font-size:14px}
 .stbl th{text-align:left;color:var(--mute);font-weight:500;font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .stbl td{padding:7px 8px;border-bottom:1px solid #2f3136;vertical-align:middle}

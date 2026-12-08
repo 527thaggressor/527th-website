@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMe } from "./Zone";
 import { SquadCharts } from "./SquadCharts";
 import { FtpBrowser } from "./FtpBrowser";
@@ -25,8 +26,8 @@ type Data = AccessData & { joins: YearRow[]; levels: Record<string, number>; sec
 type Sec = Section;
 const SELF: Sec[] = ["alleati", "file", "gestione", "presenze", "debrief", "tacview", "parametri", "integrazioni", "media", "dati", "registro", "testing"];   // sections that load their own data
 
-// Admin panel: sections on the left, the chosen one on the right (the address keeps it,
-// e.g. #membri). Officers see everything; warrant officers (8/12/2026) the sections of
+// Admin panel: sections in a bar under the Zona tabs (Tommy 8/12/2026), the chosen one below
+// (the address keeps it, e.g. #membri). Officers see everything; warrant officers (8/12/2026) the sections of
 // lib/admin-rights.ts, with the buttons they may use. Data only from /api/zone/admin.
 export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: string; levelNames: Record<string, string>; qualNames: Record<string, string> }) {
   const a = t.adm;
@@ -36,6 +37,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
   const [err, setErr] = useState(false);
   const [q, setQ] = useState("");
   const [reload, setReload] = useState(0);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);   // the bar under the Zona tabs (ZoneShell)
   const ok = !!me && canPanel(me.level);
   const officer = !!me && isOfficer(me.level);
   // Testing: LAB_USERS only (the API says so), whatever the level.
@@ -44,6 +46,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
     const h = location.hash.slice(1) as Sec;
     if ((SECTIONS_ as readonly string[]).includes(h)) setSec(h);
   }, []);
+  useEffect(() => { setSlot(document.getElementById("zsub")); }, [ok]);
   useEffect(() => {
     if (!ok) return;
     fetch("/api/zone/admin").then((r) => (r.ok ? r.json() : Promise.reject())).then(setData).catch(() => setErr(true));
@@ -53,9 +56,14 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
   const go = (s: Sec) => { setSec(s); history.replaceState(null, "", `#${s}`); };
   return (
     <div className="admin">
-      <nav className="admnav" aria-label={a.title}>
-        {SECTIONS_.filter(sees).map((s) => <button type="button" key={s} className={sec === s ? "on" : ""} aria-current={sec === s ? "page" : undefined} onClick={() => go(s)}>{a.secs[s]}</button>)}
-      </nav>
+      {(() => {
+        const nav = (
+          <nav className="admnav in" aria-label={a.title}>
+            {SECTIONS_.filter(sees).map((s) => <button type="button" key={s} className={sec === s ? "on" : ""} aria-current={sec === s ? "page" : undefined} onClick={() => go(s)}>{a.secs[s]}</button>)}
+          </nav>
+        );
+        return slot ? createPortal(nav, slot) : nav;
+      })()}
       <div className="admbody">
         <h2 className="disp">{a.secs[sec]}</h2>
         {sec !== "testing" && !sees(sec) && <p className="meta">{a.onlyOfficers}</p>}
