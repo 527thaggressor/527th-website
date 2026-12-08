@@ -28,7 +28,16 @@ export async function POST(req: NextRequest) {
   const modules = cleanModules(b.modules);
   if (!modules) return NextResponse.json({ error: "bad-modules" }, { status: 400 });
   try {
-    await saveModules(id, modules, id === s.id ? null : s.name);
+    const other = id !== s.id;
+    const before = other ? await (await import("@/lib/db/modules")).checksOf(id).catch(() => [] as string[]) : [];
+    await saveModules(id, modules, other ? s.name : null);
+    // Someone else's ticks, changed with admin powers: in the Registro.
+    if (other) {
+      const add = modules.filter((x) => !before.includes(x)), del = before.filter((x) => !modules.includes(x));
+      const name = typeof (b as { name?: unknown }).name === "string" ? String((b as { name?: unknown }).name).slice(0, 100) : id;
+      if (add.length || del.length) await (await import("@/lib/audit")).audit(s, { section: "moduli", action: "modules-edit", target: name, targetId: id,
+        before: del.length ? `tolti: ${del.join(", ")}` : null, after: add.length ? `aggiunti: ${add.join(", ")}` : null });
+    }
     return NextResponse.json({ ok: true, modules }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }

@@ -5,7 +5,8 @@ import { STAFF } from "@/lib/hangar";
 import { LEVELS, permissions, savePermission } from "@/lib/permissions";
 import { guildMembers } from "@/lib/discord";
 import { levelOf, nameOf } from "@/lib/members";
-import { policy, createRequest, logDirect } from "@/lib/role-requests";
+import { policy, createRequest, logDirect, label } from "@/lib/role-requests";
+import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -45,6 +46,9 @@ export async function POST(req: NextRequest) {
     try {
       const r = await createRequest(via, { id, name: m ? nameOf(m) : id }, from, to, { level, blocked, note }, { id: s.id, name: s.name }, process.env.SITE_URL ?? req.nextUrl.origin);
       if (r === "mail-off") return NextResponse.json({ error: "mail-off" }, { status: 503 });
+      await audit(s, { section: "permessi", action: from !== to ? "level" : blocked ? "block" : "unblock", target: m ? nameOf(m) : id, targetId: id,
+        before: from !== to ? label(from) : before?.blocked ? "bloccato" : "attivo", after: from !== to ? label(to) : blocked ? "bloccato" : "attivo", ref: `role:${r.id}`, outcome: "pending",
+        details: via === "mail" ? "conferma dalla mail 527" : "conferma di un altro officer" });
       return NextResponse.json({ ok: true, pending: via, sent: r.sent }, { headers: NO_STORE });
     } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
   }
@@ -52,6 +56,10 @@ export async function POST(req: NextRequest) {
     await savePermission(id, { level, blocked, note }, s.name);
     // In the register too, unless only the note changed.
     const from = before?.level ?? discord ?? null, to = level ?? discord ?? null;
+    const name = m ? nameOf(m) : id;
+    if (from !== to) await audit(s, { section: "permessi", action: before?.level === undefined && from === null && to === "guest" ? "let-in" : "level", target: name, targetId: id, before: label(from), after: label(to) });
+    if (blocked !== !!before?.blocked) await audit(s, { section: "permessi", action: blocked ? "block" : "unblock", target: name, targetId: id, before: before?.blocked ? "bloccato" : "attivo", after: blocked ? "bloccato" : "attivo" });
+    if ((note ?? null) !== (before?.note ?? null)) await audit(s, { section: "permessi", action: "note", target: name, targetId: id, before: before?.note ?? null, after: note });
     if (from !== to || blocked !== !!before?.blocked) await logDirect({ id, name: m ? nameOf(m) : id }, from, to, { level, blocked, note }, { id: s.id, name: s.name }).catch(() => {});
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }

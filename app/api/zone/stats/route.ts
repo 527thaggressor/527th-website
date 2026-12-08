@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
     await m.setEventMeta(id, { imported: true, reminded: t, dm15: t, dm3h: t, debriefDm: t, ...(b.test ? { test: true } : {}) });
     revalidatePath("/", "layout");
     try { (await import("next/cache")).revalidateTag("flight-stats"); } catch { /* */ }
+    await (await import("@/lib/audit")).audit(s, { section: "tacview", action: "tacview-import", target: e.title, targetId: id, after: e.date.slice(0, 10), details: b.test ? "evento di prova" : null });
     return NextResponse.json({ ok: true, id }, { headers: NO_STORE });
   }
 
@@ -85,6 +86,7 @@ export async function POST(req: NextRequest) {
     const cur = await fs.readParams();
     const values = { ...cur.values };
     const log = [...cur.log];
+    const changed: { id: string; name: string; from: string; to: string }[] = [];
     for (const p of PARAMS) {
       const raw = b.values?.[p.id];
       if (raw === undefined) continue;
@@ -94,8 +96,12 @@ export async function POST(req: NextRequest) {
       if (same(before, v)) continue;
       if (same(v, p.std)) delete values[p.id]; else values[p.id] = v;
       log.unshift({ id: p.id, from: fmtParam(before), to: fmtParam(v), by: s.name, at: stamp.at });
+      // In the Registro too, with the old value: «Rimetti» there puts it back (Tommy, 8/12/2026).
+      changed.push({ id: p.id, name: `${p.it}${p.unit ? ` (${p.unit})` : ""}`, from: fmtParam(before), to: fmtParam(v) });
     }
     await fs.writeParams({ values, log: log.slice(0, 200) });
+    const { audit } = await import("@/lib/audit");
+    for (const c of changed) await audit(s, { section: "parametri", action: b.undo ? "param-undo" : "param", target: c.name, targetId: c.id, before: c.from, after: c.to });
     return NextResponse.json({ ok: true, values }, { headers: NO_STORE });
   }
 
@@ -110,11 +116,15 @@ export async function POST(req: NextRequest) {
     if (!isStaff(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
     const { setEventMeta } = await import("@/lib/db/events");
     await setEventMeta(ev.id, { test: !!b.on });
+    if (op.editor !== s.id) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: b.on ? "event-test-on" : "event-test-off", target: ev.event.title, targetId: ev.id });
     try { (await import("next/cache")).revalidateTag("pilots"); (await import("next/cache")).revalidateTag("events"); } catch { /* */ }
     revalidatePath("/", "layout"); try { (await import("next/cache")).revalidateTag("flight-stats"); } catch { /* */ }
     return done();
   }
 
+  // Registro (Tommy, 8/12/2026): corrections made with admin powers on someone else's mission.
+  const asAdmin = isStaff(s.level) && op.editor !== s.id && !op.collab?.includes(s.id);
+  const log = async (action: string, after?: string) => { if (asAdmin) await (await import("@/lib/audit")).audit(s, { section: "tacview", action, target: ev.event.title, targetId: ev.id, after }); };
   const cur = await fs.statsItem(ev.id);
   if (b.act === "save") {
     // The first Tacview: whoever uploads it (as for the official Tacview); then the editor and the admins.
@@ -123,6 +133,7 @@ export async function POST(req: NextRequest) {
     if (!st || st.v !== 1 || !Array.isArray(st.sorties) || !Array.isArray(st.moments)) return NextResponse.json({ error: "bad" }, { status: 400 });
     if (JSON.stringify(st).length > 4_000_000) return NextResponse.json({ error: "too-big" }, { status: 413 });
     await fs.saveStats(ev.id, st);
+    if (cur) await log("stats-replace", "statistiche ricaricate da un nuovo Tacview");
     return done();
   }
   if (!cur) return NextResponse.json({ error: "no-stats" }, { status: 404 });
@@ -136,6 +147,7 @@ export async function POST(req: NextRequest) {
     if (!x) return NextResponse.json({ error: "bad" }, { status: 400 });
     if (b.hidden) x.hidden = true; else delete x.hidden;
     await fs.saveStats(ev.id, st);
+    await log("stats-hide", `${b.hidden ? "nascosto" : "rimesso"}: ${b.what} ${String(b.id).slice(0, 60)}`);
     return done();
   }
   if (b.act === "moment") {
@@ -153,6 +165,7 @@ export async function POST(req: NextRequest) {
     else st.moments.push({ ...data, manual: true, ref: clip(m.ref, 120) || undefined });
     st.moments.sort((x, y) => x.at - y.at);
     await fs.saveStats(ev.id, st);
+    await log("stats-moment", `${i >= 0 ? "corretto" : "aggiunto"}: ${kind}${data.pilot ? ` · ${data.pilot}` : ""}${data.target ? ` → ${data.target}` : ""}`);
     return done();
   }
   if (b.act === "pass") {
@@ -167,14 +180,17 @@ export async function POST(req: NextRequest) {
     if (b.shitHot !== undefined) upd.shitHot = !!b.shitHot || undefined;
     if (b.night !== undefined) upd.night = !!b.night;
     if (b.comment !== undefined) upd.comment = clip(b.comment, 200);
+    const was = p.grade;
     Object.assign(p, upd, { auto: false, by: s.name, byAt: stamp.at });
     await fs.saveStats(ev.id, st);
+    await log("lso-grade", `${p.pilot ?? ""} ${was ?? "—"} → ${p.grade ?? "—"}${p.wire ? ` · cavo ${p.wire}` : ""}`.trim());
     return done();
   }
   if (b.act === "clear") {
     if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
     const { deleteItem } = await import("@/lib/db/items");
     await deleteItem(cur.id);
+    await log("stats-clear", "statistiche della missione cancellate");
     return done();
   }
   return NextResponse.json({ error: "bad" }, { status: 400 });

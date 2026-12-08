@@ -113,6 +113,10 @@ export async function POST(req: NextRequest) {
       }
     }
     await m.saveEvent({ id, published: b.published === true, draft: b.draft as Record<string, unknown>, event: ev as SquadEvent }, s.name);
+    // Registro (Tommy, 8/12/2026): someone else's event changed with admin powers.
+    const owner = was?.event.op?.editor;
+    if (was && who.staff && owner && owner !== s.id) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: b.published === true && !was.published ? "event-publish" : "event-edit", target: ev.title, targetId: id,
+      before: was.published ? "pubblicato" : "bozza", after: b.published === true ? "pubblicato" : "bozza", details: typeof b.change === "string" ? b.change.slice(0, 300) : null });
     // Published (or edited while published): the Discord post goes out or follows; back to draft: it goes away.
     if (b.published === true || was?.published) await afterChange(id);
     else revalidatePath("/", "layout");
@@ -141,6 +145,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const event = { ...e.event, cancelled: b.cancelled === true || undefined };
     await m.saveEvent({ id: e.id, published: e.published, draft: e.draft, event }, s.name);
+    if (!!event.cancelled !== !!e.event.cancelled) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: event.cancelled ? "event-cancel" : "event-restore", target: e.event.title, targetId: e.id, before: e.event.cancelled ? "annullato" : "attivo", after: event.cancelled ? "annullato" : "attivo" });
     await afterChange(e.id);
     // Cancelled: a message to everyone signed up and to the editor (Tommy 6/12).
     if (event.cancelled && !e.event.cancelled) after(async () => { try { await (await import("@/lib/notify")).notifyCancel(event, event.op?.editor ?? null); } catch { /* bot down */ } });
@@ -155,7 +160,8 @@ async function afterChange(id: string) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!(await staff(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = await staff(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const id = req.nextUrl.searchParams.get("id") ?? "";
   try {
@@ -163,6 +169,7 @@ export async function DELETE(req: NextRequest) {
     const old = await m.getEvent(id);
     if (old) await (await import("@/lib/discord-events")).withdraw(id, old.meta).catch(() => {});
     await m.deleteEvent(id);
+    if (old) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: "event-delete", target: old.event.title, targetId: id, before: old.published ? "pubblicato" : "bozza", details: old.event.date.slice(0, 10) });
     revalidatePath("/", "layout");   // calendar, home and event pages
     return NextResponse.json({ ok: true });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }

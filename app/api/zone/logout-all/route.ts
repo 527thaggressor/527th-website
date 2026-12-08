@@ -16,5 +16,6 @@ export async function POST(req: NextRequest) {
   if (s?.level !== "officer") return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (!canRevoke()) return NextResponse.json({ error: "not configured" }, { status: 503 });
   const ok = await revokeAll();
+  if (ok) await (await import("@/lib/audit")).audit(s, { section: "sicurezza", action: "logout-all" });
   return NextResponse.json({ ok }, { status: ok ? 200 : 502 });
 }

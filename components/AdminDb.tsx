@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Section } from "@/lib/module-matrix";
 import { ModulePicker } from "./ModulePicker";
+import { canActOn } from "@/lib/admin-rights";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type DbT = T["db"];
@@ -20,21 +21,21 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
   const [tab, setTab] = useState<"membri" | "richieste" | "registro">("membri");
   const [reqs, setReqs] = useState<RoleReq[] | null>(null);
   useEffect(() => {
-    if (!officer) return;
     fetch("/api/zone/admin/roles").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => setReqs(j.requests)).catch(() => setReqs([]));
-  }, [officer, reload]);
+  }, [reload]);
   const waiting = (reqs ?? []).filter((r) => r.state === "pending").length;
   const [all, setAll] = useState(perms);
   const rows = members.filter((m) => !q || `${m.name} ${m.modex ?? ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
       <p className="meta">{t.permLead}</p>
-      {officer && <div className="htabs" role="tablist">{(["membri", "richieste", "registro"] as const).map((k) => (
+      {!officer && <p className="meta">{t.warrantLead}</p>}
+      {<div className="htabs" role="tablist">{(["membri", "richieste", "registro"] as const).map((k) => (
         <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
           {t.ptabs[k]}{k === "richieste" && waiting > 0 && <small>({waiting})</small>}
         </button>
       ))}</div>}
-      {tab === "richieste" && <RoleRequests t={t} me={me} levelNames={levelNames} list={reqs} onDone={() => setReload((n) => n + 1)} />}
+      {tab === "richieste" && <RoleRequests t={t} me={me} officer={officer} levelNames={levelNames} list={reqs} onDone={() => setReload((n) => n + 1)} />}
       {tab === "registro" && <RoleLog t={t} levelNames={levelNames} list={reqs} />}
       {tab === "membri" && search}
       {tab === "membri" && <ul className="mcards perms">{rows.map((m) => {
@@ -44,7 +45,7 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
             <Who m={m} />
             <span className={`lvl lv-${p?.level ?? m.level}`}>{levelNames[p?.level ?? m.level] ?? p?.level ?? m.level}</span>
             <span className="qs">{p?.level && <em>{t.changed}</em>}{p?.blocked && <em className="warn">{t.isBlocked}</em>}</span>
-            {m.id === me ? <small className="meta">{t.self}</small> : supers.includes(m.id) ? <small className="meta">{t.isSuper}</small> : (
+            {m.id === me ? <small className="meta">{t.self}</small> : supers.includes(m.id) ? <small className="meta">{t.isSuper}</small> : !canActOn(officer ? "officer" : "warrant", p?.level ?? m.level) ? <small className="meta">{t.onlyOfficer}</small> : (
               <PermForm t={t} m={m} p={p} levelNames={levelNames} officer={officer} onSaved={(np) => { if (np) setAll((x) => ({ ...x, [m.id]: np })); setReload((n) => n + 1); }} />
             )}
           </li>
@@ -102,7 +103,7 @@ const viaName = (t: DbT, v: string) => (v === "mail" ? t.viaMail : v === "discor
 
 /** Waiting requests: Conferma/Rifiuta for those another officer confirms;
  *  the mail ones are confirmed from the 527 mailbox. */
-function RoleRequests({ t, me, levelNames, list, onDone }: { t: DbT; me: string; levelNames: Record<string, string>; list: RoleReq[] | null; onDone: () => void }) {
+function RoleRequests({ t, me, officer, levelNames, list, onDone }: { t: DbT; me: string; officer: boolean; levelNames: Record<string, string>; list: RoleReq[] | null; onDone: () => void }) {
   const [msg, setMsg] = useState("");
   if (!list) return <p className="meta">…</p>;
   const decide = async (r: RoleReq, approve: boolean) => {
@@ -120,10 +121,10 @@ function RoleRequests({ t, me, levelNames, list, onDone }: { t: DbT; me: string;
         <li key={r.id}>
           <span>{what(t, levelNames, r)}</span>
           <small className="meta">{t.sentAt} {when(r.at)} · {viaName(t, r.via)}</small>
-          {r.via === "discord" && r.byId !== me ? <span>
+          {officer && r.via === "discord" && r.byId !== me ? <span>
             <button type="button" className="btn s" onClick={() => decide(r, true)}>{t.confirm}</button>{" "}
             <button type="button" className="btn s o" onClick={() => decide(r, false)}>{t.reject}</button>
-          </span> : <small className="meta">{r.via === "mail" ? t.waitMail : t.selfReq}</small>}
+          </span> : <small className="meta">{r.via === "mail" ? t.waitMail : r.byId === me ? t.selfReq : t.onlyOfficer}</small>}
         </li>
       ))}</ul>
       {msg && <small className="meta" aria-live="polite">{msg}</small>}
@@ -233,22 +234,23 @@ export function MemberModules({ t, members, sections, lang, owned, officer }: { 
   const [res, setRes] = useState("");
   const m = members.find((x) => x.id === who);
   const [all, setAll] = useState(false);
+  // Recovery overwrites everyone's work: two confirmations, then a request that another officer approves (Tommy, 8/12/2026).
+  const sure = () => confirm(t.importSure) && (!all || confirm(t.driveAllSure)) && confirm(t.importSure2);
   const fromDrive = async () => {
-    if (all && !confirm(t.driveAllSure)) return;
+    if (!sure()) return;
     setRes("…");
     try {
       const r = await fetch(`/api/zone/modules/import?from=drive${all ? "&all=1" : ""}`, { method: "POST" });
-      const j = (await r.json()) as { imported?: string[]; skipped?: string[]; error?: string };
-      setRes(r.ok ? `${t.imported}: ${j.imported?.length ?? 0}. ${j.skipped?.length ? `${t.kept}: ${j.skipped.length}` : ""}` : j.error === "drive" ? t.mediaOff : `${t.saveErr} ${j.error ?? ""}`);
+      const j = (await r.json()) as { error?: string };
+      setRes(r.ok ? t.importAsked : `${t.saveErr} ${j.error ?? ""}`);
     } catch { setRes(t.saveErr); }
   };
   const upload = async (f?: File) => {
-    if (!f) return;
+    if (!f || !sure()) return;
     setRes("…");
     try {
       const r = await fetch("/api/zone/modules/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: await f.text() });
-      const j = (await r.json()) as { imported?: string[]; unmatched?: string[] };
-      setRes(r.ok ? `${t.imported}: ${j.imported?.length ?? 0}. ${j.unmatched?.length ? `${t.unmatched}: ${j.unmatched.join(", ")}` : ""}` : t.saveErr);
+      setRes(r.ok ? t.importAsked : t.saveErr);
     } catch { setRes(t.saveErr); }
   };
   return (
@@ -259,9 +261,10 @@ export function MemberModules({ t, members, sections, lang, owned, officer }: { 
         {members.map((x) => <option key={x.id} value={x.id}>{x.modex ? `${x.modex} ` : ""}{x.name}</option>)}
       </select></label>
       {m && <ModulePicker key={m.id} sections={sections} lang={lang} t={t} owned={owned} who={{ id: m.id, name: m.name }} />}
-      {officer && (
+      {(
         <details className="admimport">
           <summary>{t.importT}</summary>
+          <p className="warn">{t.importWarn}</p>
           <p className="meta">{t.driveD}</p>
           <p><label className="chk"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t.driveAll}</label></p>
           <button type="button" className="btn s o" onClick={fromDrive}>{t.driveBtn}</button>

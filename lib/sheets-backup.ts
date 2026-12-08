@@ -50,6 +50,9 @@ export async function writeBackup(): Promise<number> {
     k.selectFrom("pm_log").selectAll().orderBy("at", "desc").limit(1000).execute(),
     k.selectFrom("pilots").select(["key", "name"]).execute(),
   ]);
+  // The site's Registro (Tommy, 8/12/2026): a copy outside the database, newest first.
+  const audit = await k.selectFrom("admin_log").selectAll().orderBy("at", "desc").limit(20000).execute().catch(() => []);
+  const { sectionLabel, actionLabel } = await import("./audit-labels.ts");
   const who = new Map(keys.map((r) => [r.key, r.name]));
   const stamp = romeNow().stamp;
   await writeTabs([
@@ -57,6 +60,7 @@ export async function writeBackup(): Promise<number> {
     { title: "Storico presenze", rows: [["Quando", "Pilota", "Colonna", "Variazione", "Missione (id)", "Nota", "Da"], ...att.map((r) => [r.at, who.get(r.pilot_key) ?? r.pilot_key, r.col, Number(r.delta), r.event_id ?? "", r.note ?? "", r.by_name ?? ""])] },
     { title: "Nomi Tacview", rows: [["Nome nel Tacview", "Discord id", "IA", "Volte", "Ultima missione"], ...names.map((r) => [r.name, r.discord_id ?? "", Number(r.ignored) ? "sì" : "", Number(r.uses), r.last_event ?? ""])] },
     { title: "Registro", rows: [["Quando", "Chi", "Cosa", "Dettagli"], ...log.map((r) => [r.at, r.who, r.text, (JSON.parse(r.det || "[]") as string[]).join(" · ")])] },
+    { title: "Registro del sito", rows: [["Quando (UTC)", "Chi", "Livello", "Sezione", "Azione", "Su chi / cosa", "Prima", "Dopo", "Esito", "Dettagli", "Rif."], ...audit.map((r) => [r.at, r.by_name, r.by_level ?? "", sectionLabel(r.section, "it"), actionLabel(r.action, "it"), r.target ?? "", r.before_v ?? "", r.after_v ?? "", r.outcome, r.details ?? "", r.ref ?? ""])] },
   ]);
   const { saveSnapshot } = await import("./db/snapshots.ts");
   await saveSnapshot("pm.backup", JSON.stringify({ at: new Date().toISOString(), day: romeNow().day, pilots: pilots.length }));

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
 import { ADMIN } from "@/lib/hangar";
+import { audit, actorOf } from "@/lib/audit";
 import { guildMembers } from "@/lib/discord";
 import { levelOf, nameOf } from "@/lib/members";
 import { formerMembers, deleteModules, deleteMemberData } from "@/lib/db/member-data";
@@ -38,10 +39,12 @@ export async function POST(req: NextRequest) {
     const { members } = await guildMembers();
     if (!members.length) return NextResponse.json({ error: "discord" }, { status: 502 });
     if (levelOf(members.find((m) => m.user.id === id))) return NextResponse.json({ error: "member" }, { status: 409 });
+    // The name first: once the data is gone it may not be readable anymore.
+    const name = await (await import("@/lib/db")).db().then((k) => k.selectFrom("member_names").select("name").where("discord_id", "=", id).executeTakeFirst()).then((r) => r?.name ?? null).catch(() => null);
     if (b.what === "modules") await deleteModules(id);
     else await deleteMemberData(id);
     for (const t of ["modules", "profiles", PERMISSIONS_TAG]) revalidateTag(t);
-    console.log(`gestione dati: ${s.name} ha eliminato ${b.what === "all" ? "tutti i dati" : "i moduli"} di ${id}`);
+    await audit(actorOf(s), { section: "dati", action: `data-delete-${b.what === "all" ? "all" : "modules"}`, target: name ?? id, targetId: id });
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }
