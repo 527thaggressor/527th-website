@@ -24,7 +24,7 @@ import { MAP_TX } from "./EventIntel";
 type Tool = { t: MEl["t"]; sub?: string } | null;
 const TX = {
   it: {
-    use: "Usa la mappa Intel per questa missione", useD: "Senza spunta l'evento non ha la scheda Intel. È una panoramica per il briefing, non un pianificatore.", noT: "Per il teatro scelto non c'è ancora la mappa (per ora solo Golfo Persico).",
+    use: "Usa la mappa Intel per questa missione", useD: "Senza spunta l'evento non ha la scheda Intel. È una panoramica per il briefing, non un pianificatore.", noT: "Per il teatro scelto non c'è la mappa: scegline uno di DCS nel passo «Quando e dove».",
     add: "Aggiungi", target: "Obiettivo", point: "Punto", line: "Linea", area: "Area", hold: "Holding", bull: "Bullseye", note: "Nota", asset: "Supporto", threat: "Minaccia", airway: "Aerovia", imp: "Importa…",
     pk: { ip: "IP", cp: "CP", wp: "Waypoint", fix: "Fix (obbligatorio)", fixr: "Fix (a richiesta)", rnav: "Waypoint RNAV/GPS", pt: "Punto generico" } as Record<string, string>,
     shapes: { poly: "Poligono", rect: "Rettangolo", circle: "Cerchio", ellipse: "Ovale", track: "Ovale da circuito" } as Record<string, string>,
@@ -43,7 +43,7 @@ const TX = {
     delV: "Togli l'ultimo vertice",
   },
   en: {
-    use: "Use the Intel map for this mission", useD: "Unticked, the event has no Intel tab. An overview for the briefing, not a planner.", noT: "There's no map yet for the chosen theatre (Persian Gulf only for now).",
+    use: "Use the Intel map for this mission", useD: "Unticked, the event has no Intel tab. An overview for the briefing, not a planner.", noT: "There's no map for the chosen theatre: pick a DCS one in «When and where».",
     add: "Add", target: "Target", point: "Point", line: "Line", area: "Area", hold: "Holding", bull: "Bullseye", note: "Note", asset: "Support", threat: "Threat", airway: "Airway", imp: "Import…",
     pk: { ip: "IP", cp: "CP", wp: "Waypoint", fix: "Fix (compulsory)", fixr: "Fix (on request)", rnav: "RNAV/GPS waypoint", pt: "Generic point" } as Record<string, string>,
     shapes: { poly: "Polygon", rect: "Rectangle", circle: "Circle", ellipse: "Oval", track: "Racetrack" } as Record<string, string>,
