@@ -3,7 +3,8 @@
 // mission is over: the red call to write the debrief, the official Tacview and the
 // editor's files, Tacview names matched to members (attendance comes from there),
 // who flew with the debrief status of each flight, Bravo Zulu.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { takePendingTacview } from "@/components/stats/pending";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { endsAt, eventFolder, flightName, SUBFOLDER, newId, taskText, type EvFile } from "@/lib/ops";
@@ -112,6 +113,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [delAsk, setDelAsk] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
   const [statsKey, setStatsKey] = useState(0);
+  const pendingRan = useRef(false);
   // A second Tacview (merged in the statistics): its pilots join the name matching.
   const morePilots = async (text: string) => {
     if (!tm || !d) return;
@@ -161,9 +163,9 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     try {
       const text = await readAcmi(f);
       const pilots = tacviewPilots(text);
-      const path = await uploadFile(folder, f);
-      const file: EvFile = { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" };
-      await savePost({ ...(post ?? { files: [], links: [] }), tacview: file });
+      // The file in the Hangar: if the FTP is down the rest goes on all the same.
+      const path = await uploadFile(folder, f).catch(() => "");
+      if (path) await savePost({ ...(post ?? { files: [], links: [] }), tacview: { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" } });
       const map = Object.fromEntries(pilots.map((p) => { const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; }));
       const t: TacMap = { pilots, map };
       setTm(t);
@@ -174,6 +176,8 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       setMsg("");
     } catch { setMsg(L.tacBad); }
   };
+  // Arrived from "Importa Tacview" (Pannello admin): the file chosen there is read now.
+  if (!pendingRan.current) { pendingRan.current = true; const pf = takePendingTacview(ev.id); if (pf) setTimeout(() => { void upTac(pf); }, 0); }
   const upFiles = async (list: FileList | null) => {
     if (!list) return;
     const added: EvFile[] = [];

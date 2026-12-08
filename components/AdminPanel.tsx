@@ -8,6 +8,8 @@ import { FileRequests } from "./FileRequests";
 import { Integrations } from "./Integrations";
 import { AdminPresenze } from "./AdminPresenze";
 import { AdminDebriefs } from "./AdminDebriefs";
+import { AdminParams } from "./stats/AdminParams";
+import { AdminTacImport } from "./stats/AdminTacImport";
 import { AdminAllies } from "./Allies";
 import { ADMIN } from "@/lib/hangar";
 import { SECTIONS as MOD_SECTIONS } from "@/lib/module-matrix";
@@ -18,9 +20,9 @@ import type { YearRow, SectionStats } from "@/lib/squad-stats";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type Data = AccessData & { joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; superAdmin?: boolean; supers?: string[]; lab?: boolean };
-const SECTIONS_ = ["statistiche", "membri", "alleati", "file", "gestione", "permessi", "moduli", "presenze", "debrief", "dati", "media", "integrazioni", "sicurezza", "testing"] as const;
+const SECTIONS_ = ["statistiche", "membri", "alleati", "file", "gestione", "permessi", "moduli", "presenze", "debrief", "tacview", "parametri", "dati", "media", "integrazioni", "sicurezza", "testing"] as const;
 type Sec = (typeof SECTIONS_)[number];
-const SELF: Sec[] = ["alleati", "file", "gestione", "presenze", "debrief", "integrazioni", "media", "dati", "testing"];   // sections that load their own data
+const SELF: Sec[] = ["alleati", "file", "gestione", "presenze", "debrief", "tacview", "parametri", "integrazioni", "media", "dati", "testing"];   // sections that load their own data
 
 // Admin panel for officers: sections on the left, the chosen one on the right
 // (the address keeps it, e.g. #membri). Data only from /api/zone/admin.
@@ -64,6 +66,8 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
         </>}
         {sec === "presenze" && <AdminPresenze lang={lang} />}
         {sec === "debrief" && <AdminDebriefs lang={lang} />}
+        {sec === "tacview" && <AdminTacImport lang={lang} />}
+        {sec === "parametri" && <AdminParams lang={lang} />}
         {sec === "alleati" && <AdminAllies lang={lang} />}
         {sec === "media" && <MediaAdmin lang={lang} />}
         {sec === "dati" && <DataManager t={t.db} levelNames={levelNames} lang={lang} />}
