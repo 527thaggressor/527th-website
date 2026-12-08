@@ -19,6 +19,7 @@ import { GuideButton } from "../guide/Guide";
 import { mayJoin } from "@/lib/op-signup";
 import { INTEL_PALETTE, theatreOf, intelColor } from "@/lib/dcs-maps";
 import { formatCoord } from "@/lib/coords";
+import { MissionShots } from "../media/MissionShots";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null;
   att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string };
@@ -193,6 +194,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           </div>}
         </div>
       </div>
+      <MissionShots ev={ev} lang={lang} />
       {d.editor && tm && tm.pilots.length > 0 && <details className="tacmatch" data-guide="after/tacview" open={!conf}>
         <summary>{L.match} ({tm.pilots.filter((p) => tm.map[p.name] !== AI).length}){conf && <span className="tmok"> · ✓ {L.confirmed.replace("{n}", String(conf.count))}</span>}</summary>
         <p className="meta">{L.matchD2}</p>
@@ -395,6 +397,7 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
         <section><p className="wlab">{L.s7}</p>
           <ul className="opfiles">{files.map((f) => <li key={f.id} className="opfile"><span className="nm">{f.name}</span><button type="button" className="x" onClick={() => setFiles(files.filter((x) => x.id !== f.id))}>×</button></li>)}</ul>
           <label className="btn s o opick">{L.addFiles}<input type="file" multiple hidden onChange={(e) => up(e.target.files, SUBFOLDER.debrief, (f) => setFiles([...files, ...f]))} /></label></section>
+        <MissionShots ev={ev} lang={lang} aircraft={flight.aircraft} inForm num={8} />
         {err && <p className="warn">{err}</p>}
         <div className="wrow"><button type="button" className="btn s o" onClick={onClose}>{L.cancel}</button><button type="button" className="btn s" disabled={busy} onClick={send}>{busy ? L.sending : L.send}</button></div>
       </div>

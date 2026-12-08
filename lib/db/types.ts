@@ -158,6 +158,30 @@ export interface MediaCaptionsTable {
   updated_at: string;
 }
 
+/** Pictures uploaded from the site, kept on the 527's Google Drive (8/12/2026). */
+export interface MediaUploadsTable {
+  id: string;
+  drive_id: string;
+  kind: "photo" | "livery";
+  module: string;
+  livery: string | null;
+  map: string | null;
+  event_id: string | null;
+  event_title: string | null;
+  shot_on: string | null;
+  author_id: string | null;
+  author_name: string | null;
+  source: "admin" | "debrief";
+  by_id: string;
+  by_name: string;
+  width: number | null;
+  height: number | null;
+  bytes: number | null;
+  seen_by: string | null;
+  seen_at: string | null;
+  created_at: string;
+}
+
 /** Squadron members who lost every squadron role on Discord (Gestione dati). */
 export interface MemberDeparturesTable {
   discord_id: string;
@@ -215,6 +239,7 @@ export interface Database {
   event_signups: EventSignupsTable;
   event_flights: EventFlightsTable;
   media_captions: MediaCaptionsTable;
+  media_uploads: MediaUploadsTable;
   member_departures: MemberDeparturesTable;
   role_requests: RoleRequestsTable;
   member_names: MemberNamesTable;
@@ -257,5 +282,5 @@ export interface TacviewNamesTable {
   updated_at: string;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "media_uploads", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen"] as const;
 export type TableName = (typeof TABLES)[number];
