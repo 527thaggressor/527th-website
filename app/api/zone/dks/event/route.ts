@@ -29,5 +29,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "planner", message: (err as Error).message }, { status: 502, headers: NO_STORE });
   }
   revalidatePath("/", "layout");
+  if (b.act === "unlink" && e.event.op.editor !== s.id) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: "event-dks-unlink", target: e.event.title, targetId: e.id });
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }

@@ -1,3 +1,4 @@
+import { audit } from "@/lib/audit";
 import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { ftpReady, listDir, makeDir, uploadChunk, safeName, sizeOf, removeFile, renameFile } from "@/lib/ftp";
@@ -40,6 +41,7 @@ export async function POST(req: NextRequest) {
     if (op === "mkdir") {
       await makeDir(path);
       await updateRegistry((r) => logRow(r, who, "mkdir", path));
+      await audit(s, { section: "file", action: "file-mkdir", target: path });
       return NextResponse.json({ ok: true });
     }
     if (op === "chunk") {
@@ -49,11 +51,13 @@ export async function POST(req: NextRequest) {
       const exists = offset === 0 && (await sizeOf(path)) >= 0;
       if (exists && !canEdit(s.level, s.id, (await readRegistry()).owners[path]?.id)) return no(403);
       const size = await uploadChunk(path, new Uint8Array(await req.arrayBuffer()), offset);
+      let replaced = false;
       if (q.get("last") === "1") await updateRegistry((r) => {
-        const replaced = !!r.owners[path] || q.get("replace") === "1";
+        replaced = !!r.owners[path] || q.get("replace") === "1";
         if (!r.owners[path]) r.owners[path] = { ...who, at: new Date().toISOString() };
         logRow(r, who, replaced ? "replace" : "upload", path);
       });
+      if (q.get("last") === "1") await audit(s, { section: "file", action: replaced ? "file-replace" : "file-upload", target: path });
       return NextResponse.json({ size });
     }
     if (op === "rename") {
@@ -69,6 +73,7 @@ export async function POST(req: NextRequest) {
         r.requests.forEach((x) => { if (x.state === "pending" && x.path === path) x.path = dest; });
         logRow(r, who, "rename", path, dest);
       });
+      await audit(s, { section: "file", action: "file-rename", target: path, before: path, after: dest });
       return NextResponse.json({ ok: true });
     }
     if (op === "delete") {
@@ -79,6 +84,7 @@ export async function POST(req: NextRequest) {
         r.requests.forEach((x) => { if (x.state === "pending" && x.path === path) Object.assign(x, { state: "approved", who, when: new Date().toISOString() }); });
         logRow(r, who, "delete", path);
       });
+      await audit(s, { section: "file", action: "file-delete", target: path });
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ error: "bad op" }, { status: 400 });

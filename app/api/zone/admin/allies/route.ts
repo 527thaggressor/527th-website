@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { ADMIN } from "@/lib/hangar";
+import { audit, actorOf } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -29,13 +30,16 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  if (!(await admin(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const s = await admin(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const b = (await req.json().catch(() => ({}))) as { list?: unknown };
   if (!Array.isArray(b.list)) return NextResponse.json({ error: "bad" }, { status: 400 });
   const { cleanAlly } = await import("@/lib/allies");
   const list = b.list.map(cleanAlly);
   if (list.some((x) => !x) || new Set(list.map((x) => x!.role)).size !== list.length) return NextResponse.json({ error: "bad" }, { status: 400 });
-  const { saveAllies } = await import("@/lib/allies-store");
+  const { saveAllies, allies } = await import("@/lib/allies-store");
+  const before = await allies().catch(() => []);
   await saveAllies(list as NonNullable<(typeof list)[number]>[]);
+  await audit(actorOf(s), { section: "alleati", action: "allies-save", before: before.map((a) => a.name).join(", "), after: list.map((a) => a!.name).join(", "), details: JSON.stringify(list).slice(0, 600) });
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }

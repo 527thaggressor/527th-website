@@ -24,7 +24,7 @@ export function ModulePicker({ sections, data, lang, t, owned, who, onSaved }: {
     const n = ++seq.current;
     setState("busy");
     try {
-      const r = await fetch("/api/zone/modules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: target, modules: list }) });
+      const r = await fetch("/api/zone/modules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: target, modules: list, name: who?.name }) });
       if (n === seq.current) setState(r.ok ? "ok" : "err");
       if (r.ok) onSaved?.(list);
       return r.ok;

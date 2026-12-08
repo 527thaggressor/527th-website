@@ -29,7 +29,9 @@ export async function POST(req: NextRequest) {
   if (other && !STAFF.includes(s.level)) return NextResponse.json({ error: "unauthorized" }, { status: 403 });
   const motto = cleanMotto(b.motto), top = other ? undefined : cleanTop(b.top, KNOWN);
   try {
+    const before = other ? ((await profiles())[id]?.motto ?? null) : null;
     const p = await saveProfile(id, { ...(motto !== undefined ? { motto } : {}), ...(top !== undefined ? { top } : {}), by: other ? s.name : undefined });
+    if (other && motto !== undefined && (motto ?? null) !== before) await (await import("@/lib/audit")).audit(s, { section: "profili", action: "motto", target: await (await import("@/lib/audit")).nameFor(id), targetId: id, before, after: motto });
     return NextResponse.json(p);
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }

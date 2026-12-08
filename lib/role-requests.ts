@@ -38,7 +38,7 @@ export async function logDirect(target: { id: string; name: string }, from: stri
   await k.insertInto("role_requests").values({ id: newId(), target_id: target.id, target_name: target.name, from_level: from, to_level: to, level: c.level, blocked: c.blocked ? 1 : 0, note: c.note, via: "direct", token_hash: null, by_id: by.id, by_name: by.name, at, state: "applied", who_name: by.name, done_at: at }).execute();
 }
 
-async function toOfficers(body: object): Promise<boolean> {
+export async function toOfficers(body: object): Promise<boolean> {
   const bot = process.env.DISCORD_BOT_TOKEN, ch = process.env.DISCORD_OFFICERS_CHANNEL_ID;
   if (!bot || !ch) return false;
   const r = await fetch(`https://discord.com/api/v10/channels/${ch}/messages`, { method: "POST", headers: { Authorization: `Bot ${bot}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);

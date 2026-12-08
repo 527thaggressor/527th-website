@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { PermForm } from "./AdminDb";
 import { groupName } from "@/lib/access-groups";
+import { canActOn } from "@/lib/admin-rights";
 
 // Pannello admin > Membri e accessi (Tommy, 8/12/2026): squadron and guests who use
 // the site, the blocked ones and who was turned away for lack of a role.
@@ -15,7 +16,7 @@ export type RejectRow = { id: string; name: string; inServer: boolean; tries: nu
 export type AccessData = { groupNames?: Record<string, string>; members: SquadRow[]; guests?: GuestRow[]; blocked?: BlockedRow[]; rejects?: RejectRow[]; counts?: { used: number; active: number }; perms: Record<string, Perm>; bot: boolean };
 type Tab = "squad" | "guests" | "blocked" | "refused";
 
-export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, onChanged }: { t: T; data: AccessData; lang: string; levelNames: Record<string, string>; qualNames: Record<string, string>; onEdit: (name: string) => void; onChanged: () => void }) {
+export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, onChanged, officer = true }: { t: T; data: AccessData; lang: string; officer?: boolean; levelNames: Record<string, string>; qualNames: Record<string, string>; onEdit: (name: string) => void; onChanged: () => void }) {
   const a = t.adm, c = a.acc;
   const [tab, setTab] = useState<Tab>("squad");
   const [q, setQ] = useState("");
@@ -49,7 +50,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
     if (res?.ok) onChanged();
   };
   const ignore = async (r: RejectRow) => {
-    const res = await fetch("/api/zone/admin/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id }) }).catch(() => null);
+    const res = await fetch("/api/zone/admin/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, name: r.name }) }).catch(() => null);
     if (res?.ok) onChanged(); else setMsg((x) => ({ ...x, [r.id]: t.db.saveErr }));
   };
 
@@ -85,8 +86,8 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
             <span className="qs">{m.quals.length ? m.quals.map((x) => <em key={x}>{qualNames[x] ?? x}</em>) : <small className="meta">—</small>}</span>
             <small className="meta since">{a.joined} {day(m.joined)}{m.first && <><br />{c.first} {day(m.first)} · {c.days}: <b>{m.days}</b></>}</small>
             <LastSeen at={m.lastSeen} t={a.seen} lang={lang} />
-            {/* Level and access are changed in Permessi (saved in the database). */}
-            <button type="button" className="btn s o" onClick={() => onEdit(m.name)}>{a.edit}</button>
+            {/* Level and access are changed in Permessi (saved in the database). Warrants: only who is below them. */}
+            {canActOn(officer ? "officer" : "warrant", lvl(m.id, m.level)) ? <button type="button" className="btn s o" onClick={() => onEdit(m.name)}>{a.edit}</button> : <small className="meta">{t.db.onlyOfficer}</small>}
           </li>
         ))}</ul></>;
     })()}
@@ -103,7 +104,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
             <LastSeen at={g.lastSeen} t={a.seen} lang={lang} />
             {manage(g.id)}
             {open === g.id && <div className="aedit">
-              <PermForm t={t.db} m={{ id: g.id, name: g.name, modex: null, level: g.byHand ? "" : "guest", avatar: g.avatar }} p={perms[g.id]} levelNames={levelNames} officer onSaved={saved(g.id)} />
+              <PermForm t={t.db} m={{ id: g.id, name: g.name, modex: null, level: g.byHand ? "" : "guest", avatar: g.avatar }} p={perms[g.id]} levelNames={levelNames} officer={officer} onSaved={saved(g.id)} />
               <small className="meta">{g.groups.length ? c.sees.replace("{g}", g.groups.map((x) => groupName(x, lang, data.groupNames)).join(lang === "en" ? " and " : " e ")) : c.seesNone} · {c.signed.replace("{n}", String(g.events))} · {c.reg}</small>
             </div>}
           </li>
@@ -120,9 +121,9 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
             <span className="qs">{b.note ? <small className="meta">{b.note}</small> : <small className="meta">—</small>}</span>
             {used(b)}
             <LastSeen at={b.lastSeen} t={a.seen} lang={lang} />
-            {manage(b.id)}
+            {canActOn(officer ? "officer" : "warrant", perms[b.id]?.level ?? b.level) ? manage(b.id) : <small className="meta">{t.db.onlyOfficer}</small>}
             {open === b.id && <div className="aedit">
-              <PermForm t={t.db} m={{ id: b.id, name: b.name, modex: null, level: b.level ?? "", avatar: b.avatar }} p={perms[b.id]} levelNames={levelNames} officer onSaved={saved(b.id)} />
+              <PermForm t={t.db} m={{ id: b.id, name: b.name, modex: null, level: b.level ?? "", avatar: b.avatar }} p={perms[b.id]} levelNames={levelNames} officer={officer} onSaved={saved(b.id)} />
               <small className="meta">{c.reg}</small>
             </div>}
           </li>

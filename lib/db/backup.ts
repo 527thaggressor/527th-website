@@ -23,6 +23,14 @@ export async function restoreAll(b: Backup): Promise<Record<string, number>> {
     for (const name of TABLES) {
       const rows = b.tables[name];
       if (!rows) continue;   // a table newer than the backup keeps what it has (e.g. settings)
+      if (name === "admin_log") {
+        // The Registro is never emptied: only the lines it doesn't have yet come back.
+        const have = new Set((await t.selectFrom("admin_log").select("id").execute()).map((r) => r.id));
+        const add = rows.filter((r) => !have.has(String(r.id)));
+        for (let i = 0; i < add.length; i += 100) await t.insertInto(name).values(add.slice(i, i + 100) as never).execute();
+        counts[name] = add.length;
+        continue;
+      }
       await t.deleteFrom(name).execute();
       for (let i = 0; i < rows.length; i += 100) await t.insertInto(name).values(rows.slice(i, i + 100) as never).execute();
       counts[name] = rows.length;

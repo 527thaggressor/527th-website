@@ -26,11 +26,13 @@ export async function POST(req: NextRequest) {
     if (typeof b.channels === "string") {
       const ids = [...new Set(b.channels.match(/\d{17,21}/g) ?? [])].slice(0, 20);
       await (await import("@/lib/db/settings")).setSetting("dks.channels", ids, s.name);
+      await (await import("@/lib/audit")).audit(s, { section: "integrazioni", action: "dks-channels", after: ids.join(", ") });
       return NextResponse.json({ ...(await dksSession()), channels: ids }, { headers: NO_STORE });
     }
     if (typeof b.cookie === "string" && b.cookie.trim()) {
       if (b.cookie.length > 20_000) return NextResponse.json({ error: "too-big" }, { status: 413 });
       const m = await saveDksCookie(b.cookie, s.name);
+      await (await import("@/lib/audit")).audit(s, { section: "integrazioni", action: "dks-session", after: m.ok ? "collegata" : "non valida" });
       if (m.ok) revalidatePath("/", "layout");   // the ATO ops show up at once
       return NextResponse.json({ ...m, channels: await botChannels() }, { status: m.ok ? 200 : 422, headers: NO_STORE });
     }
