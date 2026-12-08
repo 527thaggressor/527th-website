@@ -2,9 +2,11 @@
 // seat for the first reserve, an edit with its changelog, a cancelled event, a
 // debrief still to do, the editor's rating. Each person switches each kind on or
 // off in the profile (lib/db/items.ts prefs). Bot REST only: no gateway.
+// Each message goes out in the language chosen in the profile (Tommy 8/12/2026).
 import type { SquadEvent } from "./data.ts";
 import type { Notice } from "./ops.ts";
-import type { Prefs } from "./db/items.ts";
+import type { Prefs, DmKind } from "./db/items.ts";
+import { mapName } from "./dcs.ts";
 
 const API = "https://discord.com/api/v10";
 const SITE = () => process.env.SITE_URL ?? "https://527th.it";
@@ -30,16 +32,24 @@ export async function dm(user: string, m: Dm): Promise<boolean> {
   return !!r?.ok;
 }
 
-/** Sends to everyone in the list who hasn't switched that kind off. */
-export async function dmMany(users: string[], kind: keyof Prefs, m: Dm) {
+/** Sends to everyone in the list who hasn't switched that kind off, each in their own language. */
+export async function dmMany(users: string[], kind: DmKind, m: Dm | ((lang: L) => Dm)) {
   const { prefsOf } = await import("./db/items.ts");
   const ids = [...new Set(users)];
   const prefs = await prefsOf(ids);
-  for (const u of ids) if (prefs[u]?.[kind] !== false) await dm(u, m).catch(() => false);
+  for (const u of ids) {
+    if (prefs[u]?.[kind] === false) continue;
+    const lang: L = prefs[u]?.lang === "en" ? "en" : "it";
+    const msg = typeof m === "function" ? m(lang) : m;
+    await dm(u, { ...msg, button: msg.button ?? (lang === "en" ? "Open on the site" : "Apri sul sito") }).catch(() => false);
+  }
 }
 
-const url = (ev: { id: string }, hash = "") => `${SITE()}/it/operazioni/${ev.id}${hash}`;
-const when = (iso: string) => new Date(iso).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+type L = "it" | "en";
+const url = (ev: { id: string }, lang: L, hash = "") => `${SITE()}/${lang}/operazioni/${ev.id}${hash}`;
+const loc = (lang: L) => (lang === "en" ? "en-GB" : "it-IT");
+const when = (iso: string, lang: L) => new Date(iso).toLocaleString(loc(lang), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+const place = (ev: SquadEvent, lang: L) => (ev.theatre ? ` · ${mapName(ev.theatre, lang)}` : "");
 
 /** An edit of a published event: who's told depends on what changed (Tommy 6/12). */
 export async function notifyChange(ev: SquadEvent, kinds: Notice[], touched: string[], text: string) {
@@ -50,38 +60,57 @@ export async function notifyChange(ev: SquadEvent, kinds: Notice[], touched: str
   const to = rows.filter((r) => kinds.includes("brief") || kinds.includes("time")
     || (kinds.includes("brief-blue") && r.coal !== "red") || (kinds.includes("brief-red") && r.coal === "red")
     || (kinds.includes("flight") && !!r.flight && touched.includes(r.flight))).map((r) => r.id);
-  const what = kinds.map((k) => ({ brief: "briefing", "brief-blue": "briefing blu", "brief-red": "briefing rosso", time: "data e ora", flight: "il tuo volo", cancel: "" })[k]).filter(Boolean).join(", ");
-  await dmMany(to, "updated", { title: `✏️ Aggiornato · ${ev.title}`, text: `**${text}**\nCambia: ${what}.\n${when(ev.date)}`, url: url(ev), color: YEL });
+  const WHAT = {
+    it: { brief: "briefing", "brief-blue": "briefing blu", "brief-red": "briefing rosso", time: "data e ora", flight: "il tuo volo", cancel: "" },
+    en: { brief: "briefing", "brief-blue": "blue briefing", "brief-red": "red briefing", time: "date and time", flight: "your flight", cancel: "" },
+  };
+  await dmMany(to, "updated", (lang) => {
+    const what = kinds.map((k) => WHAT[lang][k]).filter(Boolean).join(", ");
+    return lang === "en"
+      ? { title: `✏️ Updated · ${ev.title}`, text: `**${text}**\nChanged: ${what}.\n${when(ev.date, lang)}`, url: url(ev, lang), color: YEL }
+      : { title: `✏️ Aggiornato · ${ev.title}`, text: `**${text}**\nCambia: ${what}.\n${when(ev.date, lang)}`, url: url(ev, lang), color: YEL };
+  });
 }
 
 export async function notifyCancel(ev: SquadEvent, editor: string | null) {
   const { readSignups } = await import("./db/signups.ts");
   const st = await readSignups(ev.id);
   const to = st.rows.filter((r) => r.rsvp !== "no").map((r) => r.id);
-  await dmMany(editor ? [...to, editor] : to, "cancelled", { title: `❌ Evento cancellato · ${ev.title}`, text: `L'evento del ${when(ev.date)} è stato cancellato.`, url: url(ev), color: GREY });
+  await dmMany(editor ? [...to, editor] : to, "cancelled", (lang) => lang === "en"
+    ? { title: `❌ Event cancelled · ${ev.title}`, text: `The event of ${when(ev.date, lang)} has been cancelled.`, url: url(ev, lang), color: GREY }
+    : { title: `❌ Evento cancellato · ${ev.title}`, text: `L'evento del ${when(ev.date, lang)} è stato cancellato.`, url: url(ev, lang), color: GREY });
 }
 
 export async function notifyFreed(user: string, ev: SquadEvent, seat: string, until: string) {
-  await dmMany([user], "freed", { title: `🟢 Posto libero · ${ev.title}`, text: `Si è liberato **${seat}**. È tenuto per te fino alle ${new Date(until).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })}: confermalo sul sito, poi è libero per tutti.`, url: url(ev, "#voli"), color: GREEN, button: "Conferma il posto" });
+  await dmMany([user], "freed", (lang) => {
+    const t = new Date(until).toLocaleTimeString(loc(lang), { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+    return lang === "en"
+      ? { title: `🟢 Seat free · ${ev.title}`, text: `**${seat}** is free. It's held for you until ${t} (Italian time): confirm it on the site, then it's open to everyone.`, url: url(ev, lang, "#voli"), color: GREEN, button: "Confirm the seat" }
+      : { title: `🟢 Posto libero · ${ev.title}`, text: `Si è liberato **${seat}**. È tenuto per te fino alle ${t}: confermalo sul sito, poi è libero per tutti.`, url: url(ev, lang, "#voli"), color: GREEN, button: "Conferma il posto" };
+  });
 }
 
 /** The editor (or an officer/warrant) moved or removed you (Tommy 6/12). */
 export async function notifyMoved(user: string, ev: SquadEvent, by: string, seat: string | null) {
-  await dmMany([user], "updated", { title: `🔀 Posto cambiato · ${ev.title}`, text: seat ? `${by} ti ha spostato in **${seat}**.` : `${by} ti ha tolto dal tuo posto (resti tra chi ha risposto).`, url: url(ev, "#voli"), color: YEL });
+  await dmMany([user], "updated", (lang) => lang === "en"
+    ? { title: `🔀 Seat changed · ${ev.title}`, text: seat ? `${by} moved you to **${seat}**.` : `${by} took you off your seat (you stay among those who answered).`, url: url(ev, lang, "#voli"), color: YEL }
+    : { title: `🔀 Posto cambiato · ${ev.title}`, text: seat ? `${by} ti ha spostato in **${seat}**.` : `${by} ti ha tolto dal tuo posto (resti tra chi ha risposto).`, url: url(ev, lang, "#voli"), color: YEL });
 }
 
 /** The early reminder, 3 hours before (suggested by Ludo, 7/12). */
 export async function notifyReminder3h(users: string[], ev: SquadEvent) {
-  await dmMany(users, "remind3h", { title: `🗓️ Tra 3 ore · ${ev.title}`, text: `${when(ev.date)}${ev.theatre ? ` · ${ev.theatre}` : ""}`, url: url(ev), color: YEL });
+  await dmMany(users, "remind3h", (lang) => ({ title: `🗓️ ${lang === "en" ? "In 3 hours" : "Tra 3 ore"} · ${ev.title}`, text: `${when(ev.date, lang)}${place(ev, lang)}`, url: url(ev, lang), color: YEL }));
 }
 export async function notifyReminder(users: string[], ev: SquadEvent) {
-  await dmMany(users, "remind", { title: `⏰ Tra 15 minuti · ${ev.title}`, text: `${when(ev.date)}${ev.theatre ? ` · ${ev.theatre}` : ""}`, url: url(ev), color: RED });
+  await dmMany(users, "remind", (lang) => ({ title: `⏰ ${lang === "en" ? "In 15 minutes" : "Tra 15 minuti"} · ${ev.title}`, text: `${when(ev.date, lang)}${place(ev, lang)}`, url: url(ev, lang), color: RED }));
 }
 
 export async function notifyDebrief(users: string[], ev: SquadEvent, flight: string) {
-  await dmMany(users, "debrief", { title: `📝 Debrief da completare · ${flight}`, text: `${ev.title}: il debrief del tuo volo manca ancora. Basta che lo faccia uno del volo.`, url: url(ev, "#debrief"), color: RED, button: "Compila il debrief" });
+  await dmMany(users, "debrief", (lang) => lang === "en"
+    ? { title: `📝 Debrief to complete · ${flight}`, text: `${ev.title}: your flight's debrief is still missing. One pilot of the flight is enough.`, url: url(ev, lang, "#debrief"), color: RED, button: "Fill in the debrief" }
+    : { title: `📝 Debrief da completare · ${flight}`, text: `${ev.title}: il debrief del tuo volo manca ancora. Basta che lo faccia uno del volo.`, url: url(ev, lang, "#debrief"), color: RED, button: "Compila il debrief" });
 }
 
 export async function notifyFeedback(editor: string, ev: SquadEvent, flight: string, vote: number, comment?: string) {
-  await dmMany([editor], "feedback", { title: `⭐ ${vote}/10 da ${flight} · ${ev.title}`, text: comment || "Nessun commento.", url: url(ev, "#debrief"), color: vote <= 7 ? YEL : GREEN });
+  await dmMany([editor], "feedback", (lang) => ({ title: `⭐ ${vote}/10 ${lang === "en" ? "from" : "da"} ${flight} · ${ev.title}`, text: comment || (lang === "en" ? "No comment." : "Nessun commento."), url: url(ev, lang, "#debrief"), color: vote <= 7 ? YEL : GREEN }));
 }
