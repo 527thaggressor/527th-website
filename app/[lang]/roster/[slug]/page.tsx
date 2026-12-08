@@ -15,6 +15,8 @@ import { modulesOf } from "@/lib/modules-store";
 import { profiles } from "@/lib/profiles";
 import { StaffMotto } from "@/components/MottoField";
 import { PilotFlightStats } from "@/components/stats/FlightStats";
+import { PilotSummary } from "@/components/stats/PilotSummary";
+import { topHooks } from "@/lib/flight-log";
 import type { FlightLog } from "@/lib/flight-log";
 
 export const revalidate = 600;
@@ -48,7 +50,10 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
   });
   const founder = p.medals.some((a) => a.medal === "founder");
   // Tacview statistics (only with the database; empty log otherwise).
-  const log: FlightLog | null = process.env.DATABASE_URL ? await (await import("@/lib/db/flight-stats")).flightLog().catch(() => null) : null;
+  const fs = process.env.DATABASE_URL ? await import("@/lib/db/flight-stats") : null;
+  const log: FlightLog | null = fs ? await fs.flightLog().catch(() => null) : null;
+  const sp = fs ? await fs.params().catch(() => null) : null;
+  const hooks = log ? topHooks(log, Number(sp?.topHook ?? 5), Number(sp?.gpaLast ?? 10))[p.discordId] ?? [] : [];
   const campaigns = items.filter((it) => isCampaign(it.medal.id));
   const patch = (k: keyof typeof PATCHES) => ({ src: PATCHES[k].src, name: PATCHES[k].name, text: PATCHES[k][lang] });
   const box = {
@@ -64,7 +69,7 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
           <div>
             <h1 className="disp"><Modex value={p.modex} /> {p.callsign}</h1>
             {p.aka && <span className="aka">AKA {p.aka} <small>{lang === "en" ? "on Discord" : "su Discord"}</small></span>}
-            <span className="lvl1">{d.levelOne[p.level]}</span>
+            <span className="lvl1">{d.levelOne[p.level]}{hooks.map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}</span>
             {p.level === "cadet"
               ? <Image className="wing cadet" src="/img/wing_cadet.webp" alt="527th cadet wing" width={300} height={126} />
               : <Image className="wing" src="/img/wing.webp" alt="527th wings" width={340} height={118} />}
@@ -84,6 +89,7 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
               <div><b className="up">{formatMonthShort(p.joined, lang)}</b><span>{d.stat.joined}</span></div>
               <div className="wide"><b>{serviceTime(p.joined, lang)}</b><span>{d.stat.months}</span></div>
             </div>
+            {log && <PilotSummary log={log} pilotId={p.discordId} lang={lang} last={Number(sp?.gpaLast ?? 10)} />}
             <div className="ready">
               <h3>{d.pilot.ready}</h3>
               <p className="sub">{d.pilot.readyD}</p>

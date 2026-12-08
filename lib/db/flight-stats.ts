@@ -30,6 +30,19 @@ export async function writeParams(p: StoredParams) {
   if (it) await updateItem(it.id, p); else await addItem("-", "params", null, p);
   touchStats();
 }
+/** "Modalità testing" (Tommy 8/12): on = test events count and demo statistics fill every page, to show the site; off = only the real missions. */
+export type TestMode = { on: boolean; by?: string; at?: string };
+export async function readTestMode(): Promise<TestMode> {
+  const it = (await items<TestMode>("-", ["testmode"]))[0];
+  return { on: !!it?.data.on, by: it?.data.by, at: it?.data.at };
+}
+export async function writeTestMode(t: TestMode) {
+  const it = (await items<TestMode>("-", ["testmode"]))[0];
+  if (it) await updateItem(it.id, t); else await addItem("-", "testmode", null, t);
+  touchStats();
+}
+export const testMode = unstable_cache(readTestMode, ["test-mode"], { revalidate: 600, tags: [STATS_TAG] });
+
 export const params = unstable_cache(async (): Promise<Params> => (await readParams()).values, ["stats-params"], { revalidate: 600, tags: [STATS_TAG] });
 
 /** The mission type each pilot flew: their debrief's (if the flight changed it), else the flight's (Tommy 8/12). */
@@ -48,7 +61,8 @@ async function readLog(): Promise<FlightLog> {
   const { listEvents } = await import("./events.ts");
   const { pilots } = await import("../data.ts");
   const { itemsOf } = await import("./items.ts");
-  const evs = (await listEvents()).filter((e) => e.published && !e.event.cancelled && !e.meta.test && e.event.op);
+  const mode = await readTestMode().catch(() => ({ on: false }));
+  const evs = (await listEvents()).filter((e) => e.published && !e.event.cancelled && (mode.on || !e.meta.test) && e.event.op);
   const all = await itemsOf<MissionStats | TacMap>(evs.map((e) => e.id), ["stats", "tacmap"]);
   const ps = await pilots().catch(() => []);
   const members: LogPilot[] = ps.map((p) => ({ id: p.discordId, name: p.callsign, modex: p.modex ?? undefined, slug: p.slug }));
@@ -60,6 +74,7 @@ async function readLog(): Promise<FlightLog> {
     const op = e.event.op!;
     inputs.push({ event: { id: e.id, title: e.event.title, date: e.event.date, kind: op.kind, campaign: op.campaign?.name, day: op.campaign?.day }, stats: st, map: tm?.map ?? {}, task: await tasksOf(e.id, op, tm) });
   }
+  if (mode.on) inputs.push(...(await import("../demo-stats.ts")).demoMissions(members));
   inputs.sort((a, b) => Date.parse(a.event.date) - Date.parse(b.event.date));
   return buildLog(inputs, members);
 }

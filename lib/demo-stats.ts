@@ -1,0 +1,123 @@
+// Demo statistics for the "Modalità testing" (Tommy 8/12/2026): until real debriefs and
+// Tacviews come in, the site can show every statistic filled for every member, Greenie
+// Board included, to present the site. Generated, never saved: with testing off they
+// are simply not there. Same numbers every time (seeded), so pages don't change on reload.
+import type { MissionStats, Sortie, Moment, Launch, Pass, Grade, PassPoint } from "./tacstats.ts";
+import type { MissionInput, LogPilot } from "./flight-log.ts";
+
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+
+// DCS type names, as a Tacview writes them.
+const JETS = [
+  { ac: "FA-18C_hornet", carrier: true, aa: ["AIM_120C", "AIM_9X"], ag: ["GBU_12", "GBU_38", "AGM_154", "AGM_88C", "AGM_84D"] },
+  { ac: "F-16C_50", carrier: false, aa: ["AIM_120C", "AIM_9X"], ag: ["GBU_12", "GBU_38", "AGM_88C", "CBU_97"] },
+  { ac: "F-14BU", carrier: true, aa: ["AIM_54C_Mk47", "AIM_7M", "AIM_9M"], ag: ["GBU_12", "GBU_16"] },
+  { ac: "AV8BNA", carrier: true, aa: ["AIM_9M"], ag: ["GBU_12", "GBU_38", "AGM_65E"] },
+  { ac: "A-10C_2", carrier: false, aa: ["AIM_9M"], ag: ["GBU_12", "AGM_65D", "CBU_97", "Mk_82"] },
+  { ac: "AH-64D_BLK_II", carrier: false, aa: [], ag: ["AGM_114K", "HYDRA_70_M151"] },
+];
+const AIR_TGT = ["MiG-29A", "Su-27", "MiG-21Bis", "Su-24M", "MiG-23MLD", "J-11A", "Mi-24V"];
+const GROUND_TGT = ["SA-11 Buk LN 9A310M1", "SA-6 Kub STR 9S91", "T-72B", "BMP-2", "Ural-375", "ZSU-23-4 Shilka", "S-300PS 5P85C ln", "Strela-1 9P31"];
+const SHIP_TGT = ["Corvette 1124.4 Grisha", "Frigate 1135M Rezky"];
+const AA_TASKS = ["BARCAP", "SWEEP", "ESCORT", "DCA", "INTERCEPT"];
+const AG_TASKS = ["SEAD", "DEAD", "STRIKE", "CAS", "BAI", "Anti-ship"];
+const GRADES: [Grade, number][] = [["_OK_", 0.06], ["OK", 0.34], ["(OK)", 0.26], ["---", 0.14], ["B", 0.1], ["WO", 0.05], ["C", 0.05]];
+const LSO: Record<string, string> = { "_OK_": "", OK: "(LUL)X", "(OK)": "_LO_IM (HI)IC", "---": "_HI_X _LUR_IM _HI_IC", B: "_HI_IC _HI_AR BOLTER", WO: "_LO_IM _LUL_IC WO", C: "_LO_IC _LO_AR" };
+
+/** About a dozen demo missions over the last months, every member flying in most of them. */
+export function demoMissions(members: LogPilot[], now = Date.now()): MissionInput[] {
+  const out: MissionInput[] = [];
+  const N = 16;
+  for (let k = 0; k < N; k++) {
+    const r = rng(1000 + k);
+    const camp = k % 3 !== 2;
+    const date = new Date(now - (N - k) * 9 * 864e5);
+    date.setUTCHours(20, 0, 0, 0);
+    const start = date.getTime();
+    const day = Math.floor(k / 3) * 2 + (k % 3) + 1;
+    const id = `demo-${k + 1}`;
+    const title = camp ? `Operation Silent Strait 2026 - Day ${day}` : `Training ${k + 1} · Tactical School`;
+    const st: MissionStats = { v: 1, files: [{ name: "demo.acmi", ref: date.toISOString(), dur: 7200 }], start, pilots: {}, sorties: [], moments: [], launches: [], passes: [] };
+    const map: Record<string, string> = {};
+    const tasks: Record<string, string> = {};
+    for (const m of members) {
+      const pr = rng(hash(m.id) + k * 7919);
+      if (pr() > 0.72) continue;                          // didn't fly this one
+      const tac = `${m.modex ? `${m.modex} | ` : ""}{527th} ${m.name}`;
+      map[tac] = m.id;
+      // Every 4th mission is a fighter sweep for everyone, so every pilot fills the air-to-air records too.
+      const sweep = k % 4 === 1;
+      const jet = sweep ? JETS[hash(m.id) % 3] : JETS[(hash(m.id) + (pr() < 0.2 ? 1 : 0)) % JETS.length];
+      const aaRole = sweep || (jet.aa.length > 0 && pr() < (jet.ac === "F-14BU" ? 0.8 : jet.ac.startsWith("A") ? 0.1 : 0.45));
+      tasks[m.id] = aaRole ? AA_TASKS[Math.floor(pr() * AA_TASKS.length)] : AG_TASKS[Math.floor(pr() * AG_TASKS.length)];
+      st.pilots[tac] = { ac: jet.ac, coal: "blue" };
+      const t0 = start + Math.round(pr() * 15 * 60_000);
+      const dur = Math.round((55 + pr() * 80) * 60);
+      const t1 = t0 + dur * 1000;
+      const roll = pr();
+      const end: Sortie["end"] = roll < 0.8 ? "landed" : roll < 0.88 ? "lost" : roll < 0.93 ? "ejected" : roll < 0.96 ? "crash" : "disconnected";
+      const helo = jet.ac.startsWith("AH");
+      const s: Sortie = { id: `s:${k}:${m.id}`, pilot: tac, ac: jet.ac, coal: "blue", t0, t1, dur, air: false, end,
+        maxAlt: Math.round(helo ? 300 + pr() * 600 : 7000 + pr() * 7000), maxMach: Math.round((helo ? 0.22 : 0.85 + pr() * 0.6) * 100) / 100,
+        maxG: Math.round((helo ? 1.8 : 4 + pr() * 4.5) * 10) / 10, gEst: true, refuels: [] };
+      if (!helo && pr() < 0.35) s.refuels.push({ tanker: "KC-135MPRS Arco", at: t0 + dur * 400, contact: Math.round(120 + pr() * 360), hooks: 1 });
+      const onCarrier = jet.carrier && pr() < 0.85;
+      if (end === "landed") s.land = { at: t1, fpm: -Math.round(onCarrier ? 500 + pr() * 300 : 90 + pr() * 400), g: Math.round((1.05 + pr() * 0.3) * 100) / 100, gEst: true, carrier: onCarrier };
+      st.sorties.push(s);
+      const mom = (x: Omit<Moment, "id" | "pilot" | "ac" | "coal">) => st.moments.push({ id: `${x.kind}:${k}:${m.id}:${st.moments.length}`, pilot: tac, ac: jet.ac, coal: "blue", ...x });
+      mom({ at: t0, kind: "takeoff", place: onCarrier ? "CVN-71 Theodore Roosevelt" : "Al Dhafra AFB" });
+      // Weapons and kills.
+      const shoot = (w: string, aa: boolean, hit: boolean, target: string, at: number) => {
+        const l: Launch = { id: `l:${k}:${m.id}:${st.launches.length}`, at, pilot: tac, ac: jet.ac, weapon: w, aa, hit, target,
+          dist: Math.round(aa ? 9000 + pr() * 50000 : 4000 + pr() * 45000), alt: Math.round(helo ? 60 : 4000 + pr() * 6000), spd: Math.round(helo ? 110 : 420 + pr() * 180) };
+        if (aa) { l.aspect = Math.round(pr() * 180); l.tAlt = Math.round(300 + pr() * 9000); l.tSpd = Math.round(380 + pr() * 250); } else if (!hit) l.miss = Math.round(10 + pr() * 150);
+        st.launches.push(l);
+        if (hit) mom({ at: at + 30_000, kind: aa ? "aa" : SHIP_TGT.includes(target) ? "ship" : "ag", target, weapon: w, dist: l.dist, alt: l.alt, tAlt: aa ? l.tAlt : 0,
+          helo: target.startsWith("Mi-") || undefined, sead: !aa && /SA-|S-300|Shilka|Strela/.test(target) || undefined });
+      };
+      const shots = Math.floor(pr() * (aaRole ? 4 : 6)) + 1;
+      for (let i = 0; i < shots; i++) {
+        const at = t0 + Math.round(dur * (0.25 + 0.5 * (i / shots)) * 1000);
+        if (aaRole) shoot(jet.aa[Math.floor(pr() * jet.aa.length)], true, pr() < 0.55, AIR_TGT[Math.floor(pr() * AIR_TGT.length)], at);
+        else { const ship = tasks[m.id] === "Anti-ship"; shoot(jet.ag[Math.floor(pr() * jet.ag.length)], false, pr() < 0.7, ship ? SHIP_TGT[Math.floor(pr() * 2)] : GROUND_TGT[Math.floor(pr() * GROUND_TGT.length)], at); }
+      }
+      if (end === "lost" || end === "ejected" || end === "crash") mom({ at: t1, kind: "loss", ...(end === "crash" ? { text: "crash" } : { by: AIR_TGT[Math.floor(pr() * 3)], weapon: "R-77" }) });
+      if (end === "ejected") mom({ at: t1 + 2000, kind: "eject" });
+      if (end === "landed") mom({ at: t1, kind: "landing", place: onCarrier ? "CVN-71 Theodore Roosevelt" : "Al Dhafra AFB" });
+      // Carrier passes for the carrier jets that came home to the boat.
+      if (onCarrier && end === "landed") {
+        const tries = !camp ? 3 : pr() < 0.2 ? 2 : 1;   // training nights: carrier quals, three passes
+        for (let i = 0; i < tries; i++) st.passes.push(demoPass(pr, `p:${k}:${m.id}:${i}`, tac, jet.ac, t1 - (tries - i - 1) * 300_000, camp && i < tries - 1));
+      }
+    }
+    // A friendly-fire kill now and then, so that part of the pages shows too.
+    const flyers = Object.keys(map);
+    if (k % 5 === 3 && flyers.length > 1) st.moments.push({ id: `ff:${k}`, at: start + 3_600_000, kind: "aa", pilot: flyers[0], ac: st.pilots[flyers[0]].ac, coal: "blue", target: st.pilots[flyers[1]].ac, targetPilot: flyers[1], weapon: "AIM_120C", tk: true });
+    out.push({ event: { id, title, date: date.toISOString(), kind: camp ? "campaign" : "training", campaign: camp ? "Operation Silent Strait 2026" : undefined, day: camp ? day : undefined }, stats: st, map, task: (mid) => tasks[mid] ?? "" });
+  }
+  return out;
+}
+
+function demoPass(r: () => number, id: string, pilot: string, ac: string, at: number, bolterFirst: boolean): Pass {
+  let x = r(), grade: Grade = "OK";
+  for (const [g, p] of GRADES) { if (x < p) { grade = g; break; } x -= p; }
+  if (bolterFirst) grade = "B";
+  const result = grade === "B" ? "bolter" : grade === "WO" ? "wo" : "trap";
+  const off = { _OK_: 0.05, OK: 0.15, "(OK)": 0.3, "---": 0.55, B: 0.45, WO: 0.7, C: 0.8 }[grade as string] ?? 0.3;
+  const pt = (k: number): PassPoint => ({ gs: Math.round((r() - 0.4) * off * 2 * 100) / 100, lu: Math.round((r() - 0.5) * off * 2 * 100) / 100, aoa: Math.round((8.1 + (r() - 0.5) * off * 3) * 10) / 10, h: Math.round((r() - 0.4) * off * 40 * k), s: Math.round((r() - 0.5) * off * 12) });
+  // Glideslope profile: 3.5° from 1.5 nm to the ramp, with a little wander.
+  const prof: [number, number, number][] = [];
+  for (let d = -2800; d <= 0; d += 100) prof.push([d, Math.round(Math.tan((3.5 * Math.PI) / 180) * (-d + 58) * 3.28084 + 10 + Math.sin(d / 400) * off * 90 * (-d / 2800)), Math.round(Math.cos(d / 500) * off * 8 * 10) / 10]);
+  const night = r() < 0.25;
+  const track: [number, number][] = [];
+  if (!night) for (let a = 0; a <= 180; a += 10) track.push([Math.round(-1900 * Math.cos((a * Math.PI) / 180) - 1900), Math.round(1500 * Math.sin((a * Math.PI) / 180))]);
+  for (let d = night ? -9000 : -3000; d <= 0; d += 150) track.push([Math.round(Math.sin(d / 700) * off * 30), d]);
+  return { id, at, pilot, ac, ship: "CVN_71", case: night ? 3 : 1, night, result, grade, wire: result === "trap" ? (grade === "_OK_" || grade === "OK" ? 3 : 1 + Math.floor(r() * 4)) : undefined,
+    auto: r() < 0.7, shitHot: !night && r() < 0.08, comment: LSO[grade] ?? "", groove: Math.round(15 + r() * 10),
+    pts: { X: pt(1), IM: pt(1), IC: pt(0.6), AR: pt(0.3) }, pattern: night ? {} : { break: Math.round(780 + r() * 80), downwind: Math.round(560 + r() * 120), abeam: Math.round((1.0 + r() * 0.35) * 100) / 100, ninety: Math.round(420 + r() * 80), fortyfive: Math.round(320 + r() * 80) },
+    track, prof };
+}
