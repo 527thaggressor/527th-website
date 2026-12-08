@@ -290,6 +290,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const mySup = mine?.flight ? op.support.find((x) => supportKey(x.id) === mine.flight) : undefined;
   const myRes = st.reserves.filter((r) => r.user === me?.id);
   const canEdit = !!me && (st.me?.edit ?? mayEdit(op, me));
+  const [isTest, setIsTest] = useState(!!ev.test);
   const canRepost = !!me && (staff || op.editor === me.id);
   // The guide: only for who may sign up to this event or edit it (Tommy 8/12).
   const guideOk = !!me && (canEdit || !!mine || mayJoin(ev, me.level));
@@ -312,6 +313,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       {canEdit && <p className="opedit" data-guide="event-edit/manage">{guideOk && <GuideButton topic="event-edit" lang={lang} label={L.guide} />}<a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
         {canRepost && <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>}
         <span className="meta">{repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>}
+      {staff && <p className="opedit"><label className="meta" title={lang === "en" ? "Stays on the site but does not count for statistics, attendance, medals or medal announcements" : "Resta sul sito ma non conta per statistiche, presenze, medagliere e annunci medaglie"}><input type="checkbox" checked={isTest} disabled={busy} onChange={(e) => { const v = e.target.checked; setIsTest(v); fetch("/api/zone/stats", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ act: "test", event: ev.id, on: v }) }).then((r) => { if (!r.ok) setIsTest(!v); }).catch(() => setIsTest(!v)); }} /> {lang === "en" ? "Test event (excluded from statistics, attendance and medals)" : "Evento di test (escluso da statistiche, presenze e medagliere)"}</label></p>}
       {canEdit && !over && st.see?.lab && <details className="opmanage" data-guide="event-edit/manage"><summary>⤓ {L.apollo}</summary><p className="meta">{L.apolloD}</p>
         <div className="opmod"><input value={apUrl} placeholder="https://discord.com/channels/…" onChange={(e) => setApUrl(e.target.value)} /><button type="button" className="btn s" disabled={busy || !apUrl.trim()} onClick={importApollo}>{busy ? "…" : L.apolloGo}</button></div>
         {apRep === "err" && <p className="warn">{L.apolloErr}</p>}

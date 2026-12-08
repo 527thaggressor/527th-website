@@ -1,0 +1,66 @@
+// Statistics in the database (Tommy 8/12/2026): one "stats" item per mission with
+// what the Tacview(s) gave and the corrections of the editor and the admins, the
+// "Standard e parametri" in event "-", and the squadron's flight log built from
+// all the missions that count (published, not cancelled, not a test).
+import { unstable_cache, revalidateTag } from "next/cache";
+import { items, addItem, updateItem, type Item } from "./items.ts";
+import type { MissionStats } from "../tacstats.ts";
+import type { TacMap, Debrief } from "../debrief.ts";
+import type { StoredParams, Params } from "../stats-params.ts";
+import { buildLog, type FlightLog, type MissionInput, type LogPilot } from "../flight-log.ts";
+
+export const STATS_TAG = "flight-stats";
+export const touchStats = () => { try { revalidateTag(STATS_TAG); } catch { /* outside a request */ } };
+
+export async function statsItem(event: string): Promise<Item<MissionStats> | null> {
+  return (await items<MissionStats>(event, ["stats"]))[0] ?? null;
+}
+export async function saveStats(event: string, stats: MissionStats) {
+  const it = await statsItem(event);
+  if (it) await updateItem(it.id, stats); else await addItem(event, "stats", null, stats);
+  touchStats();
+}
+
+export async function readParams(): Promise<StoredParams> {
+  const it = (await items<StoredParams>("-", ["params"]))[0];
+  return { values: it?.data.values ?? {}, log: it?.data.log ?? [] };
+}
+export async function writeParams(p: StoredParams) {
+  const it = (await items<StoredParams>("-", ["params"]))[0];
+  if (it) await updateItem(it.id, p); else await addItem("-", "params", null, p);
+  touchStats();
+}
+export const params = unstable_cache(async (): Promise<Params> => (await readParams()).values, ["stats-params"], { revalidate: 600, tags: [STATS_TAG] });
+
+/** The mission type each pilot flew: their debrief's (if the flight changed it), else the flight's (Tommy 8/12). */
+async function tasksOf(event: string, op: NonNullable<import("../data.ts").SquadEvent["op"]>, tm: TacMap | undefined) {
+  const { readOpState } = await import("./op.ts");
+  const st = await readOpState(event).catch(() => ({ rows: [], flights: [] }) as unknown as Awaited<ReturnType<typeof readOpState>>);
+  const debs = await items<Debrief>(event, ["debrief"]);
+  const flightTask = (key: string) => debs.find((d) => d.ref === key)?.data.task || op.fixed.find((f) => f.id === key)?.task || st.flights.find((f) => f.key === key)?.task || "";
+  return (id: string) => {
+    const key = st.rows.find((r) => r.id === id && r.flight && !r.flight.startsWith("s:"))?.flight ?? tm?.flights?.[id];
+    return key ? flightTask(key) : "";
+  };
+}
+
+async function readLog(): Promise<FlightLog> {
+  const { listEvents } = await import("./events.ts");
+  const { pilots } = await import("../data.ts");
+  const { itemsOf } = await import("./items.ts");
+  const evs = (await listEvents()).filter((e) => e.published && !e.event.cancelled && !e.meta.test && e.event.op);
+  const all = await itemsOf<MissionStats | TacMap>(evs.map((e) => e.id), ["stats", "tacmap"]);
+  const ps = await pilots().catch(() => []);
+  const members: LogPilot[] = ps.map((p) => ({ id: p.discordId, name: p.callsign, modex: p.modex ?? undefined, slug: p.slug }));
+  const inputs: MissionInput[] = [];
+  for (const e of evs) {
+    const st = all.find((i) => i.event === e.id && i.kind === "stats")?.data as MissionStats | undefined;
+    if (!st?.sorties) continue;
+    const tm = all.find((i) => i.event === e.id && i.kind === "tacmap")?.data as TacMap | undefined;
+    const op = e.event.op!;
+    inputs.push({ event: { id: e.id, title: e.event.title, date: e.event.date, kind: op.kind, campaign: op.campaign?.name, day: op.campaign?.day }, stats: st, map: tm?.map ?? {}, task: await tasksOf(e.id, op, tm) });
+  }
+  inputs.sort((a, b) => Date.parse(a.event.date) - Date.parse(b.event.date));
+  return buildLog(inputs, members);
+}
+export const flightLog = unstable_cache(readLog, ["flight-log"], { revalidate: 900, tags: [STATS_TAG, "pilots"] });

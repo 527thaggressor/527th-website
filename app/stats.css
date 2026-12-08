@@ -1,0 +1,95 @@
+/* Tacview statistics, records, Greenie Board (Tommy 8/12/2026, previews statistiche-tacview, record-personali, greenie-board). */
+.stx{margin-top:28px}
+.stx h3{margin:0 0 10px}
+.stx .sub{color:var(--mute);font-size:14px;margin:-4px 0 12px}
+.skp{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0 18px}
+.skp>div{background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:12px 14px}
+.skp b{display:block;font:600 28px var(--display)}.skp span{color:var(--mute);font-size:14px}.skp small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.sfilt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 14px}
+.sfilt select,.sfilt input{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:6px 8px;font:inherit;font-size:14px}
+.sfilt .lab{font-size:11.5px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.schips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.schips button{background:var(--bg2);border:1px solid var(--line);color:var(--grey);border-radius:2px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+.schips button.on{color:#fff;background:rgba(236,27,48,.15);box-shadow:inset 0 -2px 0 var(--red)}
+.stbl{width:100%;border-collapse:collapse;font-size:14px}
+.stbl th{text-align:left;color:var(--mute);font-weight:500;font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.stbl td{padding:7px 8px;border-bottom:1px solid #2f3136;vertical-align:middle}
+.stbl .r{text-align:right;font-variant-numeric:tabular-nums}
+.stbl tr.hid td{opacity:.45;text-decoration:line-through}
+.stbl tr.ed td:first-child{box-shadow:inset 2px 0 0 var(--yel)}
+.swrap{overflow-x:auto;background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:4px 8px;margin-bottom:16px}
+.pct{display:inline-block;width:60px;height:6px;background:#3a3c42;border-radius:3px;vertical-align:middle;margin-left:6px;overflow:hidden}.pct i{display:block;height:100%;background:var(--red)}
+.mk-kind{display:inline-block;min-width:44px;text-align:center;font:600 11px var(--display);letter-spacing:.05em;padding:2px 6px;border-radius:2px;background:#3a3c42}
+.mk-aa{background:#7a2a33}.mk-ag,.mk-ship{background:#7a5a22}.mk-loss,.mk-eject{background:#5e1d25}.mk-refuel{background:#25496f}.mk-trap{background:#1e5c5f}.mk-manual{background:#4b3d6b}
+.sacts{display:flex;gap:6px;justify-content:flex-end}
+.sacts button{background:none;border:1px solid var(--line);color:var(--grey);border-radius:2px;padding:2px 8px;font-size:12.5px;cursor:pointer}
+.sform{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;background:var(--bg2);border:1px solid var(--line);padding:12px;border-radius:3px;margin:8px 0 14px}
+.sform label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mute)}
+.sform input,.sform select{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:6px 8px;border-radius:2px;font:inherit;font-size:14px}
+.testban{border:1px solid #e3b53b;background:#e3b53b14;color:#e3b53b;padding:8px 12px;font-size:14px;border-radius:2px;margin:10px 0}
+.ttag{display:inline-block;font:600 12px var(--display);letter-spacing:.1em;padding:1px 7px;border:1px solid #e3b53b;color:#e3b53b;background:#e3b53b1a;border-radius:2px;vertical-align:middle;margin-left:10px}
+/* Records */
+.rgrp{display:flex;align-items:center;gap:10px;margin:22px 0 10px}.rgrp i{width:8px;height:20px;display:inline-block}.rgrp h4{margin:0;font:600 19px var(--display)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.rtile{position:relative;text-align:left;background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:3px;padding:11px 13px 9px;color:var(--ink);font:inherit;cursor:pointer}
+.rtile:hover{border-color:#55575e}
+.rtile .t{color:var(--grey);font-size:14px}
+.rtile .v{font:600 28px var(--display);line-height:1.15;margin-top:3px}.rtile .v small{font:400 13px var(--text);color:var(--mute);margin-left:6px}
+.rtile .d{font-size:13px;color:#d6d6d6}.rtile .m{font-size:12.5px;color:var(--red)}
+.rtile .f{display:flex;justify-content:space-between;gap:8px;margin-top:7px;padding-top:6px;border-top:1px dashed #33353b;font-size:12px;color:var(--mute)}
+.rtile.none .v{color:var(--mute);font-size:20px}
+.rpos b{margin-right:3px}.rpos.p1 b{color:#e3b53b}.rpos.p2 b{color:#c8ccd2}.rpos.p3 b{color:#c9814a}
+.rpop{max-width:480px}
+.rpop .blk{margin:12px 0;padding:8px 12px}
+.rpop .mine{border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 10%,transparent)}
+.rpop .rank{border:1px solid #3a3c42;background:#141518;padding:0}
+.rpop .bh{font:600 12px var(--display);letter-spacing:.1em}
+.rpop .rank .bh{background:var(--red);color:#fff;padding:6px 12px;display:flex}
+.rpop .my{display:flex;gap:14px;align-items:center;padding:7px 0;border-bottom:1px dashed #4a3236}.rpop .my:last-child{border:0}.rpop .my b{font:600 21px var(--display);min-width:84px}
+.rpop ol{list-style:none;margin:0;padding:2px 12px 6px}.rpop li{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #2f3136;font-size:14px;align-items:center}.rpop li:last-child{border:0}
+.rpop li .n{width:34px;font-family:var(--display);color:var(--mute)}.rpop li .v{margin-left:auto;font:600 15px var(--display)}.rpop li.me{background:#ec1b3018;box-shadow:inset 2px 0 0 var(--red);padding-left:6px}
+.rpop li.gap{justify-content:center;color:var(--mute);font-size:12px;padding:0}
+/* Greenie */
+.gsq{width:32px;height:32px;border-radius:2px;display:inline-grid;place-items:center;font:600 12px var(--display);position:relative;border:0;padding:0;cursor:pointer;flex:none}
+.gsq .w{position:absolute;right:2px;bottom:0;font-size:9.5px;line-height:11px;opacity:.9}
+.gsq.n::after{content:"";position:absolute;right:0;top:0;border-left:10px solid transparent;border-top:10px solid #0b0b0c}
+.gsq.sh{box-shadow:0 0 0 2px #d9b23c}
+.gsq.e{background:#2a2b30;cursor:default}
+.gsq u{text-decoration-thickness:2px}
+.gboard{border-collapse:separate;border-spacing:3px 5px;width:100%}
+.gboard td{padding:0;vertical-align:middle}
+.gboard .who{padding-right:14px;white-space:nowrap}.gboard .who a{text-decoration:none;font-weight:600}.gboard .who small{display:block;color:var(--red);font-size:12px}
+.gboard .num{font:600 17px var(--display);text-align:right;padding:0 12px;white-space:nowrap}
+.gboard th{font-size:11.5px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;font-weight:500;text-align:left;padding:0 0 6px}
+.gboard .row{display:flex;gap:4px;flex-wrap:nowrap}
+.tophook{display:inline-block;font-size:11px;border:1px solid #e3b53b;color:#e3b53b;padding:0 5px;border-radius:2px;margin-left:6px;vertical-align:middle}
+.gleg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:7px 16px;font-size:13px;color:var(--grey)}
+.gleg span{display:flex;gap:8px;align-items:center}.gleg .gsq{width:22px;height:22px;font-size:9px;cursor:default}.gleg i{margin-left:auto;color:var(--mute);font-style:normal}
+.pdeb{max-width:980px}
+.pdeb .phead{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.pdeb .gsq{width:52px;height:52px;font-size:17px}
+.pdeb .charts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.pdeb .chart{background:#1d1e22;border:1px solid var(--line);border-radius:2px;position:relative}
+.pdeb .chart .t{position:absolute;left:10px;top:6px;font:600 12px var(--display);letter-spacing:.08em;color:var(--mute)}
+.ev-ok{color:#6fd897}.ev-warn{color:#f3b223}.ev-bad{color:#ff6b78}
+.pdeb .lso{font:600 18px var(--display);letter-spacing:.04em}
+@media (max-width:760px){.pdeb .charts{grid-template-columns:1fr}.skp b{font-size:22px}}
+.sparams th.std,.sparams td.std{color:#7cc4ff;background:#7cc4ff10}
+.sparams tr.chg td{background:#e3b53b14}
+.sparams tr.chg td:first-child{border-left:3px solid #e3b53b}
+.sparams input{width:110px}
+.plog{list-style:none;padding:0;margin:6px 0;font-size:14px}.plog li{padding:3px 0;border-bottom:1px solid #ffffff10}
+/* Folding sections of the mission's statistics, key-moment pages, friendly fire (Tommy 8/12). */
+.ssec{margin:4px 0 6px}
+.ssec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}
+.ssec>summary::-webkit-details-marker{display:none}
+.ssec>summary::before{content:"▸";color:var(--red);font-size:14px;transition:transform .15s}
+.ssec[open]>summary::before{transform:rotate(90deg)}
+.ssec>summary h3{margin:14px 0 8px}
+.spager{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 4px;font-size:14px;color:var(--mute)}
+.spager select{margin-left:6px}
+.ffw{color:#f2b01c;font-weight:600}
+.ffbox h4{margin:12px 0 6px;font-size:14px;color:var(--grey);font-weight:600}
+.skp>div.neg b{color:#f2b01c}
+.rpos.neg{color:#f2b01c}
+.gsrc{display:inline-block;font-size:12px;padding:1px 7px;border-radius:2px;margin-left:6px;vertical-align:middle;border:1px solid #55575e;color:var(--grey)}.gsrc.lso{border-color:#3fbf6a;color:#3fbf6a}

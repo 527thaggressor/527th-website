@@ -1,0 +1,171 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { revalidatePath } from "next/cache";
+import { readSession } from "@/lib/revoke";
+import { dbReady } from "@/lib/db";
+import type { MissionStats, Moment, Pass, Grade } from "@/lib/tacstats";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const NO_STORE = { "Cache-Control": "private, no-store" };
+const clip = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\x00-\x08\x0b-\x1f]/g, "").trim().slice(0, n) : "");
+const GRADES: Grade[] = ["_OK_", "OK", "(OK)", "B", "---", "B---", "WO", "OWO", "C", "FD", "NH"];
+const KINDS: Moment["kind"][] = ["takeoff", "landing", "aa", "ag", "ship", "loss", "eject", "refuel", "trap", "manual"];
+
+async function load(id: string) {
+  const ev = await (await import("@/lib/db/events")).getEvent(id).catch(() => null);
+  return ev?.published && ev.event.op ? ev : null;
+}
+const isStaff = (l: string) => ["officer", "warrant"].includes(l);
+
+// Statistics of one mission: GET ?event= (what the Tacview gave, with the corrections);
+// GET ?params=1 the "Standard e parametri".
+export async function GET(req: NextRequest) {
+  const s = await readSession(req);
+  if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
+  const q = req.nextUrl.searchParams;
+  // The Greenie Board is public (Tommy 8/12): without login, only one pass of a published event.
+  if (!s) {
+    const ev = q.get("pass") ? await load(q.get("event") ?? "") : null;
+    if (!ev || ev.meta.test) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    const it = await (await import("@/lib/db/flight-stats")).statsItem(ev.id);
+    const pass = it?.data.passes.find((x) => x.id === q.get("pass"));
+    return pass ? NextResponse.json({ pass, params: (await (await import("@/lib/db/flight-stats")).readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
+  }
+  const fs = await import("@/lib/db/flight-stats");
+  if (q.get("params") === "1") return NextResponse.json({ ...(await fs.readParams()), staff: isStaff(s.level) }, { headers: NO_STORE });
+  const ev = await load(q.get("event") ?? "");
+  if (!ev) return NextResponse.json({ error: "not-found" }, { status: 404 });
+  const op = ev.event.op!;
+  const it = await fs.statsItem(ev.id);
+  const editor = op.editor === s.id || !!op.collab?.includes(s.id) || isStaff(s.level);
+  return NextResponse.json({ stats: it?.data ?? null, editor, staff: isStaff(s.level), test: !!ev.meta.test, params: (await fs.readParams()).values }, { headers: NO_STORE });
+}
+
+export async function POST(req: NextRequest) {
+  const s = await readSession(req);
+  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
+  const b = (await req.json().catch(() => ({}))) as Record<string, any>;
+  const fs = await import("@/lib/db/flight-stats");
+  const stamp = { by: s.name, at: new Date().toISOString() };
+
+  // Importa Tacview (Pannello admin): an old mission becomes a published, past event with
+  // every function of a normal one (debrief, presenze, statistiche), never announced on Discord.
+  if (b.act === "import") {
+    if (!isStaff(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const e = b.event as import("@/lib/data").SquadEvent | undefined;
+    if (!e || typeof e.title !== "string" || !e.op || !Date.parse(e.date) || Date.parse(e.date) > Date.now()) return NextResponse.json({ error: "bad" }, { status: 400 });
+    const m = await import("@/lib/db/events");
+    const slug = e.title.toLowerCase().normalize("NFD").replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "missione";
+    const { newId } = await import("@/lib/ops");
+    const id = `${slug}-${newId().slice(-5)}`;
+    const op = { ...e.op, editor: s.id, changes: [] };
+    await m.saveEvent({ id, published: true, draft: (b.draft ?? {}) as Record<string, unknown>, event: { ...e, id, op } }, s.id);
+    const t = new Date().toISOString();
+    await m.setEventMeta(id, { imported: true, reminded: t, dm15: t, dm3h: t, debriefDm: t, ...(b.test ? { test: true } : {}) });
+    revalidatePath("/", "layout");
+    try { (await import("next/cache")).revalidateTag("flight-stats"); } catch { /* */ }
+    return NextResponse.json({ ok: true, id }, { headers: NO_STORE });
+  }
+
+  // Standard e parametri (Pannello admin): officers and warrants.
+  if (b.act === "params") {
+    if (!isStaff(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const { PARAMS, parseParam, fmtParam, same, DEFAULTS } = await import("@/lib/stats-params");
+    const cur = await fs.readParams();
+    const values = { ...cur.values };
+    const log = [...cur.log];
+    for (const p of PARAMS) {
+      const raw = b.values?.[p.id];
+      if (raw === undefined) continue;
+      const v = raw === null ? p.std : parseParam(String(raw), p.std);
+      if (v === null) return NextResponse.json({ error: "bad", id: p.id }, { status: 400 });
+      const before = values[p.id] ?? DEFAULTS[p.id];
+      if (same(before, v)) continue;
+      if (same(v, p.std)) delete values[p.id]; else values[p.id] = v;
+      log.unshift({ id: p.id, from: fmtParam(before), to: fmtParam(v), by: s.name, at: stamp.at });
+    }
+    await fs.writeParams({ values, log: log.slice(0, 200) });
+    return NextResponse.json({ ok: true, values }, { headers: NO_STORE });
+  }
+
+  const ev = await load(clip(b.event, 64));
+  if (!ev) return NextResponse.json({ error: "not-found" }, { status: 404 });
+  const op = ev.event.op!;
+  const editor = op.editor === s.id || !!op.collab?.includes(s.id) || isStaff(s.level);
+  const done = () => { revalidatePath(`/it/operazioni/${ev.id}`); revalidatePath(`/en/operazioni/${ev.id}`); fs.touchStats(); return NextResponse.json({ ok: true }, { headers: NO_STORE }); };
+
+  // Test event (Tommy 8/12): officers and warrants mark it; it stays on the site, out of every count.
+  if (b.act === "test") {
+    if (!isStaff(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const { setEventMeta } = await import("@/lib/db/events");
+    await setEventMeta(ev.id, { test: !!b.on });
+    try { (await import("next/cache")).revalidateTag("pilots"); (await import("next/cache")).revalidateTag("events"); } catch { /* */ }
+    revalidatePath("/", "layout"); try { (await import("next/cache")).revalidateTag("flight-stats"); } catch { /* */ }
+    return done();
+  }
+
+  const cur = await fs.statsItem(ev.id);
+  if (b.act === "save") {
+    // The first Tacview: whoever uploads it (as for the official Tacview); then the editor and the admins.
+    if (cur && !editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const st = b.stats as MissionStats;
+    if (!st || st.v !== 1 || !Array.isArray(st.sorties) || !Array.isArray(st.moments)) return NextResponse.json({ error: "bad" }, { status: 400 });
+    if (JSON.stringify(st).length > 4_000_000) return NextResponse.json({ error: "too-big" }, { status: 413 });
+    await fs.saveStats(ev.id, st);
+    return done();
+  }
+  if (!cur) return NextResponse.json({ error: "no-stats" }, { status: 404 });
+  const st = cur.data;
+
+  // Corrections (Tommy 8/12): editor and admins remove duplicates, correct, add.
+  if (b.act === "hide") {
+    if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const list = (b.what === "sortie" ? st.sorties : b.what === "pass" ? st.passes : st.moments) as { id: string; hidden?: boolean }[];
+    const x = list.find((y) => y.id === b.id);
+    if (!x) return NextResponse.json({ error: "bad" }, { status: 400 });
+    if (b.hidden) x.hidden = true; else delete x.hidden;
+    await fs.saveStats(ev.id, st);
+    return done();
+  }
+  if (b.act === "moment") {
+    if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const m = b.moment ?? {};
+    const kind = KINDS.includes(m.kind) ? m.kind : "manual";
+    const at = Number(m.at);
+    if (!isFinite(at)) return NextResponse.json({ error: "bad" }, { status: 400 });
+    const share = m.share === undefined || m.share === "" ? undefined : Math.max(0, Math.min(1, Number(m.share) || 0));
+    const data: Moment = { id: clip(m.id, 120) || `m:${Date.now().toString(36)}`, at, kind, pilot: clip(m.pilot, 80) || undefined, ac: clip(m.ac, 60) || undefined, target: clip(m.target, 80) || undefined,
+      weapon: clip(m.weapon, 60) || undefined, by: clip(m.by, 80) || undefined, byPilot: clip(m.byPilot, 80) || undefined, text: clip(m.text, 300) || undefined, share,
+      helo: m.helo ? true : undefined, sead: m.sead ? true : undefined, edited: stamp };
+    const i = st.moments.findIndex((x) => x.id === data.id);
+    if (i >= 0) st.moments[i] = { ...st.moments[i], ...data, manual: st.moments[i].manual };
+    else st.moments.push({ ...data, manual: true, ref: clip(m.ref, 120) || undefined });
+    st.moments.sort((x, y) => x.at - y.at);
+    await fs.saveStats(ev.id, st);
+    return done();
+  }
+  if (b.act === "pass") {
+    // The LSO's grade: the editor and the admins (the grade from the trajectory is only a proposal).
+    if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const p = st.passes.find((x) => x.id === b.id);
+    if (!p) return NextResponse.json({ error: "bad" }, { status: 400 });
+    const upd: Partial<Pass> = {};
+    if (GRADES.includes(b.grade)) upd.grade = b.grade;
+    if (b.wire !== undefined) upd.wire = [1, 2, 3, 4].includes(Number(b.wire)) ? Number(b.wire) : undefined;
+    if (b.case === 1 || b.case === 3) upd.case = b.case;
+    if (b.shitHot !== undefined) upd.shitHot = !!b.shitHot || undefined;
+    if (b.night !== undefined) upd.night = !!b.night;
+    if (b.comment !== undefined) upd.comment = clip(b.comment, 200);
+    Object.assign(p, upd, { auto: false, by: s.name, byAt: stamp.at });
+    await fs.saveStats(ev.id, st);
+    return done();
+  }
+  if (b.act === "clear") {
+    if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const { deleteItem } = await import("@/lib/db/items");
+    await deleteItem(cur.id);
+    return done();
+  }
+  return NextResponse.json({ error: "bad" }, { status: 400 });
+}

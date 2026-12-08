@@ -3,7 +3,8 @@
 // mission is over: the red call to write the debrief, the official Tacview and the
 // editor's files, Tacview names matched to members (attendance comes from there),
 // who flew with the debrief status of each flight, Bravo Zulu.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { takePendingTacview } from "@/components/stats/pending";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { endsAt, eventFolder, flightName, SUBFOLDER, newId, taskText, type EvFile } from "@/lib/ops";
@@ -21,6 +22,7 @@ import { mayJoin } from "@/lib/op-signup";
 import { INTEL_PALETTE, theatreOf, intelColor } from "@/lib/dcs-maps";
 import { formatCoord } from "@/lib/coords";
 import { MissionShots } from "../media/MissionShots";
+import { MissionStats, tacviewStats } from "../stats/MissionStats";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null;
   att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string };
@@ -47,7 +49,7 @@ const TX = {
     reconfirm: "Salva e conferma di nuovo ({n})", undo: "Annulla conferma", undoSure: "Togliere le presenze date con questa missione?",
     notMaster: "Le presenze si confermano quando il database del sito è il riferimento (Pannello admin › Presenze e medaglie › Importa dal foglio).",
     extraT: "Non iscritti ma in volo", putIn: "— nessun volo —", extraTag: "presente · non iscritto", handTag: "presente senza Tacview",
-    saved: "Salvato.", doneN: "Confermate {n} presenze.", forget: "Mostra di nuovo",
+    saved: "Salvato.", doneN: "Confermate {n} presenze.", forget: "Mostra di nuovo", testAtt: "Evento di test: le presenze non si confermano (non contano per presenze e medaglie).",
   },
   en: {
     title: "After the mission and debrief", must: "You still have to complete the debrief of {f}", mustD: "One pilot of the flight is enough: click here to fill it in.", tacview: "Official Tacview", noTac: "No Tacview yet.", upTac: "Upload the Tacview", files: "Files and videos after the mission", addFiles: "Add files", addLink: "Add a link (video, photos…)", save: "Save",
@@ -70,7 +72,7 @@ const TX = {
     reconfirm: "Save and confirm again ({n})", undo: "Undo confirmation", undoSure: "Remove the attendance given with this mission?",
     notMaster: "Attendance is confirmed once the site's database is the reference (Admin panel › Attendance and medals › Import from the sheet).",
     extraT: "Not signed up but flying", putIn: "— no flight —", extraTag: "present · not signed up", handTag: "present without Tacview",
-    saved: "Saved.", doneN: "{n} attendances confirmed.", forget: "Show again",
+    saved: "Saved.", doneN: "{n} attendances confirmed.", forget: "Show again", testAtt: "Test event: attendance can't be confirmed (it doesn't count for attendance and medals).",
   },
 };
 type L = (typeof TX)["it"];
@@ -110,6 +112,16 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [showAi, setShowAi] = useState(false);
   const [delAsk, setDelAsk] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
+  const [statsKey, setStatsKey] = useState(0);
+  const pendingRan = useRef(false);
+  // A second Tacview (merged in the statistics): its pilots join the name matching.
+  const morePilots = async (text: string) => {
+    if (!tm || !d) return;
+    const add = tacviewPilots(text).filter((p) => !tm.pilots.some((x) => x.name === p.name));
+    if (!add.length) return;
+    const map = { ...tm.map, ...Object.fromEntries(add.map((p) => { const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; })) };
+    await postTm({ ...tm, pilots: [...tm.pilots, ...add], map });
+  };
   const over = Date.now() >= endsAt(ev.date, op.hours);
   const folder = eventFolder(ev.title.replace(/ - Day \d+.*$/, ""), op.campaign);
   const load = () => {
@@ -134,7 +146,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     setTm(t); setAmsg("");
     const r = await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t, confirm, col: col ?? d.att?.col }) }).catch(() => null);
     const j = await r?.json().catch(() => null);
-    if (!r?.ok) return setAmsg(j?.error === "not-master" ? L.notMaster : L.err);
+    if (!r?.ok) return setAmsg(j?.error === "not-master" ? L.notMaster : j?.error === "test" ? L.testAtt : L.err);
     setAmsg(confirm ? L.doneN.replace("{n}", String(j?.count ?? presentIds.size)) : L.saved);
     if (confirm) load();
   };
@@ -149,17 +161,23 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     if (!f) return;
     setMsg(L.tacUp);
     try {
-      const pilots = tacviewPilots(await readAcmi(f));
-      const path = await uploadFile(folder, f);
-      const file: EvFile = { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" };
-      await savePost({ ...(post ?? { files: [], links: [] }), tacview: file });
+      const text = await readAcmi(f);
+      const pilots = tacviewPilots(text);
+      // The file in the Hangar: if the FTP is down the rest goes on all the same.
+      const path = await uploadFile(folder, f).catch(() => "");
+      if (path) await savePost({ ...(post ?? { files: [], links: [] }), tacview: { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" } });
       const map = Object.fromEntries(pilots.map((p) => { const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; }));
       const t: TacMap = { pilots, map };
       setTm(t);
       await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t }) });
+      // Statistics from the same file (Tommy 8/12): worked out here, only the summary is saved.
+      await tacviewStats(ev.id, text, f.name, false).catch(() => false);
+      setStatsKey((k) => k + 1);
       setMsg("");
     } catch { setMsg(L.tacBad); }
   };
+  // Arrived from "Importa Tacview" (Pannello admin): the file chosen there is read now.
+  if (!pendingRan.current) { pendingRan.current = true; const pf = takePendingTacview(ev.id); if (pf) setTimeout(() => { void upTac(pf); }, 0); }
   const upFiles = async (list: FileList | null) => {
     if (!list) return;
     const added: EvFile[] = [];
@@ -261,6 +279,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
         <p className="wlab">{L.votes}</p>
         <ul className="bzlist">{d.feedback.map((f) => <li key={f.id}><b>{f.vote}/10</b> · {f.label}{f.comment && <> · {f.comment}</>} <small className="meta">· {L.from} {f.byName}</small></li>)}</ul>
       </>}
+      <MissionStats key={statsKey} event={ev.id} lang={lang} tm={tm} names={nameOf} readAcmi={readAcmi} onText={morePilots} />
       <div className="gsec" data-guide="after/intel">
       <p className="wlab" id="intel">{L.intel}</p>
       {TV && d.intel.some((x) => x.lat != null) && <IntelMap theatre={TV} points={d.intel.filter((x) => x.lat != null && x.lon != null).map((x) => ({ id: x.id, lat: x.lat!, lon: x.lon!, label: x.what, color: intelColor(x), approx: x.approx, state: x.state }))} selected={sel} onSelect={setSel} fmt={fmtV} lang={lang} />}
