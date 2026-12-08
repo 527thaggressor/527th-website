@@ -9,7 +9,7 @@ import { gradeLanding } from "./landing.ts";
 import { withDefaults, type Params } from "./stats-params.ts";
 
 export type LogEvent = { id: string; title: string; date: string; kind: string; campaign?: string; day?: number };
-export type LogPilot = { id: string; name: string; modex?: string; slug?: string };
+export type LogPilot = { id: string; name: string; modex?: string; slug?: string; avatar?: string; cadet?: boolean };
 /** One sortie: indexes into events and pilots; kills already added up for this sortie. */
 export type LogSortie = { e: number; p: number; ac: string; task: string; t0: number; dur: number; end: Sortie["end"];
   aa: number; ff: number; ag: number; ship: number; helo: number; sead: number; maxAlt: number; maxMach: number; maxG: number; gEst: boolean;

@@ -1375,11 +1375,13 @@ nav.ztabs{flex-wrap:nowrap;margin-left:0;gap:2px;font-weight:600}
 .ptree li.done > a::after{content:" ✓";color:#2e9d5f;font-size:12px}
 .pbody{min-width:0}
 .ptitle{font-size:34px;margin:0 0 20px;text-align:left}
-.phtml{line-height:1.6}
+.phtml{line-height:1.6;overflow-x:auto}
 .phtml a{color:#ff3b4e}.phtml strong,.phtml em,.phtml b,.phtml i{color:inherit}
 .phtml img{max-width:100%;height:auto;display:block;margin:12px 0;border-radius:2px}
-.phtml table{border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}
-.phtml td,.phtml th{border:1px solid var(--line);padding:6px 9px;vertical-align:top}.phtml td p{margin:0}
+.phtml table{border-collapse:collapse;margin:12px 0;font-size:14px;width:100%}
+.phtml td,.phtml th{border:1px solid var(--line);padding:6px 9px;vertical-align:top;white-space:normal}
+/* A picture in a table cell: a fixed cap, not 100% of a cell that shrinks to fit (the figures of 5.2 came out 0 px wide) */
+.phtml td img{max-width:min(320px,40vw);margin:4px 0}.phtml td p{margin:0}
 .phtml h5,.phtml h6{font:600 18px var(--display);margin:22px 0 8px}
 .phtml ul,.phtml ol{padding-left:22px}
 .hlchg .phtml .chg{position:relative}

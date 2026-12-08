@@ -55,3 +55,9 @@ test("the title from the cover, the PDF next to the manual", () => {
   assert.equal(pairedPdf(files, "Manuali", "527-IFR"), null);
   assert.equal(pairedPdf(files.slice(0, 2), "Manuali", ""), "p");
 });
+
+test("a picture anchored to a heading stays in the page", () => {
+  const s = splitBook(`<h2>PART A</h2><h3><a id="x"></a><img src="__IMG0__" />4.1 – Discord event</h3><p>Text</p>`);
+  const p = s.find((x) => x.title === "4.1 – Discord event")!;
+  assert.match(p.html, /^<a id="x"><\/a><p><img src="__IMG0__" \/><\/p><p>Text/);
+});

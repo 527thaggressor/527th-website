@@ -172,7 +172,7 @@
 .lrd.big{width:56px;height:56px;font-size:22px}.lrd.big .m{font-size:13px}.lrd.big .nd{width:12px;height:12px}.lrd.big .st{font-size:17px}
 .gleg .lrd{width:22px;height:22px;font-size:10px;cursor:default}.gleg .lrd .m{font-size:8px}.gleg .lrd .nd{width:6px;height:6px}
 .fly2 .gmini .lrd{width:24px;height:24px;font-size:10px;cursor:default}.fly2 .gmini .lrd .m{font-size:8px}.fly2 .gmini .lrd .nd{width:6px;height:6px}
-.ltabs{margin:0 0 16px}.ltabs button{font-size:15px;padding:6px 14px}
+.ltabs{margin:0 0 18px}
 .opmodal-box.ldeb{width:min(1240px,100%);max-width:none}
 .ldeb .phead h2 .gsrc{margin-left:10px;vertical-align:middle}
 .ldeb .lkp{grid-template-columns:repeat(8,1fr);margin:10px 0 0}
@@ -187,3 +187,8 @@
 .ldd .chips button.on{color:#fff;background:rgba(236,27,48,.15);box-shadow:inset 0 -2px 0 var(--red)}
 .ldd .cap{font-size:12px;margin:4px 2px 0}
 @media (max-width:900px){.ldd{grid-template-columns:1fr}.ldeb .lkp{grid-template-columns:repeat(4,1fr)}}
+/* Board pilot cell with the Discord picture, cadets section (Tommy 8/12/2026). */
+.gboard .bwho{display:flex;align-items:center;gap:10px}
+.gboard .bav{flex:none;width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--bg3);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font:600 14px var(--display);color:var(--grey)}
+.gboard .bnm{min-width:0}
+.gboard tr.bsec td{padding:14px 0 4px;border-bottom:1px solid var(--line);font:600 11.5px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
