@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { pageMeta, langOf, navTitle } from "@/lib/page-meta";
+import type { Metadata } from "next";
 import { t, isLang, LANGS, type Lang } from "@/lib/i18n";
 import { liveryPacks } from "@/lib/media-view";
 import { LiveryCard } from "@/components/LiveryCard";
@@ -9,6 +11,11 @@ export const revalidate = 600;   // liveries dropped in the Drive folder show up
 const anchor = (m: string) => `liv-${m.replace(/\W+/g, "")}`;
 
 // Public showcase: one card per livery, grouped by module; a click opens its pictures.
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const lang = langOf((await params).lang);
+  return pageMeta(lang, "/media/livree", navTitle(lang, "liveries"));
+}
+
 export default async function Liveries({ params }: { params: Promise<{ lang: string }> }) {
   const { lang: l } = await params;
   const lang = (isLang(l) ? l : "it") as Lang;

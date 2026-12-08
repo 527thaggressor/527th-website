@@ -11,9 +11,9 @@ export function Modex({ value }: { value: string | null }) {
   return <span className={value === "CDT" ? "modex cdt" : "modex"}>{value}</span>;
 }
 
-export function RibbonRack({ p }: { p: PilotView }) {
+export function RibbonRack({ p, lang = "it" }: { p: PilotView; lang?: Lang }) {
   // p.medals is already in rack order (sheet columns)
-  const list = p.medals.flatMap((a) => { const m = medal(a.medal); return m ? [{ ...m, frame: a.frame }] : []; });
+  const list = p.medals.flatMap((a) => { const m = medal(a.medal, lang); return m ? [{ ...m, frame: a.frame }] : []; });
   if (!list.length) return null;
   return (
     <div className="rack">
@@ -41,7 +41,7 @@ export function PilotChip({ p, lang }: { p: PilotView; lang: Lang }) {
       </div>
       <div className="pb">
         <Avatar src={p.avatar} name={p.callsign} />
-        <div className="pr"><RibbonRack p={p} /></div>
+        <div className="pr"><RibbonRack p={p} lang={lang} /></div>
       </div>
     </Link>
   );

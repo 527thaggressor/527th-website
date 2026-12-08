@@ -312,6 +312,33 @@ export const MIGRATIONS: Record<string, Migration> = {
     },
     async down() { /* the rows are gone: a new import brings back what the sheet has */ },
   },
+  // Membri e accessi (Tommy, 8/12/2026): the days each person opened the site (first
+  // visit and "giorni sul sito"), and who tried to sign in without a role.
+  "2026-12-08-01-site-access": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("visit_days")
+        .addColumn("discord_id", ID, (c) => c.notNull())
+        .addColumn("day", "varchar(10)", (c) => c.notNull())
+        .addPrimaryKeyConstraint("visit_days_pk", ["discord_id", "day"])
+        .execute();
+      // What last_seen already knows: one day each, the first time is unknown before today.
+      const seen = (await k.selectFrom("last_seen").selectAll().execute()) as { discord_id: string; at: string }[];
+      if (seen.length) await k.insertInto("visit_days").values(seen.map((r) => ({ discord_id: r.discord_id, day: r.at.slice(0, 10) }))).execute();
+      await k.schema.createTable("login_rejects")
+        .addColumn("discord_id", ID, (c) => c.primaryKey())
+        .addColumn("name", "varchar(100)", (c) => c.notNull())
+        .addColumn("in_server", "integer", (c) => c.notNull())
+        .addColumn("tries", "integer", (c) => c.notNull())
+        .addColumn("first_at", T, (c) => c.notNull())
+        .addColumn("last_at", T, (c) => c.notNull())
+        .addColumn("dismissed", "integer", (c) => c.notNull())
+        .execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.dropTable("login_rejects").ifExists().execute();
+      await k.schema.dropTable("visit_days").ifExists().execute();
+      },
+    },
   // Pictures uploaded from the site (Tommy, 8/12/2026): from Pannello admin > Foto e livree, and
   // the members' screenshots from the debrief. The file sits on the 527's Google Drive
   // (Hangar/Media/<module>/), written through the Apps Script; caption and "featured" stay

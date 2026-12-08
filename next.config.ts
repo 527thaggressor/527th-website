@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
     if (!isServer) config.resolve.alias = { ...config.resolve.alias, pg: false, kysely: false, "kysely/migration": false };
     return config;
   },
+  // The medal card (lib/medal-card.ts) is drawn in the API functions with these TTF fonts.
+  outputFileTracingIncludes: { "/api/**/*": ["./assets/fonts/**"] },
   images: { formats: ["image/avif", "image/webp"], qualities: [75, 92] },
   // The squadron's Open Mod Manager repositories keep their old address
   // (http://www.527th.it/, names "mods" and "mods_main", JATF manual 4.5.5):

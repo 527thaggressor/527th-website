@@ -1,7 +1,8 @@
 import type { SquadEvent } from "./data.ts";
-import { ERAS, TIMES_OF_DAY, SIDES, PARTICIPANT_ROLES } from "./dcs.ts";
+import { ERAS, TIMES_OF_DAY, SIDES, PARTICIPANT_ROLES, mapName } from "./dcs.ts";
 import { opsT } from "./ops-text.ts";
 import type { Coal } from "./ops.ts";
+import { roleName } from "./ops.ts";
 import { aircraftIcon } from "./discord-emoji.ts";
 // Discord embed for an event, in the style of the DKS announcements: when,
 // server, seats, one inline field per flight with its positions, then the
@@ -42,7 +43,7 @@ export function eventEmbed(e: SquadEvent, site: string, lang: "it" | "en" = "it"
       { name: t.server, value: e.server ?? "—", inline: true },
       { name: t.dur, value: e.minutes ? dur(e.minutes) : "—", inline: true },
       { name: t.seats, value: `${taken}/${total} ${t.filled} · ${r.yes.length} ${t.attending}`, inline: true },
-      ...(e.mission || e.era ? [{ name: t.mission, value: [[e.mission, pick(ERAS, e.era, lang), e.theatre, pick(TIMES_OF_DAY, e.tod, lang), e.weather].filter(Boolean).join(" · "), [e.side && `${t.side} ${pick(SIDES, e.side, lang)?.toLowerCase()}`, e.access?.length ? `${t.open4} ${e.access.flatMap((id) => { const r = PARTICIPANT_ROLES.find((x) => x[0] === id); return r ? [lang === "en" ? r[2] : r[1]] : []; }).join(", ")}` : ""].filter(Boolean).join(" · ")].filter(Boolean).join("\n") }] : []),
+      ...(e.mission || e.era ? [{ name: t.mission, value: [[e.mission, pick(ERAS, e.era, lang), mapName(e.theatre, lang), pick(TIMES_OF_DAY, e.tod, lang), e.weather].filter(Boolean).join(" · "), [e.side && `${t.side} ${pick(SIDES, e.side, lang)?.toLowerCase()}`, e.access?.length ? `${t.open4} ${e.access.flatMap((id) => { const r = PARTICIPANT_ROLES.find((x) => x[0] === id); return r ? [lang === "en" ? r[2] : r[1]] : []; }).join(", ")}` : ""].filter(Boolean).join(" · ")].filter(Boolean).join("\n") }] : []),
       ...(e.controllers?.length ? [{ name: t.ctl, value: e.controllers.map((c) => `\`${c.role}\` ${c.callsign || "—"}${c.position ? ` · ${c.position}` : ""}${c.base ? ` · ${c.base}` : ""}`).join("\n") }] : []),
       ...(e.srs || e.muster ? [{ name: t.srs, value: [e.srs, e.muster ? `${t.muster}: ${e.muster} ${t.before}` : ""].filter(Boolean).join("\n") }] : []),
       ...e.flights.map((f) => ({
@@ -88,7 +89,7 @@ export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, s
     { name: `${ic("f_dur")}${t.dur}`, value: op.hours ? dur(op.hours * 60) : "—", inline: true },
   ];
   if (op.kind === "meeting") fields.push({ name: `${ic("f_mission")}${o.place}`, value: op.meeting?.place.kind === "discord" ? o.room : "🔒", inline: true });
-  else fields.push({ name: `${ic("f_mission")}${t.mission}`, value: [`**${o.kinds[op.kind]}**`, op.missionKind && `\`${op.missionKind}\``, e.theatre, op.wx?.length && `*${op.wx.map((w) => opsT(lang).wx[w]).join(", ")}*`].filter(Boolean).join(" · "), inline: true });
+  else fields.push({ name: `${ic("f_mission")}${t.mission}`, value: [`**${o.kinds[op.kind]}**`, op.missionKind && `\`${op.missionKind}\``, mapName(e.theatre, lang), op.wx?.length && `*${op.wx.map((w) => opsT(lang).wx[w]).join(", ")}*`].filter(Boolean).join(" · "), inline: true });
   for (const c of op.coals as Coal[]) {
     if (op.kind === "meeting") break;
     const fl = [...op.fixed.filter((f) => f.coal === c).map((f) => ({ ...f, key: f.id })), ...st.flights.filter((f) => (f.coal ?? "blue") === c).map((f) => ({ ...f, id: f.key }))];
@@ -107,7 +108,7 @@ export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, s
     });
     if (fl.length > 5) fields.push({ name: "​", value: o.more.replace("{n}", String(fl.length - 5)).replace("{u}", `${url}?coal=${c}#voli`) });
     const sup = op.support.filter((s) => s.coal === c);
-    if (sup.length) fields.push({ name: `${ic("f_support")}${o.support}`, value: sup.map((s) => `\`${s.role}\` **${s.callsign}${s.number ? ` ${s.number}` : ""}**${s.station ? ` · *${s.station}*` : ""} — ${who(`s:${s.id}`, 0) ?? `*${t.open}*`}`).join("\n") });
+    if (sup.length) fields.push({ name: `${ic("f_support")}${o.support}`, value: sup.map((s) => `\`${roleName(s.role, lang)}\` **${s.callsign}${s.number ? ` ${s.number}` : ""}**${s.station ? ` · *${s.station}*` : ""} — ${who(`s:${s.id}`, 0) ?? `*${t.open}*`}`).join("\n") });
   }
   if (op.mods.length) fields.push({ name: `${ic("f_mods")}${o.mods}`, value: op.mods.map((m) => `• **${m.name}**${m.info ? ` · *${m.info}*` : ""}`).join("\n") });
   const r = { yes: by("yes"), maybe: by("maybe"), no: by("no") };

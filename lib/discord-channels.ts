@@ -16,6 +16,8 @@ export type DChannel = {
   ok: boolean; missing?: string[];
   /** From DISCORD_EVENTS_CHANNEL_ID: always there, can't be removed. */
   env?: boolean;
+  /** The bot announces new medals here (Tommy 8/12/2026, the «medagliere» channel). */
+  medals?: boolean;
   /** The bot may open a thread under its announcement (Create Public Threads); unknown for channels added before 7/12. */
   threads?: boolean;
 };
@@ -115,7 +117,7 @@ export async function listChannels(): Promise<DChannel[]> {
     const mine = stored.find((c) => c.id === env);
     if (!envCache || Date.now() - envCache.at > 600_000) envCache = { at: Date.now(), v: await resolveChannel(env) };
     const r = envCache.v;
-    out.unshift({ ...(r ?? { id: env, guild: process.env.DISCORD_GUILD_ID ?? "", guildName: "Discord", name: env, ok: false }), env: true, def: mine ? mine.def : !stored.some((c) => c.def) });
+    out.unshift({ ...(r ?? { id: env, guild: process.env.DISCORD_GUILD_ID ?? "", guildName: "Discord", name: env, ok: false }), env: true, def: mine ? mine.def : !stored.some((c) => c.def), medals: mine?.medals });
   }
   return out;
 }
@@ -127,7 +129,7 @@ export async function addChannel(id: string): Promise<{ ok: true; channel: DChan
   if (!process.env.DATABASE_URL) return { ok: false, error: "db" };
   const m = await import("./db/items.ts");
   const old = (await m.items<Stored>("-", ["dchan"])).find((i) => i.ref === id);
-  const ch: Stored = { ...r, def: old?.data.def ?? false };
+  const ch: Stored = { ...r, def: old?.data.def ?? false, medals: old?.data.medals };
   if (old) await m.updateItem(old.id, ch); else await m.addItem("-", "dchan", null, ch, id);
   if (id === process.env.DISCORD_EVENTS_CHANNEL_ID) envCache = null;
   return { ok: true, channel: ch };
@@ -141,6 +143,17 @@ export async function setDefault(id: string, def: boolean) {
   if (id === process.env.DISCORD_EVENTS_CHANNEL_ID) {
     const r = await resolveChannel(id);
     if (r) await m.addItem("-", "dchan", null, { ...r, def }, id);
+  }
+}
+
+/** Marks a channel as the one for the medal announcements (or not). */
+export async function setMedals(id: string, medals: boolean) {
+  const m = await import("./db/items.ts");
+  const old = (await m.items<Stored>("-", ["dchan"])).find((i) => i.ref === id);
+  if (old) return m.updateItem(old.id, { ...old.data, medals });
+  if (id === process.env.DISCORD_EVENTS_CHANNEL_ID) {
+    const r = await resolveChannel(id);
+    if (r) await m.addItem("-", "dchan", null, { ...r, def: !(await listChannels()).some((c) => c.def && !c.env), medals }, id);
   }
 }
 

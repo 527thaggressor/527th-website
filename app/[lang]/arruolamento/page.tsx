@@ -1,7 +1,14 @@
 import Image from "next/image";
+import { pageMeta, langOf, navTitle } from "@/lib/page-meta";
+import type { Metadata } from "next";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { SOCIAL } from "@/lib/social";
 import { ModuleStats } from "@/components/ModuleStats";
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const lang = langOf((await params).lang);
+  return pageMeta(lang, "/arruolamento", navTitle(lang, "recruit"));
+}
 
 export default async function Recruit({ params }: { params: Promise<{ lang: string }> }) {
   const { lang: l } = await params;
@@ -38,7 +45,7 @@ export default async function Recruit({ params }: { params: Promise<{ lang: stri
         </div>
       </div></section>
       <section className="band alt"><div className="in">
-        <ModuleStats title={d.home.hangarT} lead={j.modsD} aircraft={d.home.hangarA} maps={d.home.hangarM} />
+        <ModuleStats title={d.home.hangarT} lead={j.modsD} aircraft={d.home.hangarA} maps={d.home.hangarM} lang={l} />
       </div></section>
     </>
   );

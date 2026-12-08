@@ -16,7 +16,8 @@ export async function POST(req: NextRequest) {
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const b = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const m = await import("@/lib/db/items");
-  const p = Object.fromEntries(Object.keys(m.DEFAULT_PREFS).map((k) => [k, b[k] !== false])) as import("@/lib/db/items").Prefs;
+  const p = Object.fromEntries(Object.keys(m.DEFAULT_PREFS).map((k) => [k, b[k] !== false])) as unknown as import("@/lib/db/items").Prefs;
+  if (b.lang === "it" || b.lang === "en") p.lang = b.lang;   // language of the DMs (Tommy 8/12/2026)
   await m.setPrefs(s.id, p);
   return NextResponse.json(p);
 }

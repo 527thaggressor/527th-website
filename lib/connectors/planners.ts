@@ -7,7 +7,8 @@ import type { SquadEvent } from "../data.ts";
 // answers and whether the logged-in part (ATO) is set up.
 const asConnector = (p: Planner): Connector<SquadEvent> => ({
   id: `planner-${p.id}`, label: `${p.label} (planner)`, kind: "planner", env: [], optional: p.env,
-  fallback: "Import dal link pubblico e ATO non disponibili: gli eventi restano quelli del sito", table: `snapshots (planner-${p.id})`,
+  fallback: "Import dal link pubblico e ATO non disponibili: gli eventi restano quelli del sito",
+  en: { label: `${p.label} (planner)`, fallback: "Import from the public link and ATO unavailable: the site's own events stay" }, table: `snapshots (planner-${p.id})`,
   pull: p.upcoming && (async () => {
     if (p.env && missingEnv({ env: p.env }).length) return { records: [], live: false, at: now(), error: "ATO non collegato" };
     return { records: await p.upcoming!(), live: true, at: now() };
