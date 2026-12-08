@@ -7,7 +7,8 @@ import { now, probe, type Connector } from "./types.ts";
 // is the reference; then the database leads and the sheet becomes a backup.
 export const sheet: Connector<SheetPilot> = {
   id: "sheet", label: "Google Sheet Presenze", kind: "data", env: [], optional: ["MEDALS_SHEET_ID", "MEDALS_SHEET_GID"],
-  fallback: "Copia del foglio salvata nel codice (lib/awards-snapshot.ts)", table: "pilots",
+  fallback: "Copia del foglio salvata nel codice (lib/awards-snapshot.ts)",
+  en: { label: "Attendance Google Sheet", fallback: "Copy of the sheet kept in the code (lib/awards-snapshot.ts)" }, table: "pilots",
   async pull() {
     const { pilots, live } = await loadSheet();
     return { records: pilots, live, at: now(), error: live ? undefined : "foglio non raggiungibile: usata la copia" };
