@@ -1,7 +1,9 @@
 import { readSession } from "@/lib/revoke";
 import { NextResponse, type NextRequest } from "next/server";
 import { ftpReady, fileStream, safePath } from "@/lib/ftp";
-import { driveReady, driveFile } from "@/lib/gdrive";
+import { driveReady, driveFile, isPubsFolder } from "@/lib/gdrive";
+import { dbReady } from "@/lib/db";
+import { cadetSees } from "@/lib/pubs";
 import { canSee, dirsOf, extOf, INLINE } from "@/lib/hangar";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +24,15 @@ export async function GET(req: NextRequest) {
   try {
     if (q.get("src") === "drive") {
       if (!driveReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
-      const f = await driveFile(q.get("path") ?? "", (dirs) => canSee(dirs, s.level));
+      const id = q.get("path") ?? "";
+      const f = await driveFile(id, async (dirs) => {
+        if (!canSee(dirs, s.level)) return false;
+        // Hangar › Pubblicazioni: cadets only get what is switched on for them (lib/pubs.ts).
+        if (s.level !== "cadet" || !dirs.length || !isPubsFolder(dirs[0])) return true;
+        if (!dbReady()) return false;
+        const rows = await (await import("@/lib/db/pubs")).allPubs();
+        return cadetSees(id, dirs.slice(1).join("/"), (k) => !!rows.find((r) => r.driveId === k)?.cadets);
+      });
       return f ? send(f.body, f.name) : NextResponse.json({ error: "not found" }, { status: 404 });
     }
     if (!ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
