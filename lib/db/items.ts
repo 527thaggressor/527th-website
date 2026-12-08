@@ -64,7 +64,9 @@ export async function getItem<D = Record<string, unknown>>(id: string): Promise<
 }
 
 /** Notification settings of a member (event "-"), all on by default. */
-export type Prefs = { remind3h: boolean; remind: boolean; freed: boolean; updated: boolean; cancelled: boolean; debrief: boolean; feedback: boolean; medalTag: boolean };
+export type Prefs = { remind3h: boolean; remind: boolean; freed: boolean; updated: boolean; cancelled: boolean; debrief: boolean; feedback: boolean; medalTag: boolean; lang?: "it" | "en" };
+/** The kinds of DM a member switches on or off. */
+export type DmKind = Exclude<keyof Prefs, "lang">;
 export const DEFAULT_PREFS: Prefs = { remind3h: true, remind: true, freed: true, updated: true, cancelled: true, debrief: true, feedback: true, medalTag: true };
 export async function myPrefs(owner: string): Promise<Prefs> {
   const it = (await itemsBy<Partial<Prefs>>(owner, ["prefs"]))[0];

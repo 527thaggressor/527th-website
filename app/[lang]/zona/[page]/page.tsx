@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { mapName } from "@/lib/dcs";
 import { LANGS, isLang, type Lang } from "@/lib/i18n";
 import { zt, ZONE_PAGES } from "@/lib/zone";
 import { SECTIONS, ALL_MODULES, type MatrixRow } from "@/lib/module-matrix";
@@ -29,7 +30,12 @@ import { NotifyPrefs } from "@/components/ops/NotifyPrefs";
 export function generateStaticParams() {
   return LANGS.flatMap((lang) => ZONE_PAGES.map((page) => ({ lang, page })));
 }
-export const metadata = { robots: { index: false } };
+export async function generateMetadata({ params }: { params: Promise<{ lang: string; page: string }> }) {
+  const { lang: l, page } = await params;
+  const t = zt(isLang(l) ? l : "it");
+  const title = ({ profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv } as Record<string, string>)[page];
+  return { robots: { index: false }, ...(title ? { title } : {}) };
+}
 
 export const revalidate = 300;
 // The static preview has no server and no database: there the table gets made-up
@@ -76,7 +82,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
           {page === "eventi" && (await events()).slice(0, 4).map((e) => (
             <article key={e.id} className="zev">
               <h3>{e.title}</h3>
-              <p className="meta"><When iso={e.date} lang={lang} /> · {e.theatre}</p>
+              <p className="meta"><When iso={e.date} lang={lang} /> · {mapName(e.theatre, lang)}</p>
               {e.op ? <a className="btn s" href={`/${lang}/operazioni/${e.id}#voli`}>{lang === "en" ? "Sign up on the event page" : "Iscriviti nella pagina dell'evento"} →</a> : <Signup ev={e} t={t} aircraft={AIRCRAFT} />}
               {!e.dksOp && !e.op && <details className="embed">
                 <summary>{t.embedT}</summary>

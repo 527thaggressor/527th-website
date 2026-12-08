@@ -1,4 +1,7 @@
 import { calendar, events } from "@/lib/data";
+import { pageMeta, langOf, navTitle } from "@/lib/page-meta";
+import type { Metadata } from "next";
+import { mapName } from "@/lib/dcs";
 import { upcomingJatf } from "@/lib/jatf";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { DebriefBar } from "@/components/ops/DebriefBar";
@@ -38,6 +41,11 @@ function seatLine(op: OpData, coal: Coal, st: ListStats | undefined, lang: Lang)
   return { coal, text: `${taken} ${L.in} · ${L.fixed} ${fixedTaken}/${fixedTotal} · ${L.dyn} ${open}/${rule.max} ${L.flights}`, pct: total ? taken / total : 0 };
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const lang = langOf((await params).lang);
+  return pageMeta(lang, "/operazioni", navTitle(lang, "events"));
+}
+
 export default async function Events({ params }: { params: Promise<{ lang: string }> }) {
   const { lang: l } = await params;
   const lang = (isLang(l) ? l : "it") as Lang;
@@ -63,7 +71,7 @@ export default async function Events({ params }: { params: Promise<{ lang: strin
     const tags = op && !meeting ? [op.missionKind, op.era ? T.era[op.era] : "", ...(op.wx ?? []).map((w) => T.wx[w])].filter(Boolean) as string[] : [];
     return {
       id: e.id, kind, title: e.title, date: e.date, end: op ? endsAt(e.date, op.hours) : Date.parse(e.date) + (e.minutes ?? 180) * 60_000,
-      href: `/${lang}/operazioni/${e.id}`, image: e.image, theatre: e.theatre || undefined, mission: op?.missionKind ?? e.mission, seats: seatsL,
+      href: `/${lang}/operazioni/${e.id}`, image: e.image, theatre: mapName(e.theatre, lang) || undefined, mission: op?.missionKind ?? e.mission, seats: seatsL,
       cancelled: e.cancelled, updated: !!last && Date.now() - Date.parse(last.at) < 48 * 3600_000, campaign: op?.campaign,
       hours: op ? op.hours ?? null : e.minutes ? e.minutes / 60 : undefined, coals: op && !meeting ? op.coals : undefined, tags,
       names: st?.names, aircraft: op ? [...new Set(op.fixed.map((f) => f.aircraft))] : undefined,

@@ -6,7 +6,7 @@ import type { EvFile, Coal, OpData } from "./ops.ts";
 
 export type Outcome = "success" | "partial" | "fail";
 export type KeyPoint = { effect: string; cause: string; fix: string };
-export type Debrief = { flight: string; label: string; aircraft: string; task: string; outcome: Outcome; outcomeNote?: string;
+export type Debrief = { flight: string; label: string; aircraft: string; task: string; /** The event's task, when the pilot changed it in the debrief. */ taskOrig?: string; outcome: Outcome; outcomeNote?: string;
   stats: { aa: number; ag: number; losses: number; ejections: number; fromTacview?: boolean }; recon: string; points: KeyPoint[]; files: EvFile[]; byName: string };
 export type Feedback = { flight: string; label: string; vote: number; comment?: string; byName: string };
 export type BravoZulu = { to: string; toName: string; kind: "pos" | "neg"; reason?: string; byName?: string; flight: string };
