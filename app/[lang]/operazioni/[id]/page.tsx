@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { pageMeta, langOf } from "@/lib/page-meta";
+import type { Metadata } from "next";
+import { mapName } from "@/lib/dcs";
 import { EVENTS, AIRCRAFT, findEvent } from "@/lib/data";
 import { zt } from "@/lib/zone";
 import { EventSignupGate } from "@/components/EventSignupGate";
@@ -14,6 +17,8 @@ import { SavedBanner } from "@/components/ops/SavedBanner";
 import { OpEventBody } from "@/components/ops/OpEventBody";
 import { AfterMission } from "@/components/ops/AfterMission";
 import { MeetingBody } from "@/components/ops/MeetingBody";
+import { TranslateScope, TranslateBar, Tr } from "@/components/ops/Translate";
+import { eventTexts } from "@/lib/translate";
 
 const SITE = process.env.SITE_URL ?? "https://527th.it";
 
@@ -23,6 +28,12 @@ export function generateStaticParams() {
 }
 
 export const revalidate = 60;   // DKS ops appear and change on their own
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string; id: string }> }): Promise<Metadata> {
+  const { lang: l, id } = await params;
+  const e = await findEvent(id);
+  return pageMeta(langOf(l), `/operazioni/${id}`, e?.title);
+}
 
 export default async function EventPage({ params }: { params: Promise<{ lang: string; id: string }> }) {
   const { lang: l, id } = await params;
@@ -54,20 +65,22 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
   }
   const { taken, total } = slotCount(e);
   return (
+    <TranslateScope src={eventTexts(e)}>
     <section className="band">
       <div className="in">
         <div className="evh">
           <div className="ico big"><EventIcon e={e} /></div>
           <div>
             <span className={`tag t-${e.type}`}>{d.types[e.type]}</span>
-            <span className="meta"><When iso={e.date} lang={lang} /> · {e.theatre} · {taken}/{total} {d.ev.slots}</span>
-            <h1 className="disp page">{e.cancelled && <span className="tag no">{d.ev.cancelled}</span>} {e.title}</h1>
+            <span className="meta"><When iso={e.date} lang={lang} /> · {mapName(e.theatre, lang)} · {taken}/{total} {d.ev.slots}</span>
+            <h1 className="disp page">{e.cancelled && <span className="tag no">{d.ev.cancelled}</span>} <Tr k="title">{e.title}</Tr></h1>
+            {lang === "en" && <TranslateBar />}
             <p className="meta">{e.mode === "dynamic" ? d.ev.dynamic : d.ev.fixed}</p>
           </div>
         </div>
         <p className="addcal"><span className="meta">{d.ev.addCal}:</span> <a className="btn s o" href={googleAddLink(fromSquadEvent(e, SITE, lang))} target="_blank" rel="noopener noreferrer">{d.ev.addGoogle}</a> <a className="btn s o" href={`/api/events/${e.id}/ics?lang=${lang}`}>{d.ev.addIcs}</a></p>
         {e.image && <figure className="evimg"><img src={e.image} alt={e.title} /></figure>}
-        {e.brief && <p className="lead brief">{e.brief}</p>}
+        {e.brief && <p className="lead brief"><Tr k="brief">{e.brief}</Tr></p>}
         <EventSignupGate ev={e} t={zt(lang)} aircraft={AIRCRAFT} next={`/${lang}/operazioni/${e.id}`}>
         <div className="ato">
           <div className="hd"><b>{d.sections.flights}</b><span><When iso={e.date} lang={lang} /></span></div>
@@ -109,5 +122,6 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
         </EventSignupGate>
       </div>
     </section>
+    </TranslateScope>
   );
 }

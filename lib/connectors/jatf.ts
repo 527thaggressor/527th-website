@@ -13,7 +13,8 @@ async function bookings() {
 // JATF calendar (their Apps Script web app): confirmed missions.
 export const jatf: Connector<ExternalEvent> = {
   id: "jatf", label: "Calendario JATF", kind: "data", env: [],
-  fallback: "Copia del calendario salvata nel codice (lib/jatf-snapshot.ts)", table: "snapshots (jatf)",
+  fallback: "Copia del calendario salvata nel codice (lib/jatf-snapshot.ts)",
+  en: { label: "JATF calendar", fallback: "Copy of the calendar kept in the code (lib/jatf-snapshot.ts)" }, table: "snapshots (jatf)",
   async pull() {
     try { return { records: jatfEvents(await bookings()), live: true, at: now() }; }
     catch (e) { return { records: jatfEvents(JATF_SNAPSHOT), live: false, at: now(), error: e instanceof Error ? e.message : "errore" }; }

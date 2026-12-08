@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { opsT } from "@/lib/ops-text";
-import { endsAt, canOpen, ownsAircraft, seats, taskText, flightName, type Coal, type EvFile, type OpFlight, type Vis, type SeeAll } from "@/lib/ops";
+import { endsAt, canOpen, ownsAircraft, seats, taskText, flightName, roleName, type Coal, type EvFile, type OpFlight, type Vis, type SeeAll } from "@/lib/ops";
 import { liveHolds, supportKey, seatsOf, mayJoin, type OpState } from "@/lib/op-signup";
 import { GuideButton } from "../guide/Guide";
 import { dcsDefaults } from "@/lib/callsigns";
@@ -138,7 +138,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     const f = allFlights.find((x) => x.key === key);
     if (f) return flightName(f);
     const s = op.support.find((x) => supportKey(x.id) === key);
-    return s ? `${s.role} ${s.callsign}` : key;
+    return s ? `${roleName(s.role, lang)} ${s.callsign}` : key;
   };
   const who = (key: string, slot: number) => st.rows.find((r) => r.flight === key && r.slot === slot);
 
@@ -257,11 +257,11 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
             const onR = nr.some((y) => y.user === me?.id);
             return (
               <div key={x.id} className={`rr${isMe ? " you" : ""}`}>
-                <span>{x.role}</span>
+                <span>{roleName(x.role, lang)}</span>
                 <span><b>{x.callsign}{x.number ? ` ${x.number}` : ""}</b>{x.station && <span className="st"> · {x.station}</span>}</span>
                 <span className={r ? "" : "free"}>{isMe ? L.you : r ? r.name : L.free.toLowerCase()}{nr.length ? <small className="rq"> · {nr.length} {L.inRes}</small> : null}</span>
-                <span>{canAct(c) && !isMe && (!r ? (!h || h.user === me?.id) && takeBtn(key, 0, c, `${x.role} ${x.callsign}`, h?.user === me?.id)
-                  : <button type="button" className={`btn s o${onR ? " on" : ""}`} disabled={busy} onClick={() => guard(c, `${x.role} ${x.callsign}`, () => send({ act: "reserve", target: key, on: !onR }))}>{onR ? L.inReserve : L.reserve}</button>)}</span>
+                <span>{canAct(c) && !isMe && (!r ? (!h || h.user === me?.id) && takeBtn(key, 0, c, `${roleName(x.role, lang)} ${x.callsign}`, h?.user === me?.id)
+                  : <button type="button" className={`btn s o${onR ? " on" : ""}`} disabled={busy} onClick={() => guard(c, `${roleName(x.role, lang)} ${x.callsign}`, () => send({ act: "reserve", target: key, on: !onR }))}>{onR ? L.inReserve : L.reserve}</button>)}</span>
               </div>
             );
           })}
@@ -284,7 +284,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       {((mine?.flight || myRes.length > 0) || canEdit) && <div className="opbar">
       {(mine?.flight || myRes.length > 0) && <div className={`opme c-${myCoal ?? "blue"}`}>
         {pvp && myCoal && <span className={`opl ${myCoal === "blue" ? "b" : "r"}`}>{T.coal[myCoal].toUpperCase()}</span>}
-        <span>{mine?.flight ? <>{L.signedAs} <b>{myFl ? `${flightName(myFl)}-${(mine.slot ?? 0) + 1} · ${myFl.aircraft} · ${myFl.task}` : mySup ? `${mySup.role} ${mySup.callsign}${mySup.number ? ` ${mySup.number}` : ""}` : label(mine.flight)}</b></> : null}
+        <span>{mine?.flight ? <>{L.signedAs} <b>{myFl ? `${flightName(myFl)}-${(mine.slot ?? 0) + 1} · ${myFl.aircraft} · ${myFl.task}` : mySup ? `${roleName(mySup.role, lang)} ${mySup.callsign}${mySup.number ? ` ${mySup.number}` : ""}` : label(mine.flight)}</b></> : null}
           {myRes.length > 0 && <>{mine?.flight ? " · " : ""}{L.resOn} <b>{myRes.map((r) => label(r.target)).join(", ")}</b></>}</span>
         {open && <span className="wrow"><a className="btn s o" href="#voli">{L.change}</a>{mine?.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>}</span>}
       </div>}

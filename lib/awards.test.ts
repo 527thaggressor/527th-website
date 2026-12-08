@@ -96,3 +96,13 @@ test("attendance survives gviz blanking the text headers of numeric columns", ()
   assert.equal(p.modex, "947");
   assert.deepEqual(p.attendance, { squadron: 50, jatf: 48, food: 1 });
 });
+
+test("every medal has an English description and an English name", () => {
+  for (const m of CATALOG) {
+    assert.ok(m.en, m.id);
+    assert.notEqual(m.en!.description, m.description, `${m.id} description not translated`);
+    assert.doesNotMatch(m.en!.name, /\b(Presenza|Esperto|Istruttore|Maestro|Fondatore|Cadetto|anno|con onori|Pilota)\b/, m.id);
+  }
+  assert.equal(CATALOG.find((m) => m.id === "presenza-x50plus")?.en?.name, "527th Aggressor Attendance x50+");
+  assert.equal(CATALOG.find((m) => m.id === "iniochos2025-honors")?.en?.name, "Iniochos 2025 with honours");
+});
