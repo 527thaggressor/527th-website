@@ -22,8 +22,11 @@ export function policy(actor: { id: string; level: string }, target: string, dis
   const from = before?.level ?? discord ?? null, to = next.level ?? discord ?? null;
   const levelChange = from !== to, blockChange = next.blocked !== !!before?.blocked;
   if (actor.level !== "officer") {
-    if (levelChange || (next.level ?? null) !== (before?.level ?? null)) return "level";
+    // Warrants act only on who is below them (Tommy, 8/12/2026): block and unblock, and let
+    // someone without a role in as guest (Membri e accessi > Respinti). Levels stay with the officers.
     if (from === "officer" || from === "warrant") return "above";
+    const letIn = from === null && next.level === "guest" && !before?.level;
+    if (!letIn && (levelChange || (next.level ?? null) !== (before?.level ?? null))) return "level";
     return "direct";
   }
   if ((levelChange && (from === "officer" || to === "officer")) || (blockChange && from === "officer")) return "mail";

@@ -5,6 +5,7 @@ import { dbReady } from "@/lib/db";
 import { ADMIN, STAFF } from "@/lib/hangar";
 import { PILOTS_TAG } from "@/lib/db/cached";
 import { medalDef } from "@/lib/awards";
+import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -68,15 +69,42 @@ export async function POST(req: NextRequest) {
       const { readSourceSheet } = await import("@/lib/sheet-import");
       const src = await readSourceSheet();
       const n = await pm.importPilots(src.pilots, s.name, src.days ? "foglio Google Presenze" : "foglio Google Presenze (solo mese e anno)");
+      await audit(s, { section: "presenze", action: "pm-import", target: "Presenze e medaglie", details: `${n} piloti importati dal foglio Google` });
       return done({ pilots: n, days: src.days });
     }
     if (b.act === "edit") {
       const key = clip(b.key, 64);
       const since = /^\d{4}-\d{2}-\d{2}$/.test(String(b.since ?? "")) ? String(b.since) : undefined;
       const manual = Array.isArray(b.manual) ? b.manual.filter((id: unknown) => typeof id === "string" && medalDef(id)).slice(0, 80) : undefined;
-      const r = await pm.editPilot(key, { att: { squadron: int(b.att?.squadron), jatf: int(b.att?.jatf), food: int(b.att?.food) }, since, manual,
-        grounded: typeof b.grounded === "boolean" ? b.grounded : undefined, name: clip(b.name, 100) || undefined, modex: typeof b.modex === "string" ? clip(b.modex, 16) : undefined, note: clip(b.note, 280) }, s.name);
+      const old = (await pm.readPm()).find((p) => p.key === key);
+      // Medals given or taken by a warrant wait for an officer (Tommy, 8/12/2026); the rest goes at once.
+      const medalsChange = !!manual && !!old && (manual.length !== old.manual.length || manual.some((m: string) => !old.manual.includes(m)));
+      const askMedals = medalsChange && !ADMIN.includes(s.level);
+      const att = { squadron: int(b.att?.squadron), jatf: int(b.att?.jatf), food: int(b.att?.food) };
+      const rest = { att, since, grounded: typeof b.grounded === "boolean" ? b.grounded : undefined, name: clip(b.name, 100) || undefined, modex: typeof b.modex === "string" ? clip(b.modex, 16) : undefined, note: clip(b.note, 280) };
+      const r = await pm.editPilot(key, { ...rest, manual: askMedals ? undefined : manual }, s.name);
       if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.error === "not-found" ? 404 : 400 });
+      if (old) {
+        const cols = (["squadron", "jatf", "food"] as const).filter((c) => att[c] !== undefined && att[c] !== old.att[c]);
+        const label = { squadron: "527th", jatf: "JATF", food: "Food" } as const;
+        if (cols.length) await audit(s, { section: "presenze", action: "attendance", target: old.name, targetId: old.discordId ?? key,
+          before: cols.map((c) => `${label[c]} ${old.att[c]}`).join(", "), after: cols.map((c) => `${label[c]} ${att[c]}`).join(", "), details: rest.note || null });
+        const other: string[] = [];
+        if (since && since !== old.since) other.push(`membro da ${old.since} → ${since}`);
+        if (rest.grounded !== undefined && rest.grounded !== old.grounded) other.push(rest.grounded ? "messo a terra" : "tolto da terra");
+        if (rest.name && rest.name !== old.name) other.push(`nome ${old.name} → ${rest.name}`);
+        if (rest.modex !== undefined && rest.modex !== old.modex) other.push(`modex ${old.modex || "—"} → ${rest.modex || "—"}`);
+        if (other.length) await audit(s, { section: "presenze", action: "pilot-edit", target: old.name, targetId: old.discordId ?? key, after: other.join(" · "), details: rest.note || null });
+        const name = (id: string) => medalDef(id)?.name ?? id;
+        const added = medalsChange ? manual!.filter((m: string) => !old.manual.includes(m)) : [], removed = medalsChange ? old.manual.filter((m) => !manual!.includes(m)) : [];
+        const diff = [added.length ? `dare: ${added.map(name).join(", ")}` : "", removed.length ? `togliere: ${removed.map(name).join(", ")}` : ""].filter(Boolean).join(" · ");
+        if (askMedals) {
+          const { askAdmin } = await import("@/lib/admin-requests");
+          await askAdmin(s, "presenze-medals", { summary: `medaglie di ${old.name}: ${diff}`, target: old.name, targetId: old.discordId ?? key, before: old.manual.map(name).join(", "), after: manual!.map(name).join(", "), payload: { key, manual } }, process.env.SITE_URL ?? req.nextUrl.origin);
+          return done({ pending: "medals" });
+        }
+        if (medalsChange) await audit(s, { section: "presenze", action: "medals", target: old.name, targetId: old.discordId ?? key, before: removed.length ? `tolte: ${removed.map(name).join(", ")}` : null, after: added.length ? `date: ${added.map(name).join(", ")}` : null });
+      }
       return done();
     }
     if (b.act === "ignore" || b.act === "unignore") {
@@ -85,14 +113,24 @@ export async function POST(req: NextRequest) {
       const e = (await listEvents()).find((x) => x.id === id);
       const old = (await pm.ignoredEvents())[id];
       if (!e && !old) return NextResponse.json({ error: "not-found" }, { status: 404 });
-      await pm.ignoreEvent({ id, title: e?.event.title ?? old!.title, date: e?.event.date ?? old!.date }, b.act === "ignore", s.name);
+      const ev = { id, title: e?.event.title ?? old!.title, date: e?.event.date ?? old!.date };
+      // Ignoring a whole mission: a warrant asks, an officer confirms (Tommy, 8/12/2026). Taking it back is at once.
+      if (b.act === "ignore" && !ADMIN.includes(s.level)) {
+        const { askAdmin } = await import("@/lib/admin-requests");
+        await askAdmin(s, "presenze-ignore", { summary: `ignorare la missione «${ev.title}» (${ev.date.slice(0, 10)}) nelle presenze`, target: ev.title, targetId: id, before: "da confermare", after: "ignorata", payload: ev }, process.env.SITE_URL ?? req.nextUrl.origin);
+        return done({ pending: "ignore" });
+      }
+      await pm.ignoreEvent(ev, b.act === "ignore", s.name);
+      await audit(s, { section: "presenze", action: b.act === "ignore" ? "event-ignore" : "event-unignore", target: ev.title, targetId: id, before: b.act === "ignore" ? "da confermare" : "ignorata", after: b.act === "ignore" ? "ignorata" : "da confermare" });
       return done();
     }
-    if (b.act === "seen") { await pm.markSeen(); return done(); }
-    if (b.act === "forget") { await pm.forgetName(clip(b.name, 100), s.name); return done(); }
+    if (b.act === "seen") { await pm.markSeen(); await audit(s, { section: "presenze", action: "pm-seen" }); return done(); }
+    if (b.act === "forget") { const n = clip(b.name, 100); await pm.forgetName(n, s.name); await audit(s, { section: "presenze", action: "tacview-forget", target: n }); return done(); }
     if (b.act === "backup") {
       const { writeBackup } = await import("@/lib/sheets-backup");
-      return done({ pilots: await writeBackup() });
+      const n = await writeBackup();
+      await audit(s, { section: "presenze", action: "pm-backup", details: `${n} piloti nel foglio di backup` });
+      return done({ pilots: n });
     }
   } catch (e) {
     return NextResponse.json({ error: String((e as Error)?.message ?? e).slice(0, 300) }, { status: 502 });

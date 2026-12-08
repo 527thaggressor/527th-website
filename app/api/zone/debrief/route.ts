@@ -84,6 +84,9 @@ export async function POST(req: NextRequest) {
   const editor = op.editor === s.id || isStaff(s.level);
   const done = () => { revalidatePath(`/it/operazioni/${ev.id}`); revalidatePath(`/en/operazioni/${ev.id}`); return NextResponse.json({ ok: true }, { headers: NO_STORE }); };
   if (!isOver(ev.event.date, op.hours) && b.act !== "intel") return NextResponse.json({ error: "not-over" }, { status: 409 });
+  // Registro (Tommy, 8/12/2026): what an officer or warrant does on someone else's mission, with admin powers.
+  const asAdmin = isStaff(s.level) && op.editor !== s.id;
+  const log = async (action: string, e: { target?: string; before?: unknown; after?: unknown; details?: string } = {}) => { await (await import("@/lib/audit")).audit(s, { section: "debrief", action, targetId: ev.id, ...e, target: `${ev.event.title}${e.target ? ` · ${e.target}` : ""}` }); };
 
   if (b.act === "debrief") {
     // Anyone with a seat in that flight; one debrief per flight (the first one counts, the others can't overwrite it).
@@ -114,6 +117,7 @@ export async function POST(req: NextRequest) {
       files: files(d.files), byName: s.name,
     };
     const saved = await it.addItem(ev.id, "debrief", s.id, deb, flight);
+    if (!inFlight) await log("debrief-write", { target: label, details: "scritto da un admin che non era nel volo" });
     await it.addItem(ev.id, "feedback", s.id, { flight, label, vote, comment: comment || undefined, byName: s.name } satisfies Feedback, flight);
     const people = new Set([...st.rows.map((r) => r.id), ...Object.values(tm?.map ?? {})]);
     for (const z of (Array.isArray(b.bz) ? b.bz : []).slice(0, 20)) {
@@ -140,6 +144,7 @@ export async function POST(req: NextRequest) {
       for (const z of await it.items<BravoZulu>(ev.id, ["bz"])) if (z.owner === d.owner && z.data.flight === d.ref) await it.deleteItem(z.id);
     }
     const owner = d.owner, label = (d.data as Debrief).label;
+    if (d.owner !== s.id) await log("debrief-delete", { target: label, details: `scritto da ${(d.data as Debrief).byName ?? "?"}` });
     if (owner && owner !== s.id) after(async () => { try { await (await import("@/lib/notify")).notifyDebriefDeleted(owner, { ...ev.event, id: ev.id }, label, s.name); } catch { /* bot down */ } });
     return done();
   }
@@ -156,6 +161,11 @@ export async function POST(req: NextRequest) {
       edits: [...(d.data.edits ?? []), { by: s.name, at: new Date().toISOString() }].slice(-20) };
     await it.updateItem(d.id, next);
     after(async () => { try { await (await import("@/lib/debrief-drive")).archiveDebrief(ev.id, d.id); } catch { /* sync retries */ } });
+    const what = (["task", "outcome", "outcomeNote", "recon"] as const).filter((k) => JSON.stringify(next[k] ?? null) !== JSON.stringify(d.data[k] ?? null));
+    if (JSON.stringify(next.stats) !== JSON.stringify(d.data.stats)) what.push("stats" as never);
+    if (JSON.stringify(next.points) !== JSON.stringify(d.data.points)) what.push("points" as never);
+    const it2: Record<string, string> = { task: "tipo di missione", outcome: "esito", outcomeNote: "nota sull'esito", recon: "racconto", stats: "numeri", points: "punti da migliorare" };
+    await log("debrief-edit", { target: d.data.label, after: what.map((k) => it2[k]).join(", ") || "nessun cambio", details: `scritto da ${d.data.byName ?? "?"}` });
     return done();
   }
   if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -169,6 +179,7 @@ export async function POST(req: NextRequest) {
     const r = await dd.archiveSummary(ev.id);
     if (!r?.doc || r.err) bad++;
     revalidatePath(`/it/operazioni/${ev.id}`);
+    if (asAdmin) await log("debrief-drive", { details: b.all ? "tutti i debrief e il riepilogo" : "riepilogo" });
     return NextResponse.json({ ok: !bad, bad, summary: r?.doc?.url }, { headers: NO_STORE });
   }
   if (b.act === "post") {
@@ -177,6 +188,7 @@ export async function POST(req: NextRequest) {
     const post: Post = { tacview: tac, files: files(p.files), links: (Array.isArray(p.links) ? p.links : []).slice(0, 20).flatMap((l: Record<string, unknown>) => (/^https?:\/\//.test(String(l?.url)) ? [{ url: clip(l.url, 500), label: clip(l.label, 100) || undefined }] : [])) };
     await it.deleteItems(ev.id, ["post"]);
     await it.addItem(ev.id, "post", s.id, post);
+    if (asAdmin) await log("post-mission", { details: "materiale post missione (Tacview, file, link)" });
     return done();
   }
   if (b.act === "tacmap") {
@@ -188,22 +200,27 @@ export async function POST(req: NextRequest) {
     await it.deleteItems(ev.id, ["tacmap"]);
     await it.addItem(ev.id, "tacmap", s.id, tm);
     if (b.confirm) return confirmAttendance(tm, b.col === "jatf" ? "jatf" : "squadron");
+    if (asAdmin) await log("tacmap", { details: "abbinamento dei nomi del Tacview" });
     return done();
   }
   if (b.act === "unconfirm") {
     const pm = await import("@/lib/db/presenze");
     await pm.undoEvent(ev.id, ev.event.title, s.name);
+    await (await import("@/lib/audit")).audit(s, { section: "presenze", action: "attendance-undo", target: ev.event.title, targetId: ev.id, before: "presenze confermate", after: "da confermare" });
     revalidatePilots();
     return done();
   }
   if (b.act === "intel") {
     for (const x of (Array.isArray(b.intel) ? b.intel : []).slice(0, 30)) await saveIntel(x, "editor");
+    if (asAdmin) await log("intel", { details: "segnalazioni Intel della missione" });
     return done();
   }
   if (b.act === "intel-state") {
     const x = await it.getItem<Intel>(clip(b.id, 40));
     if (!x || x.event !== ev.id) return NextResponse.json({ error: "not-found" }, { status: 404 });
-    await it.updateItem(x.id, { ...x.data, state: ["active", "unconfirmed", "destroyed"].includes(b.state) ? b.state : x.data.state });
+    const st = ["active", "unconfirmed", "destroyed"].includes(b.state) ? b.state : x.data.state;
+    await it.updateItem(x.id, { ...x.data, state: st });
+    if (asAdmin && st !== x.data.state) await log("intel-state", { before: x.data.state, after: st });
     return done();
   }
   return NextResponse.json({ error: "bad" }, { status: 400 });
@@ -232,6 +249,7 @@ export async function POST(req: NextRequest) {
     const all = [...op.fixed.map((f) => ({ key: f.id, name: flightName(f) })), ...st.flights.map((f) => ({ key: f.key, name: flightName(f) }))];
     const flights = Object.entries(tm.flights ?? {}).map(([id, k]) => `${info(id).name}: non iscritto, nel volo ${all.find((f) => f.key === k)?.name ?? k}`);
     const r = await pm.confirmEvent({ event: ev!.id, title: ev!.event.title, col, present, names, ai, flights }, s!.name);
+    await (await import("@/lib/audit")).audit(s!, { section: "presenze", action: "attendance-confirm", target: ev!.event.title, targetId: ev!.id, after: `${present.length} presenti (${col === "jatf" ? "JATF" : "527th"})`, details: present.map((p) => p.name).join(", ") });
     // The mission summary on Drive is written when the attendance is confirmed (Tommy 8/12).
     after(async () => { try { await (await import("@/lib/debrief-drive")).archiveSummary(ev!.id); } catch { /* sync retries */ } });
     revalidatePilots();

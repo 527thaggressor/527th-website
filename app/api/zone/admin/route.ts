@@ -6,7 +6,7 @@ import { SECTIONS } from "@/lib/module-matrix";
 import { matrixRows } from "@/lib/modules-store";
 import { permissions, isSuper, superAdmins } from "@/lib/permissions";
 import { joinsByYear, levels, sectionStats } from "@/lib/squad-stats";
-import { ADMIN } from "@/lib/hangar";
+import { canPanel } from "@/lib/admin-rights";
 import { canLab } from "@/lib/lab/access";
 import { readLastSeen, readVisits, type Visits } from "@/lib/db/last-seen";
 import { readRejects, signupCounts, type Reject } from "@/lib/db/rejects";
@@ -14,10 +14,10 @@ import { guestsOf } from "@/lib/access";
 import { levelOf, nameOf } from "@/lib/members";
 
 export const dynamic = "force-dynamic";
-// Admin panel data (Zona Aggressors > Pannello admin): officers only, never in the page HTML.
+// Admin panel data (Zona Aggressors > Pannello admin): officers and warrants (8/12/2026), never in the page HTML.
 export async function GET(req: NextRequest) {
   const s = await readSession(req);
-  if (!s || !ADMIN.includes(s.level)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!s || !canPanel(s.level)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { guild, members } = await guildMembers();
   const squad = members.flatMap((m) => {
     const r = fromRoles(m.roles);

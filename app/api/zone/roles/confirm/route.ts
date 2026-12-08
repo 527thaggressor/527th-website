@@ -41,6 +41,8 @@ export async function POST(req: NextRequest) {
   if (!d) return msg("Errore", "Il database non risponde: riprova tra qualche minuto.", 502);
   if (!d.ok) return d.error === "expired" ? late() : closed();
   const r = d.request;
+  await (await import("@/lib/audit")).audit({ id: "mail", name: "mail 527", level: "officer" }, { section: "permessi", action: ok ? "request-approved" : "request-denied", target: r.targetName, targetId: r.targetId,
+    before: r.from, after: r.to, details: `chiesto da ${r.by}, risposta dalla mail 527`, ref: `role:${r.id}`, outcome: ok ? "approved" : "denied" });
   return page({
     title: ok ? "Cambio confermato" : "Richiesta rifiutata",
     lines: [ok ? `**${r.targetName}** ora è **${target(r)}** sul sito.` : `Non è cambiato niente per **${r.targetName}**.`],
