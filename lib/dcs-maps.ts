@@ -81,9 +81,9 @@ export const THEATRES: Theatre[] = [{
 {
   id: "afghanistan", names: ["afghanistan"],
   tm: {cm: 63, fe: -300150.0, fn: -3759657.0},
-  bounds: {s: -383484, n: 250178, w: -461037, e: 419735},
-  relief: { lo: {x: -611037, y: 400178, w: 1181000, h: 933500} },
-  dem: {lon: [58, 74], lat: [27, 39]},
+  bounds: {s: -528490, n: 532000, w: -534000, e: 757000},
+  relief: { lo: {x: -684000, y: 682000, w: 1591000, h: 1360500} },
+  dem: {lon: [57, 78], lat: [26, 42]},
 },
 {
   id: "iraq", names: ["iraq"],

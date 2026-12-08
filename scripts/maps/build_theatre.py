@@ -51,7 +51,10 @@ THEATRES = {
     "sinai": dict(names=["sinai", "sinaimap"], pydcs="sinai", oly="sinaimap",
                   tm=(33, 169221.9999999585, -3325312.9999999693), corners=((34.312222, 28.523333), (25.946944, 36.897778))),
     "afghanistan": dict(names=["afghanistan"], pydcs="afghanistan", oly="afghanistan",
-                        tm=(63, -300150.0, -3759657.0), corners=((36.22, 61.21), (30.42, 68.05))),
+                        tm=(63, -300150.0, -3759657.0), corners=((36.22, 61.21), (30.42, 68.05)),
+                        # Olympus' corners cut half the map (Tommy 8/12): pydcs north/west/east, which hold every
+                        # beacon of the game's beacons.lua (Dushanbe, Zahedan, Gilgit, Sheikhupura); south = Zahedan - 30 km
+                        bounds=dict(s=-528490, n=532000, w=-534000, e=757000)),
     "iraq": dict(names=["iraq"], pydcs=None, oly=None,
                  tm=(45, 72290.00000004497, -3680057.0), corners=((36.672825, 39.413452), (29.798943, 53.201294))),
     "germania": dict(names=["germania", "germany", "germany cw", "germanycw", "germania guerra fredda", "cold war germany"], pydcs="germany", oly=None,
@@ -113,6 +116,7 @@ def bounds_of(tid, c, d):
     rounded corners cut part of Normandy 2 and Afghanistan). The Channel has no corners anywhere: its
     airfields plus 60 km. Worth checking against F10 in the game."""
     aps = pydcs_airports(d, c["pydcs"]) if c["pydcs"] else []
+    if c.get("bounds"): return c["bounds"]
     if not c["corners"]:
         m = 60000
         return dict(s=round(min(a["x"] for a in aps) - m), n=round(max(a["x"] for a in aps) + m), w=round(min(a["y"] for a in aps) - m), e=round(max(a["y"] for a in aps) + m))
