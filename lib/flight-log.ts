@@ -12,7 +12,7 @@ export type LogPilot = { id: string; name: string; modex?: string; slug?: string
 export type LogSortie = { e: number; p: number; ac: string; task: string; t0: number; dur: number; end: Sortie["end"];
   aa: number; ff: number; ag: number; ship: number; helo: number; sead: number; maxAlt: number; maxMach: number; maxG: number; gEst: boolean;
   aar: number; aarMax: number; land?: { fpm: number; g: number; carrier: boolean } };
-export type LogKill = { e: number; p: number; at: number; kind: "aa" | "ag" | "ship"; share: number; target: string; weapon?: string; dist?: number; tAlt?: number; helo?: boolean; sead?: boolean };
+export type LogKill = { e: number; p: number; at: number; kind: "aa" | "ag" | "ship"; share: number; target: string; victim?: string; victimId?: string; weapon?: string; dist?: number; tAlt?: number; helo?: boolean; sead?: boolean };
 export type LogLoss = { e: number; p: number; at: number; by?: string; byId?: string; weapon?: string; ff?: boolean; crash?: boolean };
 /** Friendly fire (Tommy 8/12): kept apart, never a kill. victim = the Tacview name of a friendly human, when it was one. */
 export type LogFF = { e: number; p: number; at: number; target: string; victim?: string; victimId?: string; weapon?: string };
@@ -56,7 +56,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightL
     for (const x of moments) {
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && !x.tk) log.kills.push({ e, p, at: x.at, kind: x.kind, share: x.share ?? 1, target: x.target ?? "", weapon: x.weapon && weaponName(x.weapon), dist: x.dist, tAlt: x.tAlt, helo: x.helo, sead: x.sead });
+      if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && !x.tk) log.kills.push({ e, p, at: x.at, kind: x.kind, share: x.share ?? 1, target: x.target ?? "", victim: x.targetPilot, victimId: who(x.targetPilot) || undefined, weapon: x.weapon && weaponName(x.weapon), dist: x.dist, tAlt: x.tAlt, helo: x.helo, sead: x.sead });
       if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && x.tk) log.ff.push({ e, p, at: x.at, target: x.target ?? "", victim: x.targetPilot, victimId: who(x.targetPilot) || undefined, weapon: x.weapon && weaponName(x.weapon) });
       if (x.kind === "loss") log.losses.push({ e, p, at: x.at, by: x.byPilot ?? x.by, byId: who(x.byPilot) || undefined, weapon: x.weapon, ff: x.tk || undefined, crash: x.text === "crash" || undefined });
     }
@@ -307,14 +307,17 @@ export function rankWindow<T extends { p: number }>(table: T[], p: number): { po
 /** The shooter as the squadron knows them: the member's callsign when matched, else the Tacview name. */
 const byName = (log: FlightLog, x: LogLoss) => (x.byId && log.pilots.find((q) => q.id === x.byId)?.name) || x.by || "?";
 
-/** Who shot you down most often (Tommy 8/12: "Chi ti ha abbattuto"). */
+/** Who shot you down most often (Tommy 8/12: "Chi ti ha abbattuto"); friendly fire in the same list, marked. */
 export function nemesis(log: FlightLog, p: number) {
-  const m = sumBy(log.losses.filter((x) => x.p === p && x.by && !x.ff), (x) => byName(log, x), () => 1);
-  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([by, n]) => ({ by, n }));
+  const m = sumBy(log.losses.filter((x) => x.p === p && x.by), (x) => `${x.ff ? 1 : 0}|${byName(log, x)}`, () => 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => ({ by: k.slice(2), n, ff: k[0] === "1" }));
 }
 
-/** Who shot you down from your own side (Tommy 8/12: the "Fuoco amico" box under "Chi ti ha abbattuto"). */
-export function friendlyBy(log: FlightLog, p: number) {
-  const m = sumBy(log.losses.filter((x) => x.p === p && x.ff), (x) => byName(log, x), () => 1);
-  return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([by, n]) => ({ by, n }));
+/** Who you shot down (aircraft: the member or pilot when it was a person, else the type); friendly fire marked. */
+export function victims(log: FlightLog, p: number) {
+  const name = (x: { victim?: string; victimId?: string; target: string }) => (x.victimId && log.pilots.find((q) => q.id === x.victimId)?.name) || x.victim || acName(x.target);
+  const rows = [...log.kills.filter((x) => x.p === p && x.kind === "aa").map((x) => ({ k: `0|${name(x)}`, v: x.share })),
+    ...log.ff.filter((x) => x.p === p).map((x) => ({ k: `1|${name(x)}`, v: 1 }))];
+  const m = sumBy(rows, (x) => x.k, (x) => x.v);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => ({ who: k.slice(2), n: r(n), ff: k[0] === "1" }));
 }

@@ -55,11 +55,11 @@ test("grade average: DKS scale, FD and NH don't count, shit hot +1", () => {
 });
 
 test("who shot you down", () => {
-  assert.deepEqual(nemesis(log, log.pilots.findIndex((x) => x.id === "3")), [{ by: "ienatom", n: 1 }]);
+  assert.deepEqual(nemesis(log, log.pilots.findIndex((x) => x.id === "3")), [{ by: "ienatom", n: 1, ff: false }]);
 });
 
 test("friendly fire is kept apart; crash and disconnect are not 'shot down'", async () => {
-  const { friendlyBy } = await import("./flight-log.ts");
+  const { victims } = await import("./flight-log.ts");
   const base = { coal: "blue", air: false, maxAlt: 1000, maxMach: 0.8, maxG: 4, gEst: true, refuels: [] as never[] };
   const st = { v: 1 as const, files: [], start: 0, pilots: { A: { ac: "F-16C_50", coal: "blue" }, B: { ac: "F-16C_50", coal: "blue" } },
     sorties: [
@@ -81,8 +81,8 @@ test("friendly fire is kept apart; crash and disconnect are not 'shot down'", as
   assert.equal(totals(l, a).survivability, 50);
   assert.equal(totals(l, b).survivability, 0);            // the disconnect doesn't count
   assert.equal(totals(l, b).disconnected, 1);
-  assert.deepEqual(nemesis(l, b), []);                     // friendly fire is not "who shot you down"
-  assert.deepEqual(friendlyBy(l, b), [{ by: "ienatom", n: 1 }]);
+  assert.deepEqual(nemesis(l, b), [{ by: "ienatom", n: 1, ff: true }]);   // in the list, marked
+  assert.deepEqual(victims(l, a), [{ who: "Spin", n: 1, ff: true }]);
   assert.equal(recordTable(l, "ffTotal")[0].v, 1);
   assert.equal(recordTable(l, "ffFree").find((x) => x.p === b)?.v, 2);
 });

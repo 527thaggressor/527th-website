@@ -40,7 +40,9 @@ export type Sortie = {
   maxAlt: number; maxMach: number; maxG: number; gEst: boolean; refuels: Refuel[]; land?: Landing; hidden?: boolean;
 };
 export type Launch = { id: string; at: number; pilot: string; ac: string; weapon: string; aa: boolean; hit: boolean; target?: string;
-  dist?: number; aspect?: number; tAlt?: number; tSpd?: number; alt?: number; spd?: number };
+  dist?: number; aspect?: number; tAlt?: number; tSpd?: number; alt?: number; spd?: number;
+  /** Air-to-surface that missed: how far from the target it landed (m). */
+  miss?: number };
 export type PassPoint = { gs: number; lu: number; aoa?: number; h?: number; s?: number };   // h: ft above/below the glideslope, s: m right/left of the centreline
 export type Grade = "_OK_" | "OK" | "(OK)" | "B" | "---" | "B---" | "WO" | "OWO" | "C" | "FD" | "NH";
 export type Pass = {
@@ -63,7 +65,7 @@ const KT = 1.943844, FT = 3.28084, NM = 1852;
 const TANKER = /KC-?135|KC-?10\b|KC-?130|KC-?46|S-3B Tanker|IL-?78|A400|Texaco|Arco|Shell\b|Tanker/i;
 const CARRIER = /AircraftCarrier|CVN|Stennis|Roosevelt|Lincoln|Washington|Truman|Forrestal|Vinson|Kuznetsov|Tarawa|LHA|Supercarrier/i;
 const SEAD = /AntiAircraft|\bSA-?\d|S-300|S-400|Buk|Kub|Tor\b|Osa|Strela|Tunguska|Shilka|ZSU|Patriot|Hawk|Roland|Rapier|NASAMS|SAM|EWR|radar|\bSR\b|\bTR\b|Flap Lid|Clam Shell|Big Bird|Snow Drift|Straight Flush|Dog Ear/i;
-const AA_WPN = /AIM-|R-\d|R-2[47]|R-7[37]|R-60|R-33|R-40|Magic|Matra|MICA|Super 530|PL-|SD-10|Python|Derby|IRIS|Meteor|ASRAAM|Sidewinder|Sparrow|Phoenix|AMRAAM/i;
+const AA_WPN = /AIM[-_]|\bR[-_]?\d|Magic|Matra|MICA|Super[ _]?530|PL[-_]|SD[-_]10|Python|Derby|IRIS|Meteor|ASRAAM|Sidewinder|Sparrow|Phoenix|AMRAAM/i;
 
 const sound = (alt: number) => 340.3 * Math.sqrt(Math.max(216.65, 288.15 - 0.0065 * alt) / 288.15);
 const r1 = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
@@ -192,6 +194,29 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
           const toShooter = deg(Math.atan2(sp.x - tp.x, sp.y - tp.y)), tHdg = deg(Math.atan2(tv.vx, tv.vy));
           l.aspect = Math.round(Math.abs(wrap(toShooter - tHdg)));
         }
+      }
+    }
+    else {
+      // Air-to-surface (Tommy 8/12): release point, own height and speed, distance to the target
+      // (the one hit, else what was near the impact point, else the impact point itself).
+      const sp = posAt(s, w.t0), sv = velAt(s, w.t0);
+      const end = { x: w.x[w.x.length - 1], y: w.y[w.y.length - 1], z: w.z[w.z.length - 1] };
+      let t = tgt;
+      if (!t) {
+        let bd = 400;
+        for (const o of objs) {
+          if ((o.kind !== "ground" && o.kind !== "ship") || w.t1 < o.t0 || w.t1 > o.t1 + 1 || !enemy(s, o)) continue;
+          const q = posAt(o, Math.min(w.t1, o.t1)); if (!q) continue;
+          const d = dist2(end, q);
+          if (d < bd) { bd = d; t = o; }
+        }
+        if (t) l.target = label(t);
+      }
+      if (sp) {
+        l.alt = Math.round(sp.z); l.spd = Math.round(sv.tas * KT);
+        const tp = t ? posAt(t, Math.min(w.t1, t.t1)) : end;
+        if (tp) l.dist = Math.round(dist3(sp, tp));
+        if (!tgt && t) { const q = posAt(t, Math.min(w.t1, t.t1)); if (q) l.miss = Math.round(dist2(end, q)); }
       }
     }
     launches.push(l);
