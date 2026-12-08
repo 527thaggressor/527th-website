@@ -10,7 +10,7 @@ const IT = {
   vis: { all: "Tutti", blue: "Blu", red: "Rossa" },
   slot: { brief: "Briefing", "brief-blue": "Briefing blu", "brief-red": "Briefing rosso" },
   wiz: {
-    steps: ["Evento", "Quando e dove", "Voli e ruoli", "Briefing e file", "Pubblica"],
+    steps: ["Evento", "Quando e dove", "Voli e ruoli", "Intel", "Briefing e file", "Pubblica"],
     stepsMeet: ["Evento", "Quando e dove", "Chi partecipa", "Ordine del giorno", "Documenti", "Pubblica"],
     kind: "Tipo di evento", title: "Titolo", titleHint: "Es. Training: rifornimento in volo", cover: "Copertina (facoltativa)", coverHint: "Qualsiasi forma: si vede sempre intera (fino a 16:9). Senza copertina si usa quella del tipo.",
     desc: "Presentazione breve", descHint: "Due o tre righe: la vedono tutti nella pagina e nell'annuncio.",
@@ -48,7 +48,7 @@ const EN: Tx = {
   vis: { all: "Everyone", blue: "Blue", red: "Red" },
   slot: { brief: "Briefing", "brief-blue": "Blue briefing", "brief-red": "Red briefing" },
   wiz: {
-    steps: ["Event", "When and where", "Flights and roles", "Briefing and files", "Publish"],
+    steps: ["Event", "When and where", "Flights and roles", "Intel", "Briefing and files", "Publish"],
     stepsMeet: ["Event", "When and where", "Who's in", "Agenda", "Documents", "Publish"],
     kind: "Event type", title: "Title", titleHint: "E.g. Training: air-to-air refuelling", cover: "Cover (optional)", coverHint: "Any shape, always shown whole (up to 16:9). Without one, the type's cover is used.",
     desc: "Short intro", descHint: "Two or three lines: everyone sees it on the page and in the announcement.",
