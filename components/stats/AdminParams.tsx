@@ -4,7 +4,7 @@
 // in use, unit and tolerance. A changed row turns yellow with "↺ Ripristina".
 // Officers and warrants change them; the history says who changed what.
 import { useEffect, useState } from "react";
-import { PARAMS, PARAM_GROUPS, DEFAULTS, fmtParam, same, type Params, type ParamChange } from "@/lib/stats-params";
+import { PARAMS, PARAM_GROUPS, DEFAULTS, fmtParam, same, paramEn, type Params, type ParamChange } from "@/lib/stats-params";
 
 const TX = {
   it: { lead: "I valori con cui il sito giudica e conta: circuito e appontaggi, rifornimenti, classifiche. Nella colonna Standard c'è il valore corretto con la sua fonte; In uso è quello che il sito usa adesso. Si possono usare anche per altre statistiche in futuro.", std: "Standard", src: "Fonte dello standard", use: "In uso", unit: "Unità", tol: "Tolleranza", reset: "↺ Ripristina", save: "Salva le modifiche", saved: "Salvato.", bad: "Valore non valido", hist: "Storico delle modifiche", none: "Nessuna modifica finora.", only: "Solo officer e warrant possono cambiarli.", err: "Non riesco a caricare i parametri.", changed: "modificato" },
@@ -45,11 +45,11 @@ export function AdminParams({ lang }: { lang: string }) {
               const v = vals[p.id] ?? p.std, changed = !same(v, p.std);
               return <tr key={p.id} className={changed ? "chg" : ""}>
                 <td>{lang === "en" ? p.en : p.it}</td>
-                <td className="std">{fmtParam(p.std)}</td>
-                <td className="meta">{p.src}</td>
-                <td>{staff ? <input size={9} value={draft[p.id] ?? fmtParam(v)} onChange={(e) => setDraft({ ...draft, [p.id]: e.target.value })} /> : fmtParam(v)}{changed && <span className="meta"> · {L.changed}</span>}</td>
-                <td className="meta">{p.unit}</td>
-                <td className="meta">{p.tol ?? ""}</td>
+                <td className="std">{fmtParam(p.std, lang)}</td>
+                <td className="meta">{lang === "en" ? paramEn(p.src) : p.src}</td>
+                <td>{staff ? <input size={9} value={draft[p.id] ?? fmtParam(v, lang)} onChange={(e) => setDraft({ ...draft, [p.id]: e.target.value })} /> : fmtParam(v, lang)}{changed && <span className="meta"> · {L.changed}</span>}</td>
+                <td className="meta">{lang === "en" ? paramEn(p.unit) : p.unit}</td>
+                <td className="meta">{lang === "en" ? paramEn(p.tol ?? "") : p.tol ?? ""}</td>
                 <td>{staff && changed && <button type="button" className="btn s o" disabled={busy} onClick={() => save({ [p.id]: null })}>{L.reset}</button>}</td>
               </tr>;
             })}</tbody>
