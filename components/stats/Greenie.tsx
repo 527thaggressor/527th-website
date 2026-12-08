@@ -4,6 +4,7 @@
 // against its standard, glideslope and lineup charts, the LSO comment translated,
 // the grade correctable by the editor and the admins.
 import { useState } from "react";
+import { acName } from "@/lib/flight-log";
 import type { Grade, Pass } from "@/lib/tacstats";
 import { lsoTranslate } from "@/lib/tacstats";
 import { GRADE_STYLE, GRADES, gradeLabel } from "@/lib/greenie";
@@ -15,7 +16,7 @@ export function GSquare({ p, onClick, sel, title }: { p: Sq | null; onClick?: ()
   const st = GRADE_STYLE[p.grade];
   const lab = p.grade === "_OK_" ? <u>OK</u> : gradeLabel(p.grade);
   return (
-    <button type="button" className={`gsq${p.night ? " n" : ""}${p.shitHot ? " sh" : ""}${p.auto ? " pv" : ""}`} style={{ background: st.bg, color: st.fg, outline: sel ? "2px solid #fff" : undefined }} onClick={onClick} title={title} disabled={!onClick}>
+    <button type="button" className={`gsq${p.night ? " n" : ""}${p.shitHot ? " sh" : ""}`} style={{ background: st.bg, color: st.fg, outline: sel ? "2px solid #fff" : undefined }} onClick={onClick} title={title} disabled={!onClick}>
       {lab}{p.wire ? <span className="w">{p.wire}</span> : null}
     </button>
   );
@@ -32,7 +33,6 @@ export function GLegend({ lang }: { lang: string }) {
         <span><GSquare p={{ grade: "OK", wire: 3 }} />{en ? "small number = wire caught" : "numero piccolo = cavo preso"}</span>
         <span><GSquare p={{ grade: "OK", wire: 3, night: true }} />{en ? "black corner = night / Case III" : "angolino nero = notte / Case III"}</span>
         <span><GSquare p={{ grade: "OK", wire: 3, shitHot: true }} />{en ? "gold border = shit hot break (+1, max OK)" : "bordo dorato = shit hot break (+1, max OK)"}</span>
-        <span><GSquare p={{ grade: "OK", wire: 3, auto: true }} />{en ? "dashed and faded = automatic grade, LSO to confirm" : "tratteggiato e spento = voto automatico, da confermare"}</span>
       </div>
     </>
   );
@@ -50,8 +50,8 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const st = GRADE_STYLE[pass.grade];
   const gsTol = range(P, "gsTol"), luTol = range(P, "luTol");
   const L = en
-    ? { title: "Landing debrief", trap: "Trap", bolter: "Bolter", wo: "Wave-off", wire: "wire", case: "Case", night: "night", day: "day", groove: "Groove", sec: "Section", std: "Standard", you: "You", pattern: "Pattern", gs: "Glideslope", lu: "Lineup", aoa: "AoA", map: "Pattern around the ship", prof: "Glideslope (side view)", auto: "Automatic grade from the trajectory: the LSO can correct it.", by: "Grade by", edit: "Correct the grade", save: "Save", cancel: "Cancel", comment: "LSO comment", shitHot: "Shit hot break", close: "Close" }
-    : { title: "Debrief dell'appontaggio", trap: "Appontato", bolter: "Bolter", wo: "Wave-off", wire: "cavo", case: "Case", night: "notte", day: "giorno", groove: "Groove", sec: "Sezione", std: "Standard", you: "Tu", pattern: "Circuito", gs: "Planata", lu: "Allineamento", aoa: "AoA", map: "Circuito attorno alla nave", prof: "Planata (vista di lato)", auto: "Voto automatico dalla traiettoria: l'LSO può correggerlo.", by: "Voto di", edit: "Correggi il voto", save: "Salva", cancel: "Annulla", comment: "Commento LSO", shitHot: "Shit hot break", close: "Chiudi" };
+    ? { title: "Landing debrief", trap: "Trap", bolter: "Bolter", wo: "Wave-off", wire: "wire", case: "Case", night: "night", day: "day", groove: "Groove", sec: "Section", std: "Standard", you: "You", pattern: "Pattern", gs: "Glideslope", lu: "Lineup", aoa: "AoA", map: "Pattern around the ship", prof: "Glideslope (side view)", auto: "Automatic grade from the trajectory: the LSO can correct it.", autoT: "Automatic", lsoT: "Confirmed by the LSO", by: "Grade by", edit: "Correct the grade", save: "Save", cancel: "Cancel", comment: "LSO comment", shitHot: "Shit hot break", close: "Close" }
+    : { title: "Debrief dell'appontaggio", trap: "Appontato", bolter: "Bolter", wo: "Wave-off", wire: "cavo", case: "Case", night: "notte", day: "giorno", groove: "Groove", sec: "Sezione", std: "Standard", you: "Tu", pattern: "Circuito", gs: "Planata", lu: "Allineamento", aoa: "AoA", map: "Circuito attorno alla nave", prof: "Planata (vista di lato)", auto: "Voto automatico dalla traiettoria: l'LSO può correggerlo.", autoT: "Automatico", lsoT: "Confermato dall'LSO", by: "Voto di", edit: "Correggi il voto", save: "Salva", cancel: "Annulla", comment: "Commento LSO", shitHot: "Shit hot break", close: "Chiudi" };
   const rows: { k: string; std: string; v?: string; c: string }[] = [];
   const pat = pass.pattern;
   const r = (id: string) => range(P, id);
@@ -94,8 +94,8 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
         <div className="phead">
           <GSquare p={pass} />
           <div>
-            <h3>{L.title} · {pass.pilot}</h3>
-            <div className="meta">{pass.ac} · {pass.ship} · {L.case} {pass.case === 1 ? "I" : "III"} · {pass.night ? L.night : L.day} · {pass.result === "trap" ? L.trap : pass.result === "bolter" ? L.bolter : L.wo}{pass.wire ? ` · ${L.wire} ${pass.wire}` : ""}</div>
+            <h3>{L.title} · {pass.pilot}<span className={`gsrc${pass.auto ? "" : " lso"}`}>{pass.auto ? L.autoT : L.lsoT}</span></h3>
+            <div className="meta">{acName(pass.ac)} · {pass.ship} · {L.case} {pass.case === 1 ? "I" : "III"} · {pass.night ? L.night : L.day} · {pass.result === "trap" ? L.trap : pass.result === "bolter" ? L.bolter : L.wo}{pass.wire ? ` · ${L.wire} ${pass.wire}` : ""}</div>
           </div>
         </div>
         <div>
