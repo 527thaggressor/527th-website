@@ -52,6 +52,14 @@ export type Pass = {
   pattern: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive", number>>;
   /** Track around the ship (m, ramp at 0,0, final course up) and glideslope profile (m from the ramp, ft, lineup m). */
   track: [number, number][]; prof: [number, number, number][];
+  /** Height (ft above the deck) at each point of the track, and where the pattern points are in it (indexes). */
+  talt?: number[]; pidx?: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive" | "groove", number>>;
+  /** The approach from up to 10 nm before the groove (m from the ramp, ft, lineup m), when flown behind the ship. */
+  far?: [number, number, number][];
+  /** Groove entry (NATOPS: wings level on final, lined up): metres behind the ramp. `groove` counts the seconds from there. */
+  gin?: number;
+  /** Height over the ramp when crossing it (ft above the deck, about the hook's: the ideal is ~14 ft on the Hornet). */
+  ramp?: number;
   /** LSO corrections: who and when. */
   by?: string; byAt?: string; hidden?: boolean;
 };
@@ -405,6 +413,14 @@ function frame(o: Obj, s: Obj, t: number, angled: number) {
   return { y: along, x: side, z: (p.z - 22) * FT };
 }
 
+/** The last 180 points of the track, with their heights and the pattern indexes shifted to match. */
+function cut(track: [number, number][], talt: number[], pidx: NonNullable<Pass["pidx"]>) {
+  const off = Math.max(0, track.length - 180);
+  const idx: Pass["pidx"] = {};
+  for (const [k, v] of Object.entries(pidx) as [keyof typeof pidx, number][]) if (v - off >= 0) idx[k] = v - off;
+  return { track: track.slice(off), talt: talt.slice(off), pidx: idx };
+}
+
 const DEV = (v: number, lo: number, hi: number) => (Math.abs(v) < lo ? 0 : Math.abs(v) < hi ? 1 : 2);
 
 export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
@@ -482,33 +498,59 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       // Pattern before the groove (Case I): break, downwind, abeam, 90, 45.
       const pattern: Pass["pattern"] = {};
       const track: [number, number][] = [];
+      const talt: number[] = [];
+      const pidx: Pass["pidx"] = {};
       let brk: number | null = null;
       let prevH: number | null = null;
       for (let u = Math.max(t0, start - 360); u <= (onDeck ?? t); u += 2) {
         const f2 = frame(o, c, u, angled); if (!f2) continue;
-        track.push([Math.round(f2.x), Math.round(f2.y)]);
+        track.push([Math.round(f2.x), Math.round(f2.y)]); talt.push(Math.round(Math.max(0, f2.z)));
         const v = velAt(o, u, 2), sv = velAt(c, u, 10);
         const h = deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy));
         const course = shipHdg(c, u) - angled;
         const rel = Math.abs(wrap(h - course));
         const dist = Math.hypot(f2.x, f2.y);
         if (u < start) {
-          if (prevH !== null && brk === null && dist < 4 * NM && f2.z < 1500 && Math.abs(wrap(h - prevH)) / 2 > 6) { brk = u; pattern.break = Math.round(f2.z); }
-          if (brk !== null && rel > 160 && pattern.downwind === undefined && dist > 0.5 * NM) pattern.downwind = Math.round(f2.z);
-          if (brk !== null && rel > 150 && pattern.abeam === undefined && f2.y < 0 && f2.y > -400) pattern.abeam = r1(Math.abs(f2.x) / NM, 2);
-          if (brk !== null && rel < 100 && rel > 80 && pattern.ninety === undefined) pattern.ninety = Math.round(f2.z);
-          if (brk !== null && rel < 53 && rel > 37 && pattern.fortyfive === undefined) pattern.fortyfive = Math.round(f2.z);
+          if (prevH !== null && brk === null && dist < 4 * NM && f2.z < 1500 && Math.abs(wrap(h - prevH)) / 2 > 6) { brk = u; pattern.break = Math.round(f2.z); pidx.break = track.length - 1; }
+          if (brk !== null && rel > 160 && pattern.downwind === undefined && dist > 0.5 * NM) { pattern.downwind = Math.round(f2.z); pidx.downwind = track.length - 1; }
+          if (brk !== null && rel > 150 && pattern.abeam === undefined && f2.y < 0 && f2.y > -400) { pattern.abeam = r1(Math.abs(f2.x) / NM, 2); pidx.abeam = track.length - 1; }
+          if (pattern.abeam !== undefined && rel < 100 && rel > 80 && pattern.ninety === undefined) { pattern.ninety = Math.round(f2.z); pidx.ninety = track.length - 1; }
+          if (pattern.ninety !== undefined && rel < 53 && rel > 37 && pattern.fortyfive === undefined) { pattern.fortyfive = Math.round(f2.z); pidx.fortyfive = track.length - 1; }
         }
+        if (pidx.groove === undefined && u >= start) pidx.groove = track.length - 1;
         prevH = h;
       }
-      const groove = Math.round((onDeck ?? t) - start);
+      // Groove entry (NATOPS): from where the jet stays lined up with the landing area, wings level
+      // on final, down to the touchdown. Walk back from the end while it keeps within 6° of the
+      // final course and 150 m of the centreline.
+      const end = onDeck ?? t;
+      let gStart = end;
+      for (let u = end - 0.5; u >= Math.max(t0, start - 90); u -= 0.5) {
+        const f2 = frame(o, c, u, angled); if (!f2 || f2.y > 0) continue;
+        const v = velAt(o, u, 1), sv = velAt(c, u, 4);
+        const rel = Math.abs(wrap(deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy)) - (shipHdg(c, u) - angled)));
+        if (rel > 6 || Math.abs(f2.x) > 150 || f2.y < -2 * NM) break;
+        gStart = u;
+      }
+      const gf = frame(o, c, gStart, angled);
+      const gin = gf && gStart < end - 3 ? Math.round(-gf.y) : undefined;
+      const groove = Math.round(end - (gin !== undefined ? gStart : start));
+      // Height over the ramp, the moment it crosses it.
+      let ramp: number | undefined;
+      for (let u = Math.max(start, end - 8); u <= end + 1; u += 0.05) { const f2 = frame(o, c, u, angled); if (f2 && f2.y >= 0) { ramp = Math.round(Math.max(0, f2.z)); break; } }
+      // The approach from up to 10 nm (Case III: platform, dirty-up, glideslope), when it was behind the ship.
+      const far: [number, number, number][] = [];
+      for (let u = Math.max(t0, start - 420); u < start; u += 3) {
+        const f2 = frame(o, c, u, angled); if (!f2) continue;
+        if (f2.y < 0 && f2.y > -10.5 * NM && Math.abs(f2.x) < 0.35 * -f2.y + 400) far.push([Math.round(f2.y), Math.round(f2.z), Math.round(f2.x)]); else far.length = 0;
+      }
       const sec = epoch(a, start);
       const hourLocal = (new Date(sec).getUTCHours() + new Date(sec).getUTCMinutes() / 60 + (a.refLon + (posAt(c, start)?.x ?? 0) / 111_320) / 15 + 24) % 24;
       const night = hourLocal < 6.5 || hourLocal > 18.5;
       const kase: 1 | 3 = night || brk === null ? 3 : 1;
       const step = Math.max(1, Math.ceil(prof.length / 60));
       out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true,
-        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, pts, pattern, track: track.slice(-180), prof: prof.filter((_, i) => i % step === 0) });
+        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: far.filter((_, i) => i % 2 === 0) });
     }
   }
   return out;

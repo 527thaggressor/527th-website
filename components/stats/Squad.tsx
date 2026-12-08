@@ -108,7 +108,7 @@ export function SquadYear({ log, lang, params }: { log: FlightLog; lang: L; para
 
 const sortPasses = (P: LogPass[]) => [...P].sort((a, b) => ord(b) - ord(a));
 
-function useDebrief(log: FlightLog) {
+export function useDebrief(log: FlightLog) {
   const [open, setOpen] = useState<{ pass: Pass; params: Params } | null>(null);
   const [msg, setMsg] = useState("");
   const show = async (x: LogPass) => {
@@ -156,43 +156,3 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
 }
 
 /** The pilot's own Greenie and trend (Zona Aggressors). */
-export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: string; lang: L; params: Params }) {
-  const L = S[lang].my;
-  const p = log.pilots.findIndex((x) => x.id === me);
-  const d = useDebrief(log);
-  const P = p < 0 ? [] : log.passes.filter((x) => x.p === p && CARRIER_AC.test(x.ac)).sort((a, b) => ord(a) - ord(b));
-  if (!P.length) return <p className="meta">{L.none}</p>;
-  const last = Number(params.gpaLast ?? 10);
-  const trend = P.map((_, i) => gpa(P.slice(Math.max(0, i - last + 1), i + 1), last) ?? 0);
-  const W = 640, H = 150, x = (i: number) => 30 + (i / Math.max(1, P.length - 1)) * (W - 40), y = (v: number) => H - 20 - (v / 5) * (H - 30);
-  const grades = Object.keys(GRADE_STYLE).map((g) => ({ g, n: P.filter((x) => x.grade === g).length })).filter((x) => x.n);
-  const wires = [1, 2, 3, 4].map((w) => ({ w, n: P.filter((x) => x.wire === w).length }));
-  const maxW = Math.max(1, ...wires.map((w) => w.n));
-  return (
-    <div className="stx">
-      <GreenieBoard log={log} lang={lang} params={params} only={me} />
-      <div className="grid2">
-        <div>
-          <h3>{L.trend}</h3>
-          <div className="swrap"><svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={L.trend}>
-            {[1, 2, 3, 4, 5].map((v) => <g key={v}><line x1={30} x2={W - 10} y1={y(v)} y2={y(v)} stroke="#33353b" /><text x={4} y={y(v) + 4} fill="#8b8d94" fontSize="11">{v}</text></g>)}
-            <polyline fill="none" stroke="#ec1b30" strokeWidth={2} points={trend.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
-            {P.map((pp, i) => <circle key={i} cx={x(i)} cy={y(GRADE_POINTS[pp.grade] ?? 0)} r={3.5} fill={GRADE_STYLE[pp.grade].bg} />)}
-          </svg></div>
-          <h3>{L.grades}</h3>
-          <div className="schips">{grades.map((g) => <span key={g.g} style={{ display: "inline-flex", gap: 6, alignItems: "center", marginRight: 10 }}><GSquare p={{ grade: g.g as Pass["grade"] }} /> × {g.n}</span>)}</div>
-        </div>
-        <div>
-          <h3>{L.wires}</h3>
-          <div className="swrap">{wires.map((w) => <div key={w.w} style={{ display: "flex", gap: 8, alignItems: "center", margin: "4px 0" }}><b style={{ width: 20 }}>{w.w}</b><span className="pct" style={{ width: 220 }}><i style={{ width: `${(w.n / maxW) * 100}%`, background: w.w === 3 ? "#1d8f4a" : undefined }} /></span><span className="meta">{w.n}</span></div>)}</div>
-          <h3>{L.dn}</h3>
-          <div className="skp"><div><b>{P.filter((x) => !x.night && x.result === "trap").length}</b><span>{L.day}</span></div><div><b>{P.filter((x) => x.night && x.result === "trap").length}</b><span>{L.night}</span></div></div>
-        </div>
-      </div>
-      <h3>{L.list}</h3>
-      <div className="swrap"><table className="stbl"><tbody>{[...P].reverse().slice(0, 20).map((x) => <tr key={x.id}><td><GSquare p={x} onClick={() => d.show(x)} /></td><td>{log.events[x.e]?.title}</td><td>{x.ac}</td><td className="meta">{x.comment ? `${x.comment} · ${lsoTranslate(x.comment, lang)}` : ""}</td></tr>)}</tbody></table></div>
-      <p><a href={`/${lang}/squadriglia/greenie`}>{L.all} →</a></p>
-      {d.open && <PassDebrief pass={d.open.pass} params={d.open.params} lang={lang} onClose={() => d.setOpen(null)} />}
-    </div>
-  );
-}
