@@ -4,6 +4,7 @@
 // calendar shows them in its owner's time zone.
 import type { SquadEvent } from "./data.ts";
 import type { ExternalEvent } from "./ics.ts";
+import { mapName } from "./dcs.ts";
 
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -44,7 +45,7 @@ export function fromSquadEvent(e: SquadEvent, site: string, lang: "it" | "en" = 
   ].filter(Boolean).join("\n\n");
   return {
     uid: `${e.dksId ? `dks-${e.dksId}` : e.id}@527th.it`, title: `527th · ${e.title}`, start: e.date, minutes: e.minutes ?? 120, url,
-    location: [e.theatre, e.server].filter(Boolean).join(" · "), description: desc, category: TYPE[e.type]?.[lang === "en" ? 1 : 0],
+    location: [mapName(e.theatre, lang), e.server].filter(Boolean).join(" · "), description: desc, category: TYPE[e.type]?.[lang === "en" ? 1 : 0],
   };
 }
 

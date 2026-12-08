@@ -2,11 +2,14 @@
 // 16:9, blurred fill), short intro, "Mod in uso" (yellow label + box), the last
 // "Aggiornato" line (48 h) and the calendar links.
 import type { SquadEvent } from "@/lib/data";
+import { mapName } from "@/lib/dcs";
 import type { Lang } from "@/lib/i18n";
 import { opsT } from "@/lib/ops-text";
 import { KIND_COLORS, endsAt } from "@/lib/ops";
 import { When } from "../When";
 import { CoverZoom } from "./CoverZoom";
+import { TranslateScope, TranslateBar, Tr } from "./Translate";
+import { eventTexts } from "@/lib/translate";
 
 const TX = {
   it: { mods: "Mod in uso", updated: "Aggiornato", ago: "", cancelled: "ANNULLATO", addCal: "Aggiungi al calendario", meetPlace: "Dove", duration: "Durata", none: "non specificata", camp: "Campagna", intel: "Intel della campagna", done: "Missione conclusa", inTime: "IN MISSIONE" },
@@ -22,6 +25,7 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
   const dur = `${op.hours ? `${String(op.hours).replace(".5", ",5")} h` : `${L.duration.toLowerCase()} ${L.none}`}`;
   const pill = (t: string, c = "a") => <span key={t} className={`opl ${c}`}>{t.toUpperCase()}</span>;
   return (
+    <TranslateScope src={eventTexts(e)}>
     <header className="ophead" data-guide="event/head">
       <div className="ophead-txt">
         <p className="opkind">
@@ -29,19 +33,21 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
           {op.campaign && <a className="tag o" href={`/${lang}/operazioni/intel/${encodeURIComponent(op.campaign.name)}`}>{op.campaign.name} · Day {op.campaign.day}</a>}
           {op.mods.length > 0 && <span className="modtag" tabIndex={0}>{L.mods} ({op.mods.length})<span className="modpop">{op.mods.map((m) => <span key={m.name}>{m.name}{m.info ? ` · ${m.info}` : ""}</span>)}</span></span>}
         </p>
-        <h1 className="disp page">{e.cancelled && <span className="tag no">{L.cancelled}</span>} {e.title}</h1>
-        <p className="opwhen"><When iso={e.date} lang={lang} /> · {dur}{e.theatre ? ` · ${e.theatre}` : ""}{over && !e.cancelled ? <span className="tag done">{L.done}</span> : null}</p>
+        <h1 className="disp page">{e.cancelled && <span className="tag no">{L.cancelled}</span>} <Tr k="title">{e.title}</Tr></h1>
+        {lang === "en" && <TranslateBar />}
+        <p className="opwhen"><When iso={e.date} lang={lang} /> · {dur}{e.theatre ? ` · ${mapName(e.theatre, lang)}` : ""}{over && !e.cancelled ? <span className="tag done">{L.done}</span> : null}</p>
         {op.kind !== "meeting" && <p className="opl-row">
           {op.coals.length > 1 ? <>{pill(T.coal.blue, "b")}<span className="vs">vs</span>{pill(T.coal.red, "r")}</> : pill(T.coal.blue, "b")}
           {op.missionKind && pill(op.missionKind)}{op.era && pill(T.era[op.era])}{(op.wx ?? []).map((w) => pill(T.wx[w]))}
           {op.inTime && <span className="opl a">🕓 {op.inTime} {L.inTime}</span>}
         </p>}
-        {e.brief && <p className="lead brief">{e.brief}</p>}
+        {e.brief && <p className="lead brief"><Tr k="brief">{e.brief}</Tr></p>}
         {op.mods.length > 0 && <div className="modbox"><b>{L.mods}</b><ul>{op.mods.map((m) => <li key={m.name}>{m.name}{m.info && <> · {/^https?:\/\//.test(m.info) ? <a href={m.info} target="_blank" rel="noopener noreferrer">{m.info}</a> : <span className="meta">{m.info}</span>}</>}</li>)}</ul></div>}
-        {recent && <p className="opupd"><b>{L.updated}</b> · {new Date(last.at).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })} · {last.text}</p>}
+        {recent && <p className="opupd"><b>{L.updated}</b> · {new Date(last.at).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })} · <Tr k="upd">{last.text}</Tr></p>}
         <p className="addcal"><span className="meta">{L.addCal}:</span> <a className="btn s o" href={google} target="_blank" rel="noopener noreferrer">Google</a> <a className="btn s o" href={ics}>iCal</a></p>
       </div>
       {e.image && <CoverZoom src={e.image} alt={e.title} />}
     </header>
+    </TranslateScope>
   );
 }

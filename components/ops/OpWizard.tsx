@@ -5,13 +5,13 @@
 // The whole width is the form; the preview is only in the last step.
 import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
-import { ALL_AIRCRAFT, MAPS, PARTICIPANT_ROLES, SQUAD_ONLY, AIRCRAFT_GROUPS } from "@/lib/dcs";
+import { ALL_AIRCRAFT, MAPS, PARTICIPANT_ROLES, SQUAD_ONLY, AIRCRAFT_GROUPS, mapName } from "@/lib/dcs";
 import { ZONES, localTime, offsetLabel, zonedIso, zulu } from "@/lib/time";
 import { opEmbed } from "@/lib/embed";
 import { dcsDefaults } from "@/lib/callsigns";
 import { opsT } from "@/lib/ops-text";
 import {
-  WX, KIND_COLORS, COAL_COLORS, SUPPORT_ROLES, SITUATION_ROOM, coalRule, missionRule, eventFolder, meetingFolder, SUBFOLDER, noticesFor, newId,
+  WX, KIND_COLORS, COAL_COLORS, SUPPORT_ROLES, roleName, SITUATION_ROOM, coalRule, missionRule, eventFolder, meetingFolder, SUBFOLDER, noticesFor, newId,
   type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Slot, type Vis, type Meeting, type AgendaItem,
 } from "@/lib/ops";
 import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, type Draft } from "@/lib/op-draft";
@@ -289,7 +289,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
       <p className="meta">🔒 {w.placeNote}</p>
     </div> : <>
       <div className="opgrid c2" data-guide="wiz-when/extra">
-        <label>{w.theatre}<select value={d.theatre} onChange={(e) => set({ theatre: e.target.value })}>{MAPS.map((m) => <option key={m.name}>{m.name}</option>)}</select></label>
+        <label>{w.theatre}<select value={d.theatre} onChange={(e) => set({ theatre: e.target.value })}>{MAPS.map((m) => <option key={m.name} value={m.name}>{mapName(m.name, lang)}</option>)}</select></label>
         <label>{w.inTime}<input type="time" value={d.inTime} onChange={(e) => set({ inTime: e.target.value })} /></label>
       </div>
       <div className="gsec" data-guide="wiz-when/coals">
@@ -371,7 +371,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const stepFlights = <>
     <datalist id="op-ac">{ALL_AIRCRAFT.map((a) => <option key={a} value={a} />)}</datalist>
     <datalist id="op-mods">{MOD_LIST.map((a) => <option key={a} value={a} />)}</datalist>
-    <datalist id="op-roles">{SUPPORT_ROLES.map((r) => <option key={r} value={r} />)}</datalist>
+    <datalist id="op-roles">{SUPPORT_ROLES.map((r) => <option key={r} value={roleName(r, lang)} />)}</datalist>
     {d.coals.map(coalBox)}
     <div className="opgrid c2" data-guide="wiz-flights/hold">
       <label>{w.hold}<span className="oprow"><input type="number" min={15} max={1440} step={15} value={d.holdMin} onChange={(e) => set({ holdMin: Math.max(15, +e.target.value || 120) })} /> {w.holdMin}</span><small className="meta">{w.holdD}</small></label>

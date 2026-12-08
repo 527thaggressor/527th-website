@@ -10,7 +10,7 @@ import { missingEnv, type Connector, type Health } from "./types.ts";
 export const CONNECTORS: Connector[] = [sheet, discord, jatf, ...plannerConnectors, drive, ftp, discordOAuth, discordEvents, edgeConfig];
 
 export type ConnectorStatus = {
-  id: string; label: string; kind: Connector["kind"]; table?: string; fallback: string;
+  id: string; label: string; kind: Connector["kind"]; table?: string; fallback: string; en: Connector["en"];
   missing: string[]; optional: string[]; configured: boolean; health: Health | null;
 };
 
@@ -20,7 +20,7 @@ export async function statusAll(list: Connector[] = CONNECTORS): Promise<Connect
     const missing = missingEnv(c);
     const configured = missing.length === 0;
     return {
-      id: c.id, label: c.label, kind: c.kind, table: c.table, fallback: c.fallback,
+      id: c.id, label: c.label, kind: c.kind, table: c.table, fallback: c.fallback, en: c.en,
       missing, optional: (c.optional ?? []).filter((k) => !process.env[k]), configured,
       health: configured ? await c.check() : null,
     };
