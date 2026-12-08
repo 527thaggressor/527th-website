@@ -3,11 +3,12 @@
 // aircraft menu on every item, records top 3) and the Greenie Board (public; each pilot
 // also sees their own in the Zona Aggressors with the trend).
 import { useMemo, useState } from "react";
-import { TOP_HOOK_AC, topHooks, filterLog, totals, byKey, gpa, RECORDS, recordTable, ord, GRADE_POINTS, type FlightLog, type Filter, type LogPass } from "@/lib/flight-log";
+import { TOP_HOOK_AC, topHooks, filterLog, totals, byKey, gpa, RECORDS, recordTable, ord, posLabel, GRADE_POINTS, type FlightLog, type Filter, type LogPass } from "@/lib/flight-log";
 import { CARRIER_AC, GRADE_STYLE } from "@/lib/greenie";
 import { HELO } from "@/lib/op-draft";
 import { lsoTranslate, type Pass } from "@/lib/tacstats";
 import { Dropdown } from "./Dropdown";
+import { taskText, taskCode } from "@/lib/ops";
 import { FilterBar, GROUP_COLOR, nf, FLIGHT_TEXT } from "./FlightStats";
 import { GSquare, GLegend, PassDebrief } from "./Greenie";
 import type { Params } from "@/lib/stats-params";
@@ -64,7 +65,7 @@ function RankCard({ log, id, lang, params }: { log: FlightLog; id: keyof (typeof
         <Dropdown small label={L.acAll} value={ac} onChange={setAc} items={id === "top" ? TOP_HOOK_AC.map((x) => ({ v: x.key, t: x.key })) : [{ v: "", t: L.acAll }, ...acs.map((a) => ({ v: a, t: a }))]} />
       </div>
       {L.r[dk] && <p className="meta" style={{ margin: "2px 0 6px", fontSize: 12.5 }}>{L.r[dk].replace("{n}", String(topHook))}</p>}
-      {rows.length ? <table className="stbl"><tbody>{rows.map((r, k) => <tr key={r.p}><td style={{ width: 34 }}><span className={`rpos p${k + 1}`}>{k < 3 && <b>★</b>}{k + 1}°</span></td><td>{log.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${log.pilots[r.p].slug}`}>{log.pilots[r.p].name}</a> : log.pilots[r.p]?.name}{id === "role" && r.sub ? <small className="meta"> · {r.sub}</small> : null}</td><td className="r"><b>{fmt(r)}</b></td></tr>)}</tbody></table> : <p className="meta">{L.nobody}</p>}
+      {rows.length ? <table className="stbl"><tbody>{rows.map((r, k) => <tr key={r.p}><td style={{ width: 34 }}><span className={`rpos p${k + 1}`}>{k < 3 && <b>★</b>}{posLabel(k + 1, lang)}</span></td><td>{log.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${log.pilots[r.p].slug}`}>{log.pilots[r.p].name}</a> : log.pilots[r.p]?.name}{id === "role" && r.sub ? <small className="meta" title={taskText(r.sub, lang) || undefined}> · {taskCode(r.sub)}</small> : null}</td><td className="r"><b>{fmt(r)}</b></td></tr>)}</tbody></table> : <p className="meta">{L.nobody}</p>}
     </div>
   );
 }
@@ -99,7 +100,7 @@ export function SquadYear({ log, lang, params }: { log: FlightLog; lang: L; para
       <div className="rgrid">{tables.filter((x) => x.rows.length).map(({ d, rows }) => (
         <div key={d.id} className="rtile" style={{ ["--c" as string]: GROUP_COLOR[d.group], cursor: "default" }}>
           <div className="t">{lang === "en" ? d.en : d.it}</div>
-          <ol style={{ margin: "6px 0 0", paddingLeft: 0, listStyle: "none" }}>{rows.map((r, k) => <li key={r.p} style={{ display: "flex", gap: 8, fontSize: 14, padding: "2px 0" }}>{d.negative ? <span className="rpos neg">{k + 1}°</span> : <span className={`rpos p${k + 1}`}><b>★</b></span>}<span>{fl.pilots[r.p]?.name}</span><b style={{ marginLeft: "auto" }}>{nf(r.v, lang, 2)}{d.unit ? ` ${d.unit}` : ""}</b></li>)}</ol>
+          <ol style={{ margin: "6px 0 0", paddingLeft: 0, listStyle: "none" }}>{rows.map((r, k) => <li key={r.p} style={{ display: "flex", gap: 8, fontSize: 14, padding: "2px 0" }}>{d.negative ? <span className="rpos neg">{posLabel(k + 1, lang)}</span> : <span className={`rpos p${k + 1}`}><b>★</b></span>}<span>{fl.pilots[r.p]?.name}</span><b style={{ marginLeft: "auto" }}>{nf(r.v, lang, 2)}{d.unit ? ` ${d.unit}` : ""}</b></li>)}</ol>
         </div>
       ))}</div>
     </div>
