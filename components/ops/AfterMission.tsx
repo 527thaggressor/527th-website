@@ -24,7 +24,7 @@ type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string 
 const TX = {
   it: {
     title: "Post missione e debrief", must: "Devi ancora completare il debrief di {f}", mustD: "Basta che lo faccia uno del volo: clicca qui per compilarlo.", tacview: "Tacview ufficiale", noTac: "Nessun Tacview ancora.", upTac: "Carica il Tacview", files: "File e video dopo la missione", addFiles: "Aggiungi file", addLink: "Aggiungi link (video, foto…)", save: "Salva",
-    match: "Abbinamento nomi Tacview", matchD: "Solo i velivoli con pilota umano. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente.", nobody: "— nessuno —", flew: "Chi ha volato", present: "presente", absent: "assente", done: "Debrief completato ✓", missing: "Debrief mancante ✕", read: "Leggi", by: "di", bz: "Bravo Zulu", bzNeg: "Da migliorare", votes: "Voti all'editor", from: "da", intel: "Intel della giornata", intelAll: "Tutto l'Intel della campagna", noIntel: "Nessuna voce Intel per questa giornata.", debFiles: "File del debrief", newTab: "Apri in una nuova scheda", download: "Scarica", close: "Chiudi",
+    match: "Abbinamento nomi Tacview", matchD: "Solo i velivoli con pilota umano. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente.", nobody: "— nessuno —", flew: "Chi ha volato", present: "presente", absent: "assente", done: "Debrief completato ✓", missing: "Debrief mancante ✕", read: "Leggi", by: "di", bz: "Bravo Zulu", bzNeg: "Da migliorare", votes: "Voti all'editor", from: "da", intel: "Intel della giornata", intelAll: "Tutto l'Intel della campagna", noIntel: "Nessuna voce Intel per questa giornata.", debFiles: "File del debrief", newTab: "Apri in una nuova scheda", download: "Scarica", close: "Chiudi", del: "Elimina debrief", delSure: "Eliminare il debrief di {f}?", delD: "Si cancellano anche il voto all'editor e i Bravo Zulu dati in questo debrief; l'Intel resta. Il volo potrà rifare il debrief da capo. Non si può annullare.", delYes: "Sì, elimina", deleting: "Elimino…",
     outcomes: { success: "Successo", partial: "Parziale", fail: "Fallita" } as Record<Outcome, string>,
     form: "Debrief", s1: "1 · Esito", s2: "2 · Statistiche", s2tac: "Statistiche dal Tacview ufficiale: si possono correggere.", s2man: "Nessun Tacview ufficiale: inseriscile a mano o carica il tuo Tacview (diventa quello di tutti).", aa: "Abbattimenti A/A", ag: "Bersagli a terra", losses: "Perdite", ej: "Eiezioni",
     s3: "3 · Debrief del volo", recon: "Ricostruzione (obbligatoria)", reconHint: "Cosa è successo dal decollo all'atterraggio: ingresso, attacco, minacce, uscita.", points: "Punti chiave (facoltativi)", effect: "Esito", cause: "Causa", fix: "Correzione", addPoint: "Aggiungi punto", objective: "Obiettivo",
@@ -47,7 +47,7 @@ const TX = {
   },
   en: {
     title: "After the mission and debrief", must: "You still have to complete the debrief of {f}", mustD: "One pilot of the flight is enough: click here to fill it in.", tacview: "Official Tacview", noTac: "No Tacview yet.", upTac: "Upload the Tacview", files: "Files and videos after the mission", addFiles: "Add files", addLink: "Add a link (video, photos…)", save: "Save",
-    match: "Tacview name matching", matchD: "Only aircraft with a human pilot. Attendance comes from here: signed up but not in the Tacview counts as absent.", nobody: "— nobody —", flew: "Who flew", present: "present", absent: "absent", done: "Debrief done ✓", missing: "Debrief missing ✕", read: "Read", by: "by", bz: "Bravo Zulu", bzNeg: "To improve", votes: "Ratings for the editor", from: "from", intel: "Intel of the day", intelAll: "All the campaign Intel", noIntel: "No Intel entries for this day.", debFiles: "Debrief files", newTab: "Open in a new tab", download: "Download", close: "Close",
+    match: "Tacview name matching", matchD: "Only aircraft with a human pilot. Attendance comes from here: signed up but not in the Tacview counts as absent.", nobody: "— nobody —", flew: "Who flew", present: "present", absent: "absent", done: "Debrief done ✓", missing: "Debrief missing ✕", read: "Read", by: "by", bz: "Bravo Zulu", bzNeg: "To improve", votes: "Ratings for the editor", from: "from", intel: "Intel of the day", intelAll: "All the campaign Intel", noIntel: "No Intel entries for this day.", debFiles: "Debrief files", newTab: "Open in a new tab", download: "Download", close: "Close", del: "Delete debrief", delSure: "Delete the {f} debrief?", delD: "The rating for the editor and the Bravo Zulus given in this debrief go too; the Intel stays. The flight can debrief again from scratch. This can't be undone.", delYes: "Yes, delete", deleting: "Deleting…",
     outcomes: { success: "Success", partial: "Partial", fail: "Failed" } as Record<Outcome, string>,
     form: "Debrief", s1: "1 · Outcome", s2: "2 · Numbers", s2tac: "Numbers from the official Tacview: you can correct them.", s2man: "No official Tacview: type them in or upload your Tacview (it becomes everyone's).", aa: "A/A kills", ag: "Ground targets", losses: "Losses", ej: "Ejections",
     s3: "3 · Flight debrief", recon: "Reconstruction (required)", reconHint: "What happened from take-off to landing: ingress, attack, threats, egress.", points: "Key points (optional)", effect: "Outcome", cause: "Cause", fix: "Correction", addPoint: "Add point", objective: "Objective",
@@ -104,6 +104,8 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [col, setCol] = useState<"squadron" | "jatf" | null>(null);
   const [amsg, setAmsg] = useState("");
   const [showAi, setShowAi] = useState(false);
+  const [delAsk, setDelAsk] = useState(false);
+  const [delBusy, setDelBusy] = useState(false);
   const over = Date.now() >= endsAt(ev.date, op.hours);
   const folder = eventFolder(ev.title.replace(/ - Day \d+.*$/, ""), op.campaign);
   const load = () => {
@@ -272,7 +274,19 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           <p className="wlab">{L.recon.replace(/ \(.*\)/, "")}</p><p className="pre">{readOne.recon}</p>
           {readOne.points.length > 0 && <table className="kp"><thead><tr><th>{L.effect}</th><th>{L.cause}</th><th>{L.fix}</th></tr></thead><tbody>{readOne.points.map((p, i) => <tr key={i}><td>{p.effect}</td><td>{p.cause}</td><td>{p.fix}</td></tr>)}</tbody></table>}
           {readOne.files.length > 0 && <><p className="wlab">{L.debFiles}</p><div className="ftiles">{readOne.files.map((f) => tile(f))}</div></>}
-          <div className="wrow"><button type="button" className="btn s o" onClick={() => setReadOne(null)}>{L.cancel}</button></div>
+          <div className="wrow">{(readOne.owner === me.id || d.editor) && <button type="button" className="btn s danger" onClick={() => setDelAsk(true)}>{L.del}</button>}<button type="button" className="btn s o" onClick={() => setReadOne(null)}>{L.cancel}</button></div>
+        </div>
+      </div>}
+      {readOne && delAsk && <div className="opmodal" role="alertdialog" aria-modal onClick={(e) => e.target === e.currentTarget && !delBusy && setDelAsk(false)}>
+        <div className="opmodal-box">
+          <h3>{L.delSure.replace("{f}", readOne.label)}</h3>
+          <p className="meta">{L.delD}</p>
+          <div className="wrow"><button type="button" className="btn s o" disabled={delBusy} onClick={() => setDelAsk(false)}>{L.cancel}</button><button type="button" className="btn s danger" disabled={delBusy} onClick={async () => {
+            setDelBusy(true);
+            const r = await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "delete-debrief", id: readOne.id }) }).catch(() => null);
+            setDelBusy(false); setDelAsk(false);
+            if (r?.ok) { setReadOne(null); load(); } else setMsg(L.err);
+          }}>{delBusy ? L.deleting : L.delYes}</button></div>
         </div>
       </div>}
       {view && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setView(null)}>
