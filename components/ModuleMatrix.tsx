@@ -1,5 +1,6 @@
 "use client";
 import { Fragment, useEffect, useState } from "react";
+import { mapName } from "@/lib/dcs";
 import type { MatrixRow, Section } from "@/lib/module-matrix";
 import { useMe } from "./Zone";
 import { ModulePicker } from "./ModulePicker";
@@ -98,10 +99,10 @@ export function ModuleMatrix({ sections, groups, data, avatars, lang, t }: { sec
       <div className="mfbar">
         <input type="search" placeholder={t.mf.search} value={f.q} onChange={(e) => f.set({ q: e.target.value })} />
         <span className="lbl">{t.mf.mods}</span>
-        {f.picks.map((c) => <button type="button" key={c} className="chip" title={t.mf.remove} onClick={() => f.toggle(c)}>{c} <i aria-hidden>×</i></button>)}
+        {f.picks.map((c) => <button type="button" key={c} className="chip" title={t.mf.remove} onClick={() => f.toggle(c)}>{mapName(c, lang)} <i aria-hidden>×</i></button>)}
         <select value="" onChange={(e) => e.target.value && f.toggle(e.target.value)} aria-label={t.mf.add}>
           <option value="">{t.mf.add}</option>
-          {sections.map((s) => <optgroup key={s.id} label={lang === "en" ? s.en : s.it}>{s.cols.filter((c) => !f.picks.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>)}
+          {sections.map((s) => <optgroup key={s.id} label={lang === "en" ? s.en : s.it}>{s.cols.filter((c) => !f.picks.includes(c)).map((c) => <option key={c} value={c}>{mapName(c, lang)}</option>)}</optgroup>)}
         </select>
         <span className="seg" role="group">
           <button type="button" className={f.mode === "all" ? "on" : ""} aria-pressed={f.mode === "all"} onClick={() => f.set({ mode: "all" })}>{t.mf.all}</button>
@@ -127,7 +128,7 @@ export function ModuleMatrix({ sections, groups, data, avatars, lang, t }: { sec
                   {secs.map((s) => (
                     <Fragment key={s.id}>
                       {!narrow && <th className="st"><span>Tot</span></th>}
-                      {s.cols.map((c) => <th key={c} className={f.picks.includes(c) ? "pick" : undefined} title={t.mf.pickCol} onClick={() => f.toggle(c)}><span>{c}</span></th>)}
+                      {s.cols.map((c) => <th key={c} className={f.picks.includes(c) ? "pick" : undefined} title={t.mf.pickCol} onClick={() => f.toggle(c)}><span>{mapName(c, lang)}</span></th>)}
                     </Fragment>
                   ))}
                 </tr>

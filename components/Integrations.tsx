@@ -7,6 +7,18 @@ import { DiscordChannels } from "./DiscordChannels";
 type T = ReturnType<typeof import("@/lib/zone").zt>["adm"]["int"];
 const ORDER: ConnectorStatus["kind"][] = ["data", "planner", "files", "infra"];
 
+// The probes answer in Italian; on /en the known phrases are shown in English.
+const DETAIL_EN: [RegExp, string][] = [
+  [/^variabili mancanti$/, "missing variables"], [/^Discord raggiungibile$/, "Discord reachable"],
+  [/^lettura e scrittura$/, "read and write"], [/^solo lettura \(manca (\w+)\)$/, "read only ($1 missing)"],
+  [/^(\d+) file in cima alla cartella$/, "$1 files at the top of the folder"], [/^(\d+) voci nella cartella principale$/, "$1 items in the main folder"],
+  [/^(.*), (\S+) membri$/, "$1, $2 members"], [/^(\d+) righe$/, "$1 rows"], [/^(\d+) missioni confermate$/, "$1 confirmed missions"],
+  [/^risposta non valida$/, "invalid response"], [/^nessun membro letto$/, "no members read"], [/^ATO non collegato$/, "ATO not connected"],
+  [/^sito raggiungibile, ATO collegato$/, "site reachable, ATO connected"], [/^sito raggiungibile, ATO non collegato$/, "site reachable, ATO not connected"],
+  [/^foglio non raggiungibile: usata la copia$/, "sheet not reachable: using the copy"],
+];
+const detailEn = (s: string) => { for (const [re, to] of DETAIL_EN) if (re.test(s)) return s.replace(re, to); return s; };
+
 // Pannello admin > Integrazioni: one card per connector, grouped by kind,
 // with its state, missing variables and what the site does when it's down.
 export function Integrations({ t, lang, err }: { t: T; lang: string; err: string }) {
@@ -17,6 +29,7 @@ export function Integrations({ t, lang, err }: { t: T; lang: string; err: string
     fetch("/api/zone/admin/integrations").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { setData(d); setState(""); }).catch(() => setState("err"));
   }, []);
   useEffect(load, [load]);
+  const en = lang === "en";
   const time = (d: string) => new Date(d).toLocaleTimeString(lang === "en" ? "en-GB" : "it-IT", { hour: "2-digit", minute: "2-digit" });
   return (
     <div className="integr">
@@ -38,11 +51,11 @@ export function Integrations({ t, lang, err }: { t: T; lang: string; err: string
               const st = !s.configured ? "off" : s.health?.ok ? "ok" : "down";
               return (
                 <li key={s.id} className={`ist-${st}`}>
-                  <span className="iname"><i aria-hidden /> <b>{s.label}</b> <em>{t[st]}</em></span>
-                  {s.health?.detail && <small className="meta">{s.health.detail}{s.health.ok ? ` · ${s.health.ms} ms` : ""}</small>}
+                  <span className="iname"><i aria-hidden /> <b>{en ? s.en.label : s.label}</b> <em>{t[st]}</em></span>
+                  {s.health?.detail && <small className="meta">{en ? detailEn(s.health.detail) : s.health.detail}{s.health.ok ? ` · ${s.health.ms} ms` : ""}</small>}
                   {s.missing.length > 0 && <small>{t.missing}: <code>{s.missing.join(", ")}</code></small>}
                   {s.optional.length > 0 && <small className="meta">{t.optional}: <code>{s.optional.join(", ")}</code></small>}
-                  <small className="meta">{t.fallback}: {s.fallback}</small>
+                  <small className="meta">{t.fallback}: {en ? s.en.fallback : s.fallback}</small>
                   {s.table && <small className="meta">{t.table}: <code>{s.table}</code></small>}
                 </li>
               );

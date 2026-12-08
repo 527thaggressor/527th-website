@@ -634,6 +634,10 @@ legend .ghelp,h2 .ghelp,h3 .ghelp{float:right;margin-left:16px;font-size:14px}
 .gwin.mob .tabs button{white-space:nowrap;flex:none}
 .gwin img{cursor:zoom-in}
 .ghi.cut{border-top-color:transparent}
+/* Translate bar on /en event pages (Tommy 8/12/2026) */
+.trbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:4px 0 10px;font-size:14px;color:var(--mute)}
+.trtag{border:1px solid #6b6f78;color:#cacaca;padding:2px 6px;border-radius:2px;font-size:12px;letter-spacing:.06em}
+.trbar .trbtn{border-color:var(--red)}
 /* Debrief: mission type (Tommy 8/12) */
 .debform .tsel{display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:12px;align-items:center}
 .debform .tsel .csm-btn{width:100%;justify-content:space-between}
