@@ -296,7 +296,7 @@
 .debbar{position:sticky;top:var(--hdr,64px);z-index:4;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;color:#ff2a3d;text-decoration:none;padding:9px 16px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.4);
   background:#2a0d11 repeating-linear-gradient(-45deg,rgba(255,42,61,.22) 0 14px,rgba(255,42,61,.08) 14px 28px);background-size:39.6px 100%;animation:debtape 1s linear infinite;
   border-top:1px solid #ff2a3d;border-bottom:2px solid #ff2a3d}
-.debbar b{white-space:nowrap}.debbar span{color:#ff8a95}
+.debbar b{white-space:nowrap;font:600 16px var(--display);letter-spacing:.02em}.debbar span{color:#ff8a95}
 .debbar:hover{background-color:#3a1016}
 @media(prefers-reduced-motion:reduce){.debbar{animation:none}}
 .after{display:grid;gap:14px;border:1px solid var(--line);border-top:3px solid var(--red);border-radius:3px;background:var(--bg2);padding:18px 20px}
