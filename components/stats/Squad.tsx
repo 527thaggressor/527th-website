@@ -129,9 +129,11 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
   const [f, setF] = useState<Filter>({});
   const [n, setN] = useState(Number(params.gpaLast ?? 10));
   const [src, setSrc] = useState<"" | "lso" | "auto">("");
+  const [kc, setKc] = useState<"" | "1" | "3">("");
+  const [dn, setDn] = useState<"" | "d" | "n">("");
   const fl = useMemo(() => filterLog(log, f), [log, f]);
   const d = useDebrief(log);
-  const P = fl.passes.filter((x) => CARRIER_AC.test(x.ac) && (!src || (src === "lso" ? !x.auto : x.auto)));
+  const P = fl.passes.filter((x) => CARRIER_AC.test(x.ac) && (!src || (src === "lso" ? !x.auto : x.auto)) && (!kc || String(x.case) === kc) && (!dn || (dn === "n") === x.night));
   const ps = [...new Set(P.map((x) => x.p))].filter((p) => !only || fl.pilots[p]?.id === only);
   const rows = ps.map((p) => { const mine = sortPasses(P.filter((x) => x.p === p)); return { p, mine, g: gpa(mine, n), traps: mine.filter((x) => x.result === "trap").length }; })
     .sort((a, b) => (b.g ?? -1) - (a.g ?? -1));
@@ -141,7 +143,9 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
       {!only && <p className="sub">{L.lead}</p>}
       <FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="sfilt"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.passes}` }))} />
-        <span className="lab">{L.src}</span><Dropdown label={L.src} value={src} onChange={(v) => setSrc(v as "" | "lso" | "auto")} items={[{ v: "", t: L.srcAll }, { v: "lso", t: L.srcLso }, { v: "auto", t: L.srcAuto }]} /></div>
+        <span className="lab">{L.src}</span><Dropdown label={L.src} value={src} onChange={(v) => setSrc(v as "" | "lso" | "auto")} items={[{ v: "", t: L.srcAll }, { v: "lso", t: L.srcLso }, { v: "auto", t: L.srcAuto }]} />
+        <span className="lab">Case</span><Dropdown label="Case" value={kc} onChange={(v) => setKc(v as "" | "1" | "3")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "1", t: "Case I" }, { v: "3", t: "Case III" }]} />
+        <span className="lab">{lang === "en" ? "Day / night" : "Giorno / notte"}</span><Dropdown label={lang === "en" ? "Day / night" : "Giorno / notte"} value={dn} onChange={(v) => setDn(v as "" | "d" | "n")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "d", t: lang === "en" ? "Day" : "Giorno" }, { v: "n", t: lang === "en" ? "Night" : "Notte" }]} /></div>
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th style={{ textAlign: "right" }}>{L.gpa}</th><th>{L.last} {n}</th></tr></thead><tbody>
         {rows.map((r) => <tr key={r.p}>
           <td className="who">{fl.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${fl.pilots[r.p].slug}`}>{fl.pilots[r.p].name}</a> : fl.pilots[r.p]?.name}{(th[fl.pilots[r.p]?.id ?? ""] ?? []).map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}<small>{r.traps} {r.traps === 1 ? (lang === "en" ? "trap" : "appontaggio") : L.traps.toLowerCase()}</small></td>
