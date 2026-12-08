@@ -100,6 +100,18 @@ JOBS.push({
   },
 });
 
+// Allied groups: their events, from the channel where their bot posts them (lib/allies.ts).
+JOBS.push({
+  source: "allies.events", tags: ["allies"],
+  async run() {
+    const { pullAllyEvents } = await import("./allies-store.ts");
+    const { events, errors } = await pullAllyEvents();
+    if (errors.length && !events.length) throw new Error(`Eventi dei gruppi alleati non letti: ${errors.join(", ")}`);
+    await saveSnapshot("allies.events", JSON.stringify(events));
+    return events.length;
+  },
+});
+
 // Icons of the announcement as emoji of the bot (lib/discord-emoji.ts): uploads the missing ones.
 JOBS.push({
   source: "discord.emoji",

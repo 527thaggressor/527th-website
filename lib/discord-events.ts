@@ -12,7 +12,7 @@ import type { SquadEvent } from "./data.ts";
 import type { SignupState } from "./db/signups.ts";
 import type { EventMeta } from "./db/events.ts";
 import { compose } from "./signup-view.ts";
-import { eventEmbed, opEmbed, type Embed } from "./embed.ts";
+import { eventEmbed, opEmbed, type Embed, type SeatGroups } from "./embed.ts";
 import { formatPosition } from "./callsign.ts";
 import { botEmoji, type EmojiMap } from "./discord-emoji.ts";
 
@@ -44,8 +44,8 @@ const L = {
 };
 
 /** Embed + buttons for the announcement. A cancelled or past event keeps the embed, without buttons. */
-export function announcement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now(), emoji: EmojiMap = {}): { embeds: Embed[]; components: Row[] } {
-  if (ev.op) return opAnnouncement(ev, st, lang, now, emoji);
+export function announcement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now(), emoji: EmojiMap = {}, groups: SeatGroups = []): { embeds: Embed[]; components: Row[] } {
+  if (ev.op) return opAnnouncement(ev, st, lang, now, emoji, groups);
   const t = L[lang];
   const full = withSignups(ev, st);
   const embed = eventEmbed(full, SITE(), lang);
@@ -78,9 +78,9 @@ const L2 = {
 };
 /** A bot emoji "<:name:id>" as a button emoji. */
 const btnEmoji = (e?: string) => { const m = e?.match(/^<:(\w+):(\d+)>$/); return m ? { emoji: { name: m[1], id: m[2] } } : {}; };
-export function opAnnouncement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now(), emoji: EmojiMap = {}): { embeds: Embed[]; components: Row[] } {
+export function opAnnouncement(ev: SquadEvent, st: SignupState, lang: "it" | "en" = "it", now = Date.now(), emoji: EmojiMap = {}, groups: SeatGroups = []): { embeds: Embed[]; components: Row[] } {
   const t = L[lang], t2 = L2[lang];
-  const embed = opEmbed(ev, st, SITE(), lang, emoji);
+  const embed = opEmbed(ev, st, SITE(), lang, emoji, groups);
   const url = `${SITE()}/${lang}/operazioni/${ev.id}`;
   if (ev.cancelled) return { embeds: [{ ...embed, title: `❌ ${t.cancelled} · ${ev.title}`, color: GREY }], components: [] };
   const end = Date.parse(ev.date) + (ev.op!.hours ?? 6) * 3600_000;
@@ -155,7 +155,7 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   const targets = targetsOf(ev.op?.channels, await listChannels());
   if (!targets.length) return { posted: false, error: "not-configured" };
   const st = await readSignups(id);
-  const msg = announcement(ev, ev.op ? await withDiscordNames(st) : st, "it", Date.now(), ev.op ? await botEmoji() : {});
+  const msg = announcement(ev, ev.op ? await withDiscordNames(st) : st, "it", Date.now(), ev.op ? await botEmoji() : {}, ev.op ? await seatGroups() : []);
   const posts = postsOf(meta);
   const tooEarly = !o.force && Date.parse(ev.date) - Date.now() > ANNOUNCE_DAYS * 864e5;
   let posted = false, error: string | undefined, removedAll = true;
@@ -302,4 +302,9 @@ export async function sendReminders(now = Date.now()): Promise<number> {
     if (r?.ok) { await setEventMeta(e.id, { reminded: new Date(now).toISOString() }); sent++; }
   }
   return sent;
+}
+
+/** Allied groups for the "🔒 FD" seat marks of the announcement. */
+export async function seatGroups(): Promise<SeatGroups> {
+  try { return (await (await import("./allies-store.ts")).allies()).map((a) => ({ role: a.role, name: a.name, short: a.short })); } catch { return []; }
 }

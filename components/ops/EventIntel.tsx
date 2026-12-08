@@ -22,6 +22,7 @@ export const MAP_TX = {
     intel: "Intel", none: "La mappa non è disponibile per questo teatro.", loading: "Carico la mappa…", labels: "Etichette", mine: "Solo il mio volo", filters: "Filtri", vis: "Visualizzazione",
     op: "Opacità", size: "Dimensione", apNames: "Nomi degli aeroporti", icao: "ICAO", dcs: "Nome DCS", noName: "Nessuno", own: "Stai usando le tue impostazioni: valgono solo per te.", def: "Stai usando quelle dell'editor.", reset: "Torna a quelle di default",
     t: { target: "Obiettivi", point: "Punti", line: "Linee", area: "Aree", hold: "Holding", bull: "Bullseye", note: "Note", asset: "Supporto", threat: "Minacce", airway: "Aerovie" } as Record<MEl["t"], string>,
+    ln: { solid: "Linea", dash: "Linea", dot: "Linea", dashdot: "Linea", route: "Rotta", flot: "FLOT", feba: "FEBA", fscl: "FSCL", pl: "Phase line", bnd: "Confine di settore", corr: "Corridoio", corrd: "Corridoio", geo: "Confine" } as Record<string, string>,
     ap: "Aeroporti", nav: "Radioaiuti", prev: "Intel dei giorni precedenti", home: "Partenza", alt: "Alternato", be: "BE", flight: "Volo", noFlight: "Non sei in un volo.",
     prevBy: "Day {d} · da {b}", photos: "{n} foto", others: "Altri elementi", side: { blue: "Blu", red: "Rossa", all: "Tutte" } as Record<string, string>, ring: "raggio", acq: "scoperta",
     classified: "PvP: vedi solo gli elementi della tua coalizione e quelli comuni.", sizeN: { s: "Piccola", m: "Normale", l: "Grande" },
@@ -30,6 +31,7 @@ export const MAP_TX = {
     intel: "Intel", none: "The map isn't available for this theatre.", loading: "Loading the map…", labels: "Labels", mine: "My flight only", filters: "Filters", vis: "Display",
     op: "Opacity", size: "Size", apNames: "Airfield names", icao: "ICAO", dcs: "DCS name", noName: "None", own: "You're using your own settings: they apply only to you.", def: "You're using the editor's.", reset: "Back to the defaults",
     t: { target: "Targets", point: "Points", line: "Lines", area: "Areas", hold: "Holdings", bull: "Bullseye", note: "Notes", asset: "Support", threat: "Threats", airway: "Airways" } as Record<MEl["t"], string>,
+    ln: { solid: "Line", dash: "Line", dot: "Line", dashdot: "Line", route: "Route", flot: "FLOT", feba: "FEBA", fscl: "FSCL", pl: "Phase line", bnd: "Sector boundary", corr: "Corridor", corrd: "Corridor", geo: "Border" } as Record<string, string>,
     ap: "Airfields", nav: "Navaids", prev: "Intel of the earlier days", home: "Departure", alt: "Alternate", be: "BE", flight: "Flight", noFlight: "You're not in a flight.",
     prevBy: "Day {d} · by {b}", photos: "{n} photos", others: "Other elements", side: { blue: "Blue", red: "Red", all: "Both" } as Record<string, string>, ring: "radius", acq: "detection",
     classified: "PvP: you see only your coalition's elements and the shared ones.", sizeN: { s: "Small", m: "Normal", l: "Large" },
@@ -74,7 +76,7 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const center = els.length ? anchorOf(els[0]) : first;
   const s = els.find((e) => e.id === sel), p = sel?.startsWith("intel:") ? prev.find((x) => `intel:${x.id}` === sel) : null;
   const flightName = (id?: string) => { const f = ev.op?.fixed.find((x) => x.id === id); return f ? `${f.name} ${f.number}` : ""; };
-  const title = (e: MEl) => e.t === "target" ? `${e.group}${e.el}${e.name ? ` · ${e.name}` : ""}` : e.t === "threat" ? (e.name || threatOf(e.unit)?.[0] || e.unit) : e.t === "asset" ? e.callsign : e.t === "note" ? e.text.split("\n")[0] : e.t === "bull" ? `Bullseye${e.name ? ` «${e.name}»` : ""}` : e.t === "airway" ? e.des : e.name || L.t[e.t];
+  const title = (e: MEl) => e.t === "target" ? `${e.group}${e.el}${e.name ? ` · ${e.name}` : ""}` : e.t === "threat" ? (e.name || threatOf(e.unit)?.[0] || e.unit) : e.t === "asset" ? e.callsign : e.t === "note" ? e.text.split("\n")[0] : e.t === "bull" ? (e.name && !/^bullseye$/i.test(e.name) ? `Bullseye «${e.name}»` : "Bullseye") : e.t === "airway" ? e.des : e.name || (e.t === "line" ? L.ln[e.style] : e.t === "hold" ? `Holding${e.alt ? ` · ${e.alt}` : ""}` : L.t[e.t]);
   const sizeLab = view.size < 0.9 ? L.sizeN.s : view.size > 1.15 ? L.sizeN.l : L.sizeN.m;
   return (
     <div className="evintel">
@@ -86,7 +88,7 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
               <button type="button" className={ac(view.labels)} onClick={() => setView({ ...view, labels: !view.labels })}>Aa {L.labels}</button>
               {got?.flight && <button type="button" className={ac(mine)} onClick={() => setMine(!mine)}>{L.mine}</button>}
               <button type="button" className={ac(menu === "f")} onClick={() => setMenu(menu === "f" ? "" : "f")}>{L.filters} ▾</button>
-              <button type="button" className={ac(menu === "v")} onClick={() => setMenu(menu === "v" ? "" : "v")}>◐ {L.vis} ▾</button>
+              <button type="button" className={ac(menu === "v")} onClick={() => setMenu(menu === "v" ? "" : "v")}>{L.vis} ▾</button>
             </>}
             under={menu === "f" ? <div className="mm-dd">
               {ORDER.filter((t) => map.els.some((e) => e.t === t)).map((t) => <label key={t}><input type="checkbox" checked={show.types[t] !== false} onChange={(e) => setShow({ ...show, types: { ...show.types, [t]: e.target.checked } })} /> {L.t[t]}</label>)}

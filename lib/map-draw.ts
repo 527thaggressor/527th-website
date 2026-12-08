@@ -222,7 +222,7 @@ export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) =
       case "bull": { const [x, y] = px(e.at[0], e.at[1]);
         for (let k = 1; k <= e.n; k++) { const r = k * e.step * NM; h += `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${col}" stroke-opacity=".4" stroke-width="1" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>${txt(x + r * 0.707, y - r * 0.707, String(k * e.step), col, 10 * s, "middle", 600)}`; }
         for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, r = e.n * e.step * NM; h += `<path d="M${x} ${y}L${x + Math.sin(a) * r} ${y - Math.cos(a) * r}" stroke="${col}" stroke-opacity=".22" vector-effect="non-scaling-stroke"/>`; }
-        h += `<g transform="translate(${x} ${y}) scale(${s})"><circle r="10" fill="none" stroke="${col}" stroke-width="2"/><circle r="5" fill="none" stroke="${col}" stroke-width="2"/><circle r="1.8" fill="${col}"/>${txt(0, 25, `BULLSEYE${e.name ? ` «${e.name}»` : ""}`, col, 11)}</g>`;
+        h += `<g transform="translate(${x} ${y}) scale(${s})"><circle r="10" fill="none" stroke="${col}" stroke-width="2"/><circle r="5" fill="none" stroke="${col}" stroke-width="2"/><circle r="1.8" fill="${col}"/>${txt(0, 25, e.name && !/^bullseye$/i.test(e.name) ? `BULLSEYE «${e.name}»` : "BULLSEYE", col, 11)}</g>`;
         break; }
       case "threat": { const [x, y] = px(e.at[0], e.at[1]), th = threatOf(e.unit), st = e.state ?? "active";
         const rNm = e.r ?? (th ? th[2] / 1852 : 0), R = rNm * NM, rc = st === "destroyed" ? "#8a8f98" : col;

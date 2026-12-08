@@ -337,6 +337,40 @@ export const MIGRATIONS: Record<string, Migration> = {
     async down(k: Kysely<any>) {
       await k.schema.dropTable("login_rejects").ifExists().execute();
       await k.schema.dropTable("visit_days").ifExists().execute();
+      },
+    },
+  // Pictures uploaded from the site (Tommy, 8/12/2026): from Pannello admin > Foto e livree, and
+  // the members' screenshots from the debrief. The file sits on the 527's Google Drive
+  // (Hangar/Media/<module>/), written through the Apps Script; caption and "featured" stay
+  // in media_captions, keyed by the picture's address (/api/media/<id>).
+  "2026-12-08-20-media-uploads": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("media_uploads")
+        .addColumn("id", "varchar(32)", (c) => c.primaryKey())
+        .addColumn("drive_id", "varchar(100)", (c) => c.notNull())
+        .addColumn("kind", "varchar(8)", (c) => c.notNull())          // photo | livery
+        .addColumn("module", "varchar(60)", (c) => c.notNull())
+        .addColumn("livery", "varchar(100)")                             // livery name (kind livery)
+        .addColumn("map", "varchar(60)")
+        .addColumn("event_id", "varchar(64)")
+        .addColumn("event_title", "varchar(200)")
+        .addColumn("shot_on", "varchar(10)")                             // YYYY-MM-DD: the mission's day, or the upload's
+        .addColumn("author_id", ID)
+        .addColumn("author_name", "varchar(100)")
+        .addColumn("source", "varchar(8)", (c) => c.notNull())         // admin | debrief
+        .addColumn("by_id", ID, (c) => c.notNull())
+        .addColumn("by_name", "varchar(100)", (c) => c.notNull())
+        .addColumn("width", "integer")
+        .addColumn("height", "integer")
+        .addColumn("bytes", "integer")
+        .addColumn("seen_by", "varchar(100)")                           // members' uploads: the admin who looked at it
+        .addColumn("seen_at", T)
+        .addColumn("created_at", T, (c) => c.notNull())
+        .execute();
+      await k.schema.createIndex("media_uploads_event").on("media_uploads").column("event_id").execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.dropTable("media_uploads").ifExists().execute();
     },
   },
 };

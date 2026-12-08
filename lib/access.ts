@@ -12,7 +12,7 @@ export type Guest = { id: string; name: string; avatar: string | null; groups: s
 
 /** Everyone who is a guest on the site now: a guest role on Discord and no squadron
  *  role (the highest level wins), or "guest" set by hand. Blocked people are not here. */
-export function guestsOf(members: Member[], perms: Record<string, Perm>, avatar: (m: Member) => string | null): Guest[] {
+export function guestsOf(members: Member[], perms: Record<string, Perm>, avatar: (m: Member) => string | null, order?: string[]): Guest[] {
   const out: Guest[] = [];
   const seen = new Set<string>();
   for (const m of members) {
@@ -20,7 +20,7 @@ export function guestsOf(members: Member[], perms: Record<string, Perm>, avatar:
     seen.add(m.user.id);
     if (p?.blocked) continue;
     const squad = fromRoles(m.roles).level;
-    const groups = groupsOf(m.roles);
+    const groups = groupsOf(m.roles, order);
     const level = p?.level ?? squad ?? (groups.length ? "guest" : undefined);
     if (level !== "guest") continue;
     out.push({ id: m.user.id, name: nameOf(m), avatar: avatar(m), groups, byHand: p?.level === "guest" });

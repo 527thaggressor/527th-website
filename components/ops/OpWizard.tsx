@@ -72,6 +72,12 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const [who, setWho] = useState("");
   useEffect(() => { fetch("/api/zone/modules", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l) => Array.isArray(l) && setMembers(l)).catch(() => {}); }, []);
   const [servers, setServers] = useState<{ guild: string; guildName: string; channels: DChannel[] }[]>([]);
+  // Allied groups (Pannello admin > Gruppi alleati, Tommy 8/12): the chips of "Chi partecipa", "per chi" of the seats, referents as collaborators.
+  const [allies, setAllies] = useState<{ role: string; name: string; short: string; generic: boolean; referents: { id: string; name: string }[] }[]>([]);
+  useEffect(() => { fetch("/api/zone/allies", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setAllies(j.list)).catch(() => {}); }, []);
+  const [hasQ, setHasQ] = useState(false);
+  useEffect(() => { setHasQ(!!new URLSearchParams(location.search).get("id")); }, []);
+  const [cWho, setCWho] = useState("");
   useEffect(() => { fetch("/api/zone/admin/discord-channels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setServers(j.servers)).catch(() => {}); }, []);
   useEffect(() => {
     const q = new URLSearchParams(location.search).get("id");
@@ -98,7 +104,10 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   useEffect(() => { followGuide(guideTopics[step]?.[0] ?? "wiz-event"); }, [step, meeting]); // eslint-disable-line react-hooks/exhaustive-deps
   const folder = meeting ? meetingFolder(d.title, d.date || ev.date) : eventFolder(d.title || ev.title, d.kind === "campaign" && d.campaign.name ? d.campaign : undefined);
   const ok = !!((d.title || (d.kind === "campaign" && d.campaign.name)) && d.date && d.time);
-  if (me && !STAFF.includes(me.level)) return <p className="meta">{labels.staffOnly}</p>;
+  const staffMe = !!me && STAFF.includes(me.level);
+  // Referents of an allied group start joint events as drafts; collaborators open the events they edit (the server checks).
+  if (me && !staffMe && !me.ref && !hasQ) return <p className="meta">{labels.staffOnly}</p>;
+  const draftOnly = !!me && !staffMe && !pub;
 
   // ——— rules that move other fields (each one shows the red ⚠ with the reason) ———
   const setKind = (kind: Kind) => {
@@ -219,18 +228,44 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
       {nav(i)}
     </fieldset>
   );
+  const roleChips: [string, string, string][] = allies.length
+    ? [...PARTICIPANT_ROLES.slice(0, 2), ...allies.map((a): [string, string, string] => [a.role, a.name, a.generic ? "Allies" : a.name])]
+    : PARTICIPANT_ROLES;
+  const invited = allies.filter((a) => d.access.includes(ALL) || d.access.includes(a.role));
   const accessChips = (
     <div className="gsec" data-guide="wiz-event/access">
       <p className="wlab">{w.access}</p>
       <div className="wrow">
         <button type="button" className={d.access.includes(ALL) ? "chip on" : "chip"} title={w.allHint} onClick={() => set({ access: d.access.includes(ALL) ? SQUAD_ONLY : [ALL] })}>{w.all}</button>
-        {PARTICIPANT_ROLES.map((r) => {
+        {roleChips.map((r) => {
           const on = d.access.includes(ALL) || d.access.includes(r[0]);
           return <button type="button" key={r[0]} className={on ? "chip on" : "chip"} disabled={d.access.includes(ALL)} onClick={() => set({ access: on ? d.access.filter((x) => x !== r[0]) : [...d.access, r[0]] })}>{lang === "en" ? r[2] : r[1]}</button>;
         })}
       </div>
       {d.access.includes(ALL) && <p className="meta">{w.allHint}</p>}
+      {invited.some((a) => !a.generic) && <label className="wopt"><input type="checkbox" checked={!!d.joint} onChange={(e) => set({ joint: e.target.checked })} /> <span><b>{w.joint}</b> {w.jointD}</span></label>}
     </div>
+  );
+  // Collaborators: members, plus the referents of the invited groups (Tommy 8/12).
+  const people = [...members.map((m) => ({ id: m.id, name: m.name })), ...invited.flatMap((a) => a.referents.map((r) => ({ id: r.id, name: `${r.name} (${a.name})` })))];
+  const canCollab = !id || !orig?.op.editor || orig.op.editor === me?.id || staffMe;
+  const addCollab = () => { const m = people.find((x) => x.name.toLowerCase() === cWho.trim().toLowerCase()); if (m && m.id !== (orig?.op.editor ?? me?.id)) { set({ collab: [...new Set([...(d.collab ?? []), m.id])] }); setCWho(""); } };
+  const collabBox = <div className="gsec" data-guide="wiz-event/collab">
+    <p className="wlab">{w.collab}</p>
+    <p className="meta">{w.collabD}</p>
+    {!!d.collab?.length && <ul className="opfiles">{d.collab.map((u) => <li key={u} className="opfile"><span className="nm">✎ {people.find((m) => m.id === u)?.name ?? u}</span>{canCollab && <button type="button" className="x" aria-label={w.remove} onClick={() => set({ collab: d.collab!.filter((x) => x !== u) })}>×</button>}</li>)}</ul>}
+    {canCollab && <div className="opmod">
+      <input list="op-people" value={cWho} placeholder={w.collabWho} onChange={(e) => setCWho(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCollab(); } }} />
+      <button type="button" className="btn s" disabled={!cWho.trim()} onClick={addCollab}>+</button>
+      <datalist id="op-people">{people.map((m) => <option key={m.id} value={m.name} />)}</datalist>
+    </div>}
+  </div>;
+  // "Per chi" of a seat: shown when allied groups are invited.
+  const forSel = (v: string | undefined, onChange: (v: string | undefined) => void) => invited.length > 0 && (
+    <label className="opfor"><span className="sr">{w.seatFor}</span><select value={v ?? ""} title={w.seatFor} onChange={(e) => onChange(e.target.value || undefined)}>
+      <option value="">{w.seatAll}</option><option value="527">527th</option>
+      {invited.map((a) => <option key={a.role} value={a.role}>{a.name}</option>)}
+    </select></label>
   );
 
   // ——— step bodies ———
@@ -267,6 +302,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     {d.image && <div className="opcover sm"><img src={d.image} alt="" /><button type="button" className="x" onClick={() => set({ image: "" })} aria-label={w.remove}>×</button></div>}
     </div>
     {!meeting && accessChips}
+    {collabBox}
   </>;
 
   const stepWhen = <>
@@ -324,15 +360,16 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
         <div className="gsec" data-guide="wiz-flights/fixed">
         <p className="wlab">{w.fixed}</p>
         <p className="meta">{w.fixedD}</p>
-        {fl.length > 0 && <div className="opfl head" aria-hidden><span>{w.aircraft}</span><span>{w.callsign}</span><span>{w.number}</span><span>{w.size}</span><span>{w.task}</span><span>{w.objective}</span><span /></div>}
+        {fl.length > 0 && <div className={`opfl head${invited.length ? " withfor" : ""}`} aria-hidden><span>{w.aircraft}</span><span>{w.callsign}</span><span>{w.number}</span><span>{w.size}</span><span>{w.task}</span><span>{w.objective}</span>{invited.length > 0 && <span>{w.seatFor}</span>}<span /></div>}
         {fl.map((f) => (
-          <div className="opfl" key={f.id}>
+          <div className={`opfl${invited.length ? " withfor" : ""}`} key={f.id}>
             <label><span className="sr">{w.aircraft}</span><select value={f.aircraft} onChange={(e) => setFl(f.id, { aircraft: e.target.value, name: dcsDefaults(e.target.value)[0], number: HELO.test(e.target.value) ? 8 : f.number })}><AircraftOptions lang={lang} /></select></label>
             <label><span className="sr">{w.callsign}</span><CallsignMenu aircraft={f.aircraft} access={d.access} value={f.name} lang={lang} used={d.fixed.filter((o) => o.id !== f.id).map((o) => o.name)} onChange={(name) => setFl(f.id, { name })} /></label>
             <label><span className="sr">{w.number}</span><select value={f.number} onChange={(e) => setFl(f.id, { number: +e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n}>{n}</option>)}</select></label>
             <label><span className="sr">{w.size}</span><select value={f.size} onChange={(e) => setFl(f.id, { size: +e.target.value })}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
             <label><span className="sr">{w.task}</span><TaskPicker value={f.task} lang={lang} onChange={(task) => setFl(f.id, { task })} /></label>
             <label><span className="sr">{w.objective}</span><input value={f.objective ?? ""} placeholder={w.objHint} onChange={(e) => setFl(f.id, { objective: e.target.value || undefined })} /></label>
+            {forSel(f.for, (v) => setFl(f.id, { for: v }))}
             <button type="button" className="x" aria-label={w.remove} onClick={() => set({ fixed: d.fixed.filter((o) => o.id !== f.id) })}>×</button>
           </div>
         ))}
@@ -345,6 +382,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
           <div className="opgrid c3">
             <label>{w.dynMax}<select value={r.max ?? ""} onChange={(e) => setRule(coal, { max: e.target.value ? +e.target.value : null })}>{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n}>{n}</option>)}<option value="">{w.dynNoLimit}</option></select></label>
             <label>{w.perFlight}<select value={r.perFlight} onChange={(e) => setRule(coal, { perFlight: +e.target.value })}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
+            {invited.length > 0 && <div data-guide="wiz-flights/for">{w.seatFor}{forSel(r.for, (v) => setRule(coal, { for: v }))}</div>}
           </div>
           <p className="wlab sm">{w.allowed}</p>
           <div className="wrow opac">
@@ -364,6 +402,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
             <label>{w.callsign}<input value={s.callsign} placeholder={s.role === "AWACS" ? "Overlord" : "Emirates"} onChange={(e) => setSup(s.id, { callsign: e.target.value })} /></label>
             <label>{w.number}<select value={s.number ?? ""} onChange={(e) => setSup(s.id, { number: e.target.value ? +e.target.value : undefined })}><option value="">—</option>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n}>{n}</option>)}</select></label>
             <label>{w.station}<input value={s.station} placeholder={w.stationHint} onChange={(e) => setSup(s.id, { station: e.target.value })} /></label>
+            {invited.length > 0 && <div className="opfor">{w.seatFor}{forSel(s.for, (v) => setSup(s.id, { for: v }))}</div>}
             <button type="button" className="x" aria-label={w.remove} onClick={() => set({ support: d.support.filter((o) => o.id !== s.id) })}>×</button>
           </div>
         ))}
@@ -502,7 +541,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     {!ok && <p className="warn">{w.missing}</p>}
     <div className="gsec" data-guide="wiz-publish/preview">
     <p className="wlab">{w.preview}</p>
-    <DiscordEmbed embed={opEmbed({ ...ev, id: id || "nuovo" }, { rows: [], flights: [] }, site, lang, previewEmoji)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={labels} />
+    <DiscordEmbed embed={opEmbed({ ...ev, id: id || "nuovo" }, { rows: [], flights: [] }, site, lang, previewEmoji, allies)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={labels} />
     </div>
     {allCh.length > 0 && <div className="gsec" data-guide="wiz-publish/chan">
       <p className="wlab">{w.chan}</p>
@@ -519,6 +558,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     </div>}
     <div className="gsec" data-guide="wiz-publish/pub">
     <p className="wlab">{w.publish}</p>
+    {draftOnly && <p className="meta">{w.refDraft}</p>}
     {chips(["draft", "now", "later"] as const, (k) => d.publish === k, (publish) => set({ publish }), (k) => ({ draft: w.draft, now: w.now, later: w.later })[k])}
     {d.publish === "later" && <label>{w.at}<input type="datetime-local" value={d.publishAt} onChange={(e) => set({ publishAt: e.target.value })} /></label>}
     {!id && d.publish !== "draft" && <>
@@ -535,7 +575,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     </>}
     <div className="wrow">
       <button type="button" className="btn s o" disabled={saved === "busy"} onClick={() => save(false)}>{w.saveDraft}</button>
-      {d.publish !== "draft" && <button type="button" className="btn s" disabled={!ok || saved === "busy" || (d.publish === "later" && !d.publishAt) || (allCh.length > 0 && !chosen.length)} onClick={() => trySave(true)}>{pub ? w.save : w.doPublish}</button>}
+      {d.publish !== "draft" && !draftOnly && <button type="button" className="btn s" disabled={!ok || saved === "busy" || (d.publish === "later" && !d.publishAt) || (allCh.length > 0 && !chosen.length)} onClick={() => trySave(true)}>{pub ? w.save : w.doPublish}</button>}
     </div>
     {saved && saved !== "busy" && <p className={saved === "err" || saved === "big" ? "warn" : "meta ok"} aria-live="polite">{{ draft: w.saved, pub: w.savedPub, later: w.savedLater, err: w.err, big: w.big }[saved]}</p>}
     </div>

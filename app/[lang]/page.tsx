@@ -34,7 +34,8 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
   const jatf = await upcomingJatf();
   const [evs, liv] = await Promise.all([events(), liveriesView()]);
   // "Prossime operazioni": only what is still to come (Tommy 7/12/2026: no past nights).
-  const cal = calendar(jatf, evs).filter((c) => isUpcoming(c.e));
+  const theirs = await import("@/lib/allies-store").then((m) => m.upcomingAllyEvents()).catch(() => []);
+  const cal = calendar([...jatf, ...theirs], evs).filter((c) => isUpcoming(c.e));
   const flying = ps.filter((p) => p.level !== "cadet");
   const next = nextEvent(evs);
   const total = (k: "squadron" | "jatf") => ps.reduce((n, p) => n + p.attendance[k], 0);
