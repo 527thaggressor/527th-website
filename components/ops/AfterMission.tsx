@@ -403,7 +403,7 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
         <section><p className="wlab">{L.s7}</p>
           <ul className="opfiles">{files.map((f) => <li key={f.id} className="opfile"><span className="nm">{f.name}</span><button type="button" className="x" onClick={() => setFiles(files.filter((x) => x.id !== f.id))}>×</button></li>)}</ul>
           <label className="btn s o opick">{L.addFiles}<input type="file" multiple hidden onChange={(e) => up(e.target.files, SUBFOLDER.debrief, (f) => setFiles([...files, ...f]))} /></label></section>
-        <MissionShots ev={ev} lang={lang} aircraft={flight.aircraft} inForm num={8} />
+        <MissionShots ev={ev} lang={lang} aircraft={flight.aircraft} inForm num={9} />
         {err && <p className="warn">{err}</p>}
         <div className="wrow"><button type="button" className="btn s o" onClick={onClose}>{L.cancel}</button><button type="button" className="btn s" disabled={busy} onClick={send}>{busy ? L.sending : L.send}</button></div>
       </div>
