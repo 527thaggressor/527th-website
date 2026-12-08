@@ -147,8 +147,10 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const devFt = ([y, z]: [number, number, number]) => z - (Math.tan((glide * Math.PI) / 180) * (touch - y) * FT);
   const H1 = 230;
   const fanG = (deg: number, d: number) => Math.tan((deg * Math.PI) / 180) * d * FT;
-  const gMax = Math.max(fanG(gsTol[1], dmax) * 1.25, ...shown.map((p) => Math.abs(devFt(p))) , 20);
-  const gy = (v: number) => H1 / 2 - (v / gMax) * (H1 / 2 - 20);
+  // Drawn as the real height above the deck: the glideslope and its tolerances climb from the touchdown point (Tommy 8/12).
+  const slopeFt = (deg: number, y: number) => Math.tan((deg * Math.PI) / 180) * (touch - y) * FT;
+  const gzMax = Math.max(slopeFt(glide + gsTol[1], -dmax) * 1.08, ...shown.map((p) => p[1] * 1.05), 60);
+  const gz = (v: number) => H1 - 28 - (v / gzMax) * (H1 - 46);
   const fan = (f: (d: number) => number, yf: (v: number) => number, col: string, dash: string, key: string) => <g key={key}>{[1, -1].map((s) => <line key={s} x1={px(0)} y1={yf(0)} x2={px(-dmax)} y2={yf(s * f(dmax))} stroke={col} strokeDasharray={dash} />)}</g>;
   const entryY = (yf: (v: number) => number, val: (p: [number, number, number]) => number) => { if (!gin) return null; const p = finalSeg.reduce((a, x) => (Math.abs(x[0] + gin) < Math.abs(a[0] + gin) ? x : a), finalSeg[0]); return p ? <g><circle cx={px(-gin)} cy={yf(val(p))} r={5} fill={entryCol} /><text x={px(-gin)} y={yf(val(p)) - 10} fill={entryCol} fontSize="13" textAnchor="middle" fontWeight={600}>{entryLabel}</text></g> : null; };
   // Lineup.
@@ -326,14 +328,12 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
         <div className="chart"><span className="t">{L.gs.toUpperCase()}</span>
           <svg viewBox={`0 0 ${W} ${H1}`} width="100%" role="img" aria-label={L.gs}>
             {marks(H1)}
-            <line x1={px(-dmax)} x2={px(0)} y1={gy(0)} y2={gy(0)} stroke={C.ok} strokeDasharray="6 5" />
-            {fan((d) => fanG(gsTol[0], d), gy, C.warn, "4 4", "a")}{fan((d) => fanG(gsTol[1], d), gy, C.bad, "4 4", "b")}
-            <text x={px(-dmax) + 4} y={gy(fanG(gsTol[0], dmax)) - 4} fill={C.warn} fontSize="11">±{gsTol[0]}°</text>
-            <text x={px(-dmax) + 4} y={gy(fanG(gsTol[1], dmax)) - 4} fill={C.bad} fontSize="11">±{gsTol[1]}°</text>
-            <text x={px(-dmax) + 4} y={gy(0) - 4} fill={C.ok} fontSize="11">{glide}°</text>
-            {clip(H1)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${H1})`} points={prof.map((p) => `${px(p[0])},${gy(Math.max(-gMax * 3, Math.min(gMax * 3, devFt(p))))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={H1 / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
-            {entryY(gy, devFt)}
-            <ShipSide x0={px(0)} y0={gy(0)} k={64 / 333} />
+            {[[0, C.ok, "6 5"], [gsTol[0], C.warn, "4 4"], [-gsTol[0], C.warn, "4 4"], [gsTol[1], C.bad, "4 4"], [-gsTol[1], C.bad, "4 4"]].map(([t, col, dash]) => <line key={String(t)} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(glide + (t as number), -dmax))} stroke={col as string} strokeDasharray={dash as string} />)}
+            <text x={W - 12} y={20} textAnchor="end" fontSize="11"><tspan fill={C.ok}>— {glide}°</tspan><tspan dx={14} fill={C.warn}>— ±{gsTol[0]}°</tspan><tspan dx={14} fill={C.bad}>— ±{gsTol[1]}°</tspan></text>
+            {[gzMax / 4, gzMax / 2, (3 * gzMax) / 4].map((v) => { const r = v > 400 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10; return <text key={v} x={6} y={gz(r) + 4} fill={C.mute} fontSize="11">{r} ft</text>; })}
+            {clip(H1)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${H1})`} points={prof.map((p) => `${px(p[0])},${gz(Math.max(0, Math.min(gzMax * 1.5, p[1])))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={H1 / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
+            {entryY(gz, (p) => p[1])}
+            <ShipSide x0={px(0)} y0={gz(0)} k={64 / 333} />
           </svg>
         </div>
         <div className="chart"><span className="t">{L.lu.toUpperCase()}</span>
