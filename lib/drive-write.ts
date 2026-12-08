@@ -31,3 +31,10 @@ export async function driveDoc(path: string[], name: string, html: string, id?: 
   if (!r.ok || !r.id) throw new Error(r.error ?? "drive");
   return { id: r.id, url: r.url ?? `https://docs.google.com/document/d/${r.id}/edit` };
 }
+
+/** Hangar/<path…> as a folder (created if missing). */
+export async function driveFolder(path: string[]): Promise<{ id: string; url?: string }> {
+  const r = await call({ action: "folder", path });
+  if (!r.ok || !r.id) throw new Error(r.error ?? "drive");
+  return { id: r.id, url: r.url };
+}
