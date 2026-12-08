@@ -14,6 +14,8 @@ import { ww2Sides } from "@/lib/module-matrix";
 import { modulesOf } from "@/lib/modules-store";
 import { profiles } from "@/lib/profiles";
 import { StaffMotto } from "@/components/MottoField";
+import { PilotFlightStats } from "@/components/stats/FlightStats";
+import type { FlightLog } from "@/lib/flight-log";
 
 export const revalidate = 600;
 
@@ -45,6 +47,8 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
     return m ? [{ medal: m, frame: a.frame, date: a.date ? formatMonth(a.date, lang) : "", by: a.by ?? "", description: m.description[lang] }] : [];
   });
   const founder = p.medals.some((a) => a.medal === "founder");
+  // Tacview statistics (only with the database; empty log otherwise).
+  const log: FlightLog | null = process.env.DATABASE_URL ? await (await import("@/lib/db/flight-stats")).flightLog().catch(() => null) : null;
   const campaigns = items.filter((it) => isCampaign(it.medal.id));
   const patch = (k: keyof typeof PATCHES) => ({ src: PATCHES[k].src, name: PATCHES[k].name, text: PATCHES[k][lang] });
   const box = {
@@ -100,6 +104,7 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
           </div>
         </div>
       </section>
+      {log && <PilotFlightStats log={log} pilotId={p.discordId} lang={lang} />}
     </>
   );
 }

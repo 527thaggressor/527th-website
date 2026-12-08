@@ -21,9 +21,16 @@ const isStaff = (l: string) => ["officer", "warrant"].includes(l);
 // GET ?params=1 the "Standard e parametri".
 export async function GET(req: NextRequest) {
   const s = await readSession(req);
-  if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const q = req.nextUrl.searchParams;
+  // The Greenie Board is public (Tommy 8/12): without login, only one pass of a published event.
+  if (!s) {
+    const ev = q.get("pass") ? await load(q.get("event") ?? "") : null;
+    if (!ev || ev.meta.test) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    const it = await (await import("@/lib/db/flight-stats")).statsItem(ev.id);
+    const pass = it?.data.passes.find((x) => x.id === q.get("pass"));
+    return pass ? NextResponse.json({ pass, params: (await (await import("@/lib/db/flight-stats")).readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
+  }
   const fs = await import("@/lib/db/flight-stats");
   if (q.get("params") === "1") return NextResponse.json({ ...(await fs.readParams()), staff: isStaff(s.level) }, { headers: NO_STORE });
   const ev = await load(q.get("event") ?? "");
