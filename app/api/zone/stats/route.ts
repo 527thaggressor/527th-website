@@ -24,20 +24,29 @@ export async function GET(req: NextRequest) {
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const q = req.nextUrl.searchParams;
   // Demo passes of the "Modalità testing": generated, not saved; only while testing is on.
-  if (q.get("pass") && (q.get("event") ?? "").startsWith("demo-")) {
+  if ((q.get("pass") || q.get("landing")) && (q.get("event") ?? "").startsWith("demo-")) {
     const fs = await import("@/lib/db/flight-stats");
     if (!(await fs.readTestMode()).on) return NextResponse.json({ error: "not-found" }, { status: 404 });
     const { pilots } = await import("@/lib/data");
     const members = (await pilots().catch(() => [])).map((p) => ({ id: p.discordId, name: p.callsign, modex: p.modex ?? undefined, slug: p.slug }));
     const m = (await import("@/lib/demo-stats")).demoMissions(members).find((x) => x.event.id === q.get("event"));
+    if (q.get("landing")) {
+      const sortie = m?.stats.sorties.find((x) => x.id === q.get("landing"));
+      return sortie?.land ? NextResponse.json({ sortie: { id: sortie.id, end: sortie.end, land: sortie.land }, params: (await fs.readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
+    }
     const pass = m?.stats.passes.find((x) => x.id === q.get("pass"));
     return pass ? NextResponse.json({ pass, params: (await fs.readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
   }
   // The Greenie Board is public (Tommy 8/12): without login, only one pass of a published event.
   if (!s) {
-    const ev = q.get("pass") ? await load(q.get("event") ?? "") : null;
+    const ev = q.get("pass") || q.get("landing") ? await load(q.get("event") ?? "") : null;
     if (!ev || (ev.meta.test && !(await (await import("@/lib/db/flight-stats")).readTestMode()).on)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
     const it = await (await import("@/lib/db/flight-stats")).statsItem(ev.id);
+    // Landing Board · Atterraggi: one landing (public, as the Greenie Board).
+    if (q.get("landing")) {
+      const so = it?.data.sorties.find((x) => x.id === q.get("landing") && !x.hidden);
+      return so?.land ? NextResponse.json({ sortie: { id: so.id, end: so.end, land: so.land }, params: (await (await import("@/lib/db/flight-stats")).readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
+    }
     const pass = it?.data.passes.find((x) => x.id === q.get("pass"));
     return pass ? NextResponse.json({ pass, params: (await (await import("@/lib/db/flight-stats")).readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
   }
@@ -170,6 +179,19 @@ export async function POST(req: NextRequest) {
     Object.assign(p, upd, { auto: false, by: s.name, byAt: stamp.at });
     await fs.saveStats(ev.id, st);
     return done();
+  }
+  if (b.act === "landing") {
+    // Landing Board: the editor and the admins correct the grade (5 → 1, 0 = D); null = back to automatic.
+    if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const so = st.sorties.find((x) => x.id === b.id);
+    if (!so?.land) return NextResponse.json({ error: "bad" }, { status: 400 });
+    const pts = b.pts === null ? null : Number(b.pts);
+    if (pts === null) delete so.land.over;
+    else if ([0, 1, 2, 3, 4, 5].includes(pts)) so.land.over = { pts, by: s.name, at: stamp.at };
+    else return NextResponse.json({ error: "bad" }, { status: 400 });
+    await fs.saveStats(ev.id, st);
+    revalidatePath(`/it/operazioni/${ev.id}`); revalidatePath(`/en/operazioni/${ev.id}`); fs.touchStats();
+    return NextResponse.json({ ok: true, over: so.land.over ?? null }, { headers: NO_STORE });
   }
   if (b.act === "clear") {
     if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
