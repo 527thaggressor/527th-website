@@ -8,6 +8,7 @@ import { importBook } from "@/lib/pubs-import";
 import { withImages } from "@/lib/pubs-convert";
 import type { PubRow } from "@/lib/db/pubs";
 import type { Session } from "@/lib/session";
+import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -146,6 +147,7 @@ export async function POST(req: NextRequest) {
     if (!(await driveTrash(id))) return bad("drive", 502);
     const row = (await store.allPubs()).find((r) => r.driveId === id);
     if (row) await store.dropPub(row.key);
+    await audit(s, { section: "pubblicazioni", action: "pub-trash", target: str("name") || id, targetId: id });
     return NextResponse.json({ ok: true });
   }
   return bad("op");

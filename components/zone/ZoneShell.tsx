@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useMe, type Me } from "../Zone";
+import { canPanel } from "@/lib/admin-rights";
 
 export type ZonePilot = {
   discordId: string; callsign: string; modex: string; slug: string; level: string; quals: string[];
@@ -72,7 +73,7 @@ export function ZoneShell({ lang, page, title, pilots, t, quals }: { lang: strin
         </nav>
       </div>
       {/* Pannello admin: its sections go in a second bar right under this one (Tommy 8/12/2026) */}
-      {page === "admin" && me.level === "officer" && <div className="zsub" id="zsub" />}
+      {page === "admin" && canPanel(me.level) && <div className="zsub" id="zsub" />}
     </div>
   );
 }

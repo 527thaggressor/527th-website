@@ -51,7 +51,7 @@ export function PubManage({ lang }: { lang: string }) {
           <td>{[b.rev, b.date].filter(Boolean).join(" · ") || "—"}</td>
           <td className="c">{sw(`r${b.key}`, b.receipts, { op: "flag", id: b.driveId, kind: "book", flag: "receipts" })}</td>
           <td className="c">{sw(`c${b.key}`, b.cadets, { op: "flag", id: b.driveId, kind: "book", flag: "cadets" })}</td>
-          <td className="pact"><button type="button" onClick={() => setForm({ replace: { id: b.driveId, name: b.name, dir: b.dir } })}>{M.newRev}</button>{d.staff && del(b.driveId)}</td>
+          <td className="pact"><button type="button" onClick={() => setForm({ replace: { id: b.driveId, name: b.name, dir: b.dir } })}>{M.newRev}</button>{d.staff && del(b.driveId, b.name)}</td>
         </tr>
       )),
       ...d.files.filter((f) => under(f.dir)).map((f) => (
@@ -62,14 +62,14 @@ export function PubManage({ lang }: { lang: string }) {
           <td className="c">{sw(`c${f.path}`, f.cadets, { op: "flag", id: f.path, kind: "file", flag: "cadets" })}</td>
           <td className="pact">
             {f.word && <button type="button" disabled={busy === `i${f.path}`} onClick={() => act(`i${f.path}`, { op: "import", id: f.path, name: f.name, dir: f.dir })}>{busy === `i${f.path}` ? "…" : M.split}</button>}
-            <button type="button" onClick={() => setForm({ replace: { id: f.path, name: f.name, dir: f.dir } })}>{M.newRev}</button>{d.staff && del(f.path)}
+            <button type="button" onClick={() => setForm({ replace: { id: f.path, name: f.name, dir: f.dir } })}>{M.newRev}</button>{d.staff && del(f.path, f.name)}
           </td>
         </tr>
       )),
     ];
   };
-  const del = (id: string) => ask === id
-    ? <span className="pdel"><span className="warn">{M.delSure}</span><button type="button" className="btn s danger" onClick={() => { setAsk(null); act(`d${id}`, { op: "trash", id }); }}>{M.yes}</button><button type="button" className="btn s o" onClick={() => setAsk(null)}>×</button></span>
+  const del = (id: string, name: string) => ask === id
+    ? <span className="pdel"><span className="warn">{M.delSure}</span><button type="button" className="btn s danger" onClick={() => { setAsk(null); act(`d${id}`, { op: "trash", id, name }); }}>{M.yes}</button><button type="button" className="btn s o" onClick={() => setAsk(null)}>×</button></span>
     : <button type="button" className="pdelb" onClick={() => setAsk(id)}>{M.del}</button>;
   return (
     <div className="pman">

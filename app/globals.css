@@ -1014,6 +1014,22 @@ h2.sub{margin:34px 0 10px;font-size:22px}
 .rlog .st-pending{color:var(--yel)}
 @media (max-width:700px){.rlog thead{display:none}.rlog tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.rlog td{display:block;border:0;padding:2px 0}}
 .rlog td small{display:block;margin-top:4px;font-size:12px}
+/* Pannello admin > Registro (8/12/2026) */
+.registro .rgwait{background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--yel);border-radius:3px;padding:12px 16px;margin:14px 0 18px}
+.registro .rgwait h3{font-size:18px;margin:0 0 8px}
+.registro .rgwait .rreqs li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.registro .rgf{margin:10px 0 12px}
+.registro .rgf label:not(.chip){display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--grey)}
+.registro .rgf select,.registro .rgf input[type=date]{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:5px 8px;font:inherit;font-size:14px}
+.registro .rgf .btn{margin-left:auto}
+.registro .rgscroll{overflow-x:auto}
+.registro .rgtab td b{display:block}
+.registro .rgtab .nowrap{white-space:nowrap}
+.registro .rgtab .st-done{color:#7fd18b}
+.registro .rgtab .rgdet{max-width:28em;overflow-wrap:anywhere}
+.registro .rgtab .btn{margin-top:6px}
+.registro .linkish{all:unset;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.registro .linkish:hover{color:#fff}.registro .linkish:focus-visible{outline:2px solid var(--red)}
 .mcards.data .qs em.none{opacity:.55}
 .mcards.data .btn:disabled{opacity:.35;cursor:not-allowed}
 .dmore{grid-column:1/-1;justify-self:start;background:none;border:0;color:var(--grey);font:600 14px var(--display);cursor:pointer;padding:4px 0}
