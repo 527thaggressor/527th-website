@@ -147,6 +147,8 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   const stored = await getEvent(id);
   if (!stored) return { posted: false, error: "not-found" };
   const { meta } = stored;
+  // Missions imported from an old Tacview (Pannello admin) are never announced.
+  if (meta.imported) return { posted: false };
   const ev = { ...stored.event, image: imageFor(stored) };
   // Unpublished (back to draft): the posts and the server event go away.
   if (!stored.published) { await withdraw(id, meta); return { posted: false }; }

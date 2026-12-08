@@ -42,6 +42,25 @@ export async function POST(req: NextRequest) {
   const fs = await import("@/lib/db/flight-stats");
   const stamp = { by: s.name, at: new Date().toISOString() };
 
+  // Importa Tacview (Pannello admin): an old mission becomes a published, past event with
+  // every function of a normal one (debrief, presenze, statistiche), never announced on Discord.
+  if (b.act === "import") {
+    if (!isStaff(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const e = b.event as import("@/lib/data").SquadEvent | undefined;
+    if (!e || typeof e.title !== "string" || !e.op || !Date.parse(e.date) || Date.parse(e.date) > Date.now()) return NextResponse.json({ error: "bad" }, { status: 400 });
+    const m = await import("@/lib/db/events");
+    const slug = e.title.toLowerCase().normalize("NFD").replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").slice(0, 40) || "missione";
+    const { newId } = await import("@/lib/ops");
+    const id = `${slug}-${newId().slice(-5)}`;
+    const op = { ...e.op, editor: s.id, changes: [] };
+    await m.saveEvent({ id, published: true, draft: (b.draft ?? {}) as Record<string, unknown>, event: { ...e, id, op } }, s.id);
+    const t = new Date().toISOString();
+    await m.setEventMeta(id, { imported: true, reminded: t, dm15: t, dm3h: t, debriefDm: t, ...(b.test ? { test: true } : {}) });
+    revalidatePath("/", "layout");
+    try { (await import("next/cache")).revalidateTag("flight-stats"); } catch { /* */ }
+    return NextResponse.json({ ok: true, id }, { headers: NO_STORE });
+  }
+
   // Standard e parametri (Pannello admin): officers and warrants.
   if (b.act === "params") {
     if (!isStaff(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
