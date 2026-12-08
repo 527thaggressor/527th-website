@@ -125,12 +125,14 @@ export function parseAcmi(text: string): Acmi {
     if (t > o.t1) o.t1 = t;
     if (tpos !== null) {
       const parts = tpos.split("|");
-      const prev = last.get(id) ?? [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN];
+      // prev[9] = how many fields this object writes (3, 6 or 9): later lines may write fewer.
+      const prev = last.get(id) ?? [NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, 0];
       for (let i = 0; i < parts.length && i < 9; i++) if (parts[i] !== "") prev[i] = Number(parts[i]);
+      prev[9] = Math.max(prev[9], parts.length);
       last.set(id, prev);
       const lon = prev[0], lat = prev[1], alt = prev[2];
       if (!isFinite(lon) || !isFinite(lat)) continue;
-      const hdg = parts.length >= 9 ? prev[8] : parts.length >= 6 ? prev[5] : NaN;
+      const hdg = prev[9] >= 9 ? prev[8] : prev[9] >= 6 ? prev[5] : NaN;
       const x = lon * M_PER_DEG * cosLat, y = lat * M_PER_DEG;
       const k = o.t.length;
       // Same time twice: keep the newest values.
@@ -177,7 +179,14 @@ export const dist3 = (a: { x: number; y: number; z: number }, b: { x: number; y:
 export const dist2 = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** AI names DCS gives to unnamed slots ("Uzi11", "Enfield-1-1", "Pilot #3"): not people. Same rule as tacviewPilots. */
-export const isHumanName = (name: string) => !!name && !/^[A-Za-z]+[- ]?\d[-\d ]*$/.test(name) && !/^(Pilot|AI)\b/i.test(name);
+/** A player, not an AI unit. AI pilots carry the unit name from the mission editor
+ *  ("KC135 - Arco 1-1", "AutoCAP CAP 839-1", "CAT Airline Traffic … Unit 01"); players
+ *  carry their nick, often with "|" or a {tag}. Unsure names still go to the matching. */
+export const isHumanName = (name: string) => {
+  if (!name || /^[A-Za-z]+[- ]?\d[-\d ]*$/.test(name) || /^(Pilot|AI)\b/i.test(name)) return false;
+  if (/[|{}]/.test(name)) return true;
+  return !/(^|\s)(AutoCAP|CAT Airline|Unit \d+$)|\d+-\d+\s*$|\s\d+-\d+\s+-\s|^[A-Za-z]+ [A-Za-z]+-\d+$/i.test(name);
+};
 
 /** Text of a Tacview file in the browser or in Node: plain .acmi, or zipped (first entry, deflate). */
 export async function acmiText(buf: Uint8Array): Promise<string> {

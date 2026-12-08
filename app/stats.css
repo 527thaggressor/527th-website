@@ -75,3 +75,8 @@
 .ev-ok{color:#6fd897}.ev-warn{color:#f3b223}.ev-bad{color:#ff6b78}
 .pdeb .lso{font:600 18px var(--display);letter-spacing:.04em}
 @media (max-width:760px){.pdeb .charts{grid-template-columns:1fr}.skp b{font-size:22px}}
+.sparams th.std,.sparams td.std{color:#7cc4ff;background:#7cc4ff10}
+.sparams tr.chg td{background:#e3b53b14}
+.sparams tr.chg td:first-child{border-left:3px solid #e3b53b}
+.sparams input{width:110px}
+.plog{list-style:none;padding:0;margin:6px 0;font-size:14px}.plog li{padding:3px 0;border-bottom:1px solid #ffffff10}

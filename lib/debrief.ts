@@ -3,6 +3,7 @@
 // Zulu positive (public, with author) and negative (editor/staff and the pilot, who
 // never sees who gave it), Intel for the campaign, the official Tacview.
 import type { EvFile, Coal, OpData } from "./ops.ts";
+import { isHumanName } from "./acmi.ts";
 
 export type Outcome = "success" | "partial" | "fail";
 export type KeyPoint = { effect: string; cause: string; fix: string };
@@ -48,7 +49,7 @@ export function tacviewPilots(text: string) {
     if (!/Type=[^,]*Air/.test(line) || !line.includes("Pilot=")) continue;
     const field = (k: string) => { const m = new RegExp(`(?:^|,)${k}=((?:\\\\,|[^,])*)`).exec(line); return m ? m[1].replace(/\\,/g, ",").trim() : ""; };
     const name = field("Pilot");
-    if (!name || /^[A-Za-z]+[- ]?\d[-\d ]*$/.test(name) || /^(Pilot|AI)\b/i.test(name)) continue;
+    if (!isHumanName(name)) continue;
     if (!out.has(name)) out.set(name, { name, aircraft: field("Name"), coal: field("Coalition") || undefined });
   }
   return [...out.values()];

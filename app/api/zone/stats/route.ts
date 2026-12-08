@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     const { setEventMeta } = await import("@/lib/db/events");
     await setEventMeta(ev.id, { test: !!b.on });
     try { (await import("next/cache")).revalidateTag("pilots"); (await import("next/cache")).revalidateTag("events"); } catch { /* */ }
-    revalidatePath("/it/operazioni"); revalidatePath("/en/operazioni");
+    revalidatePath("/", "layout"); try { (await import("next/cache")).revalidateTag("flight-stats"); } catch { /* */ }
     return done();
   }
 

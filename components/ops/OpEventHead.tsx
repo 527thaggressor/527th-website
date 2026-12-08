@@ -34,7 +34,7 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
           {op.campaign && <a className="tag o" href={`/${lang}/operazioni/intel/${encodeURIComponent(op.campaign.name)}`}>{op.campaign.name} · Day {op.campaign.day}</a>}
           {op.mods.length > 0 && <span className="modtag" tabIndex={0}>{L.mods} ({op.mods.length})<span className="modpop">{op.mods.map((m) => <span key={m.name}>{m.name}{m.info ? ` · ${m.info}` : ""}</span>)}</span></span>}
         </p>
-        <h1 className="disp page">{e.cancelled && <span className="tag no">{L.cancelled}</span>} <Tr k="title">{e.title}</Tr></h1>
+        <h1 className="disp page">{e.cancelled && <span className="tag no">{L.cancelled}</span>} <Tr k="title">{e.title}</Tr>{e.test && <span className="ttag" title={lang === "en" ? "Test event: not counted in statistics, attendance or medals" : "Evento di test: non conta per statistiche, presenze e medagliere"}>TEST</span>}</h1>
         {lang === "en" && <TranslateBar />}
         <p className="opwhen"><When iso={e.date} lang={lang} /> · {dur}{e.theatre ? ` · ${mapName(e.theatre, lang)}` : ""}{over && !e.cancelled ? <span className="tag done">{L.done}</span> : null}</p>
         {op.kind !== "meeting" && <p className="opl-row">
