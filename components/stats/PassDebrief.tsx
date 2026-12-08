@@ -6,6 +6,7 @@
 // lineup, AoA, ramp and wires) with the groove entry (NATOPS: wings level on final) and how
 // many seconds before the touchdown it was. The distance shown is selectable, 10 nm to 1 nm.
 import { useId, useState } from "react";
+import { FORD_ANGLE, FORD_HULL, FORD_ISLAND, FORD_WHITE, FORD_YELLOW } from "./ford-shape";
 import { acName } from "@/lib/flight-log";
 import type { Grade, Pass } from "@/lib/tacstats";
 import { lsoTranslate } from "@/lib/tacstats";
@@ -20,29 +21,21 @@ const SECS: Sec[] = ["X", "IM", "IC", "AR"];
 const SEC_D: Record<Sec, number> = { X: 0.75 * NM, IM: 0.5 * NM, IC: 0.25 * NM, AR: 60 };
 const C = { ok: "#6fd897", warn: "#e3b53b", bad: "#ec1b30", grid: "#33353b", mute: "#8b8d94", line: "#fff", std: "#1d8f4a" };
 
-/** A Ford-class carrier seen from above, monochrome: hull, island, landing area and wires.
- * Ship coordinates in metres (x to starboard, y forward from the stern), turned into the landing
- * frame (x to the right of the final course, y along it, ramp at 0,0) by the angled-deck angle. */
-// Hull and island traced from the US Navy overhead photo of USS Gerald R. Ford (CVN-78), 19 March 2023
-// (public domain, Wikimedia Commons), scaled to the 333 m flight deck.
-const HULL: [number, number][] = [[-26, 0], [-21.8, 0], [-21.5, 0.9], [-15.2, 0.9], [-14.6, 0], [20, 0], [20.6, 3], [26.3, 3], [26.6, 5.7], [38.5, 6.6], [38.5, 9.9], [39.7, 11.1], [39.7, 16.1], [36.4, 16.4], [35.5, 43.6], [36.4, 43.9], [36.4, 52.6], [38.8, 54.7], [39.1, 59.4], [41.5, 59.7], [41.5, 62.4], [36.7, 62.7], [36.4, 89.6], [34.6, 91.1], [34.6, 112.3], [40.3, 114.1], [39.7, 124.5], [37, 124.8], [36.4, 138.3], [39.4, 138.6], [39.4, 141.3], [36.7, 141.6], [36.7, 148.4], [39.1, 148.7], [39.1, 159.5], [37.3, 159.8], [37.3, 166.4], [40.9, 167.2], [40.9, 170.2], [43, 170.8], [43, 175.3], [34.9, 175.6], [35.5, 195.9], [40.9, 196.2], [40.9, 205.2], [39.1, 206.4], [39.1, 216.2], [40.3, 218], [41.8, 218], [41.8, 221.6], [38.8, 221.9], [39.1, 230.6], [35.5, 230.9], [35.5, 237.1], [34, 237.1], [30.2, 242.8], [27.8, 243.7], [25.1, 248.5], [25.1, 254.2], [32.6, 254.5], [32.6, 257.1], [27.2, 257.4], [26.9, 263.1], [23.9, 269.1], [22.1, 269.1], [17.9, 273.9], [17.9, 281], [20.3, 281.3], [20.3, 288.8], [17, 291.2], [17, 298.1], [18.8, 299.3], [18.5, 308.2], [15.5, 308.5], [14.3, 318.4], [15.2, 329.4], [12.8, 330.6], [12.2, 332.7], [-11.1, 331.2], [-14.9, 327.3], [-15.8, 322.2], [-14.9, 311.2], [-15.5, 305.5], [-17.3, 304.6], [-18.2, 275.1], [-20.6, 272.4], [-24.2, 272.4], [-24.2, 265.8], [-21.5, 265.5], [-21.5, 261], [-20.3, 260.7], [-20.3, 251.8], [-30.5, 237.4], [-34.9, 237.1], [-34.9, 230.9], [-38.8, 224.9], [-40.9, 224.3], [-40.6, 211.1], [-40.9, 207.3], [-42.1, 207], [-40.9, 190.2], [-42.7, 176.2], [-37.3, 175.9], [-37.3, 170.5], [-39.7, 170.2], [-40.6, 168.7], [-42.4, 146.3], [-36.4, 145.4], [-36.4, 139.2], [-37.3, 138], [-39.4, 138], [-39.4, 127.2], [-40.9, 123.6], [-39.7, 108.7], [-41.2, 108.4], [-41.2, 104.5], [-43, 103.3], [-41.8, 94.4], [-39.7, 92.3], [-39.7, 86.6], [-40.6, 84.2], [-41.8, 83.9], [-41.8, 78.5], [-42.7, 78.2], [-42.7, 75], [-39.7, 74.7], [-39.7, 66.3], [-41.8, 65.1], [-42.4, 56.1], [-39.7, 55.8], [-39.7, 49.3], [-41.8, 48.7], [-41.8, 46], [-38.5, 45.7], [-38.5, 37.9], [-40.3, 36.7], [-40.6, 29.3], [-33.4, 29], [-33.4, 17.3], [-36.7, 17], [-37.6, 11.6], [-42.7, 11.6], [-43, 5.4], [-40, 5.4], [-38.2, 6.3], [-37.9, 7.8], [-26, 6.6]];
-const ISLAND: [number, number][] = [[16.4, 66.3], [11.1, 76.2], [11.1, 89.6], [31.4, 90.2], [31.4, 66.3]];
-const RAMP_X = 3;
-function toLanding([x, y]: [number, number], a: number): [number, number] {
-  const r = (a * Math.PI) / 180, dx = x - RAMP_X;
-  return [dx * Math.cos(r) + y * Math.sin(r), -dx * Math.sin(r) + y * Math.cos(r)];
-}
+/** A Ford-class carrier seen from above, monochrome: hull, island, deck markings and wires.
+ * Shapes are in the landing frame (x to the right of the final course, y along it, ramp at 0,0),
+ * traced from Tommy's top view (see ford-shape.ts); turned about the ramp if the angled deck differs. */
 export function Ship({ to, angled, wires, wire }: { to: (x: number, y: number) => [number, number]; angled: number; wires: number[]; wire?: number }) {
-  const pt = (p: [number, number]) => to(...toLanding(p, angled)).join(",");
+  const r = ((angled - FORD_ANGLE) * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
+  const pt = ([x, y]: [number, number]) => to(x * cs + y * sn, -x * sn + y * cs).join(",");
   const L = (x: number, y: number) => to(x, y).join(",");
-  const len = 205, half = 12;
+  const half = 9;
   return (
     <g aria-hidden>
-      <polygon points={HULL.map(pt).join(" ")} fill="#5a5e67" strokeLinejoin="round" />
-      <polygon points={`${L(-half, 0)} ${L(-half, len)} ${L(half, len)} ${L(half, 0)}`} fill="none" stroke="#e8e8e8" strokeWidth={0.9} />
-      <polyline points={`${L(0, 4)} ${L(0, len)}`} stroke="#e8e8e8" strokeWidth={0.7} strokeDasharray="3 3" />
-      {wires.map((w, i) => <polyline key={i} points={`${L(-half + 2, w)} ${L(half - 2, w)}`} stroke={wire === i + 1 ? C.ok : "#e8e8e8"} strokeWidth={wire === i + 1 ? 1.6 : 0.9} />)}
-      <polygon points={ISLAND.map(pt).join(" ")} fill="#b9bdc5" />
+      <polygon points={FORD_HULL.map(pt).join(" ")} fill="#5a5e67" strokeLinejoin="round" />
+      {FORD_WHITE.map((w, i) => <polygon key={i} points={w.map(pt).join(" ")} fill="#e8e8e8" />)}
+      {FORD_YELLOW.map((w, i) => <polygon key={i} points={w.map(pt).join(" ")} fill="#e0b33a" />)}
+      {wires.map((w, i) => <polyline key={i} points={`${L(-half, w)} ${L(half, w)}`} stroke={wire === i + 1 ? C.ok : "#e8e8e8"} strokeWidth={wire === i + 1 ? 1.6 : 0.8} />)}
+      <polygon points={FORD_ISLAND.map(pt).join(" ")} fill="#b9bdc5" />
     </g>
   );
 }
