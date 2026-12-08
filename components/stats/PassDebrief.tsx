@@ -5,19 +5,47 @@
 // standard of every section with the LSO call, and the groove point by point (glideslope,
 // lineup, AoA, ramp and wires) with the groove entry (NATOPS: wings level on final) and how
 // many seconds before the touchdown it was. The distance shown is selectable, 10 nm to 1 nm.
-import { useState } from "react";
+import { useId, useState } from "react";
 import { acName } from "@/lib/flight-log";
 import type { Grade, Pass } from "@/lib/tacstats";
 import { lsoTranslate } from "@/lib/tacstats";
 import { GRADE_STYLE, GRADES, gradeLabel } from "@/lib/greenie";
 import { withDefaults, range, num, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
+import { LsoCalls } from "./LsoCode";
 
 const NM = 1852, FT = 3.28084;
 type Sec = "X" | "IM" | "IC" | "AR";
 const SECS: Sec[] = ["X", "IM", "IC", "AR"];
 const SEC_D: Record<Sec, number> = { X: 0.75 * NM, IM: 0.5 * NM, IC: 0.25 * NM, AR: 60 };
 const C = { ok: "#6fd897", warn: "#e3b53b", bad: "#ec1b30", grid: "#33353b", mute: "#8b8d94", line: "#fff", std: "#1d8f4a" };
+
+/** A Ford-class carrier seen from above, monochrome: hull, island, landing area and wires.
+ * Ship coordinates in metres (x to starboard, y forward from the stern), turned into the landing
+ * frame (x to the right of the final course, y along it, ramp at 0,0) by the angled-deck angle. */
+const HULL: [number, number][] = [[10, 0], [32, 5], [37, 25], [38, 118], [41, 122], [41, 150], [38, 154], [38, 196], [41, 200], [41, 228], [37, 234], [34, 268], [26, 298], [14, 321], [3, 333], [-4, 333], [-14, 319], [-23, 294], [-30, 264], [-37, 236], [-46, 208], [-49, 172], [-45, 122], [-39, 72], [-31, 30], [-24, 7], [-10, 0]];
+const ISLAND: [number, number][] = [[30, 96], [39, 96], [39, 126], [30, 126]];
+const CATS: [[number, number], [number, number]][] = [[[9, 252], [5, 326]], [[-9, 248], [-6, 322]], [[-26, 196], [-36, 262]]];
+const RAMP_X = 2;
+function toLanding([x, y]: [number, number], a: number): [number, number] {
+  const r = (a * Math.PI) / 180, dx = x - RAMP_X;
+  return [dx * Math.cos(r) + y * Math.sin(r), -dx * Math.sin(r) + y * Math.cos(r)];
+}
+export function Ship({ to, angled, wires, wire }: { to: (x: number, y: number) => [number, number]; angled: number; wires: number[]; wire?: number }) {
+  const pt = (p: [number, number]) => to(...toLanding(p, angled)).join(",");
+  const L = (x: number, y: number) => to(x, y).join(",");
+  const len = 205, half = 12;
+  return (
+    <g aria-hidden>
+      <polygon points={HULL.map(pt).join(" ")} fill="#2b2d33" stroke="#9aa0aa" strokeWidth={1} strokeLinejoin="round" />
+      {CATS.map(([a, b], i) => <polyline key={i} points={`${pt(a)} ${pt(b)}`} stroke="#5d6169" strokeWidth={0.8} />)}
+      <polygon points={`${L(-half, 0)} ${L(-half, len)} ${L(half, len)} ${L(half, 0)}`} fill="none" stroke="#cfd2d8" strokeWidth={0.9} />
+      <polyline points={`${L(0, 4)} ${L(0, len)}`} stroke="#cfd2d8" strokeWidth={0.7} strokeDasharray="3 3" />
+      {wires.map((w, i) => <polyline key={i} points={`${L(-half + 2, w)} ${L(half - 2, w)}`} stroke={wire === i + 1 ? C.ok : "#cfd2d8"} strokeWidth={wire === i + 1 ? 1.6 : 0.9} />)}
+      <polygon points={ISLAND.map(pt).join(" ")} fill="#9aa0aa" />
+    </g>
+  );
+}
 
 /** The calls of one section in an LSO comment: [code, level 1 = a little, 2 = a lot]. */
 function calls(comment: string | undefined, sec: Sec): [string, number][] {
@@ -33,8 +61,8 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const glide = num(P, "glide"), [w1, w4] = range(P, "wires"), gsTol = range(P, "gsTol"), luTol = range(P, "luTol"), aoa = num(P, "aoa"), [gLo, gHi] = range(P, "groove");
   const touch = (w1 + w4) / 2;
   const L = en
-    ? { title: "Carrier landing", trap: "trap", bolter: "bolter", wo: "wave-off", wire: "wire", pts: "points", grade: "Grade", autoT: "calculated from the Tacview", lsoT: "confirmed by the LSO", by: "by", pattern: "Pattern", flight: "Mission", acShip: "Aircraft · ship", groove: "Groove", confirm: "✓ Confirm grade", edit: "✎ Correct", save: "Save", cancel: "Cancel", close: "Close", comment: "LSO comment", shitHot: "Shit hot break", night: "night", day: "day", legend: "In brackets = a little; plain = a lot; underlined = very much.", top: "Pattern · seen from above", topD: "green = standard Case I pattern (with its tolerance band) · white = your flight", alt: "Height along the pattern", altD: "height (ft) · green boxes = standard height at each point", c3: "Approach · seen from the side (Case III)", c3D: "platform, dirty-up at 10 nm and the glideslope from 3 nm · white = your flight", c3top: "Approach · seen from above", stdT: "Standard by section", sec: "Section", std: "Standard", you: "Your flight", call: "LSO call", res: "Section", stdNote: "Standards from the P-1211 / NATOPS, tuned by our LSO in Standard and parameters.", gT: "The groove, point by point", gD: "glideslope, lineup, attitude, ramp and wires", dist: "Distance", gs: "Glideslope · side view", lu: "Lineup · seen from above", aoaT: "Attitude (AoA)", ramp: "Ramp and wires", entry: "groove entry", before: "before the touchdown", ideal: "ideal", noAoa: "This Tacview has no AoA (DCS doesn't always write it).", rampIdeal: "ideal over the ramp", hook: "over the ramp", left: "left", right: "right", noData: "No data at this distance.", circuit: "PATTERN", grooveH: "GROOVE", case3: "CASE III" }
-    : { title: "Appontaggio", trap: "appontato", bolter: "bolter", wo: "wave-off", wire: "cavo", pts: "punti", grade: "Voto", autoT: "calcolato dal Tacview", lsoT: "confermato dall'LSO", by: "di", pattern: "Circuito", flight: "Missione", acShip: "Velivolo · nave", groove: "Groove", confirm: "✓ Conferma voto", edit: "✎ Correggi", save: "Salva", cancel: "Annulla", close: "Chiudi", comment: "Commento LSO", shitHot: "Shit hot break", night: "notte", day: "giorno", legend: "Tra parentesi = un po'; senza = molto; sottolineato = moltissimo.", top: "Circuito · vista dall'alto", topD: "verde = circuito standard Case I (con la fascia di tolleranza) · bianco = il tuo volo", alt: "Quota lungo il circuito", altD: "quota (ft) · riquadri verdi = quota standard di ogni punto", c3: "Avvicinamento · vista di lato (Case III)", c3D: "platform, dirty-up a 10 nm e planata da 3 nm · bianco = il tuo volo", c3top: "Avvicinamento · vista dall'alto", stdT: "Standard per sezione", sec: "Sezione", std: "Standard", you: "Il tuo volo", call: "Chiamata LSO", res: "Sezione", stdNote: "Standard dal P-1211 / NATOPS, tarati dal nostro LSO in Standard e parametri.", gT: "Il groove, punto per punto", gD: "planata, allineamento, assetto, rampa e cavi", dist: "Distanza", gs: "Planata · vista di lato", lu: "Allineamento · vista dall'alto", aoaT: "Assetto (AoA)", ramp: "Rampa e cavi", entry: "inizio groove", before: "prima dell'appontaggio", ideal: "ideale", noAoa: "Questo Tacview non ha l'AoA (DCS non sempre lo scrive).", rampIdeal: "ideale sopra la rampa", hook: "sopra la rampa", left: "sinistra", right: "destra", noData: "Nessun dato a questa distanza.", circuit: "CIRCUITO", grooveH: "GROOVE", case3: "CASE III" };
+    ? { title: "Carrier landing", trap: "trap", bolter: "bolter", wo: "wave-off", wire: "wire", pts: "points", grade: "Grade", autoT: "calculated from the Tacview", lsoT: "confirmed by the LSO", by: "by", pattern: "Pattern", flight: "Mission", acShip: "Aircraft · ship", groove: "Groove", confirm: "✓ Confirm grade", edit: "✎ Correct", save: "Save", cancel: "Cancel", close: "Close", comment: "LSO comment", shitHot: "Shit hot break", night: "night", day: "day", legend: "In brackets = a little; plain = a lot; underlined = very much.", top: "Pattern · seen from above", topD: "green = standard Case I pattern (with its tolerance band) · white = your flight", alt: "Height along the pattern", altD: "height (ft) · green boxes = standard height at each point", c3: "Case III · from the marshal to the deck, seen from the side", c3D: "green = standard Case III: marshal, commence at 4,000 ft/min, platform at 5,000 ft, 2,000 ft/min, dirty-up at 10 nm, glideslope from 3 nm · white = your flight", c3top: "Case III · seen from above", stdT: "Standard by section", sec: "Section", std: "Standard", you: "Your flight", call: "LSO call", res: "Section", stdNote: "Standards from the P-1211 / NATOPS, tuned by our LSO in Standard and parameters.", gT: "The groove, point by point", gD: "glideslope, lineup, attitude, ramp and wires", dist: "Distance", gs: "Glideslope · side view", lu: "Lineup · seen from above", aoaT: "Attitude (AoA)", ramp: "Ramp and wires", entry: "groove entry", before: "before the touchdown", ideal: "ideal", noAoa: "This Tacview has no AoA (DCS doesn't always write it).", rampIdeal: "ideal over the ramp", hook: "over the ramp", left: "left", right: "right", noData: "No data at this distance.", circuit: "PATTERN", grooveH: "GROOVE", case3: "CASE III" }
+    : { title: "Appontaggio", trap: "appontato", bolter: "bolter", wo: "wave-off", wire: "cavo", pts: "punti", grade: "Voto", autoT: "calcolato dal Tacview", lsoT: "confermato dall'LSO", by: "di", pattern: "Circuito", flight: "Missione", acShip: "Velivolo · nave", groove: "Groove", confirm: "✓ Conferma voto", edit: "✎ Correggi", save: "Salva", cancel: "Annulla", close: "Chiudi", comment: "Commento LSO", shitHot: "Shit hot break", night: "notte", day: "giorno", legend: "Tra parentesi = un po'; senza = molto; sottolineato = moltissimo.", top: "Circuito · vista dall'alto", topD: "verde = circuito standard Case I (con la fascia di tolleranza) · bianco = il tuo volo", alt: "Quota lungo il circuito", altD: "quota (ft) · riquadri verdi = quota standard di ogni punto", c3: "Case III · dal marshal all'appontaggio, vista di lato", c3D: "verde = Case III standard: marshal, commence a 4.000 ft/min, platform a 5.000 ft, 2.000 ft/min, dirty-up a 10 nm, planata da 3 nm · bianco = il tuo volo", c3top: "Case III · vista dall'alto", stdT: "Standard per sezione", sec: "Sezione", std: "Standard", you: "Il tuo volo", call: "Chiamata LSO", res: "Sezione", stdNote: "Standard dal P-1211 / NATOPS, tarati dal nostro LSO in Standard e parametri.", gT: "Il groove, punto per punto", gD: "planata, allineamento, assetto, rampa e cavi", dist: "Distanza", gs: "Planata · vista di lato", lu: "Allineamento · vista dall'alto", aoaT: "Assetto (AoA)", ramp: "Rampa e cavi", entry: "inizio groove", before: "prima dell'appontaggio", ideal: "ideale", noAoa: "Questo Tacview non ha l'AoA (DCS non sempre lo scrive).", rampIdeal: "ideale sopra la rampa", hook: "sopra la rampa", left: "sinistra", right: "destra", noData: "Nessun dato a questa distanza.", circuit: "CIRCUITO", grooveH: "GROOVE", case3: "CASE III" };
   const SN: Record<Sec, string> = en ? { X: "X · start", IM: "IM · middle", IC: "IC · in close", AR: "AR · at the ramp" } : { X: "X · inizio", IM: "IM · a metà", IC: "IC · vicino", AR: "AR · rampa" };
   const st = GRADE_STYLE[pass.grade];
   const res = pass.result === "trap" ? L.trap : pass.result === "bolter" ? L.bolter : L.wo;
@@ -46,6 +74,19 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const pat = pass.pattern;
   const lvl = (v: number | undefined, lo: number, hi: number, slack: number) => (v === undefined ? null : v >= lo && v <= hi ? 0 : v >= lo - slack && v <= hi + slack ? 1 : 2);
   const circ: Row[] = [];
+  // Case III: the whole approach in time order, from the marshal stack to the deck, and its phases.
+  const app3 = pass.case === 3 ? [...(pass.far ?? []), ...(pass.pre ?? []), ...pass.prof] : [];
+  const ph = (() => {
+    if (app3.length < 5) return null;
+    const zs = app3.slice(0, Math.max(3, Math.floor(app3.length * 0.15))).map((p) => p[1]).sort((a, b) => a - b);
+    const zHold = zs[Math.floor(zs.length / 2)];
+    let com = -1; for (let i = 0; i < app3.length; i++) if (app3[i][1] >= zHold - 400) com = i;
+    const holding = zHold > num(P, "platform") + 500 && com > 2;
+    const from = holding ? com : 0;
+    const find = (f: (p: [number, number, number]) => boolean) => { const i = app3.findIndex((p, j) => j > from && f(p)); return i < 0 ? undefined : i; };
+    return { zHold, holding, com: holding ? com : undefined, hold: holding ? app3.slice(0, com + 1).reduce((bi, x, i, arr) => (x[0] < arr[bi][0] ? i : bi), 0) : undefined,
+      plat: holding ? find((p) => p[1] <= num(P, "platform") + 150) : undefined, dirty: find((p) => -p[0] <= 10 * NM && -p[0] > 9 * NM), icp: find((p) => -p[0] <= num(P, "intercept") * NM && -p[0] > (num(P, "intercept") - 0.6) * NM) };
+  })();
   if (pass.case === 1) {
     const b = num(P, "break"), d = num(P, "downwind"), n = num(P, "ninety"), [aLo, aHi] = range(P, "abeam"), [fLo, fHi] = range(P, "fortyfive");
     circ.push({ k: "Break", std: `${b} ft · ${en ? "over or past the ship" : "sopra o oltre la nave"}`, v: pat.break !== undefined ? `${pat.break} ft` : undefined, lvl: lvl(pat.break, b - 50, b + 50, 100) });
@@ -54,10 +95,14 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
     circ.push({ k: "90°", std: `${n} ft`, v: pat.ninety !== undefined ? `${pat.ninety} ft` : undefined, lvl: lvl(pat.ninety, n - 50, n + 50, 100) });
     circ.push({ k: "45°", std: `${fLo}–${fHi} ft`, v: pat.fortyfive !== undefined ? `${pat.fortyfive} ft` : undefined, lvl: lvl(pat.fortyfive, fLo, fHi, 75) });
   } else {
-    const at10 = pass.far?.reduce((a, x) => (Math.abs(x[0] + 10 * NM) < Math.abs(a[0] + 10 * NM) ? x : a), pass.far[0]);
-    circ.push({ k: "Platform", std: `${num(P, "platform")} ft · 4.000 ft/min`, lvl: null });
-    circ.push({ k: "Dirty-up", std: `10 nm · ${num(P, "dirty")} ft`, v: at10 && Math.abs(at10[0] + 10 * NM) < NM ? `${at10[1]} ft` : undefined, lvl: at10 && Math.abs(at10[0] + 10 * NM) < NM ? lvl(at10[1], num(P, "dirty") - 100, num(P, "dirty") + 100, 200) : null });
-    circ.push({ k: en ? "Glideslope intercept" : "Intercetto planata", std: `${num(P, "intercept")} nm`, lvl: null });
+    const A = ph?.holding ? Math.round(ph.zHold / 1000) : undefined;
+    const dAt = (i: number | undefined) => (i === undefined ? undefined : -app3[i][0] / NM);
+    const hd = ph?.hold !== undefined ? Math.max(...app3.slice(0, (ph.com ?? 0) + 1).map(([y]) => -y)) / NM : undefined;
+    circ.push({ k: "Marshal", std: en ? "angels A, A+15 nm behind the ship" : "angels A, a A+15 nm dietro la nave", v: A !== undefined ? `angels ${A} · ${dAt(ph?.com)?.toFixed(1)} nm` : undefined, lvl: A !== undefined && dAt(ph?.com) !== undefined ? lvl(dAt(ph?.com), A + 14, A + 16, 2) : null });
+    circ.push({ k: "Commence", std: en ? "from the marshal fix · 250 kt · 4,000 ft/min" : "dal fix del marshal · 250 kt · 4.000 ft/min", v: ph?.com !== undefined ? `${dAt(ph.com)!.toFixed(1)} nm${hd ? "" : ""}` : undefined, lvl: null });
+    circ.push({ k: "Platform", std: `${num(P, "platform")} ft · ${en ? "then 2,000 ft/min" : "poi 2.000 ft/min"}`, v: ph?.plat !== undefined ? `${dAt(ph.plat)!.toFixed(1)} nm` : undefined, lvl: null });
+    circ.push({ k: "Dirty-up", std: `10 nm · ${num(P, "dirty")} ft`, v: ph?.dirty !== undefined ? `${app3[ph.dirty][1]} ft` : undefined, lvl: ph?.dirty !== undefined ? lvl(app3[ph.dirty][1], num(P, "dirty") - 100, num(P, "dirty") + 100, 200) : null });
+    circ.push({ k: en ? "Glideslope intercept" : "Intercetto planata", std: `${num(P, "intercept")} nm · ${num(P, "dirty")} ft`, v: ph?.icp !== undefined ? `${app3[ph.icp][1]} ft` : undefined, lvl: ph?.icp !== undefined ? lvl(app3[ph.icp][1], num(P, "dirty") - 100, num(P, "dirty") + 100, 250) : null });
   }
   const grooveRows: Row[] = [];
   grooveRows.push({ k: L.groove, std: `${gLo}–${gHi} s ${en ? "from wings level on final" : "da ali livellate in finale"}`, v: pass.groove !== undefined ? `${pass.groove} s${pass.gin ? ` · ${(pass.gin / NM).toFixed(2)} nm` : ""}` : undefined, call: pass.groove !== undefined ? (pass.groove < gLo - 2 ? "(NESA)" : pass.groove > gHi + 3 ? "(LIG)" : undefined) : undefined, lvl: lvl(pass.groove, gLo, gHi, 3) });
@@ -69,17 +114,25 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   grooveRows.push({ k: en ? "Ramp" : "Rampa", std: `${en ? "hook" : "gancio"} ≈ 14 ft ${L.hook}`, v: pass.ramp !== undefined ? `${pass.ramp} ft` : undefined, lvl: lvl(pass.ramp, 10, 20, 5) });
   grooveRows.push({ k: en ? "IW · wires" : "IW · cavi", std: en ? "wire 3 (of 4) · no bolter" : "cavo 3 (su 4) · niente bolter", v: pass.wire ? `${L.wire} ${pass.wire}` : pass.result === "trap" ? "—" : res, lvl: pass.result !== "trap" ? 2 : pass.wire === 3 ? 0 : pass.wire === 2 || pass.wire === 4 ? 1 : pass.wire === 1 ? 2 : null });
   const badge = (l: number | null) => (l === null ? <span className="meta">—</span> : <span className={`gsec l${l}`}>{l === 0 ? "✓" : l === 1 ? "(…)" : "✗"}</span>);
-  const row = (r: Row) => <tr key={r.k}><td><b>{r.k}</b></td><td className="meta">{r.std}</td><td className={r.lvl === 1 ? "ev-warn" : r.lvl === 2 ? "ev-bad" : ""}>{r.v ?? "—"}</td><td>{r.call ?? <span className="meta">—</span>}</td><td>{badge(r.lvl)}</td></tr>;
+  const row = (r: Row) => <tr key={r.k}><td><b>{r.k}</b></td><td className="meta">{r.std}</td><td className={r.lvl === 1 ? "ev-warn" : r.lvl === 2 ? "ev-bad" : ""}>{r.v ?? "—"}</td><td>{r.call ? <LsoCalls text={r.call} lang={lang} /> : <span className="meta">—</span>}</td><td>{badge(r.lvl)}</td></tr>;
 
   // ---- Charts.
   const W = 900;
-  const prof = [...(pass.far ?? []).filter((x) => x[0] < (pass.prof[0]?.[0] ?? 0)), ...pass.prof];
+  // The groove and what came before it (the turn to final, the descent), in time order: the charts
+  // draw it as far as it stays inside their box.
+  const before = pass.pre?.length ? [...(pass.case === 3 ? (pass.far ?? []) : []), ...pass.pre] : (pass.far ?? []).filter((x) => x[0] < (pass.prof[0]?.[0] ?? 0));
+  const prof = [...before, ...pass.prof];
+  // The final approach only (the last stretch where the distance keeps shrinking): for the scales and the groove entry.
+  let fs = prof.length - 1; while (fs > 0 && prof[fs - 1][0] <= prof[fs][0]) fs--;
+  const finalSeg = prof.slice(fs);
   const maxAvail = Math.max(1, ...prof.map(([y]) => -y)) / NM;
   const OPTS = [10, 5, 3, 2, 1].filter((d) => d <= Math.ceil(maxAvail * 1.05) || d === 1);
   const [range0, setRange] = useState<number>(Math.min(1, OPTS[0]));
   const dmax = range0 * NM;
-  const shown = prof.filter(([y]) => -y <= dmax);
-  const px = (y: number) => 40 + ((dmax + y) / dmax) * (W - 60);   // ramp on the right, as the v3
+  const shown = finalSeg.filter(([y]) => -y <= dmax);
+  const px = (y: number) => 40 + ((dmax + y) / dmax) * (W - 110);
+  const cid = useId().replace(/:/g, "");
+  const clip = (H: number) => <defs><clipPath id={`${cid}${H}`}><rect x={40} y={8} width={W - 40} height={H - 30} /></clipPath></defs>;   // ramp on the right, as the v3
   const marks = (H: number) => SECS.map((k) => SEC_D[k] <= dmax && <g key={k}><line x1={px(-SEC_D[k])} x2={px(-SEC_D[k])} y1={14} y2={H - 18} stroke={C.grid} strokeDasharray="3 4" /><text x={px(-SEC_D[k]) - 6} y={H - 4} fill={C.mute} fontSize="12">{k}</text></g>);
   const gin = pass.gin && pass.gin <= dmax ? pass.gin : undefined;
   const entryLabel = `${L.entry} · T-${pass.groove ?? "?"} s`;
@@ -91,7 +144,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const gMax = Math.max(fanG(gsTol[1], dmax) * 1.25, ...shown.map((p) => Math.abs(devFt(p))) , 20);
   const gy = (v: number) => H1 / 2 - (v / gMax) * (H1 / 2 - 20);
   const fan = (f: (d: number) => number, yf: (v: number) => number, col: string, dash: string, key: string) => <g key={key}>{[1, -1].map((s) => <line key={s} x1={px(0)} y1={yf(0)} x2={px(-dmax)} y2={yf(s * f(dmax))} stroke={col} strokeDasharray={dash} />)}</g>;
-  const entryY = (yf: (v: number) => number, val: (p: [number, number, number]) => number) => { if (!gin) return null; const p = shown.reduce((a, x) => (Math.abs(x[0] + gin) < Math.abs(a[0] + gin) ? x : a), shown[0]); return p ? <g><circle cx={px(-gin)} cy={yf(val(p))} r={5} fill={entryCol} /><text x={px(-gin)} y={yf(val(p)) - 10} fill={entryCol} fontSize="13" textAnchor="middle" fontWeight={600}>{entryLabel}</text></g> : null; };
+  const entryY = (yf: (v: number) => number, val: (p: [number, number, number]) => number) => { if (!gin) return null; const p = finalSeg.reduce((a, x) => (Math.abs(x[0] + gin) < Math.abs(a[0] + gin) ? x : a), finalSeg[0]); return p ? <g><circle cx={px(-gin)} cy={yf(val(p))} r={5} fill={entryCol} /><text x={px(-gin)} y={yf(val(p)) - 10} fill={entryCol} fontSize="13" textAnchor="middle" fontWeight={600}>{entryLabel}</text></g> : null; };
   // Lineup.
   const luMax = Math.max(Math.tan((luTol[1] * Math.PI) / 180) * dmax * 1.25, ...shown.map(([, , x]) => Math.abs(x)), 10);
   const ly = (v: number) => H1 / 2 + (v / luMax) * (H1 / 2 - 20);
@@ -120,11 +173,23 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const ax = (i: number) => 40 + (i / Math.max(1, talt.length - 1)) * (aW - 60), ay = (z: number) => AH - 30 - (z / aMax) * (AH - 50);
   const stdAlt: Partial<Record<string, [number, number]>> = { break: [num(P, "break") - 50, num(P, "break") + 50], downwind: [num(P, "downwind") - 50, num(P, "downwind") + 50], abeam: [num(P, "downwind") - 50, num(P, "downwind") + 50], ninety: [num(P, "ninety") - 50, num(P, "ninety") + 50], fortyfive: range(P, "fortyfive") };
   // Case III: the approach from the side.
-  const far = [...(pass.far ?? []), ...pass.prof];
-  const fMax = Math.max(10.5 * NM, ...far.map(([y]) => -y)), fx = (y: number) => 40 + ((fMax + y) / fMax) * (aW - 60);
-  const fzMax = Math.max(1500, ...far.map(([, z]) => z)) * 1.1, fy = (z: number) => AH - 30 - (z / fzMax) * (AH - 50);
-  const fEntry = pass.gin ? far.reduce((a, x) => (Math.abs(x[0] + pass.gin!) < Math.abs(a[0] + pass.gin!) ? x : a), far[0]) : undefined;
-  const stdC3: [number, number][] = [[-fMax, num(P, "dirty")], [-10 * NM, num(P, "dirty")], [-num(P, "intercept") * NM, num(P, "dirty")], [0, 10]];
+  const cW = 900, cH = 270;
+  const far = app3;
+  const fMax = Math.max(10.5 * NM, ...far.map(([y]) => -y)) * 1.03, fx = (y: number) => 40 + ((fMax + y) / fMax) * (cW - 110);
+  const fzMax = Math.max(1500, ...far.map(([, z]) => z)) * 1.12, fy = (z: number) => cH - 30 - (z / fzMax) * (cH - 50);
+  const fk = (fx(0) - fx(-fMax)) / fMax, fpy = (x: number) => cH / 2 + x * fk;   // from above: same scale both ways
+  let f3 = far.length - 1; while (f3 > 0 && far[f3 - 1][0] <= far[f3][0]) f3--;
+  const fEntryI = pass.gin && far.length ? far.reduce((bi, x, i) => (i >= f3 && Math.abs(x[0] + pass.gin!) < Math.abs(far[bi][0] + pass.gin!) ? i : bi), f3) : undefined;
+  const platD = 10 + (num(P, "platform") - num(P, "dirty")) / 480;
+  const stdC3: [number, number][] = ph?.holding
+    ? [[-fMax, ph.zHold], [-(platD + (ph.zHold - num(P, "platform")) / 960) * NM, ph.zHold], [-platD * NM, num(P, "platform")], [-10 * NM, num(P, "dirty")], [-num(P, "intercept") * NM, num(P, "dirty")], [0, 12]]
+    : [[-fMax, num(P, "dirty")], [-10 * NM, num(P, "dirty")], [-num(P, "intercept") * NM, num(P, "dirty")], [0, 12]];
+  const PH3: [number | undefined, string, string][] = [
+    [ph?.hold, `Marshal · angels ${ph ? Math.round(ph.zHold / 1000) : ""}`, "#e8e8e8"], [ph?.com, "Commence", "#e8e8e8"], [ph?.plat, `Platform ${num(P, "platform")} ft`, "#e8e8e8"],
+    [ph?.dirty, "Dirty-up 10 nm", "#e8e8e8"], [ph?.icp, `${en ? "Glideslope" : "Planata"} ${num(P, "intercept")} nm`, "#e8e8e8"], [fEntryI, entryLabel, entryCol]];
+  const LB: [number, number, "start" | "middle" | "end"][] = [[0, -12, "middle"], [0, 20, "middle"], [10, -8, "start"], [0, 20, "middle"], [0, -12, "middle"], [0, 20, "end"]];
+  const lab3 = (j: number, x: number, y: number, n: string, col: string) => <text x={x + LB[j][0]} y={y + LB[j][1]} fill={col} fontSize="12" textAnchor={LB[j][2]} fontWeight={col === "#e8e8e8" ? 400 : 600} paintOrder="stroke" stroke="#1b1c20" strokeWidth={3}>{n}</text>;
+  const ticks3 = [3, 5, 10, 15, 20, 25, 30, 35, 40].filter((d) => d * NM <= fMax);
 
   return (
     <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -174,7 +239,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
                 <line x1={tx(0)} y1={ty(-3 * NM)} x2={tx(0)} y2={ty(0.9 * NM)} stroke="#4a4c53" strokeDasharray="4 4" />
                 <polyline points={stdPath.map(([x, y]) => `${tx(x)},${ty(y)}`).join(" ")} fill="none" stroke={C.std} strokeOpacity={0.35} strokeWidth={16} strokeLinejoin="round" />
                 <polyline points={stdPath.map(([x, y]) => `${tx(x)},${ty(y)}`).join(" ")} fill="none" stroke={C.ok} strokeDasharray="5 5" />
-                <rect x={tx(-12)} y={ty(330)} width={Math.max(5, tx(12) - tx(-12))} height={Math.max(12, ty(-20) - ty(330))} fill="#5b6170" transform={`rotate(-9.7 ${tx(0)} ${ty(0)})`} />
+                <Ship to={(x, y) => [tx(x), ty(y)]} angled={num(P, "angled")} wires={wires} wire={pass.wire} />
                 <polyline points={tr.map(([x, y]) => `${tx(x)},${ty(y)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />
                 {PT.map(([k, n]) => { const i = pass.pidx?.[k]; if (i === undefined || !tr[i]) return null; const [x, y] = tr[i]; return <g key={k}><circle cx={tx(x)} cy={ty(y)} r={4.5} fill={C.line} /><text x={tx(x) + (x < 0 ? -8 : 8)} y={ty(y) + 4} textAnchor={x < 0 ? "end" : "start"} fill="#e8e8e8" fontSize="12">{n}{ptVal(k) ? ` · ${ptVal(k)}` : ""}</text></g>; })}
                 <text x={tx(0) + 6} y={ty(0.9 * NM) + 4} fill={C.mute} fontSize="11">↑ {en ? "ship's course" : "rotta della nave"}</text>
@@ -182,15 +247,15 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
               <p className="cap">{L.topD}</p>
             </div>
           ) : (
-            <div className="chart"><span className="t">{L.c3.toUpperCase()}</span>
-              <svg viewBox={`0 0 ${aW} ${AH}`} width="100%" role="img" aria-label={L.c3}>
-                {[2, 5, 10].map((d) => d * NM <= fMax && <g key={d}><line x1={fx(-d * NM)} x2={fx(-d * NM)} y1={14} y2={AH - 26} stroke={C.grid} strokeDasharray="3 4" /><text x={fx(-d * NM) - 10} y={AH - 10} fill={C.mute} fontSize="11">{d} nm</text></g>)}
-                <polyline points={stdC3.map(([y, z]) => `${fx(y)},${fy(z)}`).join(" ")} fill="none" stroke={C.std} strokeOpacity={0.35} strokeWidth={12} />
+            <div className="chart" style={{ gridColumn: "1/-1" }}><span className="t">{L.c3.toUpperCase()}</span>
+              <svg viewBox={`0 0 ${cW} ${cH}`} width="100%" role="img" aria-label={L.c3}>
+                {[0, 2000, 4000, 6000, 8000, 10000].filter((z) => z < fzMax).map((z) => <g key={z}><line x1={40} x2={fx(0)} y1={fy(z)} y2={fy(z)} stroke={C.grid} /><text x={4} y={fy(z) + 4} fill={C.mute} fontSize="11">{z}</text></g>)}
+                {ticks3.map((d) => <g key={d}><line x1={fx(-d * NM)} x2={fx(-d * NM)} y1={14} y2={cH - 26} stroke={C.grid} strokeDasharray="3 4" /><text x={fx(-d * NM)} y={cH - 10} fill={C.mute} fontSize="11" textAnchor="middle">{d} nm</text></g>)}
+                <polyline points={stdC3.map(([y, z]) => `${fx(y)},${fy(z)}`).join(" ")} fill="none" stroke={C.std} strokeOpacity={0.35} strokeWidth={12} strokeLinejoin="round" />
                 <polyline points={stdC3.map(([y, z]) => `${fx(y)},${fy(z)}`).join(" ")} fill="none" stroke={C.ok} strokeDasharray="5 5" />
-                <polyline points={far.map(([y, z]) => `${fx(y)},${fy(z)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} />
-                {fEntry && <g><circle cx={fx(fEntry[0])} cy={fy(fEntry[1])} r={5} fill={entryCol} /><text x={fx(fEntry[0]) - 8} y={fy(fEntry[1]) - 10} fill={entryCol} fontSize="12" textAnchor="end" fontWeight={600}>{entryLabel}</text></g>}
-                <text x={fx(-10 * NM) + 4} y={fy(num(P, "dirty")) - 8} fill={C.ok} fontSize="11">dirty-up {num(P, "dirty")} ft</text>
-                <text x={fx(-num(P, "intercept") * NM) + 4} y={fy(num(P, "dirty")) + 16} fill={C.ok} fontSize="11">{en ? "glideslope" : "planata"} {num(P, "intercept")} nm</text>
+                <polyline points={far.map(([y, z]) => `${fx(y)},${fy(z)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} strokeLinejoin="round" />
+                <polygon points={`${fx(0)},${fy(0)} ${fx(0) + 3},${fy(0) + 5} ${fx(0) + 60},${fy(0) + 5} ${fx(0) + 62},${fy(0) - 1} ${fx(0)},${fy(0) - 1}`} fill="#2b2d33" stroke="#9aa0aa" />
+                {PH3.map(([i, n, col], j) => i !== undefined && far[i] && <g key={n}><circle cx={fx(far[i][0])} cy={fy(far[i][1])} r={4.5} fill={col} />{lab3(j, fx(far[i][0]), fy(far[i][1]), n, col)}</g>)}
               </svg>
               <p className="cap">{L.c3D}</p>
             </div>
@@ -205,13 +270,15 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
               <p className="cap">{L.altD}</p>
             </div>
           ) : (
-            <div className="chart"><span className="t">{L.c3top.toUpperCase()}</span>
-              <svg viewBox={`0 0 ${aW} ${AH}`} width="100%" role="img" aria-label={L.c3top}>
-                <line x1={fx(-fMax)} x2={fx(0)} y1={AH / 2} y2={AH / 2} stroke={C.ok} strokeDasharray="5 5" />
-                <polyline points={far.map(([y, , x]) => `${fx(y)},${AH / 2 + (x / Math.max(300, ...far.map((f) => Math.abs(f[2])))) * (AH / 2 - 30)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} />
-                {[2, 5, 10].map((d) => d * NM <= fMax && <text key={d} x={fx(-d * NM) - 10} y={AH - 10} fill={C.mute} fontSize="11">{d} nm</text>)}
-                {fEntry && <g><circle cx={fx(fEntry[0])} cy={AH / 2 + (fEntry[2] / Math.max(300, ...far.map((f) => Math.abs(f[2])))) * (AH / 2 - 30)} r={5} fill={entryCol} /><text x={fx(fEntry[0]) - 8} y={AH / 2 - 12} fill={entryCol} fontSize="12" textAnchor="end" fontWeight={600}>{entryLabel}</text></g>}
+            <div className="chart" style={{ gridColumn: "1/-1" }}><span className="t">{L.c3top.toUpperCase()}</span>
+              <svg viewBox={`0 0 ${cW} ${cH}`} width="100%" role="img" aria-label={L.c3top}>
+                <line x1={fx(-fMax)} x2={fx(0)} y1={cH / 2} y2={cH / 2} stroke={C.ok} strokeDasharray="5 5" />
+                {ticks3.map((d) => <g key={d}><line x1={fx(-d * NM)} x2={fx(-d * NM)} y1={cH / 2 - 4} y2={cH / 2 + 4} stroke={C.mute} /><text x={fx(-d * NM)} y={cH - 10} fill={C.mute} fontSize="11" textAnchor="middle">{d} nm</text></g>)}
+                <polyline points={far.map(([y, , x]) => `${fx(y)},${fpy(x)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} strokeLinejoin="round" />
+                <Ship to={(x, y) => [fx(0) + 4 + y * 0.17, cH / 2 + x * 0.17]} angled={num(P, "angled")} wires={wires} wire={pass.wire} />
+                {PH3.map(([i, n, col], j) => i !== undefined && far[i] && <g key={n}><circle cx={fx(far[i][0])} cy={fpy(far[i][2])} r={4.5} fill={col} />{lab3(j, fx(far[i][0]), fpy(far[i][2]), n, col)}</g>)}
               </svg>
+              <p className="cap">{en ? "Same scale both ways · green = the final course" : "Stessa scala nei due sensi · verde = la rotta finale"}</p>
             </div>
           )}
         </div>
@@ -242,9 +309,9 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
             <text x={px(-dmax) + 4} y={gy(fanG(gsTol[0], dmax)) - 4} fill={C.warn} fontSize="11">±{gsTol[0]}°</text>
             <text x={px(-dmax) + 4} y={gy(fanG(gsTol[1], dmax)) - 4} fill={C.bad} fontSize="11">±{gsTol[1]}°</text>
             <text x={px(-dmax) + 4} y={gy(0) - 4} fill={C.ok} fontSize="11">{glide}°</text>
-            {shown.length > 1 ? <polyline points={shown.map((p) => `${px(p[0])},${gy(devFt(p))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={H1 / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
+            {clip(H1)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${H1})`} points={prof.map((p) => `${px(p[0])},${gy(Math.max(-gMax * 3, Math.min(gMax * 3, devFt(p))))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={H1 / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
             {entryY(gy, devFt)}
-            <rect x={px(0)} y={gy(0) - 3} width={14} height={6} fill="#5b6170" />
+            <polygon points={`${px(0)},${gy(0)} ${px(0) + 4},${gy(0) + 3} ${px(0) + 60},${gy(0) + 3} ${px(0) + 60},${gy(0) - 1} ${px(0)},${gy(0) - 1}`} fill="#2b2d33" stroke="#9aa0aa" />
           </svg>
         </div>
         <div className="chart"><span className="t">{L.lu.toUpperCase()}</span>
@@ -253,19 +320,21 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
             <text x={px(-dmax) + 4} y={30} fill={C.mute} fontSize="11">{L.left}</text><text x={px(-dmax) + 4} y={H1 - 26} fill={C.mute} fontSize="11">{L.right}</text>
             <line x1={px(-dmax)} x2={px(0)} y1={ly(0)} y2={ly(0)} stroke={C.ok} strokeDasharray="6 5" />
             {fan((d) => Math.tan((luTol[0] * Math.PI) / 180) * d, ly, C.warn, "4 4", "c")}{fan((d) => Math.tan((luTol[1] * Math.PI) / 180) * d, ly, C.bad, "4 4", "d")}
-            {shown.length > 1 && <polyline points={shown.map(([y, , x]) => `${px(y)},${ly(x)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />}
+            {clip(H1 + 1)}{shown.length > 1 && <polyline clipPath={`url(#${cid}${H1 + 1})`} points={prof.map(([y, , x]) => `${px(y)},${ly(Math.max(-luMax * 3, Math.min(luMax * 3, x)))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />}
             {entryY(ly, (p) => p[2])}
-            <rect x={px(0)} y={ly(0) - 8} width={20} height={16} fill="#5b6170" />
+            <Ship to={(x, y) => [px(0) + y * 0.2, ly(0) + x * 0.2]} angled={num(P, "angled")} wires={wires} wire={pass.wire} />
           </svg>
         </div>
         <div className="chart"><span className="t">{L.aoaT.toUpperCase()}</span>
-          {SECS.some((k) => pass.pts[k]?.aoa !== undefined) ? (
+          {SECS.some((k) => pass.pts[k]?.aoa !== undefined) || pass.aoaS?.length ? (
             <svg viewBox={`0 0 ${W} 170`} width="100%" role="img" aria-label={L.aoaT}>
               {(() => { const ay2 = (v: number) => 150 - ((v - 5.5) / 5) * 130; const xs = (k: Sec) => px(-Math.min(SEC_D[k], dmax)); return <>
                 <rect x={px(-dmax)} y={ay2(aoa + 0.7)} width={px(0) - px(-dmax)} height={ay2(aoa - 0.7) - ay2(aoa + 0.7)} fill={C.std} fillOpacity={0.22} />
                 {[aoa - 1.4, aoa + 1].map((v) => <g key={v}><line x1={px(-dmax)} x2={px(0)} y1={ay2(v)} y2={ay2(v)} stroke={C.bad} strokeOpacity={0.7} /><text x={6} y={ay2(v) + 4} fill={C.mute} fontSize="11">{v.toFixed(1)}°</text></g>)}
                 <line x1={px(-dmax)} x2={px(0)} y1={ay2(aoa)} y2={ay2(aoa)} stroke={C.ok} strokeDasharray="6 5" /><text x={6} y={ay2(aoa) + 4} fill={C.ok} fontSize="11">{aoa}°</text>
-                <polyline points={SECS.filter((k) => pass.pts[k]?.aoa !== undefined).map((k) => `${xs(k)},${ay2(pass.pts[k]!.aoa!)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} />
+                {clip(170)}
+                {pass.aoaS?.length ? <polyline clipPath={`url(#${cid}170)`} points={pass.aoaS.map(([y, v]) => `${px(y)},${ay2(Math.max(3, Math.min(12, v)))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} />
+                  : <polyline points={SECS.filter((k) => pass.pts[k]?.aoa !== undefined).map((k) => `${xs(k)},${ay2(pass.pts[k]!.aoa!)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} />}
                 {SECS.map((k) => pass.pts[k]?.aoa !== undefined && <g key={k}><circle cx={xs(k)} cy={ay2(pass.pts[k]!.aoa!)} r={4} fill={Math.abs(pass.pts[k]!.aoa! - aoa) < 0.7 ? C.ok : C.warn} /><text x={xs(k)} y={166} fill={C.mute} fontSize="12" textAnchor="middle">{k} · {pass.pts[k]!.aoa}°</text></g>)}
               </>; })()}
             </svg>
@@ -274,7 +343,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
         <div className="chart"><span className="t">{L.ramp.toUpperCase()}</span>
           <svg viewBox={`0 0 ${RW} ${RH}`} width="100%" role="img" aria-label={L.ramp}>
             {[0, 20, 40, 60].map((z) => <text key={z} x={6} y={ry(z) + 4} fill={C.mute} fontSize="11">{z} ft</text>)}
-            <rect x={rx(0)} y={ry(0)} width={rx(120) - rx(0)} height={10} fill="#4a4c53" />
+            <polygon points={`${rx(0)},${ry(0)} ${rx(130)},${ry(0)} ${rx(130)},${ry(0) + 22} ${rx(14)},${ry(0) + 22} ${rx(2)},${ry(0) + 10} ${rx(-3)},${ry(0) + 3}`} fill="#2b2d33" stroke="#9aa0aa" />
             {wires.map((w, i) => <g key={i}><line x1={rx(w)} x2={rx(w)} y1={ry(0) - 7} y2={ry(0) + 3} stroke={pass.wire === i + 1 ? C.ok : "#cacaca"} strokeWidth={pass.wire === i + 1 ? 3 : 1.5} /><text x={rx(w)} y={ry(0) - 11} fill={pass.wire === i + 1 ? C.ok : C.mute} fontSize="11" textAnchor="middle">{i + 1}</text></g>)}
             <line x1={rx(-160)} y1={ry(Math.tan((glide * Math.PI) / 180) * (touch + 160) * FT)} x2={rx(touch)} y2={ry(0)} stroke={C.ok} strokeDasharray="6 5" />
             {near.length > 1 && <polyline points={[...near.map(([y, z]) => `${rx(y)},${ry(Math.max(0, z))}`), ...(pass.wire ? [`${rx(wires[pass.wire - 1])},${ry(0)}`] : [])].join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />}

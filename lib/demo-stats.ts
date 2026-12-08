@@ -133,7 +133,7 @@ function demoPass(r: () => number, id: string, pilot: string, ac: string, at: nu
   const P = { brk: 780 + r() * 80, dw: 560 + r() * 120, ab: 1.0 + r() * 0.35, n: 420 + r() * 80, f: 320 + r() * 80 };
   const abX = -P.ab * 1852;
   const add = (x: number, y: number, z: number) => { track.push([Math.round(x), Math.round(y)]); talt.push(Math.round(z)); };
-  let far: [number, number, number][] | undefined;
+  let far: [number, number, number][] | undefined, pre: [number, number, number][] = [];
   if (!night) {
     for (let y = -3000; y <= 1200; y += 200) add(300, y, P.brk);
     pidx.break = track.length - 1;
@@ -141,12 +141,33 @@ function demoPass(r: () => number, id: string, pilot: string, ac: string, at: nu
     pidx.downwind = track.length - 1;
     for (let y = 1200; y >= -gin; y -= 200) { add(abX, y, P.dw); if (pidx.abeam === undefined && y <= 0) pidx.abeam = track.length - 1; }
     const cx = abX / 2, R = -abX / 2;
-    for (let a = 180; a <= 360; a += 10) { const t = (a * Math.PI) / 180; const z = a < 270 ? P.dw + (P.n - P.dw) * ((a - 180) / 90) : P.n + (glideFt(-gin) - P.n) * ((a - 270) / 90); add(cx + R * Math.cos(t), -gin + R * Math.sin(t) * 0.8, z); if (a === 270) pidx.ninety = track.length - 1; if (a === 320) { pidx.fortyfive = track.length - 1; talt[talt.length - 1] = Math.round(P.f); } }
+    for (let a = 180; a <= 360; a += 5) { const t = (a * Math.PI) / 180; const z = a < 270 ? P.dw + (P.n - P.dw) * ((a - 180) / 90) : a <= 315 ? P.n + (P.f - P.n) * ((a - 270) / 45) : P.f + (prof[0][1] - P.f) * ((a - 315) / 45); add(cx + R * Math.cos(t), -gin + R * Math.sin(t) * 0.8, z); if (a === 270) pidx.ninety = track.length - 1; if (a === 315) pidx.fortyfive = track.length - 1; }
+    pre = track.slice(pidx.abeam ?? 0).map(([x, y], i) => [y, talt[(pidx.abeam ?? 0) + i], x] as [number, number, number]).filter(([y]) => y < 0);
   } else {
-    // Case III: from the marshal stack down to 1,200 ft at 10 nm, then the glideslope from 3 nm.
-    far = [];
-    for (let d = -10 * 1852; d < -gin; d += 400) { const z = d < -3 * 1852 ? 1200 : glideFt(d); far.push([d, Math.round(z + Math.sin(d / 900) * off * 120), Math.round(Math.sin(d / 1300) * off * 60)]); }
-    for (const [y, z, x] of far) add(x, y, z);
+    // Case III: holding in the marshal stack (angels A, A+15 nm behind the ship), commence, 4,000 ft/min
+    // to the platform (5,000 ft), 2,000 ft/min to 1,200 ft, dirty-up at 10 nm, glideslope from 3 nm.
+    const NM = 1852, A = 6000 + Math.floor(r() * 4) * 1000, fix = -(A / 1000 + 15) * NM, leg = 4 * NM, rad = 1.2 * NM;
+    const path: [number, number, number][] = [];
+    const wob = (i: number) => Math.sin(i / 7) * off * 80;
+    // One and a half laps: outbound on the left, inbound on the right, back to the fix.
+    const hold = (n: number) => { for (let k = 0; k < n; k++) {
+      for (let y = fix; y >= fix - leg; y -= 400) path.push([y, A + wob(path.length), rad]);
+      for (let a = 0; a <= 180; a += 15) { const t = (a * Math.PI) / 180; path.push([fix - leg - rad * Math.sin(t), A + wob(path.length), rad * Math.cos(t)]); }
+      for (let y = fix - leg; y <= fix; y += 400) path.push([y, A + wob(path.length), -rad]);
+      for (let a = 180; a <= 360; a += 15) { const t = (a * Math.PI) / 180; path.push([fix - rad * Math.sin(t), A + wob(path.length), rad * Math.cos(t)]); }
+    } };
+    hold(2);
+    // Commence: from the fix, straight in.
+    let z = A;
+    for (let y = fix; y < -gin; y += 300) {
+      const dnm = -y / NM, step = 300 / NM;
+      if (z > 5000) z = Math.max(5000, z - 960 * step); else if (dnm > 10) z = Math.max(1200, z - 480 * step); else if (dnm > 3) z = 1200; else z = glideFt(y);
+      path.push([y, z + Math.sin(y / 900) * off * 120, Math.sin(y / 1300) * off * 60 + (dnm > 12 ? Math.sin(y / 5000) * 150 : 0)]);
+    }
+    const cut = path.findIndex(([y], i) => path.slice(i).every(([yy]) => yy > -4 * NM));
+    far = path.slice(0, cut).map(([y, zz, x]) => [Math.round(y), Math.round(zz), Math.round(x)]);
+    pre = path.slice(cut).map(([y, zz, x]) => [Math.round(y), Math.round(zz), Math.round(x)]);
+    for (const [y, zz, x] of path.filter(([y]) => y > -10 * NM)) add(x, y, zz);
   }
   pidx.groove = track.length;
   for (const [y, z, x] of prof) add(x, y, z);
@@ -154,5 +175,5 @@ function demoPass(r: () => number, id: string, pilot: string, ac: string, at: nu
   return { id, at, pilot, ac, ship: "CVN_71", case: night ? 3 : 1, night, result, grade, wire: result === "trap" ? (grade === "_OK_" || grade === "OK" ? 3 : 1 + Math.floor(r() * 4)) : undefined,
     auto: r() < 0.7, shitHot: !night && r() < 0.08, comment, groove: Math.round(14 + r() * 7 + (grade === "---" ? 4 : 0)), gin, ramp,
     pts, pattern: night ? {} : { break: Math.round(P.brk), downwind: Math.round(P.dw), abeam: Math.round(P.ab * 100) / 100, ninety: Math.round(P.n), fortyfive: Math.round(P.f) },
-    track, talt, pidx, prof, far };
+    track, talt, pidx, prof, far, pre, aoaS: [...pre, ...prof].filter((_, i) => i % 2 === 0).map(([y]) => [y, Math.round((8.1 + Math.sin(y / 300) * off * 1.2 + (y > -gin ? 0 : -0.6 * Math.min(1, (-gin - y) / 400))) * 10) / 10] as [number, number]) };
 }

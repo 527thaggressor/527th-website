@@ -65,8 +65,15 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   // The pilot header of the Zona (layout B, Tommy 8/12/2026): public roster data only.
   const zp: ZonePilot[] = all.map((p) => ({ discordId: p.discordId, callsign: p.callsign, modex: p.modex ?? "", slug: p.slug, level: p.level, quals: p.qualifications, attendance: p.attendance,
     ribbons: p.medals.flatMap((m) => { const d = medal(m.medal); return d ? [{ id: d.id, name: d.name, src: d.ribbon }] : []; }) }));
-  const gfs = page === "greenie" && process.env.DATABASE_URL ? await import("@/lib/db/flight-stats") : null;
+  const gfs = (page === "greenie" || page === "plancia") && process.env.DATABASE_URL ? await import("@/lib/db/flight-stats") : null;
   const [glog, gprm] = gfs ? await Promise.all([gfs.flightLog().catch(() => null), gfs.params().catch(() => ({}))]) : [null, {}];
+  // Plancia: how many sorties and traps each pilot has, for the numbers on the two flight tiles.
+  const fcount: Record<string, [number, number]> = {};
+  if (page === "plancia" && glog) {
+    glog.pilots.forEach((x) => { fcount[x.id] = [0, 0]; });
+    for (const x of glog.sorties) { const id = glog.pilots[x.p]?.id; if (id) fcount[id][0]++; }
+    for (const x of glog.passes) { const id = glog.pilots[x.p]?.id; if (id && x.result === "trap") fcount[id][1]++; }
+  }
   const items = page === "plancia" || page === "eventi" ? (await opsItems(lang)).items.filter((i) => i.end > Date.now() - 60 * 86400_000) : [];
   const title = { plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, debrief: t.debriefs, greenie: t.greenie, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group }[page as (typeof ZONE_PAGES)[number]];
   const lead = { plancia: "", profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, debrief: t.debriefsD, greenie: t.greenieD, hangar: t.hangarD, "nuovo-evento": t.newEvD, gruppo: t.groupD }[page as (typeof ZONE_PAGES)[number]];
@@ -95,7 +102,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi" || page === "gruppo"}>
           {page !== "plancia" && <h2 className="disp zh">{title}</h2>}
           {lead && <p className="lead">{lead}</p>}
-          {page === "plancia" && <Plancia items={items} lang={lang} pilots={zp} count={all.length} t={{ profile: t.profile, modules: t.modules, events: t.events, hangar: t.hangar, menuD: t.menuD }} />}
+          {page === "plancia" && <Plancia items={items} lang={lang} pilots={zp} count={all.length} fcount={fcount} t={{ profile: t.profile, modules: t.modules, events: t.events, hangar: t.hangar, menuD: t.menuD }} />}
           {page === "profilo" && <div className="zprof">
             <div className="zcol">
               <div className="zcard"><MottoField label={t.motto} hint={t.mottoHint} saved={t.mottoNote} save={t.mottoSave} done={t.mottoDone} local={t.mottoLocal} />
