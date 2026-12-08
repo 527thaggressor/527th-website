@@ -97,7 +97,9 @@ export function splitBook(raw: string, frontTitle = "Frontespizio"): PubSection[
     used.add(sid);
     // The heading's own anchors (Word bookmarks) stay, so links to it still land here.
     const anchors = (m[2].match(/<a id="[^"]*"><\/a>/g) ?? []).join("");
-    const body = anchors + part.slice(m[0].length);
+    // Pictures anchored to the heading in Word (floating images) go at the top of the text.
+    const pics = (m[2].match(/<img [^>]*>/g) ?? []).map((i) => `<p>${i}</p>`).join("");
+    const body = anchors + pics + part.slice(m[0].length);
     while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
     const s: PubSection = { sid, depth, title, html: body, hash: hashOf(title + body), parent: stack[stack.length - 1]?.sid ?? null };
     stack.push(s);
