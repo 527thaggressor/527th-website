@@ -42,7 +42,8 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
   const [dn, setDn] = useState<"" | "d" | "n">("");
   const [ses, setSes] = useState<"" | "ops" | "training">("");
   const [n, setN] = useState(20);
-  const keep = (x: LogPass) => CARRIER_AC.test(x.ac) && (!dn || (dn === "n") === x.night) && (!ses || (ses === "training") === (log.events[x.e]?.kind === "training"));
+  const [kc, setKc] = useState<"" | "1" | "3">("");
+  const keep = (x: LogPass) => CARRIER_AC.test(x.ac) && (!kc || String(x.case) === kc) && (!dn || (dn === "n") === x.night) && (!ses || (ses === "training") === (log.events[x.e]?.kind === "training"));
   const allMine = useMemo(() => (p < 0 ? [] : log.passes.filter((x) => x.p === p && CARRIER_AC.test(x.ac)).sort((a, b) => ord(a) - ord(b))), [log, p]);
   const mine = allMine.filter(keep).slice(n ? -n : 0);
   const squad = log.passes.filter(keep);
@@ -103,6 +104,8 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
       <GreenieBoard log={log} lang={lang} params={params} only={me} />
       <div className="schips">
         {chip<"" | "d" | "n">("", dn, setDn, L.all)}{chip<"" | "d" | "n">("d", dn, setDn, L.day)}{chip<"" | "d" | "n">("n", dn, setDn, L.night)}
+        <span className="lab" style={{ margin: "0 4px 0 14px", alignSelf: "center", fontSize: 11.5, color: "var(--mute)", letterSpacing: ".06em", textTransform: "uppercase" }}>Case</span>
+        {chip<"" | "1" | "3">("", kc, setKc, L.all)}{chip<"" | "1" | "3">("1", kc, setKc, "Case I")}{chip<"" | "1" | "3">("3", kc, setKc, "Case III")}
         <span className="lab" style={{ margin: "0 4px 0 14px", alignSelf: "center", fontSize: 11.5, color: "var(--mute)", letterSpacing: ".06em", textTransform: "uppercase" }}>{L.sess}</span>
         {chip<"" | "ops" | "training">("", ses, setSes, L.all)}{chip<"" | "ops" | "training">("ops", ses, setSes, L.ops)}{chip<"" | "ops" | "training">("training", ses, setSes, L.training)}
         <span className="lab" style={{ margin: "0 4px 0 14px", alignSelf: "center", fontSize: 11.5, color: "var(--mute)", letterSpacing: ".06em", textTransform: "uppercase" }}>{L.last}</span>
