@@ -819,3 +819,26 @@ span.al-tog{cursor:default;opacity:.85}
   .al-in{flex-wrap:wrap}.al-in .al-tail{max-width:100%}
   .al-head h3{width:100%}
 }
+/* I miei debrief (Zona) and Pannello admin › Debrief (8/12/2026) */
+.mydeb{display:grid;gap:14px}
+.mdnums{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mdnums>span:not(.wrow){background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:8px 14px;color:var(--grey);font-size:13px;display:flex;align-items:baseline;gap:7px}
+.mdnums b{color:var(--ink);font:600 22px var(--display)}
+.mdnums .bad b{color:var(--red)}
+.mdall{margin-left:auto}
+a.mdall{color:var(--grey);font-size:14px}
+a.mdall:hover{color:var(--ink)}
+.mdfilt{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.mdfilt label{display:grid;gap:4px;font-size:12px;color:var(--grey);text-transform:uppercase;letter-spacing:.4px}
+.mdfilt select{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:7px 10px;font:inherit;text-transform:none;letter-spacing:0;max-width:280px}
+.mdtable td.act{text-align:right;white-space:nowrap}
+.mdtable tr.miss td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+.mdtable .bad{color:var(--red);font-size:13px}
+.mdout{font-size:12px;padding:2px 7px;border:1px solid var(--line);border-radius:2px;white-space:nowrap}
+.mdout.o-success{color:#7fd18b}.mdout.o-partial{color:var(--yel)}.mdout.o-fail,.mdout.o-missing{color:var(--red)}
+a.mdout{text-decoration:none}
+.mdedit label{display:grid;gap:4px}
+.mdedit input,.mdedit select,.mdedit textarea{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:7px 10px;font:inherit}
+.mdstats{grid-template-columns:repeat(4,1fr)}
+.mdpoint{border-top:1px solid var(--line);padding-top:8px}
+@media(max-width:720px){.mdstats{grid-template-columns:1fr 1fr}.mdall{margin-left:0}}
