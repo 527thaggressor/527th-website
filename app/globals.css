@@ -1107,7 +1107,6 @@ h2.sub{margin:34px 0 10px;font-size:22px}
   header.site .dd.dsc a{padding:8px 4px}
   header.site .dd.dsc a i{font-size:13px}
 }
-.intelidx{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px;margin-top:18px}
 /* Zona Aggressors, layout B (Tommy 8/12/2026): pilot header, page bar, Plancia */
 .zhero{background:#222327;border-bottom:1px solid var(--line);padding:0 max(5vw,16px)}
 .zhero .ztop{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;padding-top:24px}
