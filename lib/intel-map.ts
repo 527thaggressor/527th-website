@@ -1,0 +1,174 @@
+// The Intel map of an event (design with Tommy, 8/12/2026, previews mappa-eventi v1-v6): a basic
+// overview for the briefing, not a planner. The editor turns it on in Crea evento (step "Intel")
+// and places targets, points, lines, areas, holdings, bullseye, notes, support assets and threat
+// rings; pilots see it in the "Intel" tab of the event. In PvP every element belongs to one
+// coalition (or to both) and the other side never receives it.
+import type { Coal } from "./ops.ts";
+
+export type LL = [number, number];
+/** Who sees an element: both coalitions or one. */
+export type MVis = "all" | Coal;
+export type LineStyle = "solid" | "dash" | "dot" | "dashdot" | "route" | "flot" | "feba" | "fscl" | "pl" | "bnd" | "corr" | "corrd" | "geo";
+export type AreaShape = "poly" | "rect" | "circle" | "ellipse" | "track";
+/** Ready-made areas (they set colour, border and fill; everything stays editable). */
+export type Preset = "faor" | "cap" | "aar" | "aew" | "kill" | "roz" | "mez" | "csar" | "lz" | "train" | "atz" | "ctr" | "tma" | "zp" | "zr" | "zd" | "";
+export type PointKind = "ip" | "cp" | "wp" | "fix" | "fixr" | "rnav" | "pt";
+export type AssetKind = "tanker" | "awacs" | "carrier" | "ship";
+export type ThreatState = "active" | "unconfirmed" | "destroyed";
+
+type Base = {
+  id: string; vis: MVis; name?: string; color?: string;
+  /** Line thickness 1-4 and opacity 0.2-1 of this element (Tommy 11:12). */
+  w?: number; op?: number;
+  /** Flight it belongs to ("Solo il mio volo"). */
+  flight?: string;
+  /** File it was imported from (.miz, .kmz, DKS): still editable (Tommy 14:06). */
+  src?: string;
+};
+export type Target = Base & { t: "target"; at: LL; group: string; el: string; desc?: string; intel?: string };
+export type MPoint = Base & { t: "point"; at: LL; kind: PointKind; alt?: string };
+export type MLine = Base & { t: "line"; pts: LL[]; style: LineStyle; arrows?: number };
+export type Area = Base & { t: "area"; shape: AreaShape; pts: LL[]; r?: number; ry?: number; rot?: number; preset?: Preset; dash?: "solid" | "dash" | "dot"; fill?: "solid" | "hatch" | "none"; fo?: number; alt?: string };
+export type Hold = Base & { t: "hold"; at: LL; inbound: number; side: "R" | "L"; leg: string; alt?: string };
+export type Bull = Base & { t: "bull"; at: LL; step: number; n: number };
+export type Note = Base & { t: "note"; at: LL; text: string; off?: [number, number]; link?: string };
+export type Asset = Base & { t: "asset"; at: LL; kind: AssetKind; callsign: string; type?: string; freq?: string; tacan?: string; alt?: string; info?: string; hdg?: number };
+export type ThreatEl = Base & { t: "threat"; at: LL; unit: string; r?: number; acq?: boolean; state?: ThreatState; intel?: string };
+export type Airway = Base & { t: "airway"; pts: LL[]; des: string; level: "H" | "L"; mea?: string };
+export type MEl = Target | MPoint | MLine | Area | Hold | Bull | Note | Asset | ThreatEl | Airway;
+export type ElType = MEl["t"];
+
+/** How the map looks: the editor's choice is everyone's default, each pilot can change it only for himself. */
+export type MapView = { op: number; size: number; apNames: "icao" | "dcs" | "none"; labels: boolean };
+export type OpMap = { on: boolean; els: MEl[]; home?: string; alt?: string; view?: MapView };
+
+export const DEFAULT_VIEW: MapView = { op: 0.9, size: 1, apNames: "icao", labels: true };
+export const NM = 18.52;          // map units (100 m) in one nautical mile
+export const MAX_ELS = 400;
+
+export const PRESETS: Record<Exclude<Preset, "">, { color: string; dash: "solid" | "dash" | "dot"; fill: "solid" | "hatch" | "none"; fo: number; shape: AreaShape; label: string }> = {
+  faor: { color: "#49a8f5", dash: "solid", fill: "solid", fo: 0.07, shape: "poly", label: "FAOR" },
+  cap: { color: "#4d8dff", dash: "dash", fill: "solid", fo: 0.1, shape: "track", label: "CAP" },
+  aar: { color: "#2ec4d6", dash: "dash", fill: "solid", fo: 0.08, shape: "track", label: "AAR" },
+  aew: { color: "#eceef1", dash: "dot", fill: "none", fo: 0, shape: "track", label: "AEW" },
+  kill: { color: "#49a8f5", dash: "solid", fill: "hatch", fo: 0.12, shape: "rect", label: "KB" },
+  roz: { color: "#ff2a3d", dash: "dash", fill: "hatch", fo: 0.12, shape: "poly", label: "ROZ" },
+  mez: { color: "#ff2a3d", dash: "dash", fill: "solid", fo: 0.08, shape: "circle", label: "MEZ" },
+  csar: { color: "#7fd36b", dash: "dash", fill: "solid", fo: 0.1, shape: "ellipse", label: "SAFE AREA" },
+  lz: { color: "#f3b223", dash: "solid", fill: "none", fo: 0, shape: "rect", label: "LZ" },
+  train: { color: "#9a9ea6", dash: "dash", fill: "solid", fo: 0.06, shape: "rect", label: "TRAINING AREA" },
+  atz: { color: "#9cc4ff", dash: "dash", fill: "none", fo: 0, shape: "circle", label: "ATZ" },
+  ctr: { color: "#9cc4ff", dash: "solid", fill: "solid", fo: 0.05, shape: "poly", label: "CTR" },
+  tma: { color: "#9cc4ff", dash: "solid", fill: "none", fo: 0, shape: "poly", label: "TMA" },
+  zp: { color: "#ff2a3d", dash: "solid", fill: "hatch", fo: 0.1, shape: "poly", label: "P" },
+  zr: { color: "#f28a1c", dash: "solid", fill: "hatch", fo: 0.1, shape: "poly", label: "R" },
+  zd: { color: "#f3b223", dash: "solid", fill: "hatch", fo: 0.08, shape: "poly", label: "D" },
+};
+export const BULL_STEPS = [10, 20, 25, 30, 50];
+export const BASE_COLORS = { home: "#2bbf9a", alt: "#a8ebc9", other: "#9aa0a8" } as const;
+
+// ---------- who sees what ----------
+/** The elements one viewer may receive: all of them for who sees both sides (editor, "Vede tutto",
+ *  everybody once the mission is over); otherwise the shared ones plus those of his coalition. */
+export function visibleEls(els: MEl[], coal: Coal | null, all: boolean): MEl[] {
+  if (all) return els;
+  return els.filter((e) => e.vis === "all" || (coal && e.vis === coal));
+}
+/** The map as one viewer receives it. */
+export const mapFor = (m: OpMap | undefined, coal: Coal | null, all: boolean): OpMap | undefined =>
+  m?.on ? { ...m, els: visibleEls(m.els, coal, all) } : undefined;
+/** "Solo il mio volo": what belongs to my flight plus what belongs to no flight. */
+export const forFlight = (els: MEl[], flight: string | null) => (flight ? els.filter((e) => !e.flight || e.flight === flight) : els);
+
+/** Saving from a wizard that doesn't see the other side: its elements stay as they were. */
+export function keepSide(after: OpMap | undefined, before: OpMap | undefined, coalOk: (v: MVis) => boolean): OpMap | undefined {
+  if (!before) return after;
+  const hidden = before.els.filter((e) => !coalOk(e.vis));
+  if (!after) return hidden.length ? { ...before, els: hidden } : undefined;
+  return { ...after, els: [...after.els.filter((e) => coalOk(e.vis)), ...hidden] };
+}
+
+// ---------- names ----------
+/** Next target name of a group: T1 → T1A, T1B… (Tommy: T number + element letter). */
+export function nextTarget(els: MEl[], group: string): string {
+  const used = new Set(els.filter((e): e is Target => e.t === "target" && e.group === group).map((e) => e.el));
+  for (let i = 0; i < 26; i++) { const l = String.fromCharCode(65 + i); if (!used.has(l)) return l; }
+  return String(used.size + 1);
+}
+/** Next free group number (T1, T2…). */
+export function nextGroup(els: MEl[]): string {
+  const n = els.filter((e): e is Target => e.t === "target").map((e) => +e.group.replace(/\D/g, "") || 0);
+  return `T${(n.length ? Math.max(...n) : 0) + 1}`;
+}
+
+// ---------- measures ----------
+const R = Math.PI / 180;
+/** Great-circle distance in NM and true bearing from a to b. */
+export function brgDist(a: LL, b: LL): { brg: number; nm: number } {
+  const [p1, p2, dl] = [a[0] * R, b[0] * R, (b[1] - a[1]) * R];
+  const y = Math.sin(dl) * Math.cos(p2), x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  const brg = (Math.atan2(y, x) / R + 360) % 360;
+  const d = 2 * Math.asin(Math.sqrt(Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2));
+  return { brg, nm: d * 6371008.8 / 1852 };
+}
+/** Point at a distance (NM) and true bearing from a. */
+export function dest(a: LL, brg: number, nm: number): LL {
+  const d = nm * 1852 / 6371008.8, t = brg * R, p1 = a[0] * R, l1 = a[1] * R;
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(t));
+  const l2 = l1 + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+  return [p2 / R, l2 / R];
+}
+export const deg3 = (v: number) => String(Math.round(v) % 360).padStart(3, "0");
+/** "BRG 245° · 38.4 NM" seen from the bullseye (BE in the coordinates of a point). */
+export const beText = (be: LL, p: LL) => { const r = brgDist(be, p); return `${deg3(r.brg)}° / ${Math.round(r.nm)}`; };
+
+// ---------- checks (the API stores only well-formed maps) ----------
+const isLL = (v: unknown): v is LL => Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === "number" && Number.isFinite(x)) && Math.abs(v[0]) <= 90 && Math.abs(v[1]) <= 180;
+const str = (v: unknown, n = 80) => (typeof v === "string" ? v.replace(/[\x00-\x1f]/g, " ").slice(0, n) : undefined);
+const num = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined);
+const COLOR = /^#[0-9a-f]{6}$/i;
+const TYPES: ElType[] = ["target", "point", "line", "area", "hold", "bull", "note", "asset", "threat", "airway"];
+
+/** Cleans what the wizard sends: unknown fields and broken elements are dropped. */
+export function cleanMap(v: unknown): OpMap | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const m = v as Record<string, unknown>;
+  const els: MEl[] = [];
+  for (const raw of Array.isArray(m.els) ? m.els.slice(0, MAX_ELS) : []) {
+    const e = cleanEl(raw); if (e) els.push(e);
+  }
+  const vw = (m.view ?? {}) as Record<string, unknown>;
+  const view: MapView = { op: num(vw.op, 0.2, 1) ?? DEFAULT_VIEW.op, size: num(vw.size, 0.6, 1.6) ?? DEFAULT_VIEW.size, apNames: vw.apNames === "dcs" || vw.apNames === "none" ? vw.apNames : "icao", labels: vw.labels !== false };
+  return { on: m.on === true, els, home: str(m.home), alt: str(m.alt), view };
+}
+function cleanEl(v: unknown): MEl | null {
+  if (!v || typeof v !== "object") return null;
+  const e = v as Record<string, unknown>;
+  const t = e.t as ElType; if (!TYPES.includes(t)) return null;
+  const base = {
+    id: str(e.id, 24) || Math.random().toString(36).slice(2, 10), vis: (e.vis === "blue" || e.vis === "red" ? e.vis : "all") as MVis,
+    name: str(e.name), color: typeof e.color === "string" && COLOR.test(e.color) ? e.color : undefined,
+    w: num(e.w, 0.5, 4), op: num(e.op, 0.2, 1), flight: str(e.flight, 24), src: str(e.src, 120),
+  };
+  const pts = Array.isArray(e.pts) ? (e.pts as unknown[]).filter(isLL).slice(0, 200) : [];
+  const at = isLL(e.at) ? e.at : null;
+  switch (t) {
+    case "target": return at ? { ...base, t, at, group: str(e.group, 8) || "T1", el: str(e.el, 4) || "A", desc: str(e.desc, 300), intel: str(e.intel, 40) } : null;
+    case "point": return at ? { ...base, t, at, kind: (["ip", "cp", "wp", "fix", "fixr", "rnav", "pt"].includes(e.kind as string) ? e.kind : "pt") as PointKind, alt: str(e.alt, 20) } : null;
+    case "line": return pts.length >= 2 ? { ...base, t, pts, style: (["solid", "dash", "dot", "dashdot", "route", "flot", "feba", "fscl", "pl", "bnd", "corr", "corrd", "geo"].includes(e.style as string) ? e.style : "solid") as LineStyle, arrows: num(e.arrows, 0, 5) } : null;
+    case "area": {
+      const shape = (["poly", "rect", "circle", "ellipse", "track"].includes(e.shape as string) ? e.shape : "poly") as AreaShape;
+      const need = shape === "poly" ? 3 : shape === "rect" || shape === "track" ? 2 : 1;
+      if (pts.length < need) return null;
+      return { ...base, t, shape, pts, r: num(e.r, 0.05, 500), ry: num(e.ry, 0.05, 500), rot: num(e.rot, -360, 360), preset: (typeof e.preset === "string" && e.preset in PRESETS ? e.preset : "") as Preset,
+        dash: e.dash === "dash" || e.dash === "dot" ? e.dash : "solid", fill: e.fill === "hatch" || e.fill === "none" ? e.fill : "solid", fo: num(e.fo, 0, 0.6), alt: str(e.alt, 30) };
+    }
+    case "hold": return at ? { ...base, t, at, inbound: num(e.inbound, 0, 360) ?? 0, side: e.side === "L" ? "L" : "R", leg: str(e.leg, 12) || "1 min", alt: str(e.alt, 20) } : null;
+    case "bull": return at ? { ...base, t, at, step: BULL_STEPS.includes(e.step as number) ? (e.step as number) : 20, n: Math.round(num(e.n, 1, 10) ?? 3) } : null;
+    case "note": return at && str(e.text, 300) ? { ...base, t, at, text: str(e.text, 300)!, off: Array.isArray(e.off) && e.off.length === 2 && e.off.every((x) => typeof x === "number") ? [num(e.off[0], -600, 600)!, num(e.off[1], -600, 600)!] : undefined, link: str(e.link, 60) } : null;
+    case "asset": return at ? { ...base, t, at, kind: (["tanker", "awacs", "carrier", "ship"].includes(e.kind as string) ? e.kind : "tanker") as AssetKind, callsign: str(e.callsign, 40) || "—", type: str(e.type, 40), freq: str(e.freq, 20), tacan: str(e.tacan, 12), alt: str(e.alt, 20), info: str(e.info, 120), hdg: num(e.hdg, 0, 360) } : null;
+    case "threat": return at && str(e.unit, 60) ? { ...base, t, at, unit: str(e.unit, 60)!, r: num(e.r, 0.1, 300), acq: e.acq === true, state: (["unconfirmed", "destroyed"].includes(e.state as string) ? e.state : "active") as ThreatState, intel: str(e.intel, 40) } : null;
+    case "airway": return pts.length >= 2 ? { ...base, t, pts, des: str(e.des, 10) || "—", level: e.level === "L" ? "L" : "H", mea: str(e.mea, 10) } : null;
+  }
+  return null;
+}
