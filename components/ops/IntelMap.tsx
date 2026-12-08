@@ -181,6 +181,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     const wheel = (e: WheelEvent) => { e.preventDefault(); const [x, y] = toSvg(e); zoom(e.deltaY > 0 ? 1.25 : 0.8, x, y); };
     let dr: null | { x: number; y: number; vx: number; vy: number; mv: boolean; t: Element; h: string | null; m: boolean } = null;
     const down = (e: PointerEvent) => {
+      if (e.button !== 0) return;   // right click = the editor's menu (contextmenu), not a click
       const t = e.target as Element, P = props.current, h = P.onDrag ? t.closest?.("[data-h]")?.getAttribute("data-h") ?? null : null;
       // measuring by dragging: the centre where the button goes down
       const m = P.ms.mode === "drag" && !h;
@@ -246,7 +247,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
         <svg ref={svg} role="img" aria-label={L.map} />
         <div className="imaplay">
           <span className="seg"><button type="button" className={chip(!lay.r)} onClick={() => setLay({ ...lay, r: false })}>{L.simple}</button><button type="button" className={chip(lay.r)} onClick={() => setLay({ ...lay, r: true })}>{L.relief}</button></span>
-          <button type="button" className={chip(lay.a)} onClick={() => setLay({ ...lay, a: !lay.a })}>✈ {L.ap}</button>
+          {!noAp && <button type="button" className={chip(lay.a)} onClick={() => setLay({ ...lay, a: !lay.a })}>✈ {L.ap}</button>}
           <button type="button" className={chip(lay.b)} onClick={() => setLay({ ...lay, b: !lay.b })}>{L.bd}</button>
           <button type="button" className={chip(lay.g)} onClick={() => setLay({ ...lay, g: !lay.g })}>{L.grid}</button>
           {chips}

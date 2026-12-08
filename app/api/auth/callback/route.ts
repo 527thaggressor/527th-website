@@ -27,12 +27,17 @@ export async function GET(req: NextRequest) {
   const user = (await me.json()) as Member["user"];
   // Roles and server nickname, read with the squadron bot.
   const mr = await fetch(`https://discord.com/api/v10/guilds/${guild}/members/${user.id}`, { headers: { Authorization: `Bot ${bot}` } });
-  // Not in our Discord: noted for Pannello admin > Membri e accessi > Respinti (8/12/2026).
+  // Not in our server: a guest of an allied group may come in through their own (Tommy 8/12).
   const plain = user.global_name || user.username;
-  if (!mr.ok) { if (mr.status === 404) await noteReject(user.id, plain, false); return fail("member"); }
-  const member = (await mr.json()) as Member;
+  const member: Member = mr.ok ? ((await mr.json()) as Member) : { user, roles: [] };
+  const { allies, viaTheirServer } = await import("@/lib/allies-store");
+  const groups = await allies().catch(() => []);
   // Squadron members by level; allied groups sign in as guests, for events only.
-  const discordLevel = fromRoles(member.roles).level ?? (member.roles?.some((r) => GUEST_ROLES.includes(r)) ? "guest" : undefined);
+  let discordLevel = fromRoles(member.roles).level ?? (member.roles?.some((r) => GUEST_ROLES.includes(r) || groups.some((a) => a.role === r)) ? "guest" : undefined);
+  let via: string | undefined;
+  if (!discordLevel) { via = (await viaTheirServer(user.id, groups, true))?.role; if (via) discordLevel = "guest"; }
+  // Neither in our Discord nor in an allied one: noted for Pannello admin > Membri e accessi > Respinti (8/12/2026).
+  if (!mr.ok && !via) { if (mr.status === 404) await noteReject(user.id, plain, false); return fail("member"); }
   // A level set by hand in the admin panel wins; a blocked member doesn't get in.
   const over = await applyPermissions({ id: user.id, name: "", level: discordLevel ?? "", exp: 0 });
   if (!over) return fail("blocked");
@@ -44,7 +49,7 @@ export async function GET(req: NextRequest) {
   const known = level === "guest" ? undefined : (await pilots().catch(() => [])).find((p) => p.discordId === user.id);
   const name = known?.callsign ?? nick.callsign, modex = known?.modex ?? nick.modex ?? undefined;
   const res = NextResponse.redirect(new URL(saved.back ?? "/", req.nextUrl.origin));
-  res.cookies.set(COOKIE, sign({ id: user.id, name, modex, avatar: avatarUrl(member, guild, 128), level, iat: Date.now(), exp: Date.now() + 30 * 864e5 }, key), { httpOnly: true, secure: true, sameSite: "lax", maxAge: 30 * 86400, path: "/" });
+  res.cookies.set(COOKIE, sign({ id: user.id, name, modex, avatar: avatarUrl(member, guild, 128), level, ...(via ? { via } : {}), iat: Date.now(), exp: Date.now() + 30 * 864e5 }, key), { httpOnly: true, secure: true, sameSite: "lax", maxAge: 30 * 86400, path: "/" });
   res.cookies.delete("527th_oauth");
   return res;
 }

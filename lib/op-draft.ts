@@ -25,6 +25,9 @@ export type Draft = {
   seeAll?: SeeAll;
   /** Intel map (step "Intel", Tommy 8/12). */
   map?: OpMap;
+  /** Collaborators (Discord ids) and joint event with the invited allied groups (Tommy 8/12). */
+  collab?: string[];
+  joint?: boolean;
 };
 export const flight = (coal: Coal, aircraft = "F/A-18C"): OpFlight => ({ id: newId("f"), coal, aircraft, name: dcsDefaults(aircraft)[0], number: 1, size: 4, task: "BARCAP" });
 export const EMPTY: Draft = {
@@ -49,6 +52,8 @@ export function toEventV2(d: Draft): SquadEvent {
     channels: d.channels?.length ? d.channels : undefined,
     thread: d.thread || undefined,
     map: !meeting && d.map?.on ? cleanMap(d.map) : undefined,
+    collab: d.collab?.length ? d.collab : undefined,
+    joint: !meeting && d.joint ? true : undefined,
     seeAll: !meeting && d.coals.length > 1 && d.seeAll && (d.seeAll.staff || d.seeAll.roles?.length || d.seeAll.users?.length) ? d.seeAll : undefined,
   };
   const title = d.kind === "campaign" && d.campaign.name ? `${d.campaign.name} - Day ${d.campaign.day}${d.title ? ` · ${d.title}` : ""}` : d.title || "—";
@@ -71,7 +76,7 @@ export function fromEvent(e: SquadEvent): Partial<Draft> {
     v: 2, kind: op.kind, title, desc: e.brief ?? "", access: e.access?.length ? e.access : SQUAD_ONLY, campaign: op.campaign ?? { name: "", day: 1 },
     date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
     fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
-    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, map: op.map, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
+    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, collab: op.collab, joint: op.joint, map: op.map, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
   };
 }
 

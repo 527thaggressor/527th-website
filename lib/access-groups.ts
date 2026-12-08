@@ -6,8 +6,10 @@ import { PARTICIPANT_ROLES } from "./dcs.ts";
  *  Gruppi alleati section can reorder them, the order is this one. */
 export const GROUP_ORDER = ["1067424482890891344", "1245443080304463935", "978796436630159360"];
 const NAMES = Object.fromEntries(PARTICIPANT_ROLES.map(([id, it, en]) => [id, { it, en }]));
-export const groupName = (id: string, lang = "it") => NAMES[id]?.[lang === "en" ? "en" : "it"] ?? id;
+/** `names`: the groups of Pannello admin › Gruppi alleati, which win over the built-in names. */
+export const groupName = (id: string, lang = "it", names: Record<string, string> = {}) => names[id] ?? NAMES[id]?.[lang === "en" ? "en" : "it"] ?? id;
 
 /** A guest's groups, in the order above. */
-export const groupsOf = (roles: string[] = []) => GROUP_ORDER.filter((g) => roles.includes(g));
+/** `order`: the order of Pannello admin › Gruppi alleati when there is one. */
+export const groupsOf = (roles: string[] = [], order: string[] = GROUP_ORDER) => order.filter((g) => roles.includes(g));
 

@@ -1,31 +1,29 @@
 import { notFound } from "next/navigation";
-import { mapName } from "@/lib/dcs";
 import { LANGS, isLang, type Lang } from "@/lib/i18n";
 import { zt, ZONE_PAGES } from "@/lib/zone";
 import { SECTIONS, ALL_MODULES, type MatrixRow } from "@/lib/module-matrix";
 import { ModuleMatrix } from "@/components/ModuleMatrix";
-import { events, AIRCRAFT, pilots } from "@/lib/data";
+import { pilots, medal } from "@/lib/data";
 import { MembersOnly } from "@/components/Zone";
 import { ModulePicker } from "@/components/ModulePicker";
-import { Signup } from "@/components/Signup";
-import { DiscordEmbed } from "@/components/DiscordEmbed";
 import { TimeZonePicker } from "@/components/TimeZonePicker";
 import { CalendarSubscribe } from "@/components/CalendarSubscribe";
 import { MottoField } from "@/components/MottoField";
-import { eventEmbed } from "@/lib/embed";
-import { localTime, zulu } from "@/lib/time";
 
 const SITE = process.env.SITE_URL ?? "https://527th.it";
-import { When } from "@/components/When";
 import { HangarFiles } from "@/components/HangarFiles";
 import { AdminPanel } from "@/components/AdminPanel";
 import { TopModules } from "@/components/TopModules";
 import { OmmGuide } from "@/components/OmmGuide";
 import { RequestDialog } from "@/components/FileRequests";
 import { HangarManage } from "@/components/FtpBrowser";
-import { EventWizard, NewEventButton, SiteEvents } from "@/components/EventWizard";
+import { EventWizard, SiteEvents } from "@/components/EventWizard";
+import { ZoneShell, type ZonePilot } from "@/components/zone/ZoneShell";
+import { MyFlights, Plancia } from "@/components/zone/MyFlights";
+import { opsItems } from "@/lib/ops-items";
 import { t as dict } from "@/lib/i18n";
 import { NotifyPrefs } from "@/components/ops/NotifyPrefs";
+import { MyGroup } from "@/components/Allies";
 
 export function generateStaticParams() {
   return LANGS.flatMap((lang) => ZONE_PAGES.map((page) => ({ lang, page })));
@@ -33,7 +31,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ lang: string; page: string }> }) {
   const { lang: l, page } = await params;
   const t = zt(isLang(l) ? l : "it");
-  const title = ({ profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv } as Record<string, string>)[page];
+  const title = ({ plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group } as Record<string, string>)[page];
   return { robots: { index: false }, ...(title ? { title } : {}) };
 }
 
@@ -56,40 +54,53 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   if (!(ZONE_PAGES as readonly string[]).includes(page)) notFound();
   const lang = (isLang(l) ? l : "it") as Lang;
   const t = zt(lang);
+  const all = await pilots();
   // Small Discord pictures next to each pilot in the module table (public data).
-  const avatars = page === "moduli" ? Object.fromEntries((await pilots()).flatMap((p) => (p.avatar && p.modex ? [[p.modex, p.avatar]] : []))) : {};
-  const PRESET = PREVIEW && (page === "moduli" || page === "profilo") ? sample(await pilots()) : undefined;
-  const title = { profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv }[page as (typeof ZONE_PAGES)[number]];
-  const lead = { profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, hangar: t.hangarD, "nuovo-evento": t.newEvD }[page as (typeof ZONE_PAGES)[number]];
-  return (
+  const avatars = page === "moduli" ? Object.fromEntries(all.flatMap((p) => (p.avatar && p.modex ? [[p.modex, p.avatar]] : []))) : {};
+  const PRESET = PREVIEW && (page === "moduli" || page === "profilo") ? sample(all) : undefined;
+  // The pilot header of the Zona (layout B, Tommy 8/12/2026): public roster data only.
+  const zp: ZonePilot[] = all.map((p) => ({ discordId: p.discordId, callsign: p.callsign, modex: p.modex ?? "", slug: p.slug, level: p.level, quals: p.qualifications, attendance: p.attendance,
+    ribbons: p.medals.flatMap((m) => { const d = medal(m.medal); return d ? [{ id: d.id, name: d.name, src: d.ribbon }] : []; }) }));
+  const items = page === "plancia" || page === "eventi" ? (await opsItems(lang)).items.filter((i) => i.end > Date.now() - 60 * 86400_000) : [];
+  const title = { plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group }[page as (typeof ZONE_PAGES)[number]];
+  const lead = { plancia: "", profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, hangar: t.hangarD, "nuovo-evento": t.newEvD, gruppo: t.groupD }[page as (typeof ZONE_PAGES)[number]];
+  // Nuovo evento now lives under Flight Ops (Tommy 8/12/2026): no Zona header there.
+  if (page === "nuovo-evento") return (
     <section className="band zonep">
       <div className="in">
-        <span className="k">{t.zone}</span>
+        <span className="k">Flight Ops</span>
         <h1 className="disp page">{title}</h1>
         <p className="lead">{lead}</p>
-        <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi"}>
-          {page === "profilo" && <MottoField label={t.motto} hint={t.mottoHint} saved={t.mottoNote} save={t.mottoSave} done={t.mottoDone} local={t.mottoLocal} />}
-          {page === "profilo" && <TopModules options={SECTIONS.filter((s) => s.id !== "map" && s.id !== "addon").flatMap((s) => s.cols)} t={t.top} />}
-          {page === "profilo" && <CalendarSubscribe site={SITE} lang={lang} t={dict(lang).ev.sub} open />}
-          {page === "profilo" && <NotifyPrefs lang={lang} />}
-          {page === "profilo" && <TimeZonePicker label={t.tz} auto={t.tzAuto} note={t.tzNote} lang={lang} />}
-          {page === "profilo" && <ModulePicker sections={SECTIONS} data={PRESET} lang={lang} t={t.db} owned={t.owned} />}
+        <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests>
+          <SiteEvents t={t.db} lang={lang} />
+          <EventWizard t={t} lang={lang} types={dict(lang).types} site={SITE} />
+        </MembersOnly>
+      </div>
+    </section>
+  );
+  return (
+    <>
+    <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, hangar: t.hangar, admin: t.admin }} />
+    <section className="band zonep">
+      <div className="in">
+        <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi" || page === "gruppo"}>
+          {page !== "plancia" && <h2 className="disp zh">{title}</h2>}
+          {lead && <p className="lead">{lead}</p>}
+          {page === "plancia" && <Plancia items={items} lang={lang} pilots={zp} count={all.length} t={{ profile: t.profile, modules: t.modules, events: t.events, hangar: t.hangar, menuD: t.menuD }} />}
+          {page === "profilo" && <div className="zprof">
+            <div className="zcol">
+              <div className="zcard"><MottoField label={t.motto} hint={t.mottoHint} saved={t.mottoNote} save={t.mottoSave} done={t.mottoDone} local={t.mottoLocal} />
+                <TopModules options={SECTIONS.filter((s) => s.id !== "map" && s.id !== "addon").flatMap((s) => s.cols)} t={t.top} /></div>
+              <div className="zcard"><TimeZonePicker label={t.tz} auto={t.tzAuto} note={t.tzNote} lang={lang} /></div>
+              <div className="zcard"><CalendarSubscribe site={SITE} lang={lang} t={dict(lang).ev.sub} open /></div>
+              <div className="zcard"><NotifyPrefs lang={lang} /></div>
+            </div>
+            <div className="zcard zmods"><ModulePicker sections={SECTIONS} data={PRESET} lang={lang} t={t.db} owned={t.owned} /></div>
+          </div>}
           {page === "moduli" && <ModuleMatrix sections={SECTIONS} groups={[["jet", "fc"], ["helo", "ww2", "mod"], ["map", "addon"]]} data={PRESET} avatars={avatars} lang={lang} t={t} />}
           {page === "admin" && <AdminPanel t={t} lang={lang} levelNames={t.adm.lv} qualNames={dict(lang).quals} />}
-          {page === "eventi" && <NewEventButton lang={lang} label={t.newEv} />}
-          {page === "eventi" && <SiteEvents t={t.db} lang={lang} />}
-          {page === "nuovo-evento" && <EventWizard t={t} lang={lang} types={dict(lang).types} site={SITE} />}
-          {page === "eventi" && (await events()).slice(0, 4).map((e) => (
-            <article key={e.id} className="zev">
-              <h3>{e.title}</h3>
-              <p className="meta"><When iso={e.date} lang={lang} /> · {mapName(e.theatre, lang)}</p>
-              {e.op ? <a className="btn s" href={`/${lang}/operazioni/${e.id}#voli`}>{lang === "en" ? "Sign up on the event page" : "Iscriviti nella pagina dell'evento"} →</a> : <Signup ev={e} t={t} aircraft={AIRCRAFT} />}
-              {!e.dksOp && !e.op && <details className="embed">
-                <summary>{t.embedT}</summary>
-                <DiscordEmbed embed={eventEmbed(e, SITE, lang)} when={`${localTime(e.date, lang, "Europe/Rome")} (${zulu(e.date)})`} labels={{ copy: t.copy, copied: t.copied, post: t.post, note: t.embedNote }} />
-              </details>}
-            </article>
-          ))}
+          {page === "eventi" && <MyFlights items={items} lang={lang} />}
+          {page === "gruppo" && <MyGroup lang={lang} />}
           {page === "hangar" && <OmmGuide t={t.omm} />}
           {page === "hangar" && <RequestDialog t={t.adm.fm} lang={lang} />}
           {page === "hangar" && <HangarManage t={t.adm.ftp} lang={lang} label={t.manage} />}
@@ -98,5 +109,6 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
         </MembersOnly>
       </div>
     </section>
+    </>
   );
 }

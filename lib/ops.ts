@@ -10,13 +10,14 @@ export type Era = "ww2" | "ecw" | "lcw" | "modern";
 export type Wx = "clear" | "cloudy" | "rain" | "snow" | "fog" | "dust";
 
 /** A flight the editor builds (fixed seats). */
-export type OpFlight = { id: string; coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective?: string };
+export type OpFlight = { id: string; coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective?: string; for?: string };
+// for (Tommy 8/12): who the seats are kept for: "527" the squadron, a group's role id, none = everyone invited (lib/allies.ts).
 /** Dynamic flights of one coalition: up to `max` flights (null = no limit), `perFlight` aircraft each, from the allowed list. */
-export type DynRule = { coal: Coal; max: number | null; perFlight: number; aircraft: string[] };
+export type DynRule = { coal: Coal; max: number | null; perFlight: number; aircraft: string[]; for?: string };
 /** A flight opened by a pilot in a dynamic event (stored with the sign-ups). */
 export type OpenFlight = OpFlight & { by: string };
 /** Support role (Commander, AWACS, ATC, JTAC, Istruttore…). */
-export type Support = { id: string; coal: Coal; role: string; callsign: string; number?: number; station: string };
+export type Support = { id: string; coal: Coal; role: string; callsign: string; number?: number; station: string; for?: string };
 /** A file of the event: briefing slots first, then the rest; who can open it before the end. */
 export type Vis = "all" | Coal;
 export type Slot = "brief" | "brief-blue" | "brief-red";
@@ -57,7 +58,12 @@ export type OpData = {
   seeAll?: SeeAll;               // PvP: who sees both coalitions' briefings and files besides the editor (Tommy 7/12)
   /** Intel map of the event (Tommy 8/12): never in the pages, served apart by /api/zone/intel-map for each viewer's coalition. */
   map?: import("./intel-map.ts").OpMap;
+  collab?: string[];             // collaborators (Discord ids): edit the event like the editor (Tommy 8/12)
+  joint?: boolean;               // organised together with the invited allied groups (Tommy 8/12)
 };
+/** May edit the event: the editor, a collaborator, officers and warrants. */
+export const mayEdit = (op: Pick<OpData, "editor" | "collab"> | undefined, who: { id: string; level: string }) =>
+  ["officer", "warrant"].includes(who.level) || (!!op && (op.editor === who.id || !!op.collab?.includes(who.id)));
 /** "Vede tutto" (Tommy 7/12): in PvP only the editor sees both sides; the editor can add officers and
  *  warrants as a group, Discord roles and single people (e.g. a commander or GCI). Shown only to the editor. */
 export type SeeAll = { staff?: boolean; roles?: string[]; users?: string[] };
