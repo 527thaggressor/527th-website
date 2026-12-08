@@ -4,7 +4,7 @@
 import { db, now, json, parse, newId } from "./index.ts";
 import type { Book, PubRev } from "../pubs-convert.ts";
 
-export type PubMeta = { title?: string; code?: string; rev?: string; date?: string; revs?: (PubRev & { by?: string; at?: string })[]; file?: string; dir?: string; upBy?: string; upAt?: string };
+export type PubMeta = { title?: string; code?: string; named?: boolean; rev?: string; date?: string; revs?: (PubRev & { by?: string; at?: string })[]; file?: string; dir?: string; upBy?: string; upAt?: string };
 export type PubRow = { key: string; driveId: string; kind: "book" | "file" | "dir"; receipts: boolean; cadets: boolean; meta: PubMeta; by: string | null; at: string };
 
 const row = (r: { key: string; drive_id: string; kind: string; receipts: number; cadets: number; data: string; by_name: string | null; updated_at: string }): PubRow =>
@@ -20,6 +20,16 @@ export async function setFlag(driveId: string, kind: PubRow["kind"], flag: "rece
   const r = await d.selectFrom("pubs").select("key").where("drive_id", "=", driveId).executeTakeFirst();
   if (r) await d.updateTable("pubs").set({ [flag]: on ? 1 : 0, by_name: by, updated_at: now() }).where("key", "=", r.key).execute();
   else await d.insertInto("pubs").values({ key: newId(), drive_id: driveId, kind, receipts: flag === "receipts" && on ? 1 : 0, cadets: flag === "cadets" && on ? 1 : 0, data: json({}), by_name: by, updated_at: now() }).execute();
+}
+
+/** Title and code of a manual, written by hand: a new revision keeps them. */
+export async function setNames(key: string, title: string, code: string, by: string) {
+  const d = await db();
+  const r = await d.selectFrom("pubs").select("data").where("key", "=", key).executeTakeFirst();
+  if (!r) return false;
+  const meta = { ...parse<PubMeta>(r.data, {}), title, code, named: true };
+  await d.updateTable("pubs").set({ data: json(meta), by_name: by, updated_at: now() }).where("key", "=", key).execute();
+  return true;
 }
 
 /** Forget a file that left Drive. */

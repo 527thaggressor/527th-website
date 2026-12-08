@@ -13,13 +13,13 @@ const MX = {
     sec: "Sezione", newSec: "+ Nuova sezione…", secName: "Nome della nuova sezione (o Sezione/Sottosezione)", file: "File", any: "Qualsiasi file: PDF, Word, Excel, immagini… I Word diventano manuali divisi in paragrafi.",
     title: "Titolo", rev: "Revisione", date: "Data di uscita", note: "Cosa cambia", auto: "Se li lasci vuoti li leggo dalla tabella delle revisioni del documento.", send: "Carica", cancel: "Annulla", sending: "Caricamento… {p}%", convert: "Divido il Word in paragrafi…",
     done: "Caricato ✓", fail: "Caricamento non riuscito: riprova.", failConv: "File caricato, ma non sono riuscito a dividerlo in paragrafi.", driveOff: "Per caricare serve il collegamento del sito al Drive del 527 (lo script dei debrief).",
-    pub: "Pubblicazione", revCol: "Revisione", receipts: "Ricevute di lettura", cadets: "Visibile ai cadetti", folder: "cartella", all: "tutta la sezione", book: "Word, diviso in paragrafi", split: "Dividi in paragrafi", del: "Elimina", delSure: "Spostarlo nel cestino del Drive?", yes: "Sì, elimina",
+    pub: "Pubblicazione", revCol: "Revisione", receipts: "Ricevute di lettura", cadets: "Visibile ai cadetti", folder: "cartella", all: "tutta la sezione", book: "Word, diviso in paragrafi", split: "Dividi in paragrafi", names: "Titolo e codice", code: "Codice", save: "Salva", del: "Elimina", delSure: "Spostarlo nel cestino del Drive?", yes: "Sì, elimina",
     none: "La cartella Hangar › Pubblicazioni non c'è ancora: crea la prima sezione e la faccio io.", create: "Crea", empty: "Sezione vuota.", err: "Non riuscito: riprova.", big: "Troppo grande: massimo 100 MB (mod e livree vanno sull'FTP)." },
   en: { lead: "Officers, warrants and instructors. The sections are the folders of Hangar › Pubblicazioni on Drive.", drive: "Open the folder on Drive", up: "Upload to Publications", newRev: "New revision", newRevOf: "New revision of “{n}”",
     sec: "Section", newSec: "+ New section…", secName: "Name of the new section (or Section/Subsection)", file: "File", any: "Any file: PDF, Word, Excel, pictures… Word files become manuals split into paragraphs.",
     title: "Title", rev: "Revision", date: "Release date", note: "What changes", auto: "Leave them empty and I read them from the document's revision table.", send: "Upload", cancel: "Cancel", sending: "Uploading… {p}%", convert: "Splitting the Word file into paragraphs…",
     done: "Uploaded ✓", fail: "Upload failed: try again.", failConv: "File uploaded, but I couldn't split it into paragraphs.", driveOff: "Uploading needs the site's link to the 527 Drive (the debrief script).",
-    pub: "Publication", revCol: "Revision", receipts: "Read receipts", cadets: "Visible to cadets", folder: "folder", all: "whole section", book: "Word, split into paragraphs", split: "Split into paragraphs", del: "Delete", delSure: "Move it to the Drive bin?", yes: "Yes, delete",
+    pub: "Publication", revCol: "Revision", receipts: "Read receipts", cadets: "Visible to cadets", folder: "folder", all: "whole section", book: "Word, split into paragraphs", split: "Split into paragraphs", names: "Title and code", code: "Code", save: "Save", del: "Delete", delSure: "Move it to the Drive bin?", yes: "Yes, delete",
     none: "The Hangar › Pubblicazioni folder isn't there yet: create the first section and I'll make it.", create: "Create", empty: "Empty section.", err: "Didn't work: try again.", big: "Too big: 100 MB at most (mods and liveries go on the FTP)." },
 };
 const CHUNK = 3.5 * 1024 * 1024;
@@ -33,6 +33,7 @@ export function PubManage({ lang }: { lang: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [ask, setAsk] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [names, setNames] = useState<{ key: string; title: string; code: string } | null>(null);
   const post = async (body: Record<string, unknown>) => (await fetch("/api/zone/pubs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null))?.ok;
   if (d === null) return <p className="meta">…</p>;
   if (d === "off" || d === "err") return <p className="meta">{d === "off" ? L.off : L.err}</p>;
@@ -45,15 +46,24 @@ export function PubManage({ lang }: { lang: string }) {
     const under = (dir: string) => dir === top || dir.startsWith(`${top}/`);
     const sub = (dir: string) => (dir === top ? "" : `${dir.slice(top.length + 1)} / `);
     return [
-      ...d.books.filter((b) => under(b.dir)).map((b) => (
+      ...d.books.filter((b) => under(b.dir)).map((b) => [
         <tr key={b.key}>
           <td><span className="meta">{sub(b.dir)}</span><b>{b.title}</b><span className="ptag">{M.book}</span></td>
           <td>{[b.rev, b.date].filter(Boolean).join(" · ") || "—"}</td>
           <td className="c">{sw(`r${b.key}`, b.receipts, { op: "flag", id: b.driveId, kind: "book", flag: "receipts" })}</td>
           <td className="c">{sw(`c${b.key}`, b.cadets, { op: "flag", id: b.driveId, kind: "book", flag: "cadets" })}</td>
-          <td className="pact"><button type="button" onClick={() => setForm({ replace: { id: b.driveId, name: b.name, dir: b.dir } })}>{M.newRev}</button>{d.staff && del(b.driveId, b.name)}</td>
-        </tr>
-      )),
+          <td className="pact"><button type="button" onClick={() => setNames(names?.key === b.key ? null : { key: b.key, title: b.title, code: b.code })}>{M.names}</button><button type="button" onClick={() => setForm({ replace: { id: b.driveId, name: b.name, dir: b.dir } })}>{M.newRev}</button>{d.staff && del(b.driveId, b.name)}</td>
+        </tr>,
+        names?.key === b.key && (
+          <tr key={`n${b.key}`} className="pnames"><td colSpan={5}>
+            <form onSubmit={(e) => { e.preventDefault(); const n = names; setNames(null); act(`n${b.key}`, { op: "names", key: n.key, title: n.title, code: n.code }); }}>
+              <label>{M.title}<input value={names.title} maxLength={200} required onChange={(e) => setNames({ ...names, title: e.target.value })} /></label>
+              <label>{M.code}<input value={names.code} maxLength={40} onChange={(e) => setNames({ ...names, code: e.target.value })} /></label>
+              <button type="submit" className="btn s">{M.save}</button><button type="button" className="btn s o" onClick={() => setNames(null)}>{M.cancel}</button>
+            </form>
+          </td></tr>
+        ),
+      ]).flat().filter(Boolean),
       ...d.files.filter((f) => under(f.dir)).map((f) => (
         <tr key={f.path}>
           <td><span className="meta">{sub(f.dir)}</span><FileLink f={f} onView={setView} /></td>
@@ -61,7 +71,7 @@ export function PubManage({ lang }: { lang: string }) {
           <td className="c">—</td>
           <td className="c">{sw(`c${f.path}`, f.cadets, { op: "flag", id: f.path, kind: "file", flag: "cadets" })}</td>
           <td className="pact">
-            {f.word && <button type="button" disabled={busy === `i${f.path}`} onClick={() => act(`i${f.path}`, { op: "import", id: f.path, name: f.name, dir: f.dir })}>{busy === `i${f.path}` ? "…" : M.split}</button>}
+            {f.word && <button type="button" className="psplit" disabled={busy === `i${f.path}`} onClick={() => act(`i${f.path}`, { op: "import", id: f.path, name: f.name, dir: f.dir })}>{busy === `i${f.path}` ? "…" : M.split}</button>}
             <button type="button" onClick={() => setForm({ replace: { id: f.path, name: f.name, dir: f.dir } })}>{M.newRev}</button>{d.staff && del(f.path, f.name)}
           </td>
         </tr>

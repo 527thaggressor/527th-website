@@ -3,7 +3,7 @@ import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
 import { driveReady } from "@/lib/gdrive";
 import { driveWriteReady } from "@/lib/drive-write";
-import { READERS, canPublish, canDeletePub, cadetSees, dirKey, isWord } from "@/lib/pubs";
+import { READERS, canPublish, canDeletePub, cadetSees, dirKey, isWord, pairedPdf } from "@/lib/pubs";
 import { importBook } from "@/lib/pubs-import";
 import { withImages } from "@/lib/pubs-convert";
 import type { PubRow } from "@/lib/db/pubs";
@@ -85,7 +85,9 @@ export async function GET(req: NextRequest) {
       parts: toc.filter((t) => t.depth === 0).map((t) => ({ sid: t.sid, title: t.title })), first: toc[0]?.sid ?? null,
       pages: toc.length, read: mine.filter((r) => hash.get(r.sid) === r.hash).length };
   }));
-  const files = tree.files.filter((f) => !bookIds.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), word: isWord(f.name) }));
+  // The PDF that goes with a manual (lib/pubs.ts pairedPdf) is its download, not a file of its own.
+  const paired = new Set(bookData.map((b) => pairedPdf(tree.files, b.dir, b.code)).filter(Boolean));
+  const files = tree.files.filter((f) => !bookIds.has(f.path) && !paired.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), word: isWord(f.name) }));
   const dirs = tree.dirs.filter((d) => !cadet || files.some((f) => f.dir === d || f.dir.startsWith(`${d}/`)) || bookData.some((b) => b.dir === d || b.dir.startsWith(`${d}/`)))
     .map((d) => ({ path: d, cadets: on(dirKey(d)) }));
   return NextResponse.json({ folder: { id: tree.id, url: `https://drive.google.com/drive/folders/${tree.id}` }, books: bookData, files, dirs, manage: w.manage, staff: w.staff, write: driveWriteReady() }, { headers: NO_STORE });
@@ -94,6 +96,7 @@ export async function GET(req: NextRequest) {
 // POST { op: "read", key, sid }                 a page read (only when read receipts are on)
 // POST { op: "flag", id, kind, flag, on }        a switch (publishers)
 // POST { op: "import", id, name, dir }          a Word file already on Drive becomes a manual (publishers)
+// POST { op: "names", key, title, code }         title and code of a manual, by hand (publishers)
 // POST { op: "mkdir", path }                    a new section (folder) (publishers)
 // POST { op: "trash", id }                      a file to the Drive bin (officers and warrants)
 export async function POST(req: NextRequest) {
@@ -131,6 +134,12 @@ export async function POST(req: NextRequest) {
     if (!bytes) return bad("drive", 502);
     const key = await importBook({ bytes, driveId: id, name: str("name"), dir: str("dir"), by: s.name });
     return NextResponse.json({ ok: true, key });
+  }
+  if (b.op === "names") {
+    const title = str("title", 200).trim(), code = str("code", 40).trim();
+    if (!title) return bad("title");
+    if (!(await store.setNames(str("key", 40), title, code, s.name))) return bad("not found", 404);
+    return NextResponse.json({ ok: true });
   }
   if (b.op === "mkdir") {
     const path = str("path").split("/").map((x) => x.replace(/[\\:*?"<>|]+/g, "-").trim()).filter(Boolean);

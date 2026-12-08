@@ -11,11 +11,11 @@ import type { HangarFile } from "@/lib/ftp";
 export const PX = {
   it: { title: "Pubblicazioni", lead: "Manuali, procedure e documenti della squadriglia.", off: "Le Pubblicazioni hanno bisogno del Drive e del database del sito.", err: "Non riesco a leggere le Pubblicazioni: riprova tra poco.", none: "Ancora niente qui: le pubblicazioni arrivano dalla cartella Hangar › Pubblicazioni del Drive.",
     open: "Apri", rev: "Revisione", released: "Uscita", read: "Hai letto {n} paragrafi su {t}", files: "file", other: "Altri file", front: "Frontespizio",
-    doc: "Documento", docT: "Titolo", code: "Codice", uploaded: "Caricato", pdf: "Scarica il PDF completo", word: "Scarica il Word", revs: "Revisioni", hl: "Evidenzia le modifiche dell'ultima versione",
+    doc: "Documento", docT: "Titolo", code: "Codice", uploaded: "Caricato", pdf: "Scarica il PDF completo", revs: "Revisioni", hl: "Evidenzia le modifiche dell'ultima versione",
     who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
   en: { title: "Publications", lead: "The squadron's manuals, procedures and documents.", off: "Publications need the site's Drive and database.", err: "Couldn't read the Publications: try again shortly.", none: "Nothing here yet: publications come from the Hangar › Pubblicazioni folder on Drive.",
     open: "Open", rev: "Revision", released: "Released", read: "You read {n} of {t} paragraphs", files: "files", other: "Other files", front: "Front matter",
-    doc: "Document", docT: "Title", code: "Code", uploaded: "Uploaded", pdf: "Download the full PDF", word: "Download the Word file", revs: "Revisions", hl: "Highlight the changes of the latest version",
+    doc: "Document", docT: "Title", code: "Code", uploaded: "Uploaded", pdf: "Download the full PDF", revs: "Revisions", hl: "Highlight the changes of the latest version",
     who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", gone: "This page is gone: maybe it changed with a new revision." },
 };
 type Lx = (typeof PX)["it"];
@@ -203,7 +203,7 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
             {m.rev && <div className="kv"><span className="meta">{L.rev}</span><b>{m.rev}</b></div>}
             {m.date && <div className="kv"><span className="meta">{L.released}</span><span>{m.date}</span></div>}
             {book.uploaded && <div className="kv"><span className="meta">{L.uploaded}</span><span>{new Date(book.uploaded.at).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric" })}{book.uploaded.by ? `, ${book.uploaded.by}` : ""}</span></div>}
-            <p className="pdl">{m.pdf ? <a className="btn s" href={fileUrl(m.pdf)} download>{L.pdf}</a> : <a className="btn s o" href={fileUrl(book.driveId)} download>{L.word}</a>}</p>
+            {m.pdf && <p className="pdl"><a className="btn s" href={fileUrl(m.pdf)} download>{L.pdf}</a></p>}
           </div>
           <div className="zcard"><h4>{L.revs}</h4>
             {!!m.revs?.length && <div className="prevs">{m.revs.map((r) => <div key={r.rev}><b>{r.rev}</b><span className="meta">{r.date}</span><span>{r.note}</span></div>)}</div>}
