@@ -45,7 +45,7 @@ export default async function Media({ params }: { params: Promise<{ lang: string
         </div>
       )}
       <h2 className="disp shots-h">{d.media.shots}</h2>
-      <Slideshow shots={SHOTS} all={d.home.all} />
+      <Slideshow shots={SHOTS} all={d.home.all} lang={l} />
     </div></section>
   );
 }
