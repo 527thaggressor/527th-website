@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMe } from "./Zone";
 import { SquadCharts } from "./SquadCharts";
 import { FtpBrowser } from "./FtpBrowser";
@@ -25,7 +26,7 @@ const SECTIONS_ = ["statistiche", "membri", "alleati", "file", "gestione", "perm
 type Sec = (typeof SECTIONS_)[number];
 const SELF: Sec[] = ["alleati", "file", "gestione", "presenze", "debrief", "tacview", "parametri", "integrazioni", "media", "dati", "testing"];   // sections that load their own data
 
-// Admin panel for officers: sections on the left, the chosen one on the right
+// Admin panel for officers: sections in a bar under the Zona tabs (Tommy 8/12/2026), the chosen one below
 // (the address keeps it, e.g. #membri). Data only from /api/zone/admin.
 export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: string; levelNames: Record<string, string>; qualNames: Record<string, string> }) {
   const a = t.adm;
@@ -35,12 +36,14 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
   const [err, setErr] = useState(false);
   const [q, setQ] = useState("");
   const [reload, setReload] = useState(0);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);   // the bar under the Zona tabs (ZoneShell)
   const ok = !!me && ADMIN.includes(me.level);
   useEffect(() => {
     const h = location.hash.slice(1) as Sec;
     if (SECTIONS_.includes(h) && h !== "testing") setSec(h);
     if (h === "testing") setSec(h);   // shown only if the API says so (see below)
   }, []);
+  useEffect(() => { setSlot(document.getElementById("zsub")); }, [ok]);
   useEffect(() => {
     if (!ok) return;
     fetch("/api/zone/admin").then((r) => (r.ok ? r.json() : Promise.reject())).then(setData).catch(() => setErr(true));
@@ -50,9 +53,14 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
   const go = (s: Sec) => { setSec(s); history.replaceState(null, "", `#${s}`); };
   return (
     <div className="admin">
-      <nav className="admnav" aria-label={a.title}>
-        {SECTIONS_.filter((s) => s !== "testing" || data?.lab).map((s) => <button type="button" key={s} className={sec === s ? "on" : ""} aria-current={sec === s ? "page" : undefined} onClick={() => go(s)}>{a.secs[s]}</button>)}
-      </nav>
+      {(() => {
+        const nav = (
+          <nav className="admnav in" aria-label={a.title}>
+            {SECTIONS_.filter((s) => s !== "testing" || data?.lab).map((s) => <button type="button" key={s} className={sec === s ? "on" : ""} aria-current={sec === s ? "page" : undefined} onClick={() => go(s)}>{a.secs[s]}</button>)}
+          </nav>
+        );
+        return slot ? createPortal(nav, slot) : nav;
+      })()}
       <div className="admbody">
         <h2 className="disp">{a.secs[sec]}</h2>
         {sec === "gestione" && <FileRequests t={a.fm} lang={lang} />}
