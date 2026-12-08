@@ -18,6 +18,7 @@ import { OpEventBody } from "@/components/ops/OpEventBody";
 import { AfterMission } from "@/components/ops/AfterMission";
 import { MeetingBody } from "@/components/ops/MeetingBody";
 import { TranslateScope, TranslateBar, Tr } from "@/components/ops/Translate";
+import { eventTexts } from "@/lib/translate";
 
 const SITE = process.env.SITE_URL ?? "https://527th.it";
 
@@ -64,7 +65,7 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
   }
   const { taken, total } = slotCount(e);
   return (
-    <TranslateScope id={e.id}>
+    <TranslateScope src={eventTexts(e)}>
     <section className="band">
       <div className="in">
         <div className="evh">
