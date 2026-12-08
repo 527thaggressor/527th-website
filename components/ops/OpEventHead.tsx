@@ -9,6 +9,7 @@ import { KIND_COLORS, endsAt } from "@/lib/ops";
 import { When } from "../When";
 import { CoverZoom } from "./CoverZoom";
 import { TranslateScope, TranslateBar, Tr } from "./Translate";
+import { eventTexts } from "@/lib/translate";
 
 const TX = {
   it: { mods: "Mod in uso", updated: "Aggiornato", ago: "", cancelled: "ANNULLATO", addCal: "Aggiungi al calendario", meetPlace: "Dove", duration: "Durata", none: "non specificata", camp: "Campagna", intel: "Intel della campagna", done: "Missione conclusa", inTime: "IN MISSIONE" },
@@ -24,7 +25,7 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
   const dur = `${op.hours ? `${String(op.hours).replace(".5", ",5")} h` : `${L.duration.toLowerCase()} ${L.none}`}`;
   const pill = (t: string, c = "a") => <span key={t} className={`opl ${c}`}>{t.toUpperCase()}</span>;
   return (
-    <TranslateScope id={e.id}>
+    <TranslateScope src={eventTexts(e)}>
     <header className="ophead" data-guide="event/head">
       <div className="ophead-txt">
         <p className="opkind">
