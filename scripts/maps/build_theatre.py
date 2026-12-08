@@ -55,13 +55,23 @@ THEATRES = {
                         # Olympus' corners cut half the map (Tommy 8/12): pydcs north/west/east, which hold every
                         # beacon of the game's beacons.lua (Dushanbe, Zahedan, Gilgit, Sheikhupura); south = Zahedan - 30 km
                         bounds=dict(s=-528490, n=532000, w=-534000, e=757000)),
-    "iraq": dict(names=["iraq"], pydcs=None, oly=None,
-                 tm=(45, 72290.00000004497, -3680057.0), corners=((36.672825, 39.413452), (29.798943, 53.201294))),
+    "iraq": dict(names=["iraq"], pydcs=None, oly=None, game="iraq-airfields.json",
+                 tm=(45, 72290.00000004497, -3680057.0), corners=None),
     "germania": dict(names=["germania", "germany", "germany cw", "germanycw", "germania guerra fredda", "cold war germany"], pydcs="germany", oly=None,
                      tm=(21, 35427.619999985734, -6061633.128000011), corners=((54.724620, 5.570068), (49.282140, 16.413574))),
     "kola": dict(names=["kola", "penisola di kola"], pydcs="kola", oly="kola",
                  tm=(21, -62702.00000000087, -7543624.999999979), corners=((73, 11), (64, 43))),
 }
+# Where the game has objects (scenery, airfields), km of DCS x south..north and y west..east, in 20 km
+# cells. Read from the map data of JATF's Sector planner (data only, with its author's ok, Tommy 8/12).
+# The map edge can be farther (empty desert or sea has no objects), never nearer.
+OBJECTS = {
+    "pg": (-380, 800, -900, 620), "caucaso": (-400, 260, -380, 940), "siria": (-340, 320, -420, 460),
+    "marianne": (-40, 520, -20, 140), "nevada": (-600, -100, -380, 240), "falkland": (-340, 400, -1100, 100),
+    "normandia": (-140, 240, -200, 220), "afghanistan": (-500, 540, -540, 760), "iraq": (-440, 500, -420, 600),
+    "germania": (-600, 180, -1040, -320), "kola": (-340, 360, -500, 720),
+}
+CELL_SLACK = 5000    # a cell edge only up to this far past the edge we have: the cell rounding, not map
 MARGIN = 150000      # drawing around the DCS map, metres
 RES = 500            # relief image, metres per pixel
 
@@ -111,21 +121,37 @@ def olympus(d, name):
     p = os.path.join(d, "oly/frontend/server/databases/airbases", name + ".json")
     return json.load(open(p))["airfields"] if os.path.exists(p) else {}
 
+def game_airfields(c):
+    """The game's own airfield list where pydcs has none (Iraq): scripts/maps/data/<file>."""
+    if not c.get("game"): return []
+    out = []
+    for a in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", c["game"]))):
+        x, y = to_dcs(c["tm"], *a["pos"])
+        out.append(dict(name=a["name"], x=float(x), y=float(y), rw=[], runways=a["runways"]))
+    return out
+
 def bounds_of(tid, c, d):
-    """The DCS map edge: Olympus corners, widened where the game's own airfields fall outside them (its
-    rounded corners cut part of Normandy 2 and Afghanistan). The Channel has no corners anywhere: its
-    airfields plus 60 km. Worth checking against F10 in the game."""
-    aps = pydcs_airports(d, c["pydcs"]) if c["pydcs"] else []
-    if c.get("bounds"): return c["bounds"]
-    if not c["corners"]:
-        m = 60000
-        return dict(s=round(min(a["x"] for a in aps) - m), n=round(max(a["x"] for a in aps) + m), w=round(min(a["y"] for a in aps) - m), e=round(max(a["y"] for a in aps) + m))
-    (la1, lo1), (la2, lo2) = c["corners"]
-    xs, ys = zip(*[to_dcs(c["tm"], la, lo) for la, lo in ((la1, lo1), (la2, lo2))])
-    B = dict(s=round(min(xs)), n=round(max(xs)), w=round(min(ys)), e=round(max(ys)))
-    m = 30000
-    for a in aps:
+    """The DCS map edge: Olympus corners (or an explicit edge), widened where the game's own airfields
+    fall outside them (its rounded corners cut part of Normandy 2 and Afghanistan) and to the cells where
+    the game has objects. The Channel has no corners anywhere: its airfields plus 60 km. Worth checking
+    against F10 in the game."""
+    aps = (pydcs_airports(d, c["pydcs"]) if c["pydcs"] else []) or game_airfields(c)
+    if c.get("bounds"): B = dict(c["bounds"]); m = 0
+    elif not c["corners"]:
+        m = 30000 if tid in OBJECTS else 60000
+        B = dict(s=round(min(a["x"] for a in aps) - m), n=round(max(a["x"] for a in aps) + m), w=round(min(a["y"] for a in aps) - m), e=round(max(a["y"] for a in aps) + m))
+    else:
+        (la1, lo1), (la2, lo2) = c["corners"]
+        xs, ys = zip(*[to_dcs(c["tm"], la, lo) for la, lo in ((la1, lo1), (la2, lo2))])
+        B = dict(s=round(min(xs)), n=round(max(xs)), w=round(min(ys)), e=round(max(ys))); m = 30000
+    for a in aps if m else []:
         B = dict(s=min(B["s"], round(a["x"] - m)), n=max(B["n"], round(a["x"] + m)), w=min(B["w"], round(a["y"] - m)), e=max(B["e"], round(a["y"] + m)))
+    if tid in OBJECTS:
+        o = dict(zip("snwe", (v * 1000 for v in OBJECTS[tid])))
+        if B["s"] - o["s"] > CELL_SLACK: B["s"] = o["s"]
+        if o["n"] - B["n"] > CELL_SLACK: B["n"] = o["n"]
+        if B["w"] - o["w"] > CELL_SLACK: B["w"] = o["w"]
+        if o["e"] - B["e"] > CELL_SLACK: B["e"] = o["e"]
     return B
 
 # --- coast and borders ---
@@ -189,11 +215,16 @@ def runways(d):
 def airfields(c, d, B, rwdb):
     tm, aps = c["tm"], (pydcs_airports(d, c["pydcs"]) if c["pydcs"] else [])
     oly = olympus(d, c["oly"]); out, ap = {}, []
-    if not aps:   # Iraq: the real airports with a hard runway inside the map, until the game's list arrives
-        for a in csv.DictReader(open(os.path.join(d, "airports.csv"), encoding="utf8")):
-            if a["type"] not in ("large_airport", "medium_airport") or a["ident"] not in rwdb: continue
-            x, y = to_dcs(tm, float(a["latitude_deg"]), float(a["longitude_deg"]))
-            if B["s"] <= x <= B["n"] and B["w"] <= y <= B["e"]: aps.append(dict(name=a["name"], x=float(x), y=float(y), rw=[], icao=a["ident"]))
+    game = game_airfields(c)
+    if game:   # Iraq: the game's airfields and runways; ICAO from the nearest real airport, if within 4 km
+        real = [(a["ident"], *to_dcs(tm, float(a["latitude_deg"]), float(a["longitude_deg"]))) for a in csv.DictReader(open(os.path.join(d, "airports.csv"), encoding="utf8"))
+                if a["type"] in ("large_airport", "medium_airport", "small_airport") and re.fullmatch(r"[A-Z]{4}", a["ident"])]
+        for a in game:
+            near = min(real, key=lambda r: math.hypot(r[1] - a["x"], r[2] - a["y"]), default=None)
+            icao = near[0] if near and math.hypot(near[1] - a["x"], near[2] - a["y"]) < 4000 else ""
+            rw = [[*r["ends"][0], *r["ends"][1], round(r["m"][0] / 0.3048), round(r["m"][1] / 0.3048)] for r in a["runways"]]
+            out[a["name"]] = dict(icao=icao, rw=rw); ap.append([a["name"], round(a["x"]), round(a["y"])])
+        return out, ap
     for a in aps:
         o = oly.get(a["name"], {}); icao = (a.get("icao") or o.get("ICAO") or "").strip()
         rw = rwdb.get(icao, []) if re.fullmatch(r"[A-Z]{4}", icao or "") else []

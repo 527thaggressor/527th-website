@@ -46,15 +46,15 @@ export const THEATRES: Theatre[] = [{
 {
   id: "nevada", names: ["nevada", "nttr"],
   tm: {cm: -117, fe: -193996.80999964548, fn: -4410028.063999966},
-  bounds: {s: -599602, n: 0, w: -449601, e: 224837},
-  relief: { lo: {x: -599601, y: 150000, w: 974500, h: 899500} },
+  bounds: {s: -599602, n: 0, w: -449601, e: 240000},
+  relief: { lo: {x: -599601, y: 150000, w: 989500, h: 899500} },
   dem: {lon: [-123, -109], lat: [31, 43]},
 },
 {
   id: "falkland", names: ["falkland", "falklands", "south atlantic", "atlantico del sud", "atlantico meridionale"],
   tm: {cm: -57, fe: 147639.99999997593, fn: 5815417.000000032},
-  bounds: {s: -571720, n: 359967, w: -1481973, e: 978431},
-  relief: { lo: {x: -1631973, y: 509967, w: 2760500, h: 1231500} },
+  bounds: {s: -571720, n: 400000, w: -1481973, e: 978431},
+  relief: { lo: {x: -1631973, y: 550000, w: 2760500, h: 1271500} },
   dem: {lon: [-87, -39], lat: [-60, -44]},
 },
 {
@@ -81,30 +81,30 @@ export const THEATRES: Theatre[] = [{
 {
   id: "afghanistan", names: ["afghanistan"],
   tm: {cm: 63, fe: -300150.0, fn: -3759657.0},
-  bounds: {s: -528490, n: 532000, w: -534000, e: 757000},
-  relief: { lo: {x: -684000, y: 682000, w: 1591000, h: 1360500} },
+  bounds: {s: -528490, n: 540000, w: -540000, e: 757000},
+  relief: { lo: {x: -690000, y: 690000, w: 1597000, h: 1368500} },
   dem: {lon: [57, 78], lat: [26, 42]},
 },
 {
   id: "iraq", names: ["iraq"],
   tm: {cm: 45, fe: 72290.00000004497, fn: -3680057.0},
-  bounds: {s: -355188, n: 393090, w: -427129, e: 866254},
-  relief: { lo: {x: -577129, y: 543090, w: 1593500, h: 1048500} },
-  dem: {lon: [36, 57], lat: [27, 40]},
+  bounds: {s: -461394, n: 500000, w: -463792, e: 619714},
+  relief: { lo: {x: -613792, y: 650000, w: 1383500, h: 1261500} },
+  dem: {lon: [36, 55], lat: [26, 41]},
 },
 {
   id: "germania", names: ["germania", "germany", "germany cw", "germanycw", "germania guerra fredda", "cold war germany"],
   tm: {cm: 21, fe: 35427.619999985734, fn: -6061633.128000011},
-  bounds: {s: -649876, n: 182897, w: -1028351, e: -281021},
-  relief: { lo: {x: -1178351, y: 332897, w: 1047500, h: 1133000} },
+  bounds: {s: -649876, n: 182897, w: -1040000, e: -281021},
+  relief: { lo: {x: -1190000, y: 332897, w: 1059000, h: 1133000} },
   dem: {lon: [0, 20], lat: [45, 59]},
 },
 {
   id: "kola", names: ["kola", "penisola di kola"],
   tm: {cm: 21, fe: -62702.00000000087, fn: -7543624.999999979},
-  bounds: {s: -308453, n: 584055, w: -387664, e: 996710},
-  relief: { lo: {x: -537664, y: 734055, w: 1684500, h: 1192500} },
-  dem: {lon: [4, 59], lat: [60, 76]},
+  bounds: {s: -340000, n: 584055, w: -500000, e: 996710},
+  relief: { lo: {x: -650000, y: 734055, w: 1796500, h: 1224000} },
+  dem: {lon: [0, 59], lat: [60, 76]},
 }];
 
 export const theatreOf = (name?: string | null) => {
