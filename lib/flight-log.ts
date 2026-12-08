@@ -21,6 +21,13 @@ export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSo
 /** What one mission brings: its stats, who is who, the mission type of each pilot. */
 export type MissionInput = { event: LogEvent; stats: MissionStats; map: Record<string, string>; task: (id: string) => string };
 
+/** DCS type names as people say them ("FA-18C_hornet" → "F/A-18C"). */
+const AC_NAMES: Record<string, string> = { "FA-18C_hornet": "F/A-18C", "F-16C_50": "F-16C", "F-14BU": "F-14B Upgrade", "F-14A-135-GR": "F-14A", "AV8BNA": "AV-8B", "A-10C_2": "A-10C II", "M-2000C": "Mirage 2000C", "JF-17": "JF-17", "F-15ESE": "F-15E", "AH-64D_BLK_II": "AH-64D", "Ka-50_3": "Ka-50", "Mi-24P": "Mi-24P", "SA342M": "Gazelle", "MiG-29A": "MiG-29A", "Su-27": "Su-27", "Su-33": "Su-33", "F-5E-3": "F-5E", "F-4E-45MC": "F-4E", "MirageF1EE": "Mirage F1", "AJS37": "Viggen", "UH-1H": "UH-1H", "Mi-8MT": "Mi-8", "OH58D": "OH-58D", "CH-47Fbl1": "CH-47F" };
+export const acName = (t: string) => AC_NAMES[t] ?? t.replace(/_/g, " ");
+/** "AIM_120C" → "AIM-120C", "GBU_32_V_2B" → "GBU-32 V 2B". */
+export const weaponName = (w: string) => w.replace(/^([A-Za-z]+)_(\d)/, "$1-$2").replace(/_/g, " ");
+const HELO_AC = /AH-64|UH-1|UH-60|AH-6|MH-6|Ka-50|Mi-24|Mi-8|Gazelle|SA342|OH-?58|CH-47/;
+
 export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightLog {
   const log: FlightLog = { events: [], pilots: [], sorties: [], kills: [], losses: [], shots: [], passes: [] };
   const pIdx = new Map<string, number>();
@@ -38,14 +45,14 @@ export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightL
       const p = pilot(id); if (p < 0) continue;
       const mine = moments.filter((x) => x.pilot === s.pilot && x.at >= s.t0 - 5000 && x.at <= s.t1 + 30_000 && !x.tk);
       const sum = (k: string, f = (_: (typeof mine)[number]) => true) => mine.filter((x) => x.kind === k && f(x)).reduce((a, x) => a + (x.share ?? 1), 0);
-      log.sorties.push({ e, p, ac: s.ac, task: m.task(id), t0: s.t0, dur: s.dur, end: s.end, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), helo: sum("aa", (x) => !!x.helo), sead: sum("ag", (x) => !!x.sead),
+      log.sorties.push({ e, p, ac: acName(s.ac), task: m.task(id), t0: s.t0, dur: s.dur, end: s.end, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), helo: sum("aa", (x) => !!x.helo), sead: sum("ag", (x) => !!x.sead),
         maxAlt: s.maxAlt, maxMach: s.maxMach, maxG: s.maxG, gEst: s.gEst, aar: s.refuels.length, aarMax: Math.max(0, ...s.refuels.map((r) => r.contact)),
         ...(s.land ? { land: { fpm: s.land.fpm, g: s.land.g, carrier: s.land.carrier } } : {}) });
     }
     for (const x of moments) {
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && !x.tk) log.kills.push({ e, p, at: x.at, kind: x.kind, share: x.share ?? 1, target: x.target ?? "", weapon: x.weapon, dist: x.dist, tAlt: x.tAlt, helo: x.helo, sead: x.sead });
+      if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && !x.tk) log.kills.push({ e, p, at: x.at, kind: x.kind, share: x.share ?? 1, target: x.target ?? "", weapon: x.weapon && weaponName(x.weapon), dist: x.dist, tAlt: x.tAlt, helo: x.helo, sead: x.sead });
       if (x.kind === "loss") log.losses.push({ e, p, at: x.at, by: x.byPilot ?? x.by, byId: who(x.byPilot) || undefined, weapon: x.weapon });
     }
     const shots = new Map<string, LogShots>();
@@ -53,14 +60,14 @@ export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightL
       const id = who(l.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
       const k = `${p}|${l.weapon}`;
-      const r = shots.get(k) ?? shots.set(k, { e, p, weapon: l.weapon, aa: l.aa, n: 0, hits: 0 }).get(k)!;
+      const r = shots.get(k) ?? shots.set(k, { e, p, weapon: weaponName(l.weapon), aa: l.aa, n: 0, hits: 0 }).get(k)!;
       r.n++; if (l.hit) r.hits++;
     }
     log.shots.push(...shots.values());
     for (const x of live(m.stats.passes)) {
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      log.passes.push({ e, p, id: x.id, at: x.at, ac: x.ac, grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined });
+      log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined });
     }
   }
   return log;
@@ -112,7 +119,7 @@ export function gpa(passes: LogPass[], last = 10): number | null {
 export function totals(log: FlightLog, p: number, last = 10): Totals {
   const s = log.sorties.filter((x) => x.p === p);
   const k = log.kills.filter((x) => x.p === p);
-  const sh = log.shots.filter((x) => x.p === p && !/^(GAU|M61|GSh|DEFA|Mauser|M2|cannon|gun)/i.test(x.weapon));
+  const sh = log.shots.filter((x) => x.p === p && !/^(GAU|M61|GSh|DEFA|Mauser|M2\b|cannon|gun)/i.test(x.weapon));
   const ended = s.filter((x) => x.end !== "open");
   const landed = s.filter((x) => x.end === "landed").length;
   const ps = log.passes.filter((x) => x.p === p);
@@ -150,6 +157,7 @@ export function weapons(log: FlightLog, p: number | null) {
   const out = new Map<string, { n: number; hits: number; aa: boolean }>();
   for (const x of log.shots) {
     if (p !== null && x.p !== p) continue;
+    if (/^(GAU|M61|GSh|DEFA|Mauser|M2\b|cannon|gun)/i.test(x.weapon)) continue;
     const r = out.get(x.weapon) ?? out.set(x.weapon, { n: 0, hits: 0, aa: x.aa }).get(x.weapon)!;
     r.n += x.n; r.hits += x.hits;
   }
@@ -245,7 +253,7 @@ export function recordTable(log: FlightLog, id: string, now = Date.now()): RecEn
         if (v) out.push({ p, v }); break;
       }
       case "year": { const v = new Set(S.filter((s) => now - Date.parse(log.events[s.e].date) < 365 * 864e5).map((s) => s.e)).size; if (v) out.push({ p, v }); break; }
-      case "soft": best(p, S.filter((s) => s.land && !s.land.carrier), (s) => Math.abs(s.land!.fpm), (s) => s.e, (s) => s.t0, (s) => `${s.ac} · ${s.land!.g} G`, true); break;
+      case "soft": best(p, S.filter((s) => s.land && !s.land.carrier && s.land.fpm < -20 && !HELO_AC.test(s.ac)), (s) => Math.abs(s.land!.fpm), (s) => s.e, (s) => s.t0, (s) => `${s.ac} · ${s.land!.g} G`, true); break;
       case "okStreak": { const v = streak(P, (x) => ["_OK_", "OK"].includes(x.grade)); if (v) out.push({ p, v }); break; }
       case "bestGpa": {
         if (P.length < 10) break;

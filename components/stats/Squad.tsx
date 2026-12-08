@@ -142,7 +142,7 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
         <label className="meta"><input type="checkbox" checked={lso} onChange={(e) => setLso(e.target.checked)} /> {L.only}</label></div>
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th style={{ textAlign: "right" }}>{L.gpa}</th><th>{L.last} {n}</th></tr></thead><tbody>
         {rows.map((r) => <tr key={r.p}>
-          <td className="who">{fl.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${fl.pilots[r.p].slug}`}>{fl.pilots[r.p].name}</a> : fl.pilots[r.p]?.name}{top?.p === r.p && <span className="tophook">TOP HOOK</span>}<small>{r.traps} {L.traps.toLowerCase()}</small></td>
+          <td className="who">{fl.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${fl.pilots[r.p].slug}`}>{fl.pilots[r.p].name}</a> : fl.pilots[r.p]?.name}{top?.p === r.p && <span className="tophook">TOP HOOK</span>}<small>{r.traps} {r.traps === 1 ? (lang === "en" ? "trap" : "appontaggio") : L.traps.toLowerCase()}</small></td>
           <td className="num">{r.g === null ? "–" : nf(r.g, lang, 2)}</td>
           <td><div className="row">{Array.from({ length: n }, (_, k) => r.mine[k] ?? null).map((x, k) => <GSquare key={k} p={x} onClick={x ? () => d.show(x) : undefined} title={x ? `${fl.events[x.e]?.title ?? ""}${x.comment ? ` · ${x.comment}` : ""}` : undefined} />)}</div></td>
         </tr>)}
