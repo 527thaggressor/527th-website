@@ -6,7 +6,7 @@
 // lineup, AoA, ramp and wires) with the groove entry (NATOPS: wings level on final) and how
 // many seconds before the touchdown it was. The distance shown is selectable, 10 nm to 1 nm.
 import { useId, useState } from "react";
-import { FORD_ANGLE, FORD_HULL, FORD_ISLAND, FORD_WHITE, FORD_YELLOW } from "./ford-shape";
+import { FORD_ANGLE, FORD_HULL, FORD_ISLAND, FORD_SIDE_HULL, FORD_SIDE_TOP, FORD_WHITE, FORD_YELLOW } from "./ford-shape";
 import { acName } from "@/lib/flight-log";
 import type { Grade, Pass } from "@/lib/tacstats";
 import { lsoTranslate } from "@/lib/tacstats";
@@ -36,6 +36,19 @@ export function Ship({ to, angled, wires, wire }: { to: (x: number, y: number) =
       {FORD_YELLOW.map((w, i) => <polygon key={i} points={w.map(pt).join(" ")} fill="#e0b33a" />)}
       {wires.map((w, i) => <polyline key={i} points={`${L(-half, w)} ${L(half, w)}`} stroke={wire === i + 1 ? C.ok : "#e8e8e8"} strokeWidth={wire === i + 1 ? 1.6 : 0.8} />)}
       <polygon points={FORD_ISLAND.map(pt).join(" ")} fill="#b9bdc5" />
+    </g>
+  );
+}
+
+/** The same carrier seen from the side, stern (ramp) at (x0, y0) on the flight deck, k pixels a metre.
+ * far: the island faded, as it stands on the starboard edge, behind the landing area. */
+export function ShipSide({ x0, y0, k, far }: { x0: number; y0: number; k: number; far?: boolean }) {
+  const pt = ([x, y]: [number, number]) => `${x0 + x * k},${y0 - y * k}`;
+  return (
+    <g aria-hidden>
+      <polygon points={FORD_SIDE_HULL.map(pt).join(" ")} fill="#5a5e67" />
+      {FORD_SIDE_TOP.map((p, i) => <polygon key={i} points={p.map(pt).join(" ")} fill="#b9bdc5" fillOpacity={far ? 0.3 : 1} />)}
+      <line x1={x0} x2={x0 + 326 * k} y1={y0} y2={y0} stroke="#e8e8e8" strokeWidth={0.8} />
     </g>
   );
 }
@@ -248,7 +261,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
                 <polyline points={stdC3.map(([y, z]) => `${fx(y)},${fy(z)}`).join(" ")} fill="none" stroke={C.std} strokeOpacity={0.35} strokeWidth={12} strokeLinejoin="round" />
                 <polyline points={stdC3.map(([y, z]) => `${fx(y)},${fy(z)}`).join(" ")} fill="none" stroke={C.ok} strokeDasharray="5 5" />
                 <polyline points={far.map(([y, z]) => `${fx(y)},${fy(z)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} strokeLinejoin="round" />
-                <polygon points={`${fx(0)},${fy(0)} ${fx(0) + 3},${fy(0) + 5} ${fx(0) + 60},${fy(0) + 5} ${fx(0) + 62},${fy(0) - 1} ${fx(0)},${fy(0) - 1}`} fill="#2b2d33" stroke="#9aa0aa" />
+                <ShipSide x0={fx(0)} y0={fy(0)} k={64 / 333} />
                 {PH3.map(([i, n, col], j) => i !== undefined && far[i] && <g key={n}><circle cx={fx(far[i][0])} cy={fy(far[i][1])} r={4.5} fill={col} />{lab3(j, fx(far[i][0]), fy(far[i][1]), n, col)}</g>)}
               </svg>
               <p className="cap">{L.c3D}</p>
@@ -305,7 +318,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
             <text x={px(-dmax) + 4} y={gy(0) - 4} fill={C.ok} fontSize="11">{glide}°</text>
             {clip(H1)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${H1})`} points={prof.map((p) => `${px(p[0])},${gy(Math.max(-gMax * 3, Math.min(gMax * 3, devFt(p))))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={H1 / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
             {entryY(gy, devFt)}
-            <polygon points={`${px(0)},${gy(0)} ${px(0) + 4},${gy(0) + 3} ${px(0) + 60},${gy(0) + 3} ${px(0) + 60},${gy(0) - 1} ${px(0)},${gy(0) - 1}`} fill="#2b2d33" stroke="#9aa0aa" />
+            <ShipSide x0={px(0)} y0={gy(0)} k={64 / 333} />
           </svg>
         </div>
         <div className="chart"><span className="t">{L.lu.toUpperCase()}</span>
@@ -337,12 +350,12 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
         <div className="chart"><span className="t">{L.ramp.toUpperCase()}</span>
           <svg viewBox={`0 0 ${RW} ${RH}`} width="100%" role="img" aria-label={L.ramp}>
             {[0, 20, 40, 60].map((z) => <text key={z} x={6} y={ry(z) + 4} fill={C.mute} fontSize="11">{z} ft</text>)}
-            <polygon points={`${rx(0)},${ry(0)} ${rx(130)},${ry(0)} ${rx(130)},${ry(0) + 22} ${rx(14)},${ry(0) + 22} ${rx(2)},${ry(0) + 10} ${rx(-3)},${ry(0) + 3}`} fill="#2b2d33" stroke="#9aa0aa" />
+            <svg x={0} y={0} width={RW} height={RH} overflow="hidden"><ShipSide x0={rx(0)} y0={ry(0)} k={(RW - 90) / 280} far /></svg>
             {wires.map((w, i) => <g key={i}><line x1={rx(w)} x2={rx(w)} y1={ry(0) - 7} y2={ry(0) + 3} stroke={pass.wire === i + 1 ? C.ok : "#cacaca"} strokeWidth={pass.wire === i + 1 ? 3 : 1.5} /><text x={rx(w)} y={ry(0) - 11} fill={pass.wire === i + 1 ? C.ok : C.mute} fontSize="11" textAnchor="middle">{i + 1}</text></g>)}
             <line x1={rx(-160)} y1={ry(Math.tan((glide * Math.PI) / 180) * (touch + 160) * FT)} x2={rx(touch)} y2={ry(0)} stroke={C.ok} strokeDasharray="6 5" />
             {near.length > 1 && <polyline points={[...near.map(([y, z]) => `${rx(y)},${ry(Math.max(0, z))}`), ...(pass.wire ? [`${rx(wires[pass.wire - 1])},${ry(0)}`] : [])].join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />}
             <line x1={rx(0)} x2={rx(0)} y1={ry(0)} y2={ry(60)} stroke={C.grid} strokeDasharray="3 3" />
-            {pass.ramp !== undefined && <><circle cx={rx(0)} cy={ry(pass.ramp)} r={4.5} fill={pass.ramp >= 10 && pass.ramp <= 20 ? C.ok : C.warn} /><text x={rx(0) + 8} y={24} fill={pass.ramp >= 10 && pass.ramp <= 20 ? C.ok : C.warn} fontSize="13" fontWeight={600}>{pass.ramp} ft {L.hook} ({L.rampIdeal} ≈ 14 ft)</text></>}
+            {pass.ramp !== undefined && <><circle cx={rx(0)} cy={ry(pass.ramp)} r={4.5} fill={pass.ramp >= 10 && pass.ramp <= 20 ? C.ok : C.warn} /><text x={rx(0) - 8} y={24} textAnchor="end" fill={pass.ramp >= 10 && pass.ramp <= 20 ? C.ok : C.warn} fontSize="13" fontWeight={600}>{pass.ramp} ft {L.hook} ({L.rampIdeal} ≈ 14 ft)</text></>}
             <text x={rx(0) - 4} y={RH - 6} fill={C.mute} fontSize="11" textAnchor="end">AR</text>
           </svg>
         </div>
