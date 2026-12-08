@@ -35,7 +35,10 @@ export async function GET(req: NextRequest) {
   for (const m of squad) m.lastSeen = seen[m.id] ?? null;
   // Membri e accessi (8/12/2026): guests only if they really used the site.
   const access = (id: string) => ({ lastSeen: seen[id] ?? null, first: visits[id]?.first ?? null, days: visits[id]?.days ?? 0, events: signups[id] ?? 0 });
-  const guests = guestsOf(members, perms, (m) => avatarUrl(m, guild, 64) ?? null).filter((g) => seen[g.id] || visits[g.id]).map((g) => ({ ...g, ...access(g.id) }));
+  // Groups in the order of Gruppi alleati (dragged by the officers), with their names.
+  const ally = await import("@/lib/allies-store").then((x) => x.allies()).catch(() => []);
+  const groupNames = Object.fromEntries(ally.map((g) => [g.role, g.name]));
+  const guests = guestsOf(members, perms, (m) => avatarUrl(m, guild, 64) ?? null, ally.length ? ally.map((g) => g.role) : undefined).filter((g) => seen[g.id] || visits[g.id]).map((g) => ({ ...g, ...access(g.id) }));
   const byId = new Map(members.map((m) => [m.user.id, m]));
   const blocked = Object.entries(perms).filter(([, p]) => p.blocked).map(([id, p]) => {
     const m = byId.get(id);
@@ -49,6 +52,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     bot: members.length > 0,
     joins: joinsByYear(members), levels: levels(members), sections: sectionStats(SECTIONS, matrix), pilots: matrix.length,
-    members: squad.map((m) => ({ ...m, ...access(m.id) })), guests, blocked, rejects: refused, counts, perms, matrix, superAdmin: isSuper(s.id), supers: superAdmins(), lab: canLab(s.id),
+    members: squad.map((m) => ({ ...m, ...access(m.id) })), guests, groupNames, blocked, rejects: refused, counts, perms, matrix, superAdmin: isSuper(s.id), supers: superAdmins(), lab: canLab(s.id),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

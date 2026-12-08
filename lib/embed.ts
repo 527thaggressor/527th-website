@@ -74,7 +74,8 @@ const OPL = {
 };
 /** Our icons as bot emoji (lib/discord-emoji.ts, keys "f_when", "ac_f16"…): fields without them keep plain text.
  *  Formatting (Tommy 7/12): names in bold, aircraft and details in italics, task and role in code. */
-export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, site: string, lang: "it" | "en" = "it", emoji: Record<string, string> = {}): Embed {
+export type SeatGroups = { role: string; name: string; short: string }[];
+export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, site: string, lang: "it" | "en" = "it", emoji: Record<string, string> = {}, groups: SeatGroups = []): Embed {
   const ic = (k: string) => (emoji[k] ? `${emoji[k]} ` : "");
   const plane = (a: string) => { const k = aircraftIcon(a); return k ? ic(`ac_${k}`) : ""; };
   const op = e.op!;
@@ -94,21 +95,24 @@ export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, s
     if (op.kind === "meeting") break;
     const fl = [...op.fixed.filter((f) => f.coal === c).map((f) => ({ ...f, key: f.id })), ...st.flights.filter((f) => (f.coal ?? "blue") === c).map((f) => ({ ...f, id: f.key }))];
     const rule = op.dyn.find((r) => r.coal === c);
+    // Seats kept for the squadron or one allied group (cooperation, Tommy 8/12): "🔒 FD" next to the flight.
+    const kept = (f?: string) => { const g = groups.find((x) => x.role === f); const n = !f ? "" : f === "527" ? "527th" : g?.short || g?.name || ""; return n ? ` · 🔒 ${n}` : ""; };
+    const forOf = (f: { key: string; for?: string }) => (op.fixed.some((x) => x.id === f.key) ? f.for : rule?.for);
     const taken = st.rows.filter((r) => r.flight && (fl.some((f) => f.key === r.flight) || op.support.some((s) => `s:${s.id}` === r.flight && s.coal === c))).length;
     // Support seats count in both numbers (before, only in the taken ones: "10/10" with a seat still free).
     const supSeats = op.support.filter((s) => s.coal === c).length;
     const total = rule ? (rule.max == null ? null : fl.filter((f) => op.fixed.some((x) => x.id === f.key)).reduce((n, f) => n + f.size, 0) + rule.max * rule.perFlight + supSeats) : fl.reduce((n, f) => n + f.size, 0) + supSeats;
     // No limit (only unlimited dynamic flights): no "0 posti", just how many are already flying (Tommy 7/12).
     const seats = total != null ? `${taken}/${total} ${t.seats.toLowerCase()}` : taken ? `${taken} ${o.flying}` : "";
-    const dynLine = rule ? `*${o.dyn}: ${rule.max == null ? o.nolimit : `max ${rule.max}`}*` : "";
+    const dynLine = rule ? `*${o.dyn}: ${rule.max == null ? o.nolimit : `max ${rule.max}`}*${kept(rule.for)}` : "";
     fields.push({ name: `${op.coals.length > 1 ? o.coal[c] : `${ic("f_flights")}${o.flights}`}${seats ? ` · ${seats}` : ""}`, value: dynLine || "​" });
     for (const f of fl.slice(0, 5)) fields.push({
       name: `${plane(f.aircraft)}${f.name} ${f.number} · ${Array.from({ length: f.size }, (_, i) => who(f.key, i)).filter(Boolean).length}/${f.size}`,
-      value: [`*${f.aircraft}*${f.task ? ` · \`${f.task}\`` : ""}`, ...Array.from({ length: f.size }, (_, i) => { const n = who(f.key, i); return `\`${i + 1}\` ${n ? `**${n}**` : `*${t.open}*`}`; })].join("\n"), inline: true,
+      value: [`*${f.aircraft}*${f.task ? ` · \`${f.task}\`` : ""}${kept(forOf(f))}`, ...Array.from({ length: f.size }, (_, i) => { const n = who(f.key, i); return `\`${i + 1}\` ${n ? `**${n}**` : `*${t.open}*`}`; })].join("\n"), inline: true,
     });
     if (fl.length > 5) fields.push({ name: "​", value: o.more.replace("{n}", String(fl.length - 5)).replace("{u}", `${url}?coal=${c}#voli`) });
     const sup = op.support.filter((s) => s.coal === c);
-    if (sup.length) fields.push({ name: `${ic("f_support")}${o.support}`, value: sup.map((s) => `\`${roleName(s.role, lang)}\` **${s.callsign}${s.number ? ` ${s.number}` : ""}**${s.station ? ` · *${s.station}*` : ""} — ${who(`s:${s.id}`, 0) ?? `*${t.open}*`}`).join("\n") });
+    if (sup.length) fields.push({ name: `${ic("f_support")}${o.support}`, value: sup.map((s) => `\`${roleName(s.role, lang)}\` **${s.callsign}${s.number ? ` ${s.number}` : ""}**${s.station ? ` · *${s.station}*` : ""}${kept(s.for)} — ${who(`s:${s.id}`, 0) ?? `*${t.open}*`}`).join("\n") });
   }
   if (op.mods.length) fields.push({ name: `${ic("f_mods")}${o.mods}`, value: op.mods.map((m) => `• **${m.name}**${m.info ? ` · *${m.info}*` : ""}`).join("\n") });
   const r = { yes: by("yes"), maybe: by("maybe"), no: by("no") };

@@ -3,7 +3,7 @@
 // AUTH_SECRET (HMAC-SHA256) so it cannot be forged.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export type Session = { id: string; name: string; modex?: string; avatar?: string; level: string; exp: number; iat?: number };   // iat: sign-in time, kept when the session is renewed
+export type Session = { id: string; name: string; modex?: string; avatar?: string; level: string; exp: number; iat?: number; via?: string };   // via: allied group (our role id) they signed in through from their own server   // iat: sign-in time, kept when the session is renewed
 export const COOKIE = "527th_session";
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
 
