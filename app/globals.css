@@ -1091,6 +1091,63 @@ h2.sub{margin:34px 0 10px;font-size:22px}
 .pmhist{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:14px;max-height:220px;overflow:auto}
 .pmhist .up{color:#6fe08f}.pmhist .down{color:#ff6b77}
 
+/* Media captions (Tommy, 8/12/2026): module in a red frame, mission or map and day, text, author. */
+.show .cap{display:grid;gap:4px;padding:56px 20px 34px}
+.show .cap .capl{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.show .cap .capm{color:#fff;border:1.5px solid var(--red);border-radius:2px;padding:1px 8px;font:600 13px var(--display);margin:0}
+.show .cap .capl small{color:#fff;font-size:14px}
+.show .cap .capd{color:#fff;font-size:clamp(15px,1.6vw,20px)}
+.show .cap .capby{font-size:13px}
+.show .cap .capby a,.show .cap .capby b{color:#fff;font-weight:600}
+@media (max-width:640px){.show .cap{padding:40px 12px 30px}.show .cap .capd{font-size:14px}}
+
+/* Pannello admin › Foto e livree (8/12/2026) */
+.madm .mcnt{background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:12px;margin-left:6px}
+.mstar{border:1px solid var(--line);border-left:3px solid var(--yel);background:var(--bg2);border-radius:3px;padding:10px 14px;margin:12px 0}
+.mstar b{color:var(--yel);font-family:var(--display)}
+.mstar p{margin:4px 0 0;color:var(--grey);font-size:14px}
+.mdrop{border:1.5px dashed #5a5d66;border-radius:3px;padding:18px;text-align:center;background:var(--bg2);margin:8px 0}
+.mdrop.over{border-color:var(--red);background:rgba(236,27,48,.06)}
+.mdrop p{margin:4px 0}
+.mdrop.sm{padding:12px;color:var(--grey)}
+.mseg{display:inline-flex;border:1px solid var(--line);border-radius:2px;margin-top:8px}
+.mseg button{background:none;border:0;color:var(--grey);padding:5px 14px;cursor:pointer;font:500 14px var(--text)}
+.mseg button.on{background:rgba(236,27,48,.15);color:#fff;box-shadow:inset 0 -2px 0 var(--red)}
+.mq{display:grid;grid-template-columns:170px 1fr;gap:14px;padding:12px;border:1px solid var(--line);border-radius:3px;margin-bottom:8px;background:var(--bg2)}
+.mq.sm{grid-template-columns:120px 1fr;padding:10px}
+.mq.need{border-color:#8a6d1c}
+.mq>img,.mqph{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:2px;display:grid;place-items:center;background:var(--bg3);color:var(--mute)}
+.mqf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px}
+.mqf.c3{grid-template-columns:150px 170px 1fr}
+.mqf label{display:grid;gap:3px;font-size:12px;color:var(--mute);align-content:start}
+.mqf label.wide{grid-column:1/-1}
+.mqf select,.mqf input,.mupf select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:6px 8px;font:14px var(--text);min-width:0}
+.mqf .opwhy{font-size:12px;color:var(--yel)}
+.mreq{color:#ff6b78;font-size:12px}
+.mqrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px;font-size:13.5px}
+.mqrow .chk{margin:0}
+.mqst{margin-left:auto;color:var(--grey);font-size:13px}
+.mdel{background:none;border:0;color:#ff6b78;cursor:pointer;font:13px var(--text);padding:0}
+.mhelp{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid var(--line);border-radius:50%;font-size:11px;color:var(--grey);cursor:help}
+.mqbar{display:flex;justify-content:flex-end;gap:10px;margin:10px 0 4px}
+.mchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.mchips .chip{padding:3px 10px;font-size:13px}
+.mchips .chip.y{border-color:#8a6d1c;color:var(--yel)}
+.mupf{display:grid;gap:6px}
+.medgrid li.new{border-color:var(--yel)}
+.medgrid .mwho{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--grey)}
+.medgrid .mwho .tag{margin-left:auto}
+.medgrid .tag{font-size:11px;border:1px solid var(--line);padding:1px 6px;border-radius:2px;white-space:nowrap}
+.medgrid .tag.y{border-color:var(--yel);color:var(--yel)}
+.medgrid .tag.g{border-color:#2c6b43;color:#6fd897}
+.mshots{margin-top:12px}
+.mslead{margin:0;font-size:15px}
+.mtag{font-size:10.5px;letter-spacing:.06em;padding:1px 6px;border-radius:2px;background:var(--bg3);color:var(--grey);margin-left:6px;font-weight:500}
+.msgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.msgal img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:2px;display:block}
+.linkish{background:none;border:0;padding:0;color:#fff;font-weight:600;cursor:pointer;text-decoration:underline}
+@media (max-width:760px){.mq,.mq.sm{grid-template-columns:1fr}.mqf,.mqf.c3{grid-template-columns:1fr 1fr}.mqf label.wide,.mqf.c3 label:last-child{grid-column:1/-1}}
+
 /* Pannello admin > Membri e accessi (8/12/2026) */
 .akpis{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px}
 .akpis div{background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:9px 14px;min-width:150px}
