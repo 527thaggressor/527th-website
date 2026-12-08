@@ -286,6 +286,9 @@
 .opdot{font-size:11px;font-weight:700;color:var(--yel)}
 
 /* ——— Dopo la missione e debrief ——— */
+.savban{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid;border-radius:3px;padding:10px 14px;margin:0 0 14px;font-size:15px}
+.savban b{white-space:nowrap}.savban button{margin-left:auto;background:none;border:0;color:inherit;opacity:.7;font-size:18px;line-height:1;cursor:pointer;padding:0 2px}
+.savban.g{color:#5fd38d;border-color:#23a55a;background:rgba(35,165,90,.13)}.savban.y{color:var(--yel);border-color:var(--yel);background:rgba(243,178,35,.12)}
 .debbar{position:sticky;top:var(--hdr,64px);z-index:4;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;background:#b3121f;color:#fff;text-decoration:none;padding:9px 16px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .debbar:hover{background:var(--red)}
 .after{display:grid;gap:14px;border:1px solid var(--line);border-top:3px solid var(--red);border-radius:3px;background:var(--bg2);padding:18px 20px}

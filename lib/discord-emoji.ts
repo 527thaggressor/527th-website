@@ -72,13 +72,17 @@ export async function syncEmoji(max = 20): Promise<number> {
   const want = Object.values((await r.json()) as Record<string, string>);
   const have = new Set(items.map((e) => e.name));
   let n = 0;
+  const refused: string[] = [];
   for (const name of want.filter((x) => !have.has(x)).slice(0, max)) {
     const png = await fetch(`${SITE()}/discord-emoji/${name}.png`, { signal: AbortSignal.timeout(10_000) });
-    if (!png.ok) continue;
+    if (!png.ok) { refused.push(`${name}: png ${png.status}`); continue; }
     const image = `data:image/png;base64,${Buffer.from(await png.arrayBuffer()).toString("base64")}`;
     const up = await bot(`/applications/${app}/emojis`, "POST", { name, image });
+    if (up?.ok) { n++; have.add(name); continue; }
+    // Why Discord said no, for the sync log and the admin panel (7/12: 20 icons refused with no trace).
+    const j = up ? ((await up.json().catch(() => ({}))) as { code?: number; message?: string; retry_after?: number; errors?: unknown }) : {};
+    refused.push(`${name}: ${up?.status ?? "rete"}${j.code ? ` ${j.code}` : ""} ${j.message ?? ""}${j.retry_after ? ` (riprova tra ${Math.ceil(j.retry_after)} s)` : ""}${j.errors ? ` ${JSON.stringify(j.errors).slice(0, 200)}` : ""}`.trim());
     if (up?.status === 429) break;
-    if (up?.ok) { n++; have.add(name); }
   }
   // Older versions of our icons (same key, another image, e.g. another colour): removed once the new one is up.
   for (const e of items) {
@@ -86,5 +90,7 @@ export async function syncEmoji(max = 20): Promise<number> {
     if (OURS.test(e.name) && now && now !== e.name && have.has(now)) await bot(`/applications/${app}/emojis/${e.id}`, "DELETE");
   }
   if (n) cache = undefined;
+  const missing = want.filter((x) => !have.has(x)).length;
+  if (refused.length) throw new Error(`icone caricate ${n}, mancano ${missing}; Discord rifiuta ${refused[0]}${refused.length > 1 ? ` (e altre ${refused.length - 1})` : ""}`);
   return n;
 }
