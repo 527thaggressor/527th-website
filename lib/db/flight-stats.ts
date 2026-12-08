@@ -65,7 +65,7 @@ async function readLog(): Promise<FlightLog> {
   const evs = (await listEvents()).filter((e) => e.published && !e.event.cancelled && (mode.on || !e.meta.test) && e.event.op);
   const all = await itemsOf<MissionStats | TacMap>(evs.map((e) => e.id), ["stats", "tacmap"]);
   const ps = await pilots().catch(() => []);
-  const members: LogPilot[] = ps.map((p) => ({ id: p.discordId, name: p.callsign, modex: p.modex ?? undefined, slug: p.slug }));
+  const members: LogPilot[] = ps.map((p) => ({ id: p.discordId, name: p.callsign, modex: p.modex ?? undefined, slug: p.slug, avatar: p.avatar, cadet: p.level === "cadet" }));
   const inputs: MissionInput[] = [];
   for (const e of evs) {
     const st = all.find((i) => i.event === e.id && i.kind === "stats")?.data as MissionStats | undefined;

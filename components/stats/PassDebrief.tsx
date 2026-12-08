@@ -67,8 +67,8 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const glide = num(P, "glide"), [w1, w4] = range(P, "wires"), gsTol = range(P, "gsTol"), luTol = range(P, "luTol"), aoa = num(P, "aoa"), [gLo, gHi] = range(P, "groove");
   const touch = (w1 + w4) / 2;
   const L = en
-    ? { title: "Carrier landing", trap: "trap", bolter: "bolter", wo: "wave-off", wire: "wire", pts: "points", grade: "Grade", autoT: "calculated from the Tacview", lsoT: "confirmed by the LSO", by: "by", pattern: "Pattern", flight: "Mission", acShip: "Aircraft · ship", groove: "Groove", confirm: "✓ Confirm grade", edit: "✎ Correct", save: "Save", cancel: "Cancel", close: "Close", comment: "LSO comment", shitHot: "Shit hot break", night: "night", day: "day", legend: "In brackets = a little; plain = a lot; underlined = very much.", top: "Pattern · seen from above", topD: "green = standard Case I pattern (with its tolerance band) · white = your flight · ship enlarged ×3", alt: "Height along the pattern", altD: "height (ft) · green boxes = standard height at each point", c3: "Case III · from the marshal to the deck, seen from the side", c3D: "green = standard Case III: marshal, commence at 4,000 ft/min, platform at 5,000 ft, 2,000 ft/min, dirty-up at 10 nm, glideslope from 3 nm · white = your flight", c3top: "Case III · seen from above", stdT: "Standard by section", sec: "Section", std: "Standard", you: "Your flight", call: "LSO call", res: "Section", stdNote: "Standards from the P-1211 / NATOPS, tuned by our LSO in Standard and parameters.", gT: "The groove, point by point", gD: "glideslope, lineup, attitude, ramp and wires", dist: "Distance", gs: "Glideslope · side view", lu: "Lineup · seen from above", aoaT: "Attitude (AoA)", ramp: "Ramp and wires", entry: "groove entry", before: "before the touchdown", ideal: "ideal", noAoa: "This Tacview has no AoA (DCS doesn't always write it).", rampIdeal: "ideal over the ramp", hook: "over the ramp", left: "left", right: "right", noData: "No data at this distance.", circuit: "PATTERN", grooveH: "GROOVE", case3: "CASE III" }
-    : { title: "Appontaggio", trap: "appontato", bolter: "bolter", wo: "wave-off", wire: "cavo", pts: "punti", grade: "Voto", autoT: "calcolato dal Tacview", lsoT: "confermato dall'LSO", by: "di", pattern: "Circuito", flight: "Missione", acShip: "Velivolo · nave", groove: "Groove", confirm: "✓ Conferma voto", edit: "✎ Correggi", save: "Salva", cancel: "Annulla", close: "Chiudi", comment: "Commento LSO", shitHot: "Shit hot break", night: "notte", day: "giorno", legend: "Tra parentesi = un po'; senza = molto; sottolineato = moltissimo.", top: "Circuito · vista dall'alto", topD: "verde = circuito standard Case I (con la fascia di tolleranza) · bianco = il tuo volo · nave ingrandita ×3", alt: "Quota lungo il circuito", altD: "quota (ft) · riquadri verdi = quota standard di ogni punto", c3: "Case III · dal marshal all'appontaggio, vista di lato", c3D: "verde = Case III standard: marshal, commence a 4.000 ft/min, platform a 5.000 ft, 2.000 ft/min, dirty-up a 10 nm, planata da 3 nm · bianco = il tuo volo", c3top: "Case III · vista dall'alto", stdT: "Standard per sezione", sec: "Sezione", std: "Standard", you: "Il tuo volo", call: "Chiamata LSO", res: "Sezione", stdNote: "Standard dal P-1211 / NATOPS, tarati dal nostro LSO in Standard e parametri.", gT: "Il groove, punto per punto", gD: "planata, allineamento, assetto, rampa e cavi", dist: "Distanza", gs: "Planata · vista di lato", lu: "Allineamento · vista dall'alto", aoaT: "Assetto (AoA)", ramp: "Rampa e cavi", entry: "inizio groove", before: "prima dell'appontaggio", ideal: "ideale", noAoa: "Questo Tacview non ha l'AoA (DCS non sempre lo scrive).", rampIdeal: "ideale sopra la rampa", hook: "sopra la rampa", left: "sinistra", right: "destra", noData: "Nessun dato a questa distanza.", circuit: "CIRCUITO", grooveH: "GROOVE", case3: "CASE III" };
+    ? { title: "Carrier landing", trap: "trap", bolter: "bolter", wo: "wave-off", wire: "wire", pts: "points", grade: "Grade", autoT: "calculated from the Tacview", lsoT: "confirmed by the LSO", by: "by", pattern: "Pattern", flight: "Mission", acShip: "Aircraft · ship", groove: "Groove", confirm: "✓ Confirm grade", edit: "✎ Correct", save: "Save", cancel: "Cancel", close: "Close", comment: "LSO comment", shitHot: "Shit hot break", night: "night", day: "day", legend: "In brackets = a little; plain = a lot; underlined = very much.", top: "Pattern · seen from above", topD: "green = standard Case I pattern (with its tolerance band) · white = your flight · ship enlarged ×3", alt: "Height along the pattern", altD: "height (ft) · seconds to touchdown, from 5 s before the break · green boxes = standard height at each point", c3: "Case III · from the marshal to the deck, seen from the side", c3D: "green = standard Case III: marshal, commence at 4,000 ft/min, platform at 5,000 ft, 2,000 ft/min, dirty-up at 10 nm, glideslope from 3 nm · white = your flight", c3top: "Case III · seen from above", stdT: "Standard by section", sec: "Section", std: "Standard", you: "Your flight", call: "LSO call", res: "Section", stdNote: "Standards from the P-1211 / NATOPS, tuned by our LSO in Standard and parameters.", gT: "The groove, point by point", gD: "glideslope, lineup, attitude, ramp and wires", dist: "Distance", gs: "Glideslope · side view", lu: "Lineup · seen from above", aoaT: "Attitude (AoA)", ramp: "Ramp and wires", entry: "groove entry", before: "before the touchdown", ideal: "ideal", noAoa: "This Tacview has no AoA (DCS doesn't always write it).", rampIdeal: "ideal over the ramp", hook: "over the ramp", left: "left", right: "right", noData: "No data at this distance.", circuit: "PATTERN", grooveH: "GROOVE", case3: "CASE III" }
+    : { title: "Appontaggio", trap: "appontato", bolter: "bolter", wo: "wave-off", wire: "cavo", pts: "punti", grade: "Voto", autoT: "calcolato dal Tacview", lsoT: "confermato dall'LSO", by: "di", pattern: "Circuito", flight: "Missione", acShip: "Velivolo · nave", groove: "Groove", confirm: "✓ Conferma voto", edit: "✎ Correggi", save: "Salva", cancel: "Annulla", close: "Chiudi", comment: "Commento LSO", shitHot: "Shit hot break", night: "notte", day: "giorno", legend: "Tra parentesi = un po'; senza = molto; sottolineato = moltissimo.", top: "Circuito · vista dall'alto", topD: "verde = circuito standard Case I (con la fascia di tolleranza) · bianco = il tuo volo · nave ingrandita ×3", alt: "Quota lungo il circuito", altD: "quota (ft) · secondi all'appontaggio, da 5 s prima della break · riquadri verdi = quota standard di ogni punto", c3: "Case III · dal marshal all'appontaggio, vista di lato", c3D: "verde = Case III standard: marshal, commence a 4.000 ft/min, platform a 5.000 ft, 2.000 ft/min, dirty-up a 10 nm, planata da 3 nm · bianco = il tuo volo", c3top: "Case III · vista dall'alto", stdT: "Standard per sezione", sec: "Sezione", std: "Standard", you: "Il tuo volo", call: "Chiamata LSO", res: "Sezione", stdNote: "Standard dal P-1211 / NATOPS, tarati dal nostro LSO in Standard e parametri.", gT: "Il groove, punto per punto", gD: "planata, allineamento, assetto, rampa e cavi", dist: "Distanza", gs: "Planata · vista di lato", lu: "Allineamento · vista dall'alto", aoaT: "Assetto (AoA)", ramp: "Rampa e cavi", entry: "inizio groove", before: "prima dell'appontaggio", ideal: "ideale", noAoa: "Questo Tacview non ha l'AoA (DCS non sempre lo scrive).", rampIdeal: "ideale sopra la rampa", hook: "sopra la rampa", left: "sinistra", right: "destra", noData: "Nessun dato a questa distanza.", circuit: "CIRCUITO", grooveH: "GROOVE", case3: "CASE III" };
   const SN: Record<Sec, string> = en ? { X: "X · start", IM: "IM · middle", IC: "IC · in close", AR: "AR · at the ramp" } : { X: "X · inizio", IM: "IM · a metà", IC: "IC · vicino", AR: "AR · rampa" };
   const st = GRADE_STYLE[pass.grade];
   const res = pass.result === "trap" ? L.trap : pass.result === "bolter" ? L.bolter : L.wo;
@@ -160,9 +160,6 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const wires = [0, 1, 2, 3].map((i) => w1 + ((w4 - w1) / 3) * i);
   // Pattern from above (Case I): the standard racetrack, scaled on the abeam standard.
   const tr = pass.track;
-  const TH = 420, TW = 440;
-  const ext = Math.max(2.6 * NM, ...tr.map(([x, y]) => Math.max(Math.abs(x) * 1.1, Math.abs(y)))) * 1.05;
-  const tx = (x: number) => TW / 2 + 40 + (x / ext) * (TW / 2), ty = (y: number) => TH / 2 - (y / ext) * (TH / 2);
   const ab = ((range(P, "abeam")[0] + range(P, "abeam")[1]) / 2) * NM;
   const stdPath: [number, number][] = [];
   for (let y = -3 * NM; y <= 0.6 * NM; y += 200) stdPath.push([250, y]);
@@ -170,13 +167,29 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   for (let y = 0.6 * NM; y >= -0.75 * NM; y -= 200) stdPath.push([-ab, y]);
   for (let a = 180; a <= 360; a += 10) { const t = (a * Math.PI) / 180; stdPath.push([-ab / 2 + (ab / 2) * Math.cos(t), -0.75 * NM + (ab / 2) * 0.8 * Math.sin(t)]); }
   stdPath.push([0, -0.75 * NM], [0, 0]);
+  // Rotated 90° (Tommy 8/12): the ship's course points right, port side up; the whole width, same scale both ways.
+  const TW = 1000, TH = 380, PAD = 30;
+  const trLo = Math.min(...tr.map(([, y]) => y), -NM);   // the standard initial is cut where the flight starts
+  const allP: [number, number][] = [...stdPath.filter(([, y]) => y >= trLo), ...tr, [0, 0.9 * NM]];
+  const yLo = Math.min(...allP.map(([, y]) => y)), yHi = Math.max(...allP.map(([, y]) => y));
+  const xLo = Math.min(...allP.map(([x]) => x)), xHi = Math.max(...allP.map(([x]) => x));
+  const tk = Math.min((TW - 2 * PAD - 120) / (yHi - yLo), (TH - 2 * PAD) / (xHi - xLo));
+  const ox = PAD + 60 + ((TW - 2 * PAD - 120) - (yHi - yLo) * tk) / 2, oy = PAD + ((TH - 2 * PAD) - (xHi - xLo) * tk) / 2;
+  const sx = (y: number) => ox + (y - yLo) * tk, sy = (x: number) => oy + (x - xLo) * tk;
   const PT: [keyof NonNullable<Pass["pidx"]>, string][] = [["break", "Break"], ["downwind", en ? "Downwind" : "Sottovento"], ["abeam", "Abeam"], ["ninety", "90°"], ["fortyfive", "45°"], ["groove", "X"]];
   const ptVal = (k: string) => (k === "abeam" ? (pat.abeam !== undefined ? `${pat.abeam} nm` : "") : k === "groove" ? "" : pat[k as "break"] !== undefined ? `${pat[k as "break"]} ft` : "");
   // Height along the pattern.
-  const talt = pass.talt ?? [];
-  const AH = 240, aW = 440;
+  // Height along the pattern (Tommy 8/12): x = seconds to touchdown, from ~5 s before the break (or 1 nm before the ship).
+  const DT = 2;   // the track has one point every 2 s
+  const brkI = pass.pidx?.break;
+  const a0 = brkI !== undefined ? Math.max(0, brkI - 3) : Math.max(0, tr.findIndex(([, y]) => y >= -NM));
+  const talt = (pass.talt ?? []).slice(a0);
+  const AH = 260, aW = 1000;
   const aMax = Math.max(900, ...talt) * 1.05;
-  const ax = (i: number) => 40 + (i / Math.max(1, talt.length - 1)) * (aW - 60), ay = (z: number) => AH - 30 - (z / aMax) * (AH - 50);
+  const aN = Math.max(1, talt.length - 1), tEnd = aN * DT;
+  const ax = (i: number) => 50 + ((i - a0) / aN) * (aW - 80), ay = (z: number) => AH - 34 - (z / aMax) * (AH - 54);
+  const tTicks: number[] = [];
+  for (let t = tEnd; t >= 0; t -= 10) tTicks.push(t);
   const stdAlt: Partial<Record<string, [number, number]>> = { break: [num(P, "break") - 50, num(P, "break") + 50], downwind: [num(P, "downwind") - 50, num(P, "downwind") + 50], abeam: [num(P, "downwind") - 50, num(P, "downwind") + 50], ninety: [num(P, "ninety") - 50, num(P, "ninety") + 50], fortyfive: range(P, "fortyfive") };
   // Case III: the approach from the side.
   const cW = 900, cH = 270;
@@ -240,16 +253,15 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
         {/* Pattern (Case I) or approach (Case III). */}
         <div className="dgrid">
           {pass.case === 1 ? (
-            <div className="chart"><span className="t">{L.top.toUpperCase()}</span>
-              <svg viewBox={`0 0 ${TW + 80} ${TH}`} width="100%" role="img" aria-label={L.top}>
-                <line x1={tx(0)} y1={ty(-3 * NM)} x2={tx(0)} y2={ty(0.9 * NM)} stroke="#4a4c53" strokeDasharray="4 4" />
-                <polyline points={stdPath.map(([x, y]) => `${tx(x)},${ty(y)}`).join(" ")} fill="none" stroke={C.std} strokeOpacity={0.35} strokeWidth={16} strokeLinejoin="round" />
-                <polyline points={stdPath.map(([x, y]) => `${tx(x)},${ty(y)}`).join(" ")} fill="none" stroke={C.ok} strokeDasharray="5 5" />
-
-                <Ship to={(x, y) => [tx(0) + (tx(x) - tx(0)) * 3, ty(0) + (ty(y) - ty(0)) * 3]} angled={num(P, "angled")} wires={wires} wire={pass.wire} />
-                <polyline points={tr.map(([x, y]) => `${tx(x)},${ty(y)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />
-                {PT.map(([k, n]) => { const i = pass.pidx?.[k]; if (i === undefined || !tr[i]) return null; const [x, y] = tr[i]; return <g key={k}><circle cx={tx(x)} cy={ty(y)} r={4.5} fill={C.line} /><text x={tx(x) + (x < 0 ? -8 : 8)} y={ty(y) + 4} textAnchor={x < 0 ? "end" : "start"} fill="#e8e8e8" fontSize="12">{n}{ptVal(k) ? ` · ${ptVal(k)}` : ""}</text></g>; })}
-                <text x={tx(0) + 6} y={ty(0.9 * NM) + 4} fill={C.mute} fontSize="11">↑ {en ? "ship's course" : "rotta della nave"}</text>
+            <div className="chart" style={{ gridColumn: "1/-1" }}><span className="t">{L.top.toUpperCase()}</span>
+              <svg viewBox={`0 0 ${TW} ${TH}`} width="100%" role="img" aria-label={L.top}>
+                <line x1={sx(yLo)} y1={sy(0)} x2={sx(0.9 * NM)} y2={sy(0)} stroke="#4a4c53" strokeDasharray="4 4" />
+                <polyline points={stdPath.filter(([, y]) => y >= yLo).map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.std} strokeOpacity={0.35} strokeWidth={18} strokeLinejoin="round" />
+                <polyline points={stdPath.filter(([, y]) => y >= yLo).map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.ok} strokeDasharray="5 5" />
+                <Ship to={(x, y) => [sx(0) + (sx(y) - sx(0)) * 3, sy(0) + (sy(x) - sy(0)) * 3]} angled={num(P, "angled")} wires={wires} wire={pass.wire} />
+                <polyline points={tr.map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />
+                {PT.map(([k, n]) => { const i = pass.pidx?.[k]; if (i === undefined || !tr[i]) return null; const [x, y] = tr[i]; const up = x < 0; return <g key={k}><circle cx={sx(y)} cy={sy(x)} r={4.5} fill={C.line} /><text x={sx(y)} y={sy(x) + (up ? -11 : 21)} textAnchor="middle" fill="#e8e8e8" fontSize="13" paintOrder="stroke" stroke="#1b1c20" strokeWidth={3}>{n}{ptVal(k) ? ` · ${ptVal(k)}` : ""}</text></g>; })}
+                <text x={sx(0.9 * NM) + 6} y={sy(0) + 4} fill={C.mute} fontSize="12">{en ? "ship's course" : "rotta della nave"} →</text>
               </svg>
               <p className="cap">{L.topD}</p>
             </div>
@@ -268,11 +280,12 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
             </div>
           )}
           {pass.case === 1 ? (
-            <div className="chart"><span className="t">{L.alt.toUpperCase()}</span>
+            <div className="chart" style={{ gridColumn: "1/-1" }}><span className="t">{L.alt.toUpperCase()}</span>
               <svg viewBox={`0 0 ${aW} ${AH}`} width="100%" role="img" aria-label={L.alt}>
-                {[0, 300, 600, 900].map((z) => <g key={z}><line x1={40} x2={aW - 20} y1={ay(z)} y2={ay(z)} stroke={C.grid} /><text x={6} y={ay(z) + 4} fill={C.mute} fontSize="11">{z}</text></g>)}
-                {PT.map(([k, n], j) => { const i = pass.pidx?.[k]; if (i === undefined) return null; const s = stdAlt[k]; return <g key={k}>{s && <rect x={ax(i) - 9} y={ay(s[1])} width={18} height={Math.max(4, ay(s[0]) - ay(s[1]))} fill={C.std} fillOpacity={0.3} stroke={C.ok} strokeDasharray="2 2" />}<line x1={ax(i)} x2={ax(i)} y1={14} y2={AH - 28} stroke={C.grid} strokeDasharray="2 4" /><text x={ax(i)} y={AH - (j % 2 ? 2 : 13)} fill={C.mute} fontSize="11" textAnchor="middle">{n}</text></g>; })}
-                <polyline points={talt.map((z, i) => `${ax(i)},${ay(z)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} />
+                {[0, 300, 600, 900].map((z) => <g key={z}><line x1={50} x2={aW - 30} y1={ay(z)} y2={ay(z)} stroke={C.grid} /><text x={8} y={ay(z) + 4} fill={C.mute} fontSize="12">{z}</text></g>)}
+                {tTicks.map((t) => <text key={t} x={ax(a0 + t / DT)} y={AH - 8} fill={C.mute} fontSize="11.5" textAnchor="middle">{t === tEnd ? "0" : `${t - tEnd} s`}</text>)}
+                {PT.map(([k, n]) => { const i = pass.pidx?.[k]; if (i === undefined || i < a0) return null; const sa = stdAlt[k]; return <g key={k}>{sa && <rect x={ax(i) - 10} y={ay(sa[1])} width={20} height={Math.max(4, ay(sa[0]) - ay(sa[1]))} fill={C.std} fillOpacity={0.3} stroke={C.ok} strokeDasharray="2 2" />}<line x1={ax(i)} x2={ax(i)} y1={14} y2={AH - 30} stroke={C.grid} strokeDasharray="2 4" /><text x={ax(i) + 4} y={22} fill="#e8e8e8" fontSize="12">{n}</text></g>; })}
+                <polyline points={talt.map((z, j) => `${ax(a0 + j)},${ay(z)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} />
               </svg>
               <p className="cap">{L.altD}</p>
             </div>
