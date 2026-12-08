@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { ADMIN, STAFF } from "@/lib/hangar";
-import { addChannel, grouped, listChannels, removeChannel, setDefault } from "@/lib/discord-channels";
+import { addChannel, grouped, listChannels, removeChannel, setDefault, setMedals } from "@/lib/discord-channels";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -27,12 +27,13 @@ export async function POST(req: NextRequest) {
   return NextResponse.json(r, { status: r.ok ? 200 : 400, headers: NO_STORE });
 }
 
-// { id, def }: ticked by default in Crea evento, or not.
+// { id, def }: ticked by default in Crea evento, or not. { id, medals }: the medal announcements go there.
 export async function PATCH(req: NextRequest) {
   if (!(await admin(req))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const b = (await req.json().catch(() => ({}))) as { id?: unknown; def?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { id?: unknown; def?: unknown; medals?: unknown };
   if (typeof b.id !== "string") return NextResponse.json({ error: "bad" }, { status: 400 });
-  await setDefault(b.id, b.def === true);
+  if (typeof b.medals === "boolean") await setMedals(b.id, b.medals);
+  else await setDefault(b.id, b.def === true);
   return NextResponse.json({ ok: true }, { headers: NO_STORE });
 }
 
