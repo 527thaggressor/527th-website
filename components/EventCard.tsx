@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { mapName } from "@/lib/dcs";
 import Image from "next/image";
 import type { SquadEvent, CalendarItem } from "@/lib/data";
 import type { ExternalEvent } from "@/lib/ics";
@@ -24,7 +25,7 @@ export function EventCard({ e, lang }: { e: SquadEvent; lang: Lang }) {
       <div className="ico"><EventIcon e={e} /></div>
       <div>
         <span className={`tag t-${e.type}`}>{d.types[e.type]}</span>
-        <span className="meta"><When iso={e.date} lang={lang} /> · {e.theatre}</span>
+        <span className="meta"><When iso={e.date} lang={lang} /> · {mapName(e.theatre, lang)}</span>
         <h3>{e.cancelled && <span className="tag no">{d.ev.cancelled}</span>} {e.title}</h3>
         <div className="fill"><i style={{ width: `${(taken / Math.max(total, 1)) * 100}%` }} /></div>
         <span className="meta">{taken}/{total} {d.ev.slots}</span>

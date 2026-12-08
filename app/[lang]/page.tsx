@@ -1,4 +1,7 @@
 import Image from "next/image";
+import { pageMeta, langOf } from "@/lib/page-meta";
+import type { Metadata } from "next";
+import { mapName } from "@/lib/dcs";
 import Link from "next/link";
 import { events, nextEvent, pilots, calendar, isUpcoming } from "@/lib/data";
 import { upcomingJatf } from "@/lib/jatf";
@@ -16,6 +19,11 @@ import { When } from "@/components/When";
 export const revalidate = 600;
 
 const TILE_IMG = ["/img/patch.webp", "/img/jatf.webp", "/img/coin.webp", "/img/school.webp", "/img/wing.webp", "/medals/full-medals/food-meets.webp"];
+
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const lang = langOf((await params).lang);
+  return pageMeta(lang, "");
+}
 
 export default async function Home({ params }: { params: Promise<{ lang: string }> }) {
   const { lang: l } = await params;
@@ -49,7 +57,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
             </div>
             {next && <Link className="next" href={`/${lang}/operazioni/${next.id}`}>
               <span className="meta">{h.nextOp}</span><br />
-              <b>{next.title}</b> · <When iso={next.date} lang={lang} /> · {next.theatre}
+              <b>{next.title}</b> · <When iso={next.date} lang={lang} /> · {mapName(next.theatre, lang)}
             </Link>}
           </div>
           <Image className="patch" src="/img/patch_emb.webp" alt="527th Aggressor Squadron" width={460} height={460} quality={92} sizes="(max-width: 820px) 300px, 460px" priority />
@@ -103,7 +111,7 @@ export default async function Home({ params }: { params: Promise<{ lang: string 
           </div>
           <h3 className="sub">{h.fly}</h3>
           <Liveries aircraft={liv.aircraft} liveries={liv.liveries} all={h.all} empty={h.liveriesEmpty} />
-          <ModuleStats title={h.hangarT} lead={h.hangarD} aircraft={h.hangarA} maps={h.hangarM} />
+          <ModuleStats title={h.hangarT} lead={h.hangarD} aircraft={h.hangarA} maps={h.hangarM} lang={lang} />
         </div>
       </section>
 

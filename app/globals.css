@@ -1090,3 +1090,28 @@ h2.sub{margin:34px 0 10px;font-size:22px}
 .pmman label{display:flex;align-items:center;gap:6px;font-size:13px}.pmman img{width:36px;height:auto}
 .pmhist{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:14px;max-height:220px;overflow:auto}
 .pmhist .up{color:#6fe08f}.pmhist .down{color:#ff6b77}
+
+/* Pannello admin > Membri e accessi (8/12/2026) */
+.akpis{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px}
+.akpis div{background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:9px 14px;min-width:150px}
+.akpis b{display:block;font:600 24px/1.1 var(--display)}.akpis span{color:var(--mute);font-size:13px}
+.akpis .warnk b{color:var(--yel)}
+.htabs .acnt{font-style:normal;background:var(--yel);color:#222;border-radius:9px;padding:0 6px;font-size:12px;margin-left:6px}
+.mcards .lv-guest{color:#6fd897}
+.mcards .lvl .hand{font:400 11.5px var(--text);letter-spacing:0;text-transform:none;font-style:normal;border:1px solid var(--line);color:var(--grey);border-radius:2px;padding:1px 6px;margin-left:6px}
+.mcards .lvl .hand.blk{border-color:#6b232b;color:#ff6b78}
+.mcards .qs em.more{border-color:var(--yel);color:var(--yel);cursor:help}
+.mcards .who small.did{display:block;font-size:11px;font-family:ui-monospace,monospace;opacity:.8}
+.mcards.acc li.open{border-left:3px solid var(--red)}
+.mcards.acc .aedit{grid-column:1/-1;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.arefused{border:1px solid var(--line);border-left:3px solid var(--yel);background:var(--bg2);border-radius:3px;padding:10px 14px;margin:6px 0 12px}
+.arefused h3{font-size:16px;margin:0 0 6px}
+.arefused .r{display:grid;grid-template-columns:minmax(160px,.9fr) 1.6fr auto;gap:8px 14px;align-items:center;padding:8px 0;border-top:1px dashed var(--line)}
+.arefused .who{display:flex;align-items:center;gap:10px}.arefused .who i{width:32px;height:32px;border-radius:50%;background:var(--bg3);flex:none}
+.arefused .who small{display:block;color:var(--mute)}
+.arefused .abtns{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:760px){.arefused .r{grid-template-columns:1fr}.arefused .abtns{justify-content:flex-start}}
+.mcards.acc .aedit .medit{border-top:0;padding-top:0}
+.mcards.acc li{grid-template-columns:minmax(170px,1.1fr) 150px minmax(0,1fr) 190px 150px auto}
+.mcards .who small.did{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+@media(max-width:760px){.mcards.acc li{grid-template-columns:1fr auto}}

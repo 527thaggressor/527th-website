@@ -25,24 +25,7 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
   }, [officer, reload]);
   const waiting = (reqs ?? []).filter((r) => r.state === "pending").length;
   const [all, setAll] = useState(perms);
-  const [msg, setMsg] = useState<Record<string, string>>({});
   const rows = members.filter((m) => !q || `${m.name} ${m.modex ?? ""}`.toLowerCase().includes(q.toLowerCase()));
-  const save = async (m: Member, form: HTMLFormElement) => {
-    const f = new FormData(form);
-    const p = { level: (f.get("level") as string) || null, blocked: f.get("blocked") === "on", note: ((f.get("note") as string) || "").trim() || null };
-    setMsg((x) => ({ ...x, [m.id]: "…" }));
-    const r = await fetch("/api/zone/admin/permissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, ...p }) }).catch(() => null);
-    const j = (await r?.json().catch(() => null)) as { pending?: string; sent?: boolean; error?: string } | null;
-    // Officers and warrant officers wait for a confirmation (lib/role-requests.ts).
-    if (r?.ok && j?.pending) {
-      setMsg((x) => ({ ...x, [m.id]: j.pending === "mail" ? (j.sent ? t.pendMail : t.pendMailFail) : j.sent ? t.pendDiscord : t.pendNoCh }));
-      setReload((n) => n + 1);
-      return;
-    }
-    const err = r?.ok ? "" : j?.error === "mail-off" ? t.mailOff : j?.error === "above" ? t.above : r?.status === 403 ? t.superOnly : t.saveErr;
-    if (!err) { setAll((x) => ({ ...x, [m.id]: { ...p, by: null, at: new Date().toISOString() } })); setReload((n) => n + 1); }
-    setMsg((x) => ({ ...x, [m.id]: err || t.done }));
-  };
   return (
     <>
       <p className="meta">{t.permLead}</p>
@@ -62,22 +45,46 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
             <span className={`lvl lv-${p?.level ?? m.level}`}>{levelNames[p?.level ?? m.level] ?? p?.level ?? m.level}</span>
             <span className="qs">{p?.level && <em>{t.changed}</em>}{p?.blocked && <em className="warn">{t.isBlocked}</em>}</span>
             {m.id === me ? <small className="meta">{t.self}</small> : supers.includes(m.id) ? <small className="meta">{t.isSuper}</small> : (
-              <form className="medit" onSubmit={(e) => { e.preventDefault(); save(m, e.currentTarget); }}>
-                <label>{t.lvl}<select name="level" defaultValue={p?.level ?? ""} disabled={!officer}>
-                  <option value="">{t.fromDiscord} ({levelNames[m.level] ?? m.level})</option>
-                  {Object.entries(levelNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                  <option value="guest">Guest</option>
-                </select></label>
-                <label className="chk"><input type="checkbox" name="blocked" defaultChecked={!!p?.blocked} /> {t.blocked}</label>
-                <label>{t.note}<input name="note" defaultValue={p?.note ?? ""} placeholder={t.noteHint} maxLength={200} /></label>
-                <button className="btn s">{t.save}</button>
-                {msg[m.id] && <small className="meta" aria-live="polite">{msg[m.id]}</small>}
-              </form>
+              <PermForm t={t} m={m} p={p} levelNames={levelNames} officer={officer} onSaved={(np) => { if (np) setAll((x) => ({ ...x, [m.id]: np })); setReload((n) => n + 1); }} />
             )}
           </li>
         );
       })}</ul>}
     </>
+  );
+}
+
+/** Level by hand, block and note for one person (Permessi, and Membri e accessi since 8/12/2026). */
+export function PermForm({ t, m, p, levelNames, officer, onSaved }: { t: DbT; m: Member; p: Perm | undefined; levelNames: Record<string, string>; officer: boolean; onSaved: (p: Perm | null) => void }) {
+  const [msg, setMsg] = useState("");
+  const save = async (form: HTMLFormElement) => {
+    const f = new FormData(form);
+    const np = { level: (f.get("level") as string) || null, blocked: f.get("blocked") === "on", note: ((f.get("note") as string) || "").trim() || null };
+    setMsg("…");
+    const r = await fetch("/api/zone/admin/permissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, ...np }) }).catch(() => null);
+    const j = (await r?.json().catch(() => null)) as { pending?: string; sent?: boolean; error?: string } | null;
+    // Officers and warrant officers wait for a confirmation (lib/role-requests.ts).
+    if (r?.ok && j?.pending) {
+      setMsg(j.pending === "mail" ? (j.sent ? t.pendMail : t.pendMailFail) : j.sent ? t.pendDiscord : t.pendNoCh);
+      onSaved(null);
+      return;
+    }
+    const err = r?.ok ? "" : j?.error === "mail-off" ? t.mailOff : j?.error === "above" ? t.above : r?.status === 403 ? t.superOnly : t.saveErr;
+    if (!err) onSaved({ ...np, by: null, at: new Date().toISOString() });
+    setMsg(err || t.done);
+  };
+  return (
+    <form className="medit" onSubmit={(e) => { e.preventDefault(); save(e.currentTarget); }}>
+      <label>{t.lvl}<select name="level" defaultValue={p?.level ?? ""} disabled={!officer}>
+        <option value="">{t.fromDiscord} ({levelNames[m.level] ?? (m.level === "guest" ? "Guest" : m.level || t.noRole)})</option>
+        {Object.entries(levelNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        <option value="guest">Guest</option>
+      </select></label>
+      <label className="chk"><input type="checkbox" name="blocked" defaultChecked={!!p?.blocked} /> {t.blocked}</label>
+      <label>{t.note}<input name="note" defaultValue={p?.note ?? ""} placeholder={t.noteHint} maxLength={200} /></label>
+      <button className="btn s">{t.save}</button>
+      {msg && <small className="meta" aria-live="polite">{msg}</small>}
+    </form>
   );
 }
 
