@@ -18,11 +18,15 @@ type Open = { topic: string; section?: string };
 const EV = "guide:open", FOLLOW = "guide:follow";
 
 /** Opens the guide on a topic (and section). */
+let followed = "";
+/** topic "wiz-current": the wizard step on screen (the general button above Crea evento). */
 export function openGuide(topic: string, section?: string) {
+  if (topic === "wiz-current") topic = followed || "wiz-event";
   window.dispatchEvent(new CustomEvent<Open>(EV, { detail: { topic, section } }));
 }
 /** The wizard calls this on every step: an open guide on another wizard step moves along. */
 export function followGuide(topic: string) {
+  followed = topic;
   window.dispatchEvent(new CustomEvent<Open>(FOLLOW, { detail: { topic } }));
 }
 

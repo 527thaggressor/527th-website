@@ -11,13 +11,16 @@ const API = "https://discord.com/api/v10";
 // to their server, give the ids of the channels where our announcements go (the site checks the
 // bot's permissions there) and of the channel where their own bot posts their events, and the
 // role that makes someone of theirs a guest here. Officers see it for every group.
-async function mine(req: NextRequest) {
+// Officers reach any group, but only by naming it (?role=, or the role of a POST): the page
+// "Il mio gruppo" lists only the groups someone is a referent of (Tommy 8/12: an officer who
+// isn't in a group manages it from Pannello admin › Gruppi alleati).
+async function mine(req: NextRequest, role?: string) {
   const s = await readSession(req);
   if (!s) return null;
   const { allies } = await import("@/lib/allies-store");
   const list = await allies();
   const officer = s.level === "officer";
-  return { s, list, groups: list.filter((a) => !a.generic && (officer || a.referents.includes(s.id))) };
+  return { s, list, groups: list.filter((a) => !a.generic && (a.referents.includes(s.id) || (officer && !!role && a.role === role))) };
 }
 
 let appId: string | null = null;
@@ -36,7 +39,7 @@ async function botIn(guild?: string): Promise<{ name: string } | null> {
 }
 
 export async function GET(req: NextRequest) {
-  const m = await mine(req);
+  const m = await mine(req, req.nextUrl.searchParams.get("role") ?? undefined);
   if (!m || !m.groups.length) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const [{ listChannels, resolveChannel }, { membersWith }, { slugOf, botInvite }] = await Promise.all([import("@/lib/discord-channels"), import("@/lib/allies-store"), import("@/lib/allies")]);
   const channels = await listChannels();
@@ -55,9 +58,9 @@ export async function GET(req: NextRequest) {
 
 // { role, act: "channel" | "unchannel" | "feed" | "guildRole", id }
 export async function POST(req: NextRequest) {
-  const m = await mine(req);
-  if (!m) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const b = (await req.json().catch(() => ({}))) as { role?: unknown; act?: unknown; id?: unknown };
+  const m = await mine(req, typeof b.role === "string" ? b.role : undefined);
+  if (!m) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const a = m.groups.find((g) => g.role === b.role);
   if (!a) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const id = typeof b.id === "string" ? b.id.trim() : "";

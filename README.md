@@ -98,6 +98,7 @@ L'elenco commentato è in [`.env.example`](.env.example).
 | `MEDALS_SHEET_ID`, `MEDALS_SHEET_GID` | Foglio Google di presenze e medaglie |
 | `GOOGLE_SA_EMAIL`, `GOOGLE_SA_KEY`, `DRIVE_FOLDER_ID`, `DRIVE_MODULES_FILE_ID` | Hangar e moduli da Google Drive (service account in sola lettura) |
 | `FTP_HOST`, `FTP_USER`, `FTP_PASSWORD`, `FTP_PORT`, `FTP_DIR`, `FTP_SECURE` | Hangar su FTP |
+| `INSTAGRAM_TOKEN`, `INSTAGRAM_USER_ID` (opz.) | Striscia "Su Instagram" in Media: token dell'utente di sistema del portfolio 527th (app Meta "Sito 527th"), senza scadenza |
 | `SMTP_USER`, `SMTP_PASS`, `MAIL_TO` | Mail del sito (conferme agli officer) |
 | `EDGE_CONFIG`, `VERCEL_API_TOKEN`, `VERCEL_TEAM_ID` | "Disconnetti tutti" dal pannello admin |
 | `DKS_COOKIE`, `DKS_WING_ID` | ATO da DKS (in stand-by) |
