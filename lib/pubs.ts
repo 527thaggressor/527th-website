@@ -26,5 +26,13 @@ export const isWord = (name: string) => /\.docx$/i.test(name);
 export function guessCode(name: string) {
   const base = name.replace(/\.[^.]+$/, "");
   const code = /^([A-Z0-9]+(?:-[A-Z]{1,6})+?)(?=-R\d|[_ ]|$)/.exec(base)?.[1] ?? "";
-  return { code, title: base.replace(/[-_ ]R\d+\b.*$/i, "").replace(/[_]+/g, " ").trim() || base };
+  return { code, title: base.replace(/[-_ ]R\d+(?![a-z0-9]).*$/i, "").replace(/[_]+/g, " ").trim() || base };
+}
+
+/** The PDF of a Word manual: in the same folder, the one whose name starts with the manual's
+ *  code, else the only PDF there (same rule as siblingPdf in lib/gdrive.ts). */
+export function pairedPdf(files: { path: string; name: string; dir: string }[], dir: string, code: string): string | null {
+  const pdfs = files.filter((f) => f.dir === dir && /\.pdf$/i.test(f.name));
+  const c = code.toLowerCase();
+  return (c ? pdfs.find((f) => f.name.toLowerCase().startsWith(c)) : undefined)?.path ?? (pdfs.length === 1 ? pdfs[0].path : null);
 }
