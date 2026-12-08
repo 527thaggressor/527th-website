@@ -21,7 +21,7 @@
 // on each aiming point; until a runway is in it, touchdown point and centreline aren't judged.
 import { idxAt, posAt, velAt, propAt, type Obj } from "./acmi.ts";
 import { num, range, type Params } from "./stats-params.ts";
-import { runwayFor, aimDist, type Runway } from "./runways.ts";
+import { runwayFor, aimDist, onAxis, type Runway } from "./runways.ts";
 import { stdOf } from "./landing-std.ts";
 export { LANDING_STD, stdOf, type LandingStd } from "./landing-std.ts";
 
@@ -45,7 +45,7 @@ export type RunwayLanding = {
   bounce?: { h: number; s: number };
   night?: boolean; crash?: boolean;
   /** Axis of the rollout (true heading) and the touchdown in DCS coordinates (U/V of the Tacview). */
-  axis?: number; u?: number; v?: number;
+  axis?: number; u?: number; v?: number; /** Where (lat, lon): picks the map's runways. */ ll?: [number, number];
   rw?: OnRunway;
   path?: ApproachPt[];
   /** Go-arounds before this landing (times, epoch ms). */
@@ -161,6 +161,7 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
   const out: RunwayLanding = { at: c.epoch(t), fpm, g: 1, gEst: true, carrier, aoa: aoa === null ? null : r1(aoa), aoaRec: aRec !== undefined || undefined, pitch: pitch === null ? null : r1(pitch), drift: drift === null ? null : r1(drift),
     kt: Math.round(v.gs * KT), bounce, night: sunElevation(lat, lon, c.epoch(t)) < -6, axis: Math.round(axis * 10) / 10, path, ga: ga.length ? ga : undefined };
   if (u !== undefined && isFinite(u) && vv !== undefined && isFinite(vv)) { out.u = Math.round(u); out.v = Math.round(vv); }
+  if (isFinite(lat) && isFinite(lon)) out.ll = [Math.round(lat * 1e4) / 1e4, Math.round(lon * 1e4) / 1e4];
   const rw = locate(out);
   if (rw) out.rw = rw;
   return out;
@@ -169,12 +170,11 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
 /** The landing on its runway, from the table of runways (undefined while it isn't there). */
 export function locate(l: RunwayLanding, list?: Runway[]): OnRunway | undefined {
   if (l.u === undefined || l.v === undefined || l.axis === undefined) return undefined;
-  const r = runwayFor(l.u, l.v, l.axis, list);
+  const r = runwayFor(l.u, l.v, l.axis, list, l.ll);
   if (!r) return undefined;
   // DCS: x north, z east; the Tacview's U = z (east), V = x (north).
-  const dz = l.u - r.thr.z, dx = l.v - r.thr.x;
-  const h = rad(r.hdg);
-  return { ab: r.ab, name: r.name, len: r.len, wid: r.wid, along: Math.round(dz * Math.sin(h) + dx * Math.cos(h)), cross: r1(dz * Math.cos(h) - dx * Math.sin(h)), aim: aimDist(r), ...(r.tdz ? { tdz: r.tdz } : {}) };
+  const { along, cross } = onAxis(r, l.u, l.v);
+  return { ab: r.ab, name: r.name, len: r.len, wid: r.wid, along: Math.round(along), cross: r1(cross), aim: aimDist(r), ...(r.tdz ? { tdz: r.tdz } : {}) };
 }
 
 // ---------------------------------------------------------------------------
