@@ -3,7 +3,7 @@
 // aircraft menu on every item, records top 3) and the Greenie Board (public; each pilot
 // also sees their own in the Zona Aggressors with the trend).
 import { useMemo, useState } from "react";
-import { filterLog, totals, byKey, gpa, RECORDS, recordTable, ord, GRADE_POINTS, type FlightLog, type Filter, type LogPass } from "@/lib/flight-log";
+import { TOP_HOOK_AC, topHooks, filterLog, totals, byKey, gpa, RECORDS, recordTable, ord, GRADE_POINTS, type FlightLog, type Filter, type LogPass } from "@/lib/flight-log";
 import { CARRIER_AC, GRADE_STYLE } from "@/lib/greenie";
 import { HELO } from "@/lib/op-draft";
 import { lsoTranslate, type Pass } from "@/lib/tacstats";
@@ -25,7 +25,7 @@ const S = {
 };
 
 type Row = { p: number; v: number; sub?: string };
-function rankRows(log: FlightLog, id: string, topHook: number, last: number): Row[] {
+function rankRows(log: FlightLog, id: string, topHook: number, last: number, ac = ""): Row[] {
   const ps = [...new Set(log.sorties.map((s) => s.p).concat(log.passes.map((x) => x.p)))];
   const rows: Row[] = [];
   for (const p of ps) {
@@ -37,7 +37,7 @@ function rankRows(log: FlightLog, id: string, topHook: number, last: number): Ro
       case "ag": rows.push({ p, v: t.ag }); break;
       case "ship": rows.push({ p, v: t.ship }); break;
       case "surv": if (t.landed + t.lost + t.ejected + t.crash >= 3) rows.push({ p, v: t.survivability, sub: `${t.landed}/${t.landed + t.lost + t.ejected + t.crash}` }); break;
-      case "top": { const P = log.passes.filter((x) => x.p === p && CARRIER_AC.test(x.ac)); const g = gpa(P, last); if (P.filter((x) => x.result === "trap").length >= topHook && g !== null) rows.push({ p, v: g, sub: `${P.length}` }); break; }
+      case "top": { const re = TOP_HOOK_AC.find((x) => x.key === ac)?.re ?? TOP_HOOK_AC[0].re; const P = log.passes.filter((x) => x.p === p && re.test(x.ac)); const g = gpa(P, last); if (P.filter((x) => x.result === "trap").length >= topHook && g !== null) rows.push({ p, v: g, sub: `${P.length}` }); break; }
       case "role": { const k = byKey(log, p, "task").filter((x) => x.key !== "—")[0]; if (k) rows.push({ p, v: k.sorties, sub: k.key }); break; }
       case "aar": rows.push({ p, v: t.aar }); break;
       case "multi": rows.push({ p, v: new Set(log.sorties.filter((s) => s.p === p && s.task).map((s) => s.task)).size }); break;
@@ -49,18 +49,19 @@ function rankRows(log: FlightLog, id: string, topHook: number, last: number): Ro
 
 function RankCard({ log, id, lang, params }: { log: FlightLog; id: keyof (typeof S)["it"]["r"]; lang: L; params: Params }) {
   const L = S[lang];
-  const [ac, setAc] = useState("");
+  // Top Hook is one per aircraft (F/A-18, F-14, A-4): its menu has no "all aircraft".
+  const [ac, setAc] = useState(id === "top" ? TOP_HOOK_AC[0].key : "");
   const topHook = Number(params.topHook ?? 5), last = Number(params.gpaLast ?? 10);
-  const fl = useMemo(() => (ac ? filterLog(log, { ac }) : log), [log, ac]);
-  const rows = rankRows(fl, id, topHook, last).slice(0, 5);
+  const fl = useMemo(() => (ac && id !== "top" ? filterLog(log, { ac }) : log), [log, ac, id]);
+  const rows = rankRows(fl, id, topHook, last, id === "top" ? ac : "").slice(0, 5);
   const acs = [...new Set(log.sorties.map((s) => s.ac))].filter((a) => id !== "top" || CARRIER_AC.test(a)).filter((a) => id !== "helo" || HELO.test(a)).sort();
   const dk = `${id}D` as keyof (typeof S)["it"]["r"];
   const fmt = (r: Row) => (id === "surv" ? `${r.v}%` : id === "role" ? `${r.v}` : nf(r.v, lang, 2));
   return (
     <div className="swrap" style={{ padding: "10px 12px", overflow: "visible" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
-        <b className="disp" style={{ fontSize: 17 }}>{L.r[id]}{id === "top" && <span className="tophook">TOP HOOK</span>}</b>
-        <Dropdown small label={L.acAll} value={ac} onChange={setAc} items={[{ v: "", t: L.acAll }, ...acs.map((a) => ({ v: a, t: a }))]} />
+        <b className="disp" style={{ fontSize: 17, whiteSpace: "nowrap" }}>{L.r[id]}{id === "top" && <span className="tophook sm">TOP HOOK</span>}</b>
+        <Dropdown small label={L.acAll} value={ac} onChange={setAc} items={id === "top" ? TOP_HOOK_AC.map((x) => ({ v: x.key, t: x.key })) : [{ v: "", t: L.acAll }, ...acs.map((a) => ({ v: a, t: a }))]} />
       </div>
       {L.r[dk] && <p className="meta" style={{ margin: "2px 0 6px", fontSize: 12.5 }}>{L.r[dk].replace("{n}", String(topHook))}</p>}
       {rows.length ? <table className="stbl"><tbody>{rows.map((r, k) => <tr key={r.p}><td style={{ width: 34 }}><span className={`rpos p${k + 1}`}>{k < 3 && <b>★</b>}{k + 1}°</span></td><td>{log.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${log.pilots[r.p].slug}`}>{log.pilots[r.p].name}</a> : log.pilots[r.p]?.name}{id === "role" && r.sub ? <small className="meta"> · {r.sub}</small> : null}</td><td className="r"><b>{fmt(r)}</b></td></tr>)}</tbody></table> : <p className="meta">{L.nobody}</p>}
@@ -133,8 +134,7 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
   const ps = [...new Set(P.map((x) => x.p))].filter((p) => !only || fl.pilots[p]?.id === only);
   const rows = ps.map((p) => { const mine = sortPasses(P.filter((x) => x.p === p)); return { p, mine, g: gpa(mine, n), traps: mine.filter((x) => x.result === "trap").length }; })
     .sort((a, b) => (b.g ?? -1) - (a.g ?? -1));
-  const topHook = Number(params.topHook ?? 5);
-  const top = rows.find((r) => r.traps >= topHook && r.g !== null);
+  const th = topHooks(fl, Number(params.topHook ?? 5), Number(params.gpaLast ?? 10));
   return (
     <div className="stx">
       {!only && <p className="sub">{L.lead}</p>}
@@ -143,7 +143,7 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
         <span className="lab">{L.src}</span><Dropdown label={L.src} value={src} onChange={(v) => setSrc(v as "" | "lso" | "auto")} items={[{ v: "", t: L.srcAll }, { v: "lso", t: L.srcLso }, { v: "auto", t: L.srcAuto }]} /></div>
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th style={{ textAlign: "right" }}>{L.gpa}</th><th>{L.last} {n}</th></tr></thead><tbody>
         {rows.map((r) => <tr key={r.p}>
-          <td className="who">{fl.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${fl.pilots[r.p].slug}`}>{fl.pilots[r.p].name}</a> : fl.pilots[r.p]?.name}{top?.p === r.p && <span className="tophook">TOP HOOK</span>}<small>{r.traps} {r.traps === 1 ? (lang === "en" ? "trap" : "appontaggio") : L.traps.toLowerCase()}</small></td>
+          <td className="who">{fl.pilots[r.p]?.slug ? <a href={`/${lang}/roster/${fl.pilots[r.p].slug}`}>{fl.pilots[r.p].name}</a> : fl.pilots[r.p]?.name}{(th[fl.pilots[r.p]?.id ?? ""] ?? []).map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}<small>{r.traps} {r.traps === 1 ? (lang === "en" ? "trap" : "appontaggio") : L.traps.toLowerCase()}</small></td>
           <td className="num">{r.g === null ? "–" : nf(r.g, lang, 2)}</td>
           <td><div className="row">{Array.from({ length: n }, (_, k) => r.mine[k] ?? null).map((x, k) => <GSquare key={k} p={x} onClick={x ? () => d.show(x) : undefined} title={x ? `${fl.events[x.e]?.title ?? ""}${x.comment ? ` · ${x.comment}` : ""}` : undefined} />)}</div></td>
         </tr>)}

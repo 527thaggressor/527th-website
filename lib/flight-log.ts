@@ -322,17 +322,29 @@ export function victims(log: FlightLog, p: number) {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => ({ who: k.slice(2), n: r(n), ff: k[0] === "1" }));
 }
 
-/** Carrier aircraft, as in lib/greenie.ts (copied here to keep this file free of UI imports). */
-const CARRIER = /F\/?A-18|FA-18|Hornet|F-14|Tomcat|AV-?8|Harrier|E-2|S-3|C-2|Rafale ?M|Su-33|MiG-29K|T-45|F-35C|A-4/i;
-/** The Top Hook: best grade average on carrier aircraft, with at least `min` traps. Returns the pilot's id. */
-export function topHookId(log: FlightLog, min = 5, last = 10): string | null {
+/** Top Hook, one per carrier jet with a tailhook (Tommy 8/12/2026): the Harrier lands vertically, so it has none. */
+export const TOP_HOOK_AC: { key: string; re: RegExp }[] = [
+  { key: "F/A-18", re: /F\/?A-18|FA-18|Hornet/i },
+  { key: "F-14", re: /F-14|Tomcat/i },
+  { key: "A-4", re: /A-4/i },
+];
+/** Best grade average on that aircraft with at least `min` traps on it, by pilot index (null = nobody yet). */
+export function topHookOn(log: FlightLog, key: string, min = 5, last = 10): { p: number; g: number } | null {
+  const re = TOP_HOOK_AC.find((x) => x.key === key)?.re;
+  if (!re) return null;
   let best: { p: number; g: number } | null = null;
   for (const p of new Set(log.passes.map((x) => x.p))) {
-    const P = log.passes.filter((x) => x.p === p && CARRIER.test(x.ac));
+    const P = log.passes.filter((x) => x.p === p && re.test(x.ac));
     const g = gpa(P, last);
     if (g !== null && P.filter((x) => x.result === "trap").length >= min && (!best || g > best.g)) best = { p, g };
   }
-  return best ? log.pilots[best.p]?.id ?? null : null;
+  return best;
+}
+/** The aircraft each pilot is Top Hook on, by pilot id. */
+export function topHooks(log: FlightLog, min = 5, last = 10): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const { key } of TOP_HOOK_AC) { const t = topHookOn(log, key, min, last); const id = t && log.pilots[t.p]?.id; if (id) (out[id] ??= []).push(key); }
+  return out;
 }
 
 /** Position of pilot p (1 = first) among everyone who flew, for one total; 0 when the value is 0. */

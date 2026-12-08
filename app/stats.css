@@ -120,3 +120,4 @@
 .fly2 .gmini{display:inline-flex;gap:3px;vertical-align:middle}.fly2 .gmini .gsq{width:24px;height:24px;font-size:9.5px;cursor:default}
 .fly2 .gmini .gsq .w{display:none}
 .ph .lvl1 .tophook{font-size:12px;margin-left:12px}
+.tophook.sm{font-size:9.5px;padding:0 5px;margin-left:7px;position:relative;top:-2px}
