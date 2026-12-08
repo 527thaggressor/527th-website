@@ -3,7 +3,7 @@ export type Lang = (typeof LANGS)[number];
 export const isLang = (l: string): l is Lang => (LANGS as readonly string[]).includes(l);
 
 const it = {
-  nav: { pilotsMenu: "Piloti e mappa", pilotsD: "Roster, medaglie e mappa dei membri", liveries: "Livree", liveriesD: "Le livree del 527th, modulo per modulo", yearMenu: "Il nostro anno in volo", yearD: "Statistiche e classifiche dai Tacview", greenie: "Greenie Board", greenieD: "Gli appontaggi e i voti LSO", flightOps: "Flight Ops", opsD: "Eventi, calendario, iscrizioni", intel: "Intel", intelD: "Intel delle campagne, con la mappa", newEvD: "Crea un evento passo per passo", squadron: "Squadriglia", events: "Operazioni", pilots: "Roster", recruit: "Arruolamento", media: "Media", stats: "Debriefing", archive: "Hangar", login: "Accedi con Discord" },
+  nav: { pilotsMenu: "Piloti e mappa", pilotsD: "Roster, medaglie e mappa dei membri", liveries: "Livree", liveriesD: "Le livree del 527th, modulo per modulo", yearMenu: "Il nostro anno in volo", yearD: "Statistiche e classifiche dai Tacview", greenie: "Landing Board", greenieD: "Appontaggi con i voti LSO e atterraggi su pista", flightOps: "Flight Ops", opsD: "Eventi, calendario, iscrizioni", intel: "Intel", intelD: "Intel delle campagne, con la mappa", newEvD: "Crea un evento passo per passo", squadron: "Squadriglia", events: "Operazioni", pilots: "Roster", recruit: "Arruolamento", media: "Media", stats: "Debriefing", archive: "Hangar", login: "Accedi con Discord" },
   hero: {
     lead: "Squadriglia virtuale italiana di DCS World. Facciamo da avversario credibile: tattiche, aerei e dottrina dell'altra parte, per allenare chi ci vola contro.",
     join: "Unisciti su Discord", calendar: "Calendario eventi", next: "Prossimo evento",
@@ -86,7 +86,7 @@ const it = {
 };
 
 const en: typeof it = {
-  nav: { pilotsMenu: "Pilots and map", pilotsD: "Roster, medals and members map", liveries: "Liveries", liveriesD: "The 527th liveries, module by module", yearMenu: "Our year in the air", yearD: "Statistics and rankings from the Tacviews", greenie: "Greenie Board", greenieD: "Carrier landings and LSO grades", flightOps: "Flight Ops", opsD: "Events, calendar, sign-ups", intel: "Intel", intelD: "Campaign intel, with the map", newEvD: "Set up an event step by step", squadron: "Squadron", events: "Operations", pilots: "Roster", recruit: "Recruitment", media: "Media", stats: "Debriefing", archive: "Hangar", login: "Sign in with Discord" },
+  nav: { pilotsMenu: "Pilots and map", pilotsD: "Roster, medals and members map", liveries: "Liveries", liveriesD: "The 527th liveries, module by module", yearMenu: "Our year in the air", yearD: "Statistics and rankings from the Tacviews", greenie: "Landing Board", greenieD: "Carrier landings with the LSO grades, and runway landings", flightOps: "Flight Ops", opsD: "Events, calendar, sign-ups", intel: "Intel", intelD: "Campaign intel, with the map", newEvD: "Set up an event step by step", squadron: "Squadron", events: "Operations", pilots: "Roster", recruit: "Recruitment", media: "Media", stats: "Debriefing", archive: "Hangar", login: "Sign in with Discord" },
   hero: {
     lead: "An Italian DCS World virtual squadron. We fly as a convincing adversary, with the other side's tactics, aircraft and doctrine, so the pilots facing us get real training.",
     join: "Join us on Discord", calendar: "Event calendar", next: "Next event",

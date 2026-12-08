@@ -5,6 +5,8 @@
 import type { MissionStats, Sortie, Moment, Launch, Pass, Grade, PassPoint } from "./tacstats.ts";
 import { lsoComment } from "./tacstats.ts";
 import type { MissionInput, LogPilot } from "./flight-log.ts";
+import type { RunwayLanding, ApproachPt } from "./landing.ts";
+import { stdOf } from "./landing-std.ts";
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -66,7 +68,8 @@ export function demoMissions(members: LogPilot[], now = Date.now()): MissionInpu
         maxG: Math.round((helo ? 1.8 : 4 + pr() * 4.5) * 10) / 10, gEst: true, refuels: [] };
       if (!helo && pr() < 0.35) s.refuels.push({ tanker: "KC-135MPRS Arco", at: t0 + dur * 400, contact: Math.round(120 + pr() * 360), hooks: 1 });
       const onCarrier = jet.carrier && pr() < 0.85;
-      if (end === "landed") s.land = { at: t1, fpm: -Math.round(onCarrier ? 500 + pr() * 300 : 90 + pr() * 400), g: Math.round((1.05 + pr() * 0.3) * 100) / 100, gEst: true, carrier: onCarrier };
+      if (end === "landed" && onCarrier) s.land = { at: t1, fpm: -Math.round(500 + pr() * 300), g: Math.round((1.05 + pr() * 0.3) * 100) / 100, gEst: true, carrier: true };
+      else if (end === "landed" || (end === "crash" && pr() < 0.4)) s.land = demoLanding(pr, jet.ac, t1, end === "crash");
       st.sorties.push(s);
       const mom = (x: Omit<Moment, "id" | "pilot" | "ac" | "coal">) => st.moments.push({ id: `${x.kind}:${k}:${m.id}:${st.moments.length}`, pilot: tac, ac: jet.ac, coal: "blue", ...x });
       mom({ at: t0, kind: "takeoff", place: onCarrier ? "CVN-71 Theodore Roosevelt" : "Al Dhafra AFB" });
@@ -100,6 +103,40 @@ export function demoMissions(members: LogPilot[], now = Date.now()): MissionInpu
     out.push({ event: { id, title, date: date.toISOString(), kind: camp ? "campaign" : "training", campaign: camp ? "Operation Silent Strait 2026" : undefined, day: camp ? day : undefined }, stats: st, map, task: (mid) => tasks[mid] ?? "" });
   }
   return out;
+}
+
+// Runways of the demo landings (Persian Gulf): name, length, width, true course.
+const DEMO_RWY = [{ ab: "Al Dhafra", name: "31L", len: 3660, wid: 45, hdg: 307 }, { ab: "Al Minhad", name: "27", len: 3950, wid: 60, hdg: 271 }, { ab: "Khasab", name: "19", len: 2500, wid: 45, hdg: 192 }];
+/** A runway landing for the Landing Board: the approach of the last 5 minutes and the contact. */
+function demoLanding(r: () => number, ac: string, at: number, crash: boolean): RunwayLanding {
+  const FT = 3.28084, NM = 1852, rw = DEMO_RWY[Math.floor(r() * DEMO_RWY.length)];
+  const std = stdOf(ac.replace("FA-18C_hornet", "F/A-18C").replace("F-16C_50", "F-16C").replace("A-10C_2", "A-10C").replace("AV8BNA", "AV-8B").replace("F-14BU", "F-14B"));
+  const skill = r();                                   // 0 = sloppy, 1 = clean
+  const aim = rw.len >= 2400 ? 400 : 300;
+  const along = Math.round(aim - 120 + (1 - skill) * (r() * 1300 - 150) + r() * 250);
+  const cross = Math.round(((r() - 0.5) * (1.2 - skill) * 18) * 10) / 10;
+  const [rLo, rHi] = std.rate;
+  const fpm = -Math.round(rLo + (rHi - rLo) * (0.2 + 0.6 * r()) + (skill < 0.4 ? (rHi - rLo) * (0.3 + r()) : 0));
+  const aoaMid = std.aoa ? (std.aoa[0] + std.aoa[1]) / 2 : 9;
+  const aoa = Math.round((aoaMid + (r() - 0.5) * (4 - 3 * skill)) * 10) / 10;
+  const pitch = Math.round((aoa - 1.2 + (r() - 0.5)) * 10) / 10;
+  const drift = Math.round(((r() - 0.5) * (10 - 7 * skill)) * 10) / 10;
+  const gs = std.key === "Elicotteri" ? 25 + Math.round(r() * 20) : 140 + Math.round(r() * 25);
+  // Approach: final from ~6 nm, 3° to the aiming point, with this pilot's wobble.
+  const path: ApproachPt[] = [];
+  const gpi = aim - along, wob = 1 - skill;
+  for (let k = 150; k >= 0; k--) {
+    const d = -k * 2 * gs / 1.944;                     // m before the touchdown
+    const dist = gpi - d;
+    const dev = (Math.sin(k / 9) * 0.35 + Math.sin(k / 23) * 0.4) * wob;
+    const h = Math.max(0, Math.tan(((3 + dev) * Math.PI) / 180) * dist) * FT;
+    const lat = (Math.sin(k / 17) * 0.6 * wob) * Math.max(0, dist + rw.len) * 0.0218 * (k < 2 ? k / 2 : 1);
+    path.push([Math.round(d), Math.round(lat + (k < 3 ? cross * (3 - k) / 3 : 0)), Math.round(k === 0 ? 0 : h), gs + Math.round(Math.sin(k / 11) * 6 * wob), Math.round(-Math.tan(Math.PI / 60) * gs / 1.944 * 60 * FT * (1 + dev / 3)), Math.round((aoaMid + Math.sin(k / 13) * 1.2 * wob) * 10) / 10]);
+  }
+  const bounce = skill < 0.15 ? { h: Math.round((0.8 + r()) * 10) / 10, s: Math.round((1.2 + r()) * 10) / 10 } : undefined;
+  const ga = skill < 0.2 && r() < 0.5 ? [at - 9 * 60_000] : undefined;
+  return { at, fpm, g: Math.round((1.05 + r() * 0.3) * 100) / 100, gEst: true, carrier: false, aoa, pitch, drift, kt: gs, bounce, night: r() < 0.2, crash: crash || undefined,
+    axis: rw.hdg, rw: { ab: rw.ab, name: rw.name, len: rw.len, wid: rw.wid, along, cross, aim }, path, ga, place: `${rw.ab} ${rw.name}` };
 }
 
 function demoPass(r: () => number, id: string, pilot: string, ac: string, at: number, bolterFirst: boolean): Pass {

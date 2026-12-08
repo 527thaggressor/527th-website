@@ -5,6 +5,8 @@
 // browser (year, last days, campaign, training, single operations, aircraft, type).
 import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
+import { gradeLanding } from "./landing.ts";
+import { withDefaults, type Params } from "./stats-params.ts";
 
 export type LogEvent = { id: string; title: string; date: string; kind: string; campaign?: string; day?: number };
 export type LogPilot = { id: string; name: string; modex?: string; slug?: string };
@@ -19,7 +21,11 @@ export type LogFF = { e: number; p: number; at: number; target: string; victim?:
 export type LogShots = { e: number; p: number; weapon: string; aa: boolean; n: number; hits: number };
 export type LogPass = { e: number; p: number; id: string; at: number; ac: string; grade: Grade; wire?: number; night: boolean; case: 1 | 3; shitHot?: boolean; auto: boolean; result: "trap" | "bolter" | "wo"; comment?: string;
   pat?: Pass["pattern"]; groove?: number; ramp?: number };
-export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[] };
+/** A runway landing of the Landing Board (Tommy 8/12): points 5 → 1, D = destroyed (0),
+ *  GA = go-around (doesn't count). id = the sortie's (a go-around: "<sortie>#ga<n>"). */
+export type LogLanding = { e: number; p: number; id: string; at: number; ac: string; pts: number | null; ga?: boolean; auto: boolean;
+  night?: boolean; star?: boolean; long?: boolean; big?: boolean; off?: boolean; crash?: boolean; fpm?: number; place?: string };
+export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[]; landings: LogLanding[] };
 
 /** What one mission brings: its stats, who is who, the mission type of each pilot. */
 export type MissionInput = { event: LogEvent; stats: MissionStats; map: Record<string, string>; task: (id: string) => string };
@@ -31,8 +37,9 @@ export const acName = (t: string) => AC_NAMES[t] ?? t.replace(/_/g, " ");
 export const weaponName = (w: string) => w.replace(/^([A-Za-z]+)_(\d)/, "$1-$2").replace(/_/g, " ");
 const HELO_AC = /AH-64|UH-1|UH-60|AH-6|MH-6|Ka-50|Mi-24|Mi-8|Gazelle|SA342|OH-?58|CH-47/;
 
-export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightLog {
-  const log: FlightLog = { events: [], pilots: [], sorties: [], kills: [], ff: [], losses: [], shots: [], passes: [] };
+export function buildLog(missions: MissionInput[], members: LogPilot[], params?: Params): FlightLog {
+  const P = withDefaults(params);
+  const log: FlightLog = { events: [], pilots: [], sorties: [], kills: [], ff: [], losses: [], shots: [], passes: [], landings: [] };
   const pIdx = new Map<string, number>();
   const pilot = (id: string) => {
     let i = pIdx.get(id);
@@ -53,6 +60,12 @@ export function buildLog(missions: MissionInput[], members: LogPilot[]): FlightL
       log.sorties.push({ e, p, ac: acName(s.ac), task: m.task(id), t0: s.t0, dur: s.dur, end: s.end, ff, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), helo: sum("aa", (x) => !!x.helo), sead: sum("ag", (x) => !!x.sead),
         maxAlt: s.maxAlt, maxMach: s.maxMach, maxG: s.maxG, gEst: s.gEst, aar: s.refuels.length, aarMax: Math.max(0, ...s.refuels.map((r) => r.contact)),
         ...(s.land ? { land: { fpm: s.land.fpm, g: s.land.g, carrier: s.land.carrier } } : {}) });
+      // Landing Board · Atterraggi: runway landings with their grade, and the go-arounds before them.
+      if (s.land && !s.land.carrier && s.land.path) {
+        const l = s.land, g = gradeLanding(l, acName(s.ac), P, s.end);
+        (l.ga ?? []).forEach((at, k) => log.landings.push({ e, p, id: `${s.id}#ga${k}`, at, ac: acName(s.ac), pts: null, ga: true, auto: true, night: l.night }));
+        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place });
+      }
     }
     for (const x of moments) {
       const id = who(x.pilot); if (!id) continue;
@@ -105,6 +118,7 @@ export function filterLog(log: FlightLog, f: Filter, now = Date.now()): FlightLo
     losses: log.losses.filter((k) => okE[k.e] && (aircraftOk || inSortie(k))),
     shots: log.shots.filter((k) => okE[k.e] && (aircraftOk || sorties.some((s) => s.e === k.e && s.p === k.p))),
     passes: log.passes.filter((x) => okE[x.e] && (!f.ac || x.ac === f.ac)),
+    landings: (log.landings ?? []).filter((x) => okE[x.e] && (!f.ac || x.ac === f.ac)),
   };
 }
 
@@ -114,6 +128,12 @@ export function filterLog(log: FlightLog, f: Filter, now = Date.now()): FlightLo
 export type Totals = { sorties: number; hours: number; aa: number; ag: number; ship: number; helo: number; sead: number; landed: number; lost: number; ejected: number; crash: number; disconnected: number; ff: number;
   survivability: number; aar: number; missions: number; shots: number; hits: number; traps: number; gpa: number | null };
 export const GRADE_POINTS: Record<Grade, number | null> = { "_OK_": 5, OK: 4, "(OK)": 3, B: 2.5, "---": 2, "B---": 2, WO: 2, OWO: 2, C: 1, FD: null, NH: null };
+
+/** Landing Board: average points of the last N landings (go-arounds don't count, D = 0). */
+export function landingAvg(ls: LogLanding[], last = 10): number | null {
+  const g = [...ls].filter((x) => !x.ga && x.pts !== null).sort((a, b) => ord(b) - ord(a)).slice(0, last);
+  return g.length ? Math.round((g.reduce((a, x) => a + (x.pts ?? 0), 0) / g.length) * 100) / 100 : null;
+}
 
 /** Average of the last N graded passes (DKS/Navy: underlined OK 5 … cut 1; FD and NH don't count). */
 /** Order across missions: the log's events are in date order, times inside a file are the mission's (game) clock. */

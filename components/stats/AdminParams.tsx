@@ -7,9 +7,12 @@ import { useEffect, useState } from "react";
 import { PARAMS, PARAM_GROUPS, DEFAULTS, fmtParam, same, paramEn, type Params, type ParamChange } from "@/lib/stats-params";
 
 const TX = {
-  it: { lead: "I valori con cui il sito giudica e conta: circuito e appontaggi, rifornimenti, classifiche. Nella colonna Standard c'è il valore corretto con la sua fonte; In uso è quello che il sito usa adesso. Si possono usare anche per altre statistiche in futuro.", std: "Standard", src: "Fonte dello standard", use: "In uso", unit: "Unità", tol: "Tolleranza", reset: "↺ Ripristina", save: "Salva le modifiche", saved: "Salvato.", bad: "Valore non valido", hist: "Storico delle modifiche", none: "Nessuna modifica finora.", only: "Solo officer e warrant possono cambiarli.", err: "Non riesco a caricare i parametri.", changed: "modificato" },
-  en: { lead: "The values the site judges and counts with: pattern and traps, refuelling, rankings. The Standard column holds the correct value and its source; In use is what the site uses now. They can serve other statistics later.", std: "Standard", src: "Source of the standard", use: "In use", unit: "Unit", tol: "Tolerance", reset: "↺ Reset", save: "Save changes", saved: "Saved.", bad: "Not a valid value", hist: "Change history", none: "No changes so far.", only: "Only officers and warrants can change them.", err: "Couldn't load the parameters.", changed: "changed" },
+  it: { lead: "I valori con cui il sito giudica e conta: circuito e appontaggi, atterraggi (voto a punti e finestre per velivolo: ● verde manuale DCS o guida di Chuck, ● giallo forum, ● rosso valore di categoria), rifornimenti, classifiche. Nella colonna Standard c'è il valore corretto con la sua fonte; In uso è quello che il sito usa adesso. Si possono usare anche per altre statistiche in futuro.", std: "Standard", src: "Fonte dello standard", use: "In uso", unit: "Unità", tol: "Tolleranza", reset: "↺ Ripristina", save: "Salva le modifiche", saved: "Salvato.", bad: "Valore non valido", hist: "Storico delle modifiche", none: "Nessuna modifica finora.", only: "Solo officer e warrant possono cambiarli.", err: "Non riesco a caricare i parametri.", changed: "modificato" },
+  en: { lead: "The values the site judges and counts with: pattern and traps, landings (points and windows by aircraft: ● green DCS manual or Chuck's guide, ● yellow forum, ● red category value), refuelling, rankings. The Standard column holds the correct value and its source; In use is what the site uses now. They can serve other statistics later.", std: "Standard", src: "Source of the standard", use: "In use", unit: "Unit", tol: "Tolerance", reset: "↺ Reset", save: "Save changes", saved: "Saved.", bad: "Not a valid value", hist: "Change history", none: "No changes so far.", only: "Only officers and warrants can change them.", err: "Couldn't load the parameters.", changed: "changed" },
 };
+
+const DOT = { g: "#3fbf6a", y: "#e3b53b", r: "#e5484d" };
+const DOT_T = { it: { g: "confermato da manuale DCS o guida di Chuck", y: "solo forum o incompleto", r: "non trovato: valore di categoria" }, en: { g: "confirmed by the DCS manual or Chuck's guide", y: "forum only or partial", r: "not found: category value" } };
 
 export function AdminParams({ lang }: { lang: string }) {
   const L = TX[lang === "en" ? "en" : "it"];
@@ -44,7 +47,7 @@ export function AdminParams({ lang }: { lang: string }) {
             <tbody>{PARAMS.filter((p) => p.group === g.id).map((p) => {
               const v = vals[p.id] ?? p.std, changed = !same(v, p.std);
               return <tr key={p.id} className={changed ? "chg" : ""}>
-                <td>{lang === "en" ? p.en : p.it}</td>
+                <td>{p.dot && <b style={{ color: DOT[p.dot] }} title={DOT_T[lang === "en" ? "en" : "it"][p.dot]}>● </b>}{lang === "en" ? p.en : p.it}</td>
                 <td className="std">{fmtParam(p.std, lang)}</td>
                 <td className="meta">{lang === "en" ? paramEn(p.src) : p.src}</td>
                 <td>{staff ? <input size={9} value={draft[p.id] ?? fmtParam(v, lang)} onChange={(e) => setDraft({ ...draft, [p.id]: e.target.value })} /> : fmtParam(v, lang)}{changed && <span className="meta"> · {L.changed}</span>}</td>
