@@ -31,6 +31,8 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
   // "Gestisci pubblicazioni" (Tommy 8/12/2026): a third tab for officers, warrants and instructors.
   const [pubs, setPubs] = useState(false);
   useEffect(() => { if (me && me.level !== "cadet") fetch("/api/zone/pubs?who=1").then((r) => (r.ok ? r.json() : null)).then((j) => setPubs(!!j?.manage)).catch(() => {}); }, [me]);
+  // "Gestisci" in Pubblicazioni links here with #pubblicazioni: open that tab.
+  useEffect(() => { if (pubs && window.location.hash === "#pubblicazioni") setSrc("pubs"); }, [pubs]);
   // Upload and manage the FTP files: a window over the list (Tommy 8/12: no more drop-down box).
   const [manage, setManage] = useState(false);
   const [tick, setTick] = useState(0);

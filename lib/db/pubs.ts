@@ -1,6 +1,7 @@
 // Pubblicazioni in the database (Tommy 8/12/2026): the switches of each published file
 // (read receipts, visible to cadets), the Word manuals split into pages, their pictures,
 // and who read which page. The files themselves stay on Drive (Hangar › Pubblicazioni).
+import { sql } from "kysely";
 import { db, now, json, parse, newId } from "./index.ts";
 import type { Book, PubRev } from "../pubs-convert.ts";
 
@@ -30,6 +31,15 @@ export async function setNames(key: string, title: string, code: string, by: str
   const meta = { ...parse<PubMeta>(r.data, {}), title, code, named: true };
   await d.updateTable("pubs").set({ data: json(meta), by_name: by, updated_at: now() }).where("key", "=", key).execute();
   return true;
+}
+
+/** Pages of the manuals whose title or text holds the words (the search of Pubblicazioni). */
+export async function search(keys: string[], q: string, max = 40) {
+  if (!keys.length) return [];
+  const like = `%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const rows = await (await db()).selectFrom("pub_sections").select(["pub_key", "sid", "title", "html"]).where("pub_key", "in", keys)
+    .where((e) => e.or([e(sql`lower(title)`, "like", like), e(sql`lower(html)`, "like", like)])).orderBy("pub_key").orderBy("pos").limit(max).execute();
+  return rows;
 }
 
 /** Forget a file that left Drive. */
