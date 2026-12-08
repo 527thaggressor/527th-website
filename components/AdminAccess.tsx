@@ -12,7 +12,7 @@ export type SquadRow = Acc & { id: string; name: string; modex: string | null; l
 export type GuestRow = Acc & { id: string; name: string; avatar: string | null; groups: string[]; byHand: boolean };
 export type BlockedRow = Acc & { id: string; name: string; avatar: string | null; level: string | null; note: string | null };
 export type RejectRow = { id: string; name: string; inServer: boolean; tries: number; first: string; last: string; dismissed: boolean };
-export type AccessData = { members: SquadRow[]; guests?: GuestRow[]; blocked?: BlockedRow[]; rejects?: RejectRow[]; counts?: { used: number; active: number }; perms: Record<string, Perm>; bot: boolean };
+export type AccessData = { groupNames?: Record<string, string>; members: SquadRow[]; guests?: GuestRow[]; blocked?: BlockedRow[]; rejects?: RejectRow[]; counts?: { used: number; active: number }; perms: Record<string, Perm>; bot: boolean };
 type Tab = "squad" | "guests" | "blocked" | "refused";
 
 export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, onChanged }: { t: T; data: AccessData; lang: string; levelNames: Record<string, string>; qualNames: Record<string, string>; onEdit: (name: string) => void; onChanged: () => void }) {
@@ -98,13 +98,13 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
           <li key={g.id} className={open === g.id ? "open" : ""}>
             <Who name={g.name} sub={`ID ${g.id}`} avatar={g.avatar} />
             <span className="lvl lv-guest">Guest{g.byHand && <em className="hand">{c.byHand}</em>}</span>
-            <span className="qs">{g.groups.length ? <><em>{groupName(g.groups[0], lang)}</em>{g.groups.length > 1 && <em className="more" title={`${c.groupsT}: ${g.groups.map((x) => groupName(x, lang)).join(", ")}`}>+{g.groups.length - 1}</em>}</> : <small className="meta">—</small>}</span>
+            <span className="qs">{g.groups.length ? <><em>{groupName(g.groups[0], lang, data.groupNames)}</em>{g.groups.length > 1 && <em className="more" title={`${c.groupsT}: ${g.groups.map((x) => groupName(x, lang, data.groupNames)).join(", ")}`}>+{g.groups.length - 1}</em>}</> : <small className="meta">—</small>}</span>
             {used(g)}
             <LastSeen at={g.lastSeen} t={a.seen} lang={lang} />
             {manage(g.id)}
             {open === g.id && <div className="aedit">
               <PermForm t={t.db} m={{ id: g.id, name: g.name, modex: null, level: g.byHand ? "" : "guest", avatar: g.avatar }} p={perms[g.id]} levelNames={levelNames} officer onSaved={saved(g.id)} />
-              <small className="meta">{g.groups.length ? c.sees.replace("{g}", g.groups.map((x) => groupName(x, lang)).join(lang === "en" ? " and " : " e ")) : c.seesNone} · {c.signed.replace("{n}", String(g.events))} · {c.reg}</small>
+              <small className="meta">{g.groups.length ? c.sees.replace("{g}", g.groups.map((x) => groupName(x, lang, data.groupNames)).join(lang === "en" ? " and " : " e ")) : c.seesNone} · {c.signed.replace("{n}", String(g.events))} · {c.reg}</small>
             </div>}
           </li>
         ))}</ul></>;

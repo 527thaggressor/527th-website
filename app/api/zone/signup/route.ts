@@ -30,7 +30,11 @@ export async function GET(req: NextRequest) {
       const v = op ? await (await import("@/lib/see-all")).viewer(op, s) : null;
       const lab = (await import("@/lib/apollo")).APOLLO_IMPORT && (await import("@/lib/lab/access")).canLab(s.id);
       const see = v ? { lab, all: v.all, editor: v.editor, ...((v.editor || (v.all && ["officer", "warrant"].includes(s.level))) && op!.coals.length > 1 ? { list: op!.seeAll ?? {} } : {}) } : { lab, all: false, editor: false };
-      return NextResponse.json({ ...state, see, me: { id: s.id, name: s.name, level: s.level, modules: mods } }, { headers: NO_STORE });
+      const { roles, list } = await (await import("@/lib/allies-store")).whoIs(s);
+      const allies = list.map((a) => ({ role: a.role, name: a.name, short: a.short, color: a.color }));
+      const edit = (await import("@/lib/ops")).mayEdit(op, s);
+      const collab = edit && op?.collab?.length ? await (await import("@/lib/allies-store")).namesOf(op.collab) : undefined;
+      return NextResponse.json({ ...state, see, allies, collab, me: { id: s.id, name: s.name, level: s.level, modules: mods, roles, edit } }, { headers: NO_STORE });
     } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
   }
   try { return NextResponse.json(await (await import("@/lib/db/signups")).readSignups(event), { headers: NO_STORE }); }
@@ -47,7 +51,9 @@ export async function POST(req: NextRequest) {
   if (ev.op) {
     // v2 events: coalitions, reserves held for the first in line (lib/op-signup.ts).
     const { mayJoin } = await import("@/lib/op-signup");
-    if (!mayJoin(ev, s.level)) return NextResponse.json({ error: "access" }, { status: 403 });
+    // Roles in our server plus the allied group they came in through (Tommy 8/12).
+    const { roles } = await (await import("@/lib/allies-store")).whoIs(s);
+    if (!mayJoin(ev, s.level, roles)) return NextResponse.json({ error: "access" }, { status: 403 });
     const db = await import("@/lib/db/op");
     // Editor, officers and warrants: bring in the answers of the same event made with the Apollo bot
     // on Discord ({ act: "apollo", url: <message link> }). Who already answered on the site is left as is.
@@ -98,9 +104,9 @@ export async function POST(req: NextRequest) {
     // The editor, officers and warrants can move or remove someone else ({ as: <user id>, act: "take" | "leave" }),
     // also to the other coalition in PvP (Tommy 6/12). Only people who already answered the event.
     const as = typeof (b as { as?: unknown }).as === "string" ? (b as { as: string }).as : "";
-    let who = { id: s.id, name: s.name }, admin = false;
+    let who: { id: string; name: string; level?: string; roles?: string[] } = { id: s.id, name: s.name, level: s.level, roles }, admin = false;
     if (as && as !== s.id) {
-      if (!(["officer", "warrant"].includes(s.level) || ev.op.editor === s.id)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+      if (!(await import("@/lib/ops")).mayEdit(ev.op, s)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
       if (!["take", "leave"].includes(String(b.act))) return NextResponse.json({ error: "bad" }, { status: 400 });
       const row = (await db.readOpState(ev.id)).rows.find((r) => r.id === as);
       if (!row) return NextResponse.json({ error: "not-found" }, { status: 404 });
