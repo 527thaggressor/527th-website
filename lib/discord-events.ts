@@ -96,6 +96,18 @@ export function opAnnouncement(ev: SquadEvent, st: SignupState, lang: "it" | "en
   ] };
 }
 
+/** On Discord the names are the members' full server nicknames ("141 | {527th} iena er beduino"), as Discord
+ *  shows them (Tommy 8/12); the site keeps its own names. From the members copy the sync refreshes every 10 min. */
+export async function withDiscordNames(st: SignupState): Promise<SignupState> {
+  try {
+    const { readSnapshot } = await import("./db/snapshots.ts");
+    const snap = await readSnapshot("discord.members");
+    if (!snap) return st;
+    const nick = new Map((JSON.parse(snap.data) as { nick?: string | null; user: { id: string; global_name?: string | null; username: string } }[]).map((m) => [m.user.id, m.nick || m.user.global_name || m.user.username]));
+    return { ...st, rows: st.rows.map((r) => ({ ...r, name: nick.get(r.id) ?? r.name })) };
+  } catch { return st; }
+}
+
 // ——— Discord REST ———
 
 async function bot(path: string, method: string, body?: unknown): Promise<Response | null> {
@@ -142,7 +154,8 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   if (!isLive(stored)) return { posted: false };
   const targets = targetsOf(ev.op?.channels, await listChannels());
   if (!targets.length) return { posted: false, error: "not-configured" };
-  const msg = announcement(ev, await readSignups(id), "it", Date.now(), ev.op ? await botEmoji() : {});
+  const st = await readSignups(id);
+  const msg = announcement(ev, ev.op ? await withDiscordNames(st) : st, "it", Date.now(), ev.op ? await botEmoji() : {});
   const posts = postsOf(meta);
   const tooEarly = !o.force && Date.parse(ev.date) - Date.now() > ANNOUNCE_DAYS * 864e5;
   let posted = false, error: string | undefined, removedAll = true;

@@ -18,6 +18,7 @@ import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, type Draft } fro
 export { toEventV2, fromEvent, EMPTY, type Draft };
 import { useMe } from "../Zone";
 import { DiscordEmbed, previewEmoji } from "../DiscordEmbed";
+import { SavedBox } from "./SavedBanner";
 import { AircraftOptions } from "../AircraftOptions";
 import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
@@ -174,10 +175,17 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
           await fetch("/api/zone/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: body(dk, true) });
         }
       }
-      setId(j.id); setPub(published); setOrig({ date: toEventV2(d).date, op: toEventV2(d).op! });
-      setSaved(!published ? "draft" : d.publish === "later" ? "later" : "pub");
-      history.replaceState(null, "", `?id=${encodeURIComponent(j.id)}`);
       try { localStorage.removeItem(DRAFT); } catch {}
+      // Published (new, changed or scheduled): to the event page, with a box on top saying it's saved (Tommy 8/12).
+      if (published) {
+        const kind = d.publish === "later" ? "later" : pub ? "edit" : "pub";
+        location.assign(`/${lang}/operazioni/${encodeURIComponent(j.id)}?saved=${kind}${kind === "later" && d.publishAt ? `&at=${encodeURIComponent(d.publishAt)}` : ""}`);
+        return;
+      }
+      setId(j.id); setPub(published); setOrig({ date: toEventV2(d).date, op: toEventV2(d).op! });
+      setSaved("draft");
+      history.replaceState(null, "", `?id=${encodeURIComponent(j.id)}`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch { setSaved("err"); }
   };
   const notices = orig && ev.op ? noticesFor({ date: orig.date, data: orig.op }, { date: ev.date, data: ev.op }) : [];
@@ -493,6 +501,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const bodies = meeting ? [stepEvent, stepWhen, stepPresence, stepAgenda, stepDocs, stepPublish] : [stepEvent, stepWhen, stepFlights, stepFiles, stepPublish];
   return (
     <form className="wizard opwiz" onSubmit={(e) => e.preventDefault()}>
+      {saved === "draft" && <SavedBox kind="draft" lang={lang} onClose={() => setSaved("")} />}
       <ol className="wsteps">{steps.map((s, i) => <li key={s} className={i === step ? "on" : i < step ? "done" : ""}><button type="button" onClick={() => setStep(i)}><b>{i + 1}</b> <span>{s}</span></button></li>)}</ol>
       {bodies.map((b, i) => <div key={i}>{pane(i, b)}</div>)}
       {confirm && (

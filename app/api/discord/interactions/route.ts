@@ -6,7 +6,7 @@ import { parseNickname } from "@/lib/nickname";
 import { DISCORD_IDS } from "@/lib/pilot-ids";
 import { SQUAD_ONLY } from "@/lib/dcs";
 import { applySignup, type SignupAction } from "@/lib/signup-actions";
-import { announcement } from "@/lib/discord-events";
+import { announcement, withDiscordNames } from "@/lib/discord-events";
 import { botEmoji } from "@/lib/discord-emoji";
 // Discord waits 3 s for the answer: without the icons in time, the post goes out without them.
 const quickEmoji = () => Promise.race([botEmoji(), new Promise<Record<string, string>>((ok) => setTimeout(() => ok({}), 1200))]);
@@ -107,5 +107,5 @@ export async function POST(req: Request) {
   after(async () => { try { await (await import("@/lib/discord-events")).refreshAnnouncement(id); } catch { /* Discord down */ } });
   // Answer by redrawing the announcement with the new sign-up.
   const img = typeof stored.draft.image === "string" && stored.draft.image.startsWith("data:") ? `/api/events/${stored.id}/image?v=${Date.parse(stored.at)}` : ev.image;
-  return NextResponse.json({ type: 7, data: announcement({ ...ev, image: img }, await readSignups(id), "it", Date.now(), ev.op ? await quickEmoji() : {}) });
+  return NextResponse.json({ type: 7, data: announcement({ ...ev, image: img }, ev.op ? await withDiscordNames(await readSignups(id)) : await readSignups(id), "it", Date.now(), ev.op ? await quickEmoji() : {}) });
 }
