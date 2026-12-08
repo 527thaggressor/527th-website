@@ -1,0 +1,501 @@
+// Pilot statistics from a Tacview (design of 8/12/2026 with Tommy, previews
+// statistiche-tacview v1–v3, greenie-board v1–v4, record-personali v1–v3).
+// Runs in the browser when the Tacview is uploaded: only the summary below is
+// saved with the event, never the file's millions of samples.
+//
+// Rules decided with Tommy:
+// - Sortie = take-off → landing or loss (an aircraft spawned in the air starts there).
+// - Kills A/A and ground targets; a target hit by more than one shooter is shared, 1/N each.
+// - No gun (weapons only: missiles, bombs, rockets, torpedoes).
+// - Air-to-air refuelling: a session lasts while the receiver stays within 5 nm of
+//   the tanker; it counts only with a real contact (behind, a few metres away, same
+//   speed, ≥ 30 s in total) and, when the file has the fuel, if the fuel went up.
+// - Carrier passes graded from the trajectory (as DKS does), always correctable by
+//   the LSO; DCS's "no comms" is ignored: only the landing counts.
+import { parseAcmi, idxAt, posAt, velAt, propAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
+import { withDefaults, num, range, type Params } from "./stats-params.ts";
+
+export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
+export type Moment = {
+  id: string; at: number; kind: MomentKind;
+  pilot?: string; ac?: string; coal?: string;
+  target?: string; targetPilot?: string; weapon?: string;
+  /** Kill shared between shooters: everyone's name, and this pilot's share. */
+  with?: string[]; share?: number;
+  /** Loss: who shot (aircraft and pilot, when known). */
+  by?: string; byPilot?: string;
+  helo?: boolean; sead?: boolean; tk?: boolean;
+  dist?: number; alt?: number; tAlt?: number;
+  place?: string; text?: string;
+  /** Edits (editor and admins, Tommy 8/12): hidden = deleted, but kept to restore; manual = added by hand. */
+  hidden?: boolean; edited?: { by: string; at: string }; manual?: boolean; ref?: string;
+};
+export type Refuel = { tanker: string; at: number; contact: number; hooks: number; fuel?: number };
+export type Landing = { at: number; fpm: number; g: number; gEst: boolean; carrier: boolean; place?: string };
+export type Sortie = {
+  id: string; pilot: string; ac: string; coal: string; t0: number; t1: number; dur: number; air: boolean;
+  end: "landed" | "lost" | "ejected" | "open";
+  maxAlt: number; maxMach: number; maxG: number; gEst: boolean; refuels: Refuel[]; land?: Landing; hidden?: boolean;
+};
+export type Launch = { id: string; at: number; pilot: string; ac: string; weapon: string; aa: boolean; hit: boolean; target?: string;
+  dist?: number; aspect?: number; tAlt?: number; tSpd?: number; alt?: number; spd?: number };
+export type PassPoint = { gs: number; lu: number; aoa?: number };
+export type Grade = "_OK_" | "OK" | "(OK)" | "B" | "---" | "B---" | "WO" | "OWO" | "C" | "FD" | "NH";
+export type Pass = {
+  id: string; at: number; pilot: string; ac: string; ship: string; case: 1 | 3; night: boolean; result: "trap" | "bolter" | "wo";
+  grade: Grade; wire?: number; auto: boolean; shitHot?: boolean; comment: string; groove?: number;
+  pts: Partial<Record<"X" | "IM" | "IC" | "AR", PassPoint>>;
+  pattern: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive", number>>;
+  /** Track around the ship (m, ramp at 0,0, final course up) and glideslope profile (m from the ramp, ft, lineup m). */
+  track: [number, number][]; prof: [number, number, number][];
+  /** LSO corrections: who and when. */
+  by?: string; byAt?: string; hidden?: boolean;
+};
+export type MissionStats = {
+  v: 1; files: { name: string; ref: string; dur: number }[]; start: number;
+  pilots: Record<string, { ac: string; coal: string }>;
+  sorties: Sortie[]; moments: Moment[]; launches: Launch[]; passes: Pass[];
+};
+
+const KT = 1.943844, FT = 3.28084, NM = 1852;
+const TANKER = /KC-?135|KC-?10\b|KC-?130|KC-?46|S-3B Tanker|IL-?78|A400|Texaco|Arco|Shell\b|Tanker/i;
+const CARRIER = /AircraftCarrier|CVN|Stennis|Roosevelt|Lincoln|Washington|Truman|Forrestal|Vinson|Kuznetsov|Tarawa|LHA|Supercarrier/i;
+const SEAD = /AntiAircraft|\bSA-?\d|S-300|S-400|Buk|Kub|Tor\b|Osa|Strela|Tunguska|Shilka|ZSU|Patriot|Hawk|Roland|Rapier|NASAMS|SAM|EWR|radar|\bSR\b|\bTR\b|Flap Lid|Clam Shell|Big Bird|Snow Drift|Straight Flush|Dog Ear/i;
+const AA_WPN = /AIM-|R-\d|R-2[47]|R-7[37]|R-60|R-33|R-40|Magic|Matra|MICA|Super 530|PL-|SD-10|Python|Derby|IRIS|Meteor|ASRAAM|Sidewinder|Sparrow|Phoenix|AMRAAM/i;
+
+const sound = (alt: number) => 340.3 * Math.sqrt(Math.max(216.65, 288.15 - 0.0065 * alt) / 288.15);
+const r1 = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
+const deg = (r: number) => (r * 180) / Math.PI;
+const wrap = (a: number) => ((a + 540) % 360) - 180;
+
+/** Epoch ms of a time in the file. */
+const epoch = (a: Acmi, t: number) => (Date.parse(a.ref) || 0) + Math.round(t * 1000);
+
+function airborneAt(o: Obj, t: number) {
+  const v = velAt(o, t, 2);
+  return o.kind === "helo" ? v.tas > 12 : v.gs > 40;
+}
+
+/** Everything the statistics need from one Tacview file. */
+export function analyze(text: string, fileName: string, params?: Params): MissionStats {
+  return analyzeAcmi(parseAcmi(text), fileName, params);
+}
+
+export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionStats {
+  const P = withDefaults(pIn);
+  const objs = [...a.objects.values()];
+  const air = objs.filter((o) => (o.kind === "plane" || o.kind === "helo") && o.t.length > 1);
+  const humans = air.filter((o) => isHumanName(o.pilot));
+  const weapons = objs.filter((o) => o.kind === "weapon" && o.t.length);
+  const ships = objs.filter((o) => o.kind === "ship" && o.t.length);
+  const carriers = ships.filter((o) => CARRIER.test(o.type) || CARRIER.test(o.name));
+  const chutes = objs.filter((o) => o.kind === "chute" && o.t.length);
+  const tankers = air.filter((o) => TANKER.test(o.name) || TANKER.test(o.group) || TANKER.test(o.pilot));
+  const ev = (type: string, id: string) => a.events.filter((e) => e.type === type && e.ids.includes(id)).map((e) => e.t);
+  const label = (o: Obj) => o.name || o.type;
+  const coalOf = (o: Obj) => (o.color || o.coal || "").toLowerCase();
+  const enemy = (x: Obj, y: Obj) => coalOf(x) !== coalOf(y);
+
+  // Who launched each weapon: Parent=, or the nearest aircraft at launch (within 300 m).
+  const shooter = new Map<string, Obj>();
+  for (const w of weapons) {
+    let s = w.parent ? a.objects.get(w.parent) : undefined;
+    if (!s || (s.kind !== "plane" && s.kind !== "helo")) {
+      const p = { x: w.x[0], y: w.y[0], z: w.z[0] };
+      let best: Obj | undefined, bd = 300;
+      for (const o of air) {
+        if (w.t0 < o.t0 - 1 || w.t0 > o.t1 + 1) continue;
+        const q = posAt(o, w.t0); if (!q) continue;
+        const d = dist3(p, q);
+        if (d < bd) { bd = d; best = o; }
+      }
+      s = best;
+    }
+    if (s) shooter.set(w.id, s);
+  }
+
+  // What each weapon hit: something that died near where (and when) the weapon ended.
+  const dead = objs.filter((o) => (o.destroyed || o.removed) && o.t.length && (o.kind === "plane" || o.kind === "helo" || o.kind === "ship" || o.kind === "ground"));
+  const hits = new Map<string, Obj[]>();   // target id → weapons
+  const hitOf = new Map<string, Obj>();    // weapon id → target
+  for (const w of weapons) {
+    const end = { x: w.x[w.x.length - 1], y: w.y[w.y.length - 1], z: w.z[w.z.length - 1] };
+    let best: Obj | undefined, bd = Infinity;
+    for (const o of dead) {
+      const slow = o.kind === "ground" || o.kind === "ship";
+      if (o.t1 < w.t1 - 2 || o.t1 > w.t1 + (slow ? 30 : 6)) continue;
+      if (!o.destroyed && o.kind !== "ground" && o.kind !== "ship") {
+        // Removed without "Destroyed": an aircraft that left the server, unless the weapon was right there.
+        const q = posAt(o, w.t1); if (!q || dist3(end, q) > 60) continue;
+      }
+      const q = posAt(o, Math.min(w.t1, o.t1)); if (!q) continue;
+      const d = dist3(end, q);
+      const R = o.kind === "plane" || o.kind === "helo" ? 150 : o.kind === "ship" ? 250 : 120;
+      if (d < R && d < bd) { bd = d; best = o; }
+    }
+    if (best) { hitOf.set(w.id, best); (hits.get(best.id) ?? hits.set(best.id, []).get(best.id)!).push(w); }
+  }
+
+  const moments: Moment[] = [];
+  const launches: Launch[] = [];
+  const mid = (k: string, t: number, who = "", what = "") => `${k}:${Math.round(epoch(a, t) / 1000)}:${who}:${what}`.slice(0, 120);
+
+  // Kills: one moment per human shooter, shared 1/N between all the shooters (AI included).
+  for (const [tid, ws] of hits) {
+    const tgt = a.objects.get(tid)!;
+    const shooters = [...new Map(ws.flatMap((w) => { const s = shooter.get(w.id); return s ? [[s.pilot || s.id, s] as [string, Obj]] : []; })).values()];
+    if (!shooters.length) continue;
+    const names = shooters.map((s) => (isHumanName(s.pilot) ? s.pilot : label(s)));
+    for (const s of shooters) {
+      if (!isHumanName(s.pilot)) continue;
+      const w = ws.find((x) => shooter.get(x.id) === s)!;
+      const kind = tgt.kind === "plane" || tgt.kind === "helo" ? "aa" : tgt.kind === "ship" ? "ship" : "ag";
+      const lp = posAt(s, w.t0), tp = posAt(tgt, w.t0);
+      moments.push({ id: mid(kind, tgt.t1, s.pilot, tgt.id), at: epoch(a, tgt.t1), kind, pilot: s.pilot, ac: label(s), coal: coalOf(s), target: label(tgt), targetPilot: isHumanName(tgt.pilot) ? tgt.pilot : undefined,
+        weapon: w.name, ...(shooters.length > 1 ? { with: names, share: r1(1 / shooters.length, 3) } : {}), helo: tgt.kind === "helo" || undefined,
+        sead: kind === "ag" && SEAD.test(`${tgt.type} ${tgt.name}`) ? true : undefined, tk: !enemy(s, tgt) || undefined,
+        dist: lp && tp ? Math.round(dist3(lp, tp)) : undefined, alt: lp ? Math.round(lp.z) : undefined, tAlt: tp ? Math.round(tp.z) : undefined });
+    }
+  }
+
+  // Launches (the A/A ones with the geometry asked by Tommy 8/12).
+  for (const w of weapons) {
+    const s = shooter.get(w.id);
+    if (!s || !isHumanName(s.pilot)) continue;
+    const tgt = hitOf.get(w.id);
+    const aa = (tgt ? tgt.kind === "plane" || tgt.kind === "helo" : false) || AA_WPN.test(w.name);
+    const l: Launch = { id: mid("l", w.t0, s.pilot, w.id), at: epoch(a, w.t0), pilot: s.pilot, ac: label(s), weapon: w.name || "?", aa, hit: !!tgt && enemy(s, tgt), target: tgt ? label(tgt) : undefined };
+    if (aa) {
+      let t = tgt;
+      const sp = posAt(s, w.t0)!, sv = velAt(s, w.t0);
+      if (!t) {
+        // Not hit: the enemy aircraft the shooter was pointing at.
+        let bd = 150_000;
+        for (const o of air) {
+          if (!enemy(s, o) || w.t0 < o.t0 || w.t0 > o.t1) continue;
+          const q = posAt(o, w.t0); if (!q) continue;
+          const d = dist3(sp, q);
+          const off = Math.abs(wrap(deg(Math.atan2(q.x - sp.x, q.y - sp.y)) - deg(Math.atan2(sv.vx, sv.vy))));
+          if (off < 35 && d < bd) { bd = d; t = o; }
+        }
+        if (t) l.target = label(t);
+      }
+      l.alt = Math.round(sp.z); l.spd = Math.round(sv.tas * KT);
+      if (t) {
+        const tp = posAt(t, w.t0), tv = velAt(t, w.t0);
+        if (tp) {
+          l.dist = Math.round(dist3(sp, tp)); l.tAlt = Math.round(tp.z); l.tSpd = Math.round(tv.tas * KT);
+          // Aspect: 180 = nose on, 0 = from behind.
+          const toShooter = deg(Math.atan2(sp.x - tp.x, sp.y - tp.y)), tHdg = deg(Math.atan2(tv.vx, tv.vy));
+          l.aspect = Math.round(Math.abs(wrap(toShooter - tHdg)));
+        }
+      }
+    }
+    launches.push(l);
+  }
+
+  // Sorties, losses, ejections, refuelling, landings.
+  const sorties: Sortie[] = [];
+  for (const o of humans) {
+    const offs = ev("TakenOff", o.id), ons = ev("Landed", o.id);
+    const segs: { t0: number; t1: number; air: boolean; landed: boolean }[] = [];
+    if (offs.length || ons.length) {
+      let start: number | null = airborneAt(o, o.t0 + 2) ? o.t0 : null;
+      let air0 = start !== null;
+      const marks = [...offs.map((t) => ({ t, k: "off" })), ...ons.map((t) => ({ t, k: "on" }))].sort((x, y) => x.t - y.t);
+      for (const m of marks) {
+        if (m.k === "off") { if (start === null) { start = m.t; air0 = false; } }
+        else if (start !== null) { segs.push({ t0: start, t1: m.t, air: air0, landed: true }); start = null; }
+      }
+      if (start !== null) segs.push({ t0: start, t1: o.t1, air: air0, landed: false });
+    } else {
+      // No events in the file: airborne while fast enough (60 s at least).
+      let start: number | null = null;
+      for (let t = o.t0; t <= o.t1 + 1; t += 2) {
+        const up = t <= o.t1 && airborneAt(o, t);
+        if (up && start === null) start = t;
+        if (!up && start !== null) { if (t - start > 60) segs.push({ t0: start, t1: t, air: start <= o.t0 + 2, landed: t <= o.t1 }); start = null; }
+      }
+      if (start !== null && o.t1 - start > 60) segs.push({ t0: start, t1: o.t1, air: start <= o.t0 + 2, landed: false });
+    }
+    segs.forEach((sg, k) => {
+      const last = k === segs.length - 1;
+      const killedBy = hits.get(o.id)?.map((w) => shooter.get(w.id)).find(Boolean);
+      const chute = last && (o.destroyed || o.removed) ? chutes.find((c) => Math.abs(c.t0 - o.t1) < 15 && (() => { const q = posAt(o, Math.min(c.t0, o.t1)); return q ? dist2(q, { x: c.x[0], y: c.y[0] }) < 800 : false; })()) : undefined;
+      const lost = last && !sg.landed && (o.destroyed || !!killedBy);
+      const end: Sortie["end"] = sg.landed ? "landed" : chute ? "ejected" : lost ? "lost" : "open";
+      // Highest, fastest, most G.
+      let maxAlt = 0, maxMach = 0, maxG = 1, gEst = true;
+      const i0 = Math.max(0, idxAt(o, sg.t0)), i1 = Math.max(i0, idxAt(o, sg.t1));
+      for (let i = i0; i <= i1; i++) if (o.z[i] > maxAlt) maxAlt = o.z[i];
+      const mach = o.props.Mach?.filter(([t]) => t >= sg.t0 && t <= sg.t1).map(([, v]) => v) ?? [];
+      const gs = o.props.VerticalGForce?.filter(([t]) => t >= sg.t0 && t <= sg.t1).map(([, v]) => v) ?? [];
+      if (gs.length) { maxG = Math.max(...gs); gEst = false; }
+      let prev: ReturnType<typeof velAt> | null = null;
+      for (let t = sg.t0; t <= sg.t1; t += 1) {
+        const v = velAt(o, t, 1);
+        const z = posAt(o, t)?.z ?? 0;
+        if (!mach.length) maxMach = Math.max(maxMach, v.tas / sound(z));
+        if (!gs.length && prev && v.tas > 60) {
+          // G from the change of velocity in one second (an estimate: Tacview has positions, not the G meter).
+          const ax = v.vx - prev.vx, ay = v.vy - prev.vy, az = v.vz - prev.vz + 9.81;
+          maxG = Math.max(maxG, Math.min(12, Math.hypot(ax, ay, az) / 9.81));
+        }
+        prev = v;
+      }
+      if (mach.length) maxMach = Math.max(...mach);
+      const s: Sortie = { id: `s:${Math.round(epoch(a, sg.t0) / 1000)}:${o.pilot}`.slice(0, 120), pilot: o.pilot, ac: label(o), coal: coalOf(o), t0: epoch(a, sg.t0), t1: epoch(a, sg.t1), dur: Math.round(sg.t1 - sg.t0), air: sg.air,
+        end, maxAlt: Math.round(maxAlt), maxMach: r1(maxMach, 2), maxG: r1(maxG), gEst, refuels: refuels(o, sg.t0, sg.t1) };
+      if (sg.landed) s.land = touchdown(o, sg.t1);
+      sorties.push(s);
+      if (!sg.air) moments.push({ id: mid("takeoff", sg.t0, o.pilot), at: epoch(a, sg.t0), kind: "takeoff", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(offs, sg.t0) });
+      if (sg.landed) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
+      if (end === "lost" || end === "ejected") {
+        moments.push({ id: mid("loss", o.t1, o.pilot), at: epoch(a, o.t1), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot) ? killedBy.pilot : undefined,
+          weapon: hits.get(o.id)?.[0]?.name });
+        if (chute) moments.push({ id: mid("eject", chute.t0, o.pilot), at: epoch(a, chute.t0), kind: "eject", pilot: o.pilot, ac: label(o), coal: coalOf(o) });
+      }
+      for (const r of s.refuels) moments.push({ id: mid("refuel", (r.at - epoch(a, 0)) / 1000, o.pilot, r.tanker), at: r.at, kind: "refuel", pilot: o.pilot, ac: label(o), coal: coalOf(o), target: r.tanker, text: `${Math.round(r.contact)} s · ${r.hooks}` });
+    });
+  }
+  function placeOf(ts: number[], t: number, on = false) {
+    const e = a.events.find((x) => x.type === (on ? "Landed" : "TakenOff") && Math.abs(x.t - t) < 1 && ts.includes(x.t));
+    return e?.text.replace(/^(Taken off from|Landed at|Landed on)\s*/i, "").trim() || undefined;
+  }
+
+  function refuels(o: Obj, t0: number, t1: number): Refuel[] {
+    const out: Refuel[] = [];
+    const range5 = num(P, "aarRange") * NM, contactM = num(P, "aarContact"), minS = num(P, "aarMin");
+    for (const k of tankers) {
+      if (k === o || k.t1 < t0 || k.t0 > t1) continue;
+      let sess: { s: number; contact: number; hooks: number; inC: boolean; f0?: number } | null = null;
+      const close = (t: number) => {
+        if (!sess) return;
+        const f1 = propAt(o, "FuelWeight", t);
+        const fuel = sess.f0 !== undefined && f1 !== undefined ? f1 - sess.f0 : undefined;
+        if (sess.contact >= minS && (fuel === undefined || fuel > 50)) out.push({ tanker: label(k), at: epoch(a, sess.s), contact: Math.round(sess.contact), hooks: sess.hooks, fuel: fuel !== undefined ? Math.round(fuel) : undefined });
+        sess = null;
+      };
+      for (let t = Math.max(t0, k.t0); t <= Math.min(t1, k.t1); t += 1) {
+        const p = posAt(o, t), q = posAt(k, t);
+        if (!p || !q) continue;
+        const d = dist3(p, q);
+        if (d > range5) { close(t); t += 9; continue; }
+        if (!sess) sess = { s: t, contact: 0, hooks: 0, inC: false, f0: propAt(o, "FuelWeight", t) };
+        const vk = velAt(k, t), vo = velAt(o, t);
+        const behind = (p.x - q.x) * vk.vx + (p.y - q.y) * vk.vy < 0;
+        const c = d < contactM && behind && Math.abs(vk.tas - vo.tas) < 6;
+        if (c) { sess.contact += 1; if (!sess.inC) sess.hooks++; }
+        sess.inC = c;
+      }
+      close(t1);
+    }
+    return out;
+  }
+
+  function touchdown(o: Obj, tl: number): Landing | undefined {
+    const i0 = Math.max(1, idxAt(o, tl - 90)), i1 = Math.max(i0, idxAt(o, tl + 5));
+    if (i1 - i0 < 3) return undefined;
+    let ground = Infinity;
+    for (let i = i0; i <= i1; i++) if (o.z[i] < ground) ground = o.z[i];
+    let ti = -1;
+    for (let i = i0; i <= i1; i++) if (o.z[i] <= ground + 1.5) { ti = i; break; }
+    if (ti < 1) return undefined;
+    let j = ti - 1;
+    while (j > i0 && o.t[ti] - o.t[j] < 1) j--;
+    const vs = (o.z[ti] - o.z[j]) / (o.t[ti] - o.t[j] || 1);
+    const t = o.t[ti];
+    const gm = o.props.VerticalGForce?.filter(([x]) => x >= t - 0.6 && x <= t + 1.2).map(([, v]) => v) ?? [];
+    let g: number, gEst = false;
+    if (gm.length) g = Math.max(...gm);
+    else { gEst = true; let k = ti + 1; while (k < i1 && o.t[k] - t < 0.5) k++; const after = (o.z[k] - o.z[ti]) / (o.t[k] - t || 1); g = 1 + Math.max(0, after - vs) / Math.max(0.2, o.t[k] - o.t[j]) / 9.81; }
+    const p = { x: o.x[ti], y: o.y[ti] };
+    const carrier = ships.some((s) => { const q = posAt(s, t); return !!q && dist2(p, q) < 250; });
+    return { at: epoch(a, t), fpm: Math.round(vs * 60 * FT), g: r1(Math.min(9, g), 2), gEst, carrier };
+  }
+
+  // Carrier passes, graded from the trajectory.
+  const passes: Pass[] = [];
+  for (const o of humans.filter((x) => x.kind === "plane")) for (const c of carriers) {
+    if (c.t1 < o.t0 || c.t0 > o.t1) continue;
+    for (const p of carrierPasses(a, o, c, P)) passes.push(p);
+  }
+  for (const p of passes) if (p.result === "trap") moments.push({ id: mid("trap", (p.at - epoch(a, 0)) / 1000, p.pilot), at: p.at, kind: "trap", pilot: p.pilot, ac: p.ac, target: p.ship, text: `${p.grade}${p.wire ? ` · ${p.wire}` : ""}` });
+
+  const pilots: MissionStats["pilots"] = {};
+  for (const o of humans) pilots[o.pilot] ??= { ac: label(o), coal: coalOf(o) };
+  moments.sort((x, y) => x.at - y.at);
+  return { v: 1, files: [{ name: fileName, ref: a.ref, dur: Math.round(a.duration) }], start: epoch(a, 0), pilots, sorties, moments, launches, passes };
+}
+
+/** Ship heading (deg) at t, from its samples or from its track. */
+function shipHdg(s: Obj, t: number) {
+  const i = idxAt(s, t);
+  if (i >= 0 && isFinite(s.hdg[i])) return s.hdg[i];
+  const v = velAt(s, t, 20);
+  return deg(Math.atan2(v.vx, v.vy));
+}
+
+/** Position of an aircraft in the frame of the landing area: ramp at 0,0; y = metres along the final course
+ *  (negative = behind the ramp, i.e. in the groove), x = metres right of the centreline; z = feet above the deck. */
+function frame(o: Obj, s: Obj, t: number, angled: number) {
+  const p = posAt(o, t), q = posAt(s, t);
+  if (!p || !q) return null;
+  const h = ((shipHdg(s, t) - angled) * Math.PI) / 180;
+  const hs = (shipHdg(s, t) * Math.PI) / 180;
+  // The ramp is about 160 m aft of the ship's reference point.
+  const rx = q.x - Math.sin(hs) * 160, ry = q.y - Math.cos(hs) * 160;
+  const dx = p.x - rx, dy = p.y - ry;
+  const along = dx * Math.sin(h) + dy * Math.cos(h), side = dx * Math.cos(h) - dy * Math.sin(h);
+  return { y: along, x: side, z: (p.z - 19.5) * FT };
+}
+
+const DEV = (v: number, lo: number, hi: number) => (Math.abs(v) < lo ? 0 : Math.abs(v) < hi ? 1 : 2);
+
+export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
+  const out: Pass[] = [];
+  const angled = num(P, "angled");
+  const [w1, w4] = range(P, "wires");
+  const [gsLo, gsHi] = range(P, "gsTol"), [luLo, luHi] = range(P, "luTol");
+  const glide = num(P, "glide");
+  const t0 = Math.max(o.t0, c.t0), t1 = Math.min(o.t1, c.t1);
+  // In the groove: 0.1–1.2 nm behind the ramp, near the centreline, low, closing.
+  let inG: number | null = null;
+  for (let t = t0; t <= t1; t += 0.5) {
+    const f = frame(o, c, t, angled);
+    const groove = !!f && f.y < 50 && f.y > -1.3 * NM && Math.abs(f.x) < 250 && f.z < 700;
+    if (groove && inG === null) inG = t;
+    if ((!groove || t + 0.5 > t1) && inG !== null) {
+      const start = inG; inG = null;
+      if (t - start < 6) continue;
+      // What happened at the end: stopped on the deck (trap), touched and went (bolter), never touched (wave-off).
+      let onDeck: number | null = null, stopped = false;
+      for (let u = t - 2; u <= Math.min(t1, t + 12); u += 0.25) {
+        const f2 = frame(o, c, u, angled);
+        if (!f2) continue;
+        if (onDeck === null && f2.z < 12 && f2.y > 0 && f2.y < 260) onDeck = u;
+        if (onDeck !== null && u - onDeck < 6) { const v = velAt(o, u, 1), sv = velAt(c, u, 4); if (Math.hypot(v.vx - sv.vx, v.vy - sv.vy) < 15) stopped = true; }
+      }
+      const result: Pass["result"] = stopped ? "trap" : onDeck !== null ? "bolter" : "wo";
+      const pts: Pass["pts"] = {};
+      const prof: [number, number, number][] = [];
+      const ptime: number[] = [];
+      const touchY = (w1 + w4) / 2;
+      for (let u = start; u <= (onDeck ?? t); u += 0.5) {
+        const f2 = frame(o, c, u, angled); if (!f2) continue;
+        if (f2.y > 0) break;
+        prof.push([Math.round(f2.y), Math.round(f2.z), Math.round(f2.x)]); ptime.push(u);
+      }
+      const at = (dist: number) => {
+        const pt = prof.find(([y]) => y >= -dist);
+        if (!pt) return undefined;
+        const [y, z, x] = pt;
+        const run = touchY - y;
+        const gs = deg(Math.atan2(z / FT - 3, run)) - glide;   // hook ~3 m below the eye
+        const lu = deg(Math.atan2(x, run));
+        return { gs: r1(gs, 2), lu: r1(lu, 2) };
+      };
+      for (const [k, d] of [["X", 0.75 * NM], ["IM", 0.5 * NM], ["IC", 0.25 * NM], ["AR", 60]] as const) { const v = at(d); if (v) pts[k] = v; }
+      // AoA (when the file has it): average over each part of the groove.
+      if (o.props.AOA) for (const [k, d0, d1] of [["X", 0.9, 0.6], ["IM", 0.6, 0.35], ["IC", 0.35, 0.1], ["AR", 0.1, 0]] as const) {
+        const vs = prof.flatMap(([y], i) => (-y <= d0 * NM && -y >= d1 * NM ? [propAt(o, "AOA", ptime[i])] : [])).filter((v): v is number => v !== undefined);
+        if (vs.length && pts[k]) pts[k]!.aoa = r1(vs.reduce((x, y) => x + y, 0) / vs.length);
+      }
+      let wire: number | undefined;
+      if (onDeck !== null && stopped) {
+        const f2 = frame(o, c, onDeck, angled);
+        if (f2) { const step = (w4 - w1) / 3; wire = Math.max(1, Math.min(4, Math.round((f2.y - w1) / step) + 1)); }
+      }
+      // Grade: deviations at the ramp or in close are worse; cut for the dangerous ones.
+      const dv = (k: "X" | "IM" | "IC" | "AR") => { const v = pts[k]; return v ? Math.max(DEV(v.gs, gsLo, gsHi), DEV(v.lu, luLo, luHi)) : 0; };
+      const worst = Math.max(dv("X"), dv("IM"), dv("IC"), dv("AR"));
+      const ar = pts.AR;
+      let grade: Grade;
+      if (result === "wo") grade = "WO";
+      else if (result === "bolter") grade = worst >= 2 ? "B---" : "B";
+      else if (ar && (ar.gs < -gsHi * 1.5 || Math.abs(ar.lu) > luHi * 2)) grade = "C";
+      else grade = worst >= 2 ? "---" : worst === 1 ? "(OK)" : "OK";
+      // Pattern before the groove (Case I): break, downwind, abeam, 90, 45.
+      const pattern: Pass["pattern"] = {};
+      const track: [number, number][] = [];
+      let brk: number | null = null;
+      let prevH: number | null = null;
+      for (let u = Math.max(t0, start - 360); u <= (onDeck ?? t); u += 2) {
+        const f2 = frame(o, c, u, angled); if (!f2) continue;
+        track.push([Math.round(f2.x), Math.round(f2.y)]);
+        const v = velAt(o, u, 2), sv = velAt(c, u, 10);
+        const h = deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy));
+        const course = shipHdg(c, u) - angled;
+        const rel = Math.abs(wrap(h - course));
+        const dist = Math.hypot(f2.x, f2.y);
+        if (u < start) {
+          if (prevH !== null && brk === null && dist < 4 * NM && f2.z < 1500 && Math.abs(wrap(h - prevH)) / 2 > 6) { brk = u; pattern.break = Math.round(f2.z); }
+          if (brk !== null && rel > 160 && pattern.downwind === undefined && dist > 0.5 * NM) pattern.downwind = Math.round(f2.z);
+          if (brk !== null && rel > 150 && pattern.abeam === undefined && f2.y < 0 && f2.y > -400) pattern.abeam = r1(Math.abs(f2.x) / NM, 2);
+          if (brk !== null && rel < 100 && rel > 80 && pattern.ninety === undefined) pattern.ninety = Math.round(f2.z);
+          if (brk !== null && rel < 53 && rel > 37 && pattern.fortyfive === undefined) pattern.fortyfive = Math.round(f2.z);
+        }
+        prevH = h;
+      }
+      const groove = Math.round((onDeck ?? t) - start);
+      const sec = epoch(a, start);
+      const hourLocal = (new Date(sec).getUTCHours() + new Date(sec).getUTCMinutes() / 60 + (a.refLon + (posAt(c, start)?.x ?? 0) / 111_320) / 15 + 24) % 24;
+      const night = hourLocal < 6.5 || hourLocal > 18.5;
+      const kase: 1 | 3 = night || brk === null ? 3 : 1;
+      const step = Math.max(1, Math.ceil(prof.length / 60));
+      out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, auto: true,
+        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, pts, pattern, track: track.slice(-180), prof: prof.filter((_, i) => i % step === 0) });
+    }
+  }
+  return out;
+}
+
+/** The LSO's shorthand from the deviations: (LO)X = a little low at the start, _LUL_IC = a lot lined up left in close. */
+export function lsoComment(pts: Pass["pts"], result: Pass["result"], gsLo: number, gsHi: number, luLo: number, luHi: number) {
+  const parts: string[] = [];
+  for (const k of ["X", "IM", "IC", "AR"] as const) {
+    const v = pts[k]; if (!v) continue;
+    const g = DEV(v.gs, gsLo, gsHi), l = DEV(v.lu, luLo, luHi);
+    const mark = (code: string, lvl: number) => (lvl === 1 ? `(${code})` : `_${code}_`);
+    if (g) parts.push(mark(v.gs > 0 ? "HI" : "LO", g) + k);
+    if (l) parts.push(mark(v.lu > 0 ? "LUR" : "LUL", l) + k);
+  }
+  if (result === "bolter") parts.push("BOLTER");
+  if (result === "wo") parts.push("WO");
+  return parts.join(" ");
+}
+
+/** Plain-language reading of an LSO comment, in Italian or English. */
+export function lsoTranslate(c: string, lang: "it" | "en") {
+  const W = lang === "en"
+    ? { HI: "high", LO: "low", LUL: "lined up left", LUR: "lined up right", X: "at the start", IM: "in the middle", IC: "in close", AR: "at the ramp", a: "a little ", b: "very ", BOLTER: "bolter", WO: "wave-off" }
+    : { HI: "alto", LO: "basso", LUL: "allineato a sinistra", LUR: "allineato a destra", X: "all'inizio", IM: "a metà", IC: "vicino", AR: "alla rampa", a: "un po' ", b: "molto ", BOLTER: "bolter", WO: "riattaccata (wave-off)" };
+  return c.split(" ").filter(Boolean).map((p) => {
+    if (p === "BOLTER" || p === "WO") return W[p];
+    const m = /^([(_])(HI|LO|LUL|LUR)[)_](X|IM|IC|AR)$/.exec(p);
+    return m ? `${m[1] === "(" ? W.a : W.b}${W[m[2] as "HI"]} ${W[m[3] as "X"]}` : p;
+  }).join(", ");
+}
+
+// ---------------------------------------------------------------------------
+// More Tacview files for one mission (Tommy 8/12): merged by time, never the same event twice.
+
+const near = (a: number, b: number, s: number) => Math.abs(a - b) <= s * 1000;
+export function merge(a: MissionStats | null, b: MissionStats): MissionStats {
+  if (!a) return b;
+  const sorties = [...a.sorties];
+  for (const s of b.sorties) if (!sorties.some((x) => x.pilot === s.pilot && near(x.t0, s.t0, 90))) sorties.push(s);
+  const moments = [...a.moments];
+  for (const m of b.moments) if (!moments.some((x) => x.kind === m.kind && x.pilot === m.pilot && (x.target ?? "") === (m.target ?? "") && near(x.at, m.at, 8))) moments.push(m);
+  const launches = [...a.launches];
+  for (const l of b.launches) if (!launches.some((x) => x.pilot === l.pilot && x.weapon === l.weapon && near(x.at, l.at, 2))) launches.push(l);
+  const passes = [...a.passes];
+  for (const p of b.passes) if (!passes.some((x) => x.pilot === p.pilot && near(x.at, p.at, 30))) passes.push(p);
+  return {
+    v: 1, files: [...a.files, ...b.files.filter((f) => !a.files.some((x) => x.name === f.name))], start: Math.min(a.start, b.start),
+    pilots: { ...b.pilots, ...a.pilots }, sorties: sorties.sort((x, y) => x.t0 - y.t0), moments: moments.sort((x, y) => x.at - y.at), launches: launches.sort((x, y) => x.at - y.at), passes: passes.sort((x, y) => x.at - y.at),
+  };
+}
+
+/** Moments that count (not deleted). */
+export const live = <T extends { hidden?: boolean }>(xs: T[]) => xs.filter((x) => !x.hidden);
