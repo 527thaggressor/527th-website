@@ -25,6 +25,6 @@ jobs:
           if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET non impostato nei secrets del repository"; exit 0; fi
           code=$(curl -sS -o out.json -w '%{http_code}' -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron/sync?only=$ONLY")
           # Public repository: the log shows only source, ok and rows (details stay in the sync_runs table).
-          jq -c '.results[]? | {source, ok, rows}' out.json 2>/dev/null || true
+          jq -c '.results[]? | if .source == "discord.emoji" then {source, ok, rows, message} else {source, ok, rows} end' out.json 2>/dev/null || true
           jq -r '.error? // empty' out.json 2>/dev/null || true
           [ "$code" = 200 ] || [ "$code" = 207 ] || { echo "HTTP $code"; exit 1; }

@@ -9,6 +9,7 @@ import { When } from "@/components/When";
 import { fromSquadEvent, googleAddLink } from "@/lib/ical";
 import { DebriefBar } from "@/components/ops/DebriefBar";
 import { OpEventHead } from "@/components/ops/OpEventHead";
+import { SavedBanner } from "@/components/ops/SavedBanner";
 import { OpEventBody } from "@/components/ops/OpEventBody";
 import { AfterMission } from "@/components/ops/AfterMission";
 import { MeetingBody } from "@/components/ops/MeetingBody";
@@ -38,6 +39,7 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
       <DebriefBar lang={lang} />
       <section className="band">
         <div className="in opev">
+          <SavedBanner lang={lang} />
           <OpEventHead e={e} lang={lang} google={googleAddLink(fromSquadEvent(e, SITE, lang))} ics={`/api/events/${e.id}/ics?lang=${lang}`} />
           {meeting ? <MeetingBody ev={e} lang={lang} /> : <>
             <AfterMission ev={e} lang={lang} />
