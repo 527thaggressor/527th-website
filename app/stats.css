@@ -62,6 +62,7 @@
 .gboard .num{font:600 17px var(--display);text-align:right;padding:0 12px;white-space:nowrap}
 .gboard th{font-size:11.5px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;font-weight:500;text-align:left;padding:0 0 6px}
 .gboard .row{display:flex;gap:4px;flex-wrap:nowrap}
+.gboard .row.lrow{gap:12px;align-items:flex-start}
 .gleg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:7px 16px;font-size:13px;color:var(--grey)}
 .gleg span{display:flex;gap:8px;align-items:center}.gleg .gsq{width:22px;height:22px;font-size:9px;cursor:default}.gleg i{margin-left:auto;color:var(--mute);font-style:normal}
 .pdeb{max-width:980px}
@@ -164,14 +165,18 @@
 .lrd:disabled{cursor:default}
 .lrd.e{background:#2a2b30;cursor:default}
 .lrd.d{box-shadow:inset 0 0 0 2.5px #5e1d25}
-.lrd .m{position:absolute;font:700 9.5px var(--display);line-height:1}
-.lrd .bR{right:-3px;bottom:-3px;color:#ff3b4e;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 2px #000}
-.lrd .bL{left:-3px;bottom:-3px;color:#fff;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000}
-.lrd .st{left:-5px;top:-6px;font-size:12px;color:#e3b53b;text-shadow:0 0 2px #000,0 0 1px #000}
-.lrd .nd{right:0;top:0;width:8px;height:8px;border-radius:50%;background:#0b0b0c;box-shadow:0 0 0 1.5px #25262a}
-.lrd.big{width:56px;height:56px;font-size:22px}.lrd.big .m{font-size:13px}.lrd.big .nd{width:12px;height:12px}.lrd.big .st{font-size:17px}
-.gleg .lrd{width:22px;height:22px;font-size:10px;cursor:default}.gleg .lrd .m{font-size:8px}.gleg .lrd .nd{width:6px;height:6px}
-.fly2 .gmini .lrd{width:24px;height:24px;font-size:10px;cursor:default}.fly2 .gmini .lrd .m{font-size:8px}.fly2 .gmini .lrd .nd{width:6px;height:6px}
+.lrd{--o:12px}
+.lrd .m{position:absolute;font:700 9.5px var(--display);line-height:1;width:12px;height:12px;display:grid;place-items:center;transform:translate(-50%,-50%)}
+.lrd .st,.lrd .bL{left:calc(50% - var(--o))}.lrd .nd,.lrd .bR{left:calc(50% + var(--o))}
+.lrd .st,.lrd .nd{top:calc(50% - var(--o))}.lrd .bL,.lrd .bR{top:calc(50% + var(--o))}
+.lrd .bR{color:#ff3b4e;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 2px #000}
+.lrd .bL{color:#fff;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000}
+.lrd .st{font-size:12px;color:#e3b53b;text-shadow:0 0 2px #000,0 0 1px #000}
+.lrd .nd::before{content:"";width:8px;height:8px;border-radius:50%;background:#0b0b0c;box-shadow:0 0 0 1.5px #25262a}
+.lrd.big{width:56px;height:56px;font-size:22px;--o:21px}.lrd.big .m{font-size:13px;width:16px;height:16px}.lrd.big .nd::before{width:12px;height:12px}.lrd.big .st{font-size:17px}
+.lcell{display:inline-flex;flex-direction:column;align-items:center;gap:3px}.lcell .cbar{width:32px;height:3px;border-radius:2px}
+.gleg .lrd{width:22px;height:22px;font-size:10px;cursor:default}.gleg .lrd .m{font-size:8px}.gleg .lrd{--o:8.5px}.gleg .lrd .m{width:9px;height:9px}.gleg .lrd .nd::before{width:6px;height:6px}
+.fly2 .gmini .lrd{width:24px;height:24px;font-size:10px;cursor:default}.fly2 .gmini .lrd .m{font-size:8px}.fly2 .gmini .lrd{--o:9px}.fly2 .gmini .lrd .m{width:9px;height:9px}.fly2 .gmini .lrd .nd::before{width:6px;height:6px}
 .ltabs{margin:0 0 18px}
 .opmodal-box.ldeb{width:min(1240px,100%);max-width:none}
 .ldeb .phead h2 .gsrc{margin-left:10px;vertical-align:middle}
@@ -183,8 +188,9 @@
 .ldd .pn.full{grid-column:1/-1}
 .ldd .pn .t{position:absolute;left:10px;top:7px;font:600 12px var(--display);letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
 .ldd .chips{position:absolute;right:8px;top:4px;display:flex;gap:3px}
-.ldd .chips button{font:500 12px var(--text);padding:2px 8px;border:1px solid var(--line);color:var(--grey);border-radius:2px;background:none;cursor:pointer}
-.ldd .chips button.on{color:#fff;background:rgba(236,27,48,.15);box-shadow:inset 0 -2px 0 var(--red)}
+.ldd .chips2{display:flex;gap:3px;justify-content:flex-end;margin:26px 0 -18px;position:relative;z-index:1}
+.ldd .chips button,.ldd .chips2 button{font:500 12px var(--text);padding:2px 8px;border:1px solid var(--line);color:var(--grey);border-radius:2px;background:none;cursor:pointer}
+.ldd .chips button.on,.ldd .chips2 button.on{color:#fff;background:rgba(236,27,48,.15);box-shadow:inset 0 -2px 0 var(--red)}
 .ldd .cap{font-size:12px;margin:4px 2px 0}
 @media (max-width:900px){.ldd{grid-template-columns:1fr}.ldeb .lkp{grid-template-columns:repeat(4,1fr)}}
 /* Board pilot cell with the Discord picture, cadets section (Tommy 8/12/2026). */
