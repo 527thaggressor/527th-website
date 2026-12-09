@@ -133,7 +133,7 @@ export function AdminRegistro({ lang }: { lang: string }) {
         <input className="hsearch" type="search" placeholder={L.search} value={q} onChange={(e) => setQ(e.target.value)} />
         {on && <button type="button" className="chip on" onClick={() => setOn(null)}>{L.onX.replace("{n}", on.name)} ✕</button>}
         {filtered && <button type="button" className="chip" onClick={clear}>{L.clear}</button>}
-        <a className="btn s o" href={`/api/zone/admin/registro?${params}&format=xlsx&lang=${lang === "en" ? "en" : "it"}`}>{L.xlsx}</a>
+        <a className="btn s" href={`/api/zone/admin/registro?${params}&format=xlsx&lang=${lang === "en" ? "en" : "it"}`}>{L.xlsx}</a>
       </div>
 
       {err && <p className="warn">{err}</p>}
