@@ -5,7 +5,7 @@ import { STAFF } from "@/lib/hangar";
 import { LEVELS, permissions, savePermission } from "@/lib/permissions";
 import { guildMembers } from "@/lib/discord";
 import { levelOf, nameOf } from "@/lib/members";
-import { policy, createRequest, logDirect, label } from "@/lib/role-requests";
+import { policy, createRequest, logDirect, label, officersChannel } from "@/lib/role-requests";
 import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +37,8 @@ export async function POST(req: NextRequest) {
   const m = (await guildMembers()).members.find((x) => x.user.id === id);
   const discord = levelOf(m);
   // Who can do what (Tommy, 6/12/2026), see lib/role-requests.ts: officers and
-  // blocks of officers by mail, warrant officers by another officer in
-  // Oberkommando, the rest at once; warrants only block aggressors and cadets.
+  // blocks of officers and warrant officers by another officer in
+  // Oberkommando (a super admin may confirm his own), the rest at once; warrants only block aggressors and cadets.
   const via = policy(s, id, discord, before, { level, blocked, note });
   if (via === "super" || via === "above" || via === "level") return NextResponse.json({ error: via === "level" ? "super-only" : via }, { status: 403 });
   if (via !== "direct") {
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       await audit(s, { section: "permessi", action: from !== to ? "level" : blocked ? "block" : "unblock", target: m ? nameOf(m) : id, targetId: id,
         before: from !== to ? label(from) : before?.blocked ? "bloccato" : "attivo", after: from !== to ? label(to) : blocked ? "bloccato" : "attivo", ref: `role:${r.id}`, outcome: "pending",
         details: via === "mail" ? "conferma dalla mail 527" : "conferma di un altro officer" });
-      return NextResponse.json({ ok: true, pending: via, sent: r.sent }, { headers: NO_STORE });
+      return NextResponse.json({ ok: true, pending: via, sent: r.sent, channel: officersChannel() }, { headers: NO_STORE });
     } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
   }
   try {

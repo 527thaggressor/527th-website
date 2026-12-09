@@ -6,7 +6,8 @@ export type Change = { level: string | null; blocked: boolean; note: string | nu
 
 // Super admin: above the officers, skips the confirmations, and nobody can
 // block or change a super admin. Discord ids, comma-separated, in
-// SUPER_ADMINS. Nobody for now (Tommy, 6/12/2026): to decide at the end.
+// SUPER_ADMINS (Tommy, 9/12/2026: him). The requests stay as for any officer, but a super
+// admin can confirm his own (lib/role-requests.ts, lib/admin-rights.ts canConfirm).
 export const superAdmins = () => (process.env.SUPER_ADMINS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 export const isSuper = (id: string) => superAdmins().includes(id);
 
@@ -18,7 +19,7 @@ export const isSuper = (id: string) => superAdmins().includes(id);
  */
 export function policy(actor: { id: string; level: string }, target: string, discord: string | undefined, before: { level: string | null; blocked: boolean } | undefined, next: Change): Via | "super" | "above" | "level" {
   if (isSuper(target)) return "super";
-  if (isSuper(actor.id)) return "direct";
+  if (isSuper(actor.id)) actor = { ...actor, level: "officer" };
   const from = before?.level ?? discord ?? null, to = next.level ?? discord ?? null;
   const levelChange = from !== to, blockChange = next.blocked !== !!before?.blocked;
   if (actor.level !== "officer") {

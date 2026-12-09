@@ -8,6 +8,7 @@
 import { db, newId, now, json, parse } from "./db/index.ts";
 import { audit, type Actor } from "./audit.ts";
 import { canConfirm } from "./admin-rights.ts";
+import { isSuper } from "./role-policy.ts";
 import { toOfficers } from "./role-requests.ts";
 
 export type ReqKind = "modules-import" | "presenze-ignore" | "presenze-medals";
@@ -69,7 +70,7 @@ export async function decideAdmin(id: string, approve: boolean, who: Who): Promi
   const r = await k.selectFrom("admin_requests").selectAll().where("id", "=", id).executeTakeFirst();
   if (!r) return { ok: false, error: "not-found" };
   if (r.state !== "pending") return { ok: false, error: "done" };
-  if (r.by_id === who.id) return { ok: false, error: "self" };
+  if (r.by_id === who.id && !isSuper(who.id)) return { ok: false, error: "self" };
   if (!canConfirm(who, { byId: r.by_id })) return { ok: false, error: "forbidden" };
   // Taken first, so two officers pressing at once don't run it twice.
   const took = await k.updateTable("admin_requests").set({ state: "running", who_id: who.id, who_name: who.name }).where("id", "=", id).where("state", "=", "pending").executeTakeFirst();

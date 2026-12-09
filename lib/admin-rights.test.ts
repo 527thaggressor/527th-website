@@ -20,4 +20,7 @@ test("nobody confirms their own request, only officers confirm", () => {
   assert.ok(canConfirm({ id: "1", level: "officer" }, { byId: "2" }));
   assert.ok(!canConfirm({ id: "1", level: "officer" }, { byId: "1" }));
   assert.ok(!canConfirm({ id: "1", level: "warrant" }, { byId: "2" }));
+  process.env.SUPER_ADMINS = "1";
+  assert.ok(canConfirm({ id: "1", level: "officer" }, { byId: "1" }));
+  delete process.env.SUPER_ADMINS;
 });
