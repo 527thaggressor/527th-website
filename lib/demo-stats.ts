@@ -7,6 +7,7 @@ import { lsoComment } from "./tacstats.ts";
 import type { MissionInput, LogPilot } from "./flight-log.ts";
 import type { RunwayLanding, ApproachPt } from "./landing.ts";
 import { stdOf } from "./landing-std.ts";
+import { aimCentre } from "./runway-marks.ts";
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -112,8 +113,8 @@ function demoLanding(r: () => number, ac: string, at: number, crash: boolean): R
   const FT = 3.28084, NM = 1852, rw = DEMO_RWY[Math.floor(r() * DEMO_RWY.length)];
   const std = stdOf(ac.replace("FA-18C_hornet", "F/A-18C").replace("F-16C_50", "F-16C").replace("A-10C_2", "A-10C").replace("AV8BNA", "AV-8B").replace("F-14BU", "F-14B"));
   const skill = r();                                   // 0 = sloppy, 1 = clean
-  const aim = rw.len >= 2400 ? 400 : 300;
-  const along = Math.round(aim - 120 + (1 - skill) * (r() * 1300 - 150) + r() * 250);
+  const aim = aimCentre(rw.len);                       // centre of the aiming point (ICAO by length class)
+  const along = Math.round(aim - 90 + (1 - skill) * (r() * 700 - 200) + r() * 180);
   const cross = Math.round(((r() - 0.5) * (1.2 - skill) * 18) * 10) / 10;
   const [rLo, rHi] = std.rate;
   const fpm = -Math.round(rLo + (rHi - rLo) * (0.2 + 0.6 * r()) + (skill < 0.4 ? (rHi - rLo) * (0.3 + r()) : 0));
@@ -133,10 +134,57 @@ function demoLanding(r: () => number, ac: string, at: number, crash: boolean): R
     const lat = (Math.sin(k / 17) * 0.6 * wob) * Math.max(0, dist + rw.len) * 0.0218 * (k < 2 ? k / 2 : 1);
     path.push([Math.round(d), Math.round(lat + (k < 3 ? cross * (3 - k) / 3 : 0)), Math.round(k === 0 ? 0 : h), gs + Math.round(Math.sin(k / 11) * 6 * wob), Math.round(-Math.tan(Math.PI / 60) * gs / 1.944 * 60 * FT * (1 + dev / 3)), Math.round((aoaMid + Math.sin(k / 13) * 1.2 * wob) * 10) / 10]);
   }
+  // About half the jets fly a visual circuit first (overhead break, sometimes joining the downwind
+  // without it); carrier aircraft now and then as carrier practice (FCLP).
+  const carrierAc = /F\/A-18|F-14|AV-8|Su-33/.test(std.key);
+  const fclp = !crash && carrierAc && r() < 0.5;
+  if (!crash && std.key !== "Elicotteri" && r() < (fclp ? 1 : 0.5)) {
+    const c = demoCircuit(r, rw.len, along, aim, wob, fclp, gs, aoaMid);
+    path.splice(0, path.length, ...c);
+  }
   const bounce = skill < 0.15 ? { h: Math.round((0.8 + r()) * 10) / 10, s: Math.round((1.2 + r()) * 10) / 10 } : undefined;
   const ga = skill < 0.2 && r() < 0.5 ? [at - 9 * 60_000] : undefined;
-  return { at, fpm, g: Math.round((1.05 + r() * 0.3) * 100) / 100, gEst: true, carrier: false, aoa, pitch, drift, kt: gs, bounce, night: r() < 0.2, crash: crash || undefined,
-    axis: rw.hdg, rw: { ab: rw.ab, name: rw.name, len: rw.len, wid: rw.wid, along, cross, aim }, path, ga, place: `${rw.ab} ${rw.name}` };
+  return { at, fpm, g: Math.round((1.05 + r() * 0.3 + (skill < 0.3 ? 0.3 + r() * 0.6 : 0)) * 100) / 100, gEst: true, carrier: false, aoa, pitch, drift, kt: gs, bounce, night: r() < 0.2, crash: crash || undefined,
+    axis: rw.hdg, rw: { ab: rw.ab, name: rw.name, len: rw.len, wid: rw.wid, along, cross, aim }, path, ga, place: `${rw.ab} ${rw.name}`, fclp: fclp || undefined };
+}
+
+/** A visual circuit ending in the landing, every 2 s (the last 5 minutes): initial, overhead break
+ *  (or joining the downwind without it), downwind, the turn to final and the final on 3°. */
+function demoCircuit(r: () => number, len: number, along: number, aim: number, wob: number, fclp: boolean, gs: number, aoaMid: number): ApproachPt[] {
+  const FT = 3.28084, NM = 1852, KT = 0.514444;
+  const n = () => (r() - 0.5) * 2 * wob;                // −wob…wob
+  const side = r() < 0.5 ? -1 : 1, nobreak = !fclp && r() < 0.12;
+  const H0 = (fclp ? 800 : 1500) + n() * 250, V0 = (fclp ? 280 : 300) + n() * 30;
+  const D = (fclp ? 1.0 : 1.0) * NM * (1 + n() * 0.3), dwH = (fclp ? 600 : 1500) + n() * 250;
+  const brkA = len * Math.max(0.05, 0.25 + n() * 0.35), rollA = -(fclp ? 0.6 : 1.0) * NM * (1 + n() * 0.3);
+  const glide = (a: number) => Math.max(0, Math.tan(Math.PI / 60) * (aim - a)) * FT;
+  // legs: [length m, position at s, height at fraction, speed kt at fraction]
+  type Leg = { L: number; at: (s: number) => [number, number]; h: (f: number) => number; v: (f: number) => number };
+  const R = D / 2, legs: Leg[] = [];
+  if (!nobreak) {
+    const ini = 3 * NM;
+    legs.push({ L: ini, at: (s) => [brkA - ini + s, 0], h: () => H0, v: () => V0 });
+    legs.push({ L: Math.PI * R, at: (s) => { const t = s / R; return [brkA + R * Math.sin(t), side * (R - R * Math.cos(t))]; }, h: (f) => H0 + (dwH - H0) * f, v: (f) => V0 + (210 - V0) * f });
+  }
+  const dw0 = nobreak ? len + 2 * NM : brkA;
+  legs.push({ L: dw0 - rollA, at: (s) => [dw0 - s, side * D], h: () => dwH, v: (f) => (nobreak ? 230 : 210) + (175 - (nobreak ? 230 : 210)) * f });
+  const rollH = glide(rollA) + n() * 120;
+  legs.push({ L: Math.PI * R, at: (s) => { const t = s / R; return [rollA - R * Math.sin(t), side * (R + R * Math.cos(t))]; }, h: (f) => dwH + (rollH - dwH) * f, v: (f) => 175 + (gs - 175) * f });
+  legs.push({ L: along - rollA, at: (s) => [rollA + s, 0], h: (f) => { const a = rollA + f * (along - rollA); return f >= 1 ? 0 : glide(a) + (rollH - glide(rollA)) * (1 - f); }, v: () => gs });
+  const out: ApproachPt[] = [];
+  let li = 0, s = 0, prevH = legs[0].h(0);
+  for (let guard = 0; guard < 2000; guard++) {
+    const g = legs[li], f = Math.min(1, s / g.L), [a, c] = g.at(Math.min(s, g.L)), h = g.h(f), v = g.v(f);
+    const onFinal = li === legs.length - 1;
+    out.push([Math.round(a - along), Math.round(c), Math.round(h), Math.round(v), Math.round((h - prevH) * 30), Math.round((li >= legs.length - 2 ? aoaMid + Math.sin(guard / 7) * 0.9 * wob : 5 + r()) * 10) / 10]);
+    prevH = h;
+    if (onFinal && s >= g.L) break;
+    s += v * KT * 2;
+    while (s > legs[li].L && li < legs.length - 1) { s -= legs[li].L; li++; }
+    if (li === legs.length - 1 && s > legs[li].L) s = legs[li].L;
+  }
+  out[out.length - 1][2] = 0;
+  return out.slice(-150);
 }
 
 function demoPass(r: () => number, id: string, pilot: string, ac: string, at: number, bolterFirst: boolean): Pass {

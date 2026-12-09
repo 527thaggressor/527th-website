@@ -34,7 +34,7 @@ test("Runways: aiming points from the statics of a .miz", () => {
   assert.equal(e.aim, 380);
   assert.ok(e.thr && Math.abs(onAxis({ ...inc, ...e }, sz, sx).cross) < 0.5);
   assert.equal(lost.length, 1);
-  assert.equal(aimDist({ len: inc.len, aim: e.aim }), 380);
+  assert.equal(aimDist({ len: inc.len, aim: e.aim }), 380 + 25);   // centre: start + half its 50 m
   // with a static on the threshold too, 120 m before the real one: threshold, length and aim from it
   const tx = inc.thr.x - 120 * Math.cos(h), tz = inc.thr.z - 120 * Math.sin(h);
   const t = measure("Syria", [{ x: sx, z: sz }, { x: tx, z: tz }]).aim["Syria|Incirlik|23"];

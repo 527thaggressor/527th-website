@@ -180,7 +180,7 @@
 .ltabs{margin:0 0 18px}
 .opmodal-box.ldeb{width:min(1240px,100%);max-width:none}
 .ldeb .phead h2 .gsrc{margin-left:10px;vertical-align:middle}
-.ldeb .lkp{grid-template-columns:repeat(8,1fr);margin:10px 0 0}
+.ldeb .lkp{grid-template-columns:repeat(9,1fr);margin:10px 0 0}
 .ldeb .lhead{margin:12px 0 0;font-size:17px;font-weight:700;letter-spacing:.2px}
 .ldeb .lkp>div{min-width:0}.ldeb .lkp b{font-size:21px;white-space:nowrap}.ldeb .lkp small{display:block}.ldeb .lkp b.ok{color:#6fd897}.ldeb .lkp b.w{color:#f3b223}.ldeb .lkp b.bad{color:#ff6b78}
 .ldd{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
@@ -205,3 +205,7 @@
 .thm .chip.on{color:#fff;border-color:var(--red);background:rgba(236,27,48,.12)}
 .thv{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.thv input,.thmin input{width:auto}
 .tlrule{margin:8px 0 0;font-size:13px}
+/* Landing Board: circuit grade bar under the round, as wide as the round (Tommy 9/12, v10/2). */
+.lrd .cb{position:absolute;left:0;right:0;top:calc(100% + 4px);height:4px;border-radius:2px}
+.lrow{padding-bottom:8px}.gleg .lrd .cb{height:3px;top:calc(100% + 2px)}
+.gmini{padding-bottom:6px}
