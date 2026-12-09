@@ -23,7 +23,7 @@ h3{font-size:20px}
 .meta{color:var(--mute);font-size:14px}
 .note{font-size:13px;color:var(--mute);margin-top:14px}
 
-header.site{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgba(30,30,30,.96);border-bottom:3px solid var(--red)}
+header.site{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:#1e1e1e;border-bottom:3px solid var(--red)}
 header.site .in{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px);flex-wrap:wrap}
 .brand{display:flex;gap:12px;align-items:center;text-decoration:none}
 .brand .disp{font-size:18px;line-height:1}

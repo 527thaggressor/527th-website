@@ -1,7 +1,6 @@
 // Changes of level and blocks that need a second yes (Tommy, 6/12/2026):
-//   - making or removing an officer (site admin), or blocking one: a mail to the
-//     527 address, and the change counts only once confirmed from that mail;
-//   - making or removing a warrant officer: a request in the officers' channel
+//   - making or removing an officer or a warrant officer, or blocking an officer
+//     (by mail to the 527 address until 9/12/2026): a request in the officers' channel
 //     Oberkommando (env DISCORD_OFFICERS_CHANNEL_ID), confirmed by another officer
 //     in Pannello admin > Permessi;
 //   - everything else (aggressor, cadet, guest, blocks of warrants and below) at once.
@@ -24,7 +23,8 @@ const row = (r: { id: string; target_id: string; target_name: string; from_level
   id: r.id, targetId: r.target_id, targetName: r.target_name, from: r.from_level, to: r.to_level, blocked: Number(r.blocked) === 1, via: r.via as Via,
   by: r.by_name, byId: r.by_id, at: r.at, state: expired(r) ? "expired" : r.state, who: r.who_name, done: r.done_at,
 });
-const expired = (r: { state: string; at: string }) => r.state === "pending" && Date.now() - Date.parse(r.at) > EXPIRES_H * 3600e3;
+// Requests waiting never expire (Tommy, 8/12/2026): EXPIRES_H stays only for the old mail links.
+const expired = (_r: { state: string; at: string }) => false;
 
 export async function listRequests(): Promise<RoleRequest[]> {
   const k = await db();
@@ -69,7 +69,7 @@ export async function createRequest(via: "mail" | "discord", target: { id: strin
     return { id, sent };
   }
   const sent = await toOfficers({
-    content: `🎖️ **${by.name}** chiede di cambiare **${target.name}** ${what}. Serve la conferma di un altro officer (scade tra ${EXPIRES_H} ore).`,
+    content: `🎖️ **${by.name}** chiede di cambiare **${target.name}** ${what}. Serve la conferma di un altro officer.`,
     components: [{ type: 1, components: [{ type: 2, style: 5, label: "Apri la richiesta sul sito", url: `${site}/it/zona/admin#permessi` }] }],
   });
   return { id, sent };
