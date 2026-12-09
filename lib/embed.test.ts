@@ -33,3 +33,14 @@ test("header and corner logo follow the event type; the title links DKS when set
   assert.equal(op.author?.name, "527th Aggressor Squadron");
   assert.equal(op.url, "https://dks.example/ev/1");
 });
+
+test("op announcement: squadron counter in grey under the answers, cadets only when there are some", async () => {
+  const { opEmbed } = await import("./embed.ts");
+  const op = { v: 2 as const, kind: "operation" as const, coals: ["blue" as const], fixed: [], dyn: [], support: [], files: [], mods: [], holdMin: 120, debrief: false, changes: [] };
+  const ev = { id: "x", title: "Op", type: "operation" as const, date: "2026-12-02T20:00:00Z", theatre: "Siria", mode: "fixed" as const, flights: [], op };
+  const row = (id: string, rsvp: string, lvl?: string) => ({ id, name: id, rsvp, flight: null, slot: null, lvl });
+  const last = (rows: ReturnType<typeof row>[]) => opEmbed(ev as never, { rows, flights: [] }, "https://527th.it").fields.at(-1)!;
+  assert.equal(last([row("a", "yes", "officer"), row("b", "yes", "aggressor"), row("c", "yes"), row("d", "maybe", "aggressor")]).value, "-# Aggressor presenti · 2");
+  assert.equal(last([row("a", "yes", "aggressor"), row("e", "yes", "cadet")]).value, "-# Aggressor presenti · 1 · Cadetti presenti · 1");
+  assert.match(last([row("c", "yes")]).name, /Non ci sono/);
+});
