@@ -60,7 +60,7 @@ export const PARAMS: ParamDef[] = [
   { id: "ldPitchTol", group: "land", it: "Assetto (pitch): \"un po'\" sopra il massimo fino a", en: "Pitch: \"a little\" over the top up to", unit: "°", std: 1, src: "predefinito del sito" },
   { id: "ldG", group: "land", it: "G al contatto: in finestra / un po' (oltre = molto)", en: "G at the contact: in window / a little (beyond = a lot)", unit: "G", std: [1.5, 2], src: "predefinito del sito, da tarare sui Tacview" },
   { id: "ldDrift", group: "land", it: "Deriva: in finestra / un po' (oltre = molto)", en: "Drift: in window / a little (beyond = a lot)", unit: "°", std: [3, 6], src: "predefinito del sito" },
-  { id: "ldCl", group: "land", it: "Asse pista: in finestra / un po' (% di metà pista)", en: "Centreline: in window / a little (% of half the width)", unit: "%", std: [25, 50], src: "predefinito del sito" },
+  { id: "ldCl", group: "land", it: "Asse pista: in finestra / un po' (% di metà pista)", en: "Centreline: in window / a little (% of half the width)", unit: "%", std: [20, 40], src: "deciso dalla squadriglia (Tommy 9/12)" },
   { id: "ldDots", group: "land", it: "Ultimo miglio: in finestra / un po' (glide slope e localizer)", en: "Last mile: in window / a little (glideslope and localizer)", unit: "dot", std: [1, 2], src: "ILS: 1 dot = 0,35° glideslope, 1,25° localizer" },
   { id: "ldTdz", group: "landrw", it: "Touchdown zone dalla soglia (oltre = L)", en: "Touchdown zone from the threshold (beyond = L)", unit: "m", std: 900, src: "ICAO Annesso 14 (metà pista se più corta di 1800 m)" },
   // Bands of the touchdown point from the centre of the aiming point, by runway length (Tommy 9/12/2026, "Taratura pista ICAO").
