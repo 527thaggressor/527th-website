@@ -13,7 +13,7 @@
 // - Carrier passes graded from the trajectory (as DKS does), always correctable by
 //   the LSO; DCS's "no comms" is ignored: only the landing counts.
 import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
-import { withDefaults, num, range, type Params } from "./stats-params.ts";
+import { withDefaults, num, range, win, type Params } from "./stats-params.ts";
 import { readLanding, type RunwayLanding } from "./landing.ts";
 
 export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
@@ -588,9 +588,9 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
           if (u > brk + 5 && Math.abs(wrap(deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy)) - (shipHdg(c, u) - angled))) > 165) break;
         }
         brkG = r1(gm);
-        const n90 = num(P, "ninety"), [f1, f2] = range(P, "fortyfive");
+        const [n1, n2] = win(P, "ninety", 50), [f1, f2] = range(P, "fortyfive");
         shitHot = brkKt >= num(P, "shBreak") && brkG >= (brkKt * num(P, "shG")) / 100
-          && pattern.ninety !== undefined && Math.abs(pattern.ninety - n90) <= 50
+          && pattern.ninety !== undefined && pattern.ninety >= n1 && pattern.ninety <= n2
           && pattern.fortyfive !== undefined && pattern.fortyfive >= f1 && pattern.fortyfive <= f2
           && result === "trap" && (grade === "OK" || grade === "(OK)");
       }
