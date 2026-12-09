@@ -1,4 +1,4 @@
-// Who confirms a change of level or block (Tommy, 6/12/2026). Pure rules,
+// Who confirms a change of level or block (Tommy, 6/12/2026; officers via Oberkommando since 9/12/2026). Pure rules,
 // no database: used by lib/role-requests.ts and the tests.
 
 export type Via = "direct" | "mail" | "discord";
@@ -29,7 +29,9 @@ export function policy(actor: { id: string; level: string }, target: string, dis
     if (!letIn && (levelChange || (next.level ?? null) !== (before?.level ?? null))) return "level";
     return "direct";
   }
-  if ((levelChange && (from === "officer" || to === "officer")) || (blockChange && from === "officer")) return "mail";
+  // Officers and warrants: another officer confirms (request in Oberkommando).
+  // The 527 mailbox was the way for officers until 9/12/2026 (Tommy): "mail" stays as a type for old rows.
+  if ((levelChange && (from === "officer" || to === "officer")) || (blockChange && from === "officer")) return "discord";
   if (levelChange && (from === "warrant" || to === "warrant")) return "discord";
   return "direct";
 }
