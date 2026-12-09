@@ -20,7 +20,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
   const a = t.adm, c = a.acc;
   const [tab, setTab] = useState<Tab>("squad");
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState<"last" | "name">("last");
+  const [sort, setSort] = useState<"last" | "name" | "role">("last");
   const [never, setNever] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [perms, setPerms] = useState(data.perms);
@@ -30,8 +30,11 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
   const loc = lang === "en" ? "en-GB" : "it-IT";
   const day = (d: string | null) => (d ? new Date(d).toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" }) : "—");
   const match = (s: string) => !q || s.toLowerCase().includes(q.toLowerCase());
-  const bySort = <R extends { name: string; lastSeen: string | null }>(rows: R[]) =>
-    sort === "name" ? rows.sort((x, y) => x.name.localeCompare(y.name)) : rows.sort((x, y) => (y.lastSeen ?? "").localeCompare(x.lastSeen ?? "") || x.name.localeCompare(y.name));
+  // "Per ruolo" (Tommy 9/12/2026): the 527th order, as in Permessi: officer, warrant, aggressor, cadet, then by name.
+  const RANK = ["officer", "warrant", "aggressor", "cadet", "guest"];
+  const rankOf = (r: { id?: string; level?: string | null }) => { const i = RANK.indexOf(r.id ? lvl(r.id, r.level ?? null) : r.level ?? ""); return i < 0 ? RANK.length : i; };
+  const bySort = <R extends { name: string; lastSeen: string | null; id?: string; level?: string | null }>(rows: R[]) =>
+    sort === "role" ? rows.sort((x, y) => rankOf(x) - rankOf(y) || x.name.localeCompare(y.name)) : sort === "name" ? rows.sort((x, y) => x.name.localeCompare(y.name)) : rows.sort((x, y) => (y.lastSeen ?? "").localeCompare(x.lastSeen ?? "") || x.name.localeCompare(y.name));
   const guests = data.guests ?? [], blocked = data.blocked ?? [], rejects = data.rejects ?? [];
   const waiting = rejects.filter((r) => !r.dismissed);
   const all = data.members;
@@ -70,6 +73,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
     ))}</div>
     {tab !== "refused" && <div className="mtools">
       <input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />
+      <button type="button" className={sort === "role" ? "chip on" : "chip"} aria-pressed={sort === "role"} onClick={() => setSort("role")}>{lang === "en" ? "By role" : "Per ruolo"}</button>
       <button type="button" className={sort === "name" ? "chip on" : "chip"} aria-pressed={sort === "name"} onClick={() => setSort("name")}>{a.seen.byName}</button>
       <button type="button" className={sort === "last" ? "chip on" : "chip"} aria-pressed={sort === "last"} onClick={() => setSort("last")}>{a.seen.byLast}{sort === "last" ? " ↓" : ""}</button>
       {tab === "squad" && <button type="button" className={never ? "chip on" : "chip"} aria-pressed={never} onClick={() => setNever(!never)}>{a.seen.never}</button>}

@@ -1534,3 +1534,4 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 .registro .rgtab td:nth-child(7){overflow-wrap:anywhere;max-width:260px}
 .calsub-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.calsub-btns .btn{justify-content:center;text-align:center;margin:0}
 .fpick .btn{flex-direction:row;color:#fff}
+.mtools .hsearch{height:28px;padding:0 10px;font-size:14px}
