@@ -1511,3 +1511,4 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 /* social links: same size as the small buttons */
 .sb{display:inline-flex;align-items:center;height:28px;padding:0 12px;font:700 14px var(--display)}
 .pbody.pload .phtml{opacity:.45;transition:opacity .15s .1s}
+.dembed .dsub{font-size:12px;color:#949ba4}

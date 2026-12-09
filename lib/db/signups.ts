@@ -2,7 +2,7 @@
 // and the flights members open in dynamic-slot events.
 import { db, now } from "./index.ts";
 
-export type SignupRow = { id: string; name: string; rsvp: string; reserve: boolean; flight: string | null; slot: number | null; aircraft: string | null; coal?: string | null };
+export type SignupRow = { id: string; name: string; rsvp: string; reserve: boolean; flight: string | null; slot: number | null; aircraft: string | null; coal?: string | null; /** Squadron level from the Discord roles, only in the Discord announcement. */ lvl?: string };
 export type ExtraFlight = { key: string; name: string; number: number; aircraft: string; task: string; size: number; by: string; coal?: string; objective?: string };
 export type SignupState = { rows: SignupRow[]; flights: ExtraFlight[] };
 
