@@ -13,6 +13,7 @@ export function DebriefBar({ lang }: { lang: string }) {
   return (
     <a className="debbar" href={`/${lang}/operazioni/${first.event}#debrief`}>
       <b>⚠ {lang === "en" ? "You still have to complete a debrief" : "Devi ancora completare il debrief"}</b>
+      <i className="debm">{lang === "en" ? "⚠ Debrief to complete" : "⚠ Debrief da completare"}{list.length > 1 ? ` (${list.length})` : ""} · <em>{lang === "en" ? "open" : "apri"} →</em></i>
       <span>{first.title}{list.length > 1 ? ` (+${list.length - 1})` : ""} · {lang === "en" ? "click here" : "clicca qui"} →</span>
     </a>
   );
