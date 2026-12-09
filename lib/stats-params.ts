@@ -32,6 +32,8 @@ export const PARAMS: ParamDef[] = [
   { id: "break", group: "case1", it: "Break", en: "Break", unit: "ft", std: 800, src: "CV NATOPS / P-1211", tol: "± 50" },
   { id: "downwind", group: "case1", it: "Sottovento", en: "Downwind", unit: "ft", std: 600, src: "P-1211", tol: "± 50" },
   { id: "abeam", group: "case1", it: "Abeam (distanza dalla nave)", en: "Abeam (distance from the ship)", unit: "nm", std: [0.9, 1.1], src: "P-1211" },
+  { id: "initialKt", group: "case1", it: "Velocità all'initial (3 nm dietro la nave, 800 ft)", en: "Speed at the initial (3 nm astern, 800 ft)", unit: "kt", std: 350, src: "CV NATOPS", tol: "± 25" },
+  { id: "breakKt", group: "case1", it: "Velocità alla break", en: "Speed at the break", unit: "kt", std: 350, src: "CV NATOPS", tol: "± 25" },
   { id: "shBreak", group: "case1", it: "Shit hot break: velocità minima all'inizio della break", en: "Shit hot break: minimum speed at the start of the break", unit: "kt", std: 450, src: "regola del 527th" },
   { id: "shG", group: "case1", it: "Shit hot break: G minimi in virata, in % della velocità (500 kt × 1% = 5 G)", en: "Shit hot break: minimum G in the turn, as % of the speed (500 kt × 1% = 5 G)", unit: "%", std: 1, src: "regola del 527th" },
   { id: "ninety", group: "case1", it: "Al 90°", en: "At the 90", unit: "ft", std: 450, src: "P-1211", tol: "± 50" },

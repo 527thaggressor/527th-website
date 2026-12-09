@@ -95,7 +95,12 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   })();
   if (pass.case === 1) {
     const b = num(P, "break"), d = num(P, "downwind"), n = num(P, "ninety"), [aLo, aHi] = range(P, "abeam"), [fLo, fHi] = range(P, "fortyfive");
-    circ.push({ k: "Break", std: `${b} ft · ${en ? "over or past the ship" : "sopra o oltre la nave"}`, v: pat.break !== undefined ? `${pat.break} ft` : undefined, lvl: pass.shitHot ? null : lvl(pat.break, b - 50, b + 50, 100) });
+    const iK = num(P, "initialKt"), bK = num(P, "breakKt");
+    const mx = (...l: (number | null)[]) => (l.every((x) => x === null) ? null : Math.max(...l.map((x) => x ?? 0)));
+    circ.push({ k: "Initial", std: `${b} ft · ${iK} kt · ${en ? "3 nm astern" : "3 nm dietro la nave"}`, v: pass.initKt !== undefined ? `${pass.initZ} ft · ${pass.initKt} kt` : undefined,
+      lvl: pass.initKt === undefined || pass.shitHot ? null : mx(lvl(pass.initZ, b - 50, b + 50, 100), lvl(pass.initKt, iK - 25, iK + 25, 25)) });
+    circ.push({ k: "Break", std: `${b} ft · ${bK} kt · ${en ? "over or past the ship" : "sopra o oltre la nave"}`, v: pat.break !== undefined ? `${pat.break} ft${pass.brkKt !== undefined ? ` · ${pass.brkKt} kt` : ""}` : undefined,
+      lvl: pass.shitHot ? null : mx(lvl(pat.break, b - 50, b + 50, 100), lvl(pass.brkKt, bK - 25, bK + 25, 25)) });
     if (pass.brkKt !== undefined) {
       const sk = num(P, "shBreak"), sg = num(P, "shG"), need = (pass.brkKt * sg) / 100, sh = pass.brkKt >= sk && (pass.brkG ?? 0) >= need;
       circ.push({ k: "Shit hot break", std: en ? `≥ ${sk} kt · G ≥ ${sg}% of the speed · then in standard from the 90` : `≥ ${sk} kt · G ≥ ${String(sg).replace(".", ",")}% della velocità · poi in standard dal 90°`,
