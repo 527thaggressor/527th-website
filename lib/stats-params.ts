@@ -21,7 +21,7 @@ export const PARAM_GROUPS: { id: ParamGroup; it: string; en: string }[] = [
 ];
 
 /** Sources and units in English (the table keeps the Italian text as written). */
-const EN_TEXT: Record<string, string> = { "predefinito del sito": "site default", "regola del 527th": "527th rule", "DKS / Marina": "DKS / Navy", "Tommy 8/12": "Tommy 8/12",
+const EN_TEXT: Record<string, string> = { "predefinito del sito": "site default", "regola del 527th": "527th rule", "JATF OM R04 §3.6 (initial a 350 kt)": "JATF OM R04 §3.6 (initial at 350 kt)", "DKS / Marina": "DKS / Navy", "Tommy 8/12": "Tommy 8/12",
   "misurato sui nostri Tacview e confrontato con DKS (8 cavi su 9 uguali)": "measured on our Tacviews and checked against DKS (8 wires out of 9 match)",
   "misurato sui nostri Tacview (classe Nimitz: circa 9°)": "measured on our Tacviews (Nimitz class: about 9°)", appontaggi: "traps",
   punti: "points", atterraggi: "landings", "come la Greenie Board": "as the Greenie Board", "come il Top Hook": "as the Top Hook", "Marina: a periodo (crociera / line period)": "Navy: by period (cruise / line period)", "manuale DCS / guida di Chuck": "DCS manual / Chuck's guide", "forum, da verificare": "forum, to be checked", "valore di categoria": "category value",
@@ -31,11 +31,13 @@ export const paramEn = (s: string) => EN_TEXT[s] ?? s.replace(/(\d),(\d)/g, "$1.
 export const PARAMS: ParamDef[] = [
   { id: "break", group: "case1", it: "Break", en: "Break", unit: "ft", std: 800, src: "CV NATOPS / P-1211", tol: "± 50" },
   { id: "downwind", group: "case1", it: "Sottovento", en: "Downwind", unit: "ft", std: 600, src: "P-1211", tol: "± 50" },
-  { id: "abeam", group: "case1", it: "Abeam (distanza dalla nave)", en: "Abeam (distance from the ship)", unit: "nm", std: [0.9, 1.1], src: "P-1211" },
+  { id: "abeam", group: "case1", it: "Sottovento: distanza dalla nave (abeam)", en: "Downwind: distance from the ship (abeam)", unit: "nm", std: [1, 1.5], src: "JATF OM R04 §3.6" },
+  { id: "initialKt", group: "case1", it: "Velocità all'initial (3 nm dietro la nave, 800 ft)", en: "Speed at the initial (3 nm astern, 800 ft)", unit: "kt", std: 350, src: "JATF OM R04 §3.6", tol: "± 25" },
+  { id: "breakKt", group: "case1", it: "Velocità alla break", en: "Speed at the break", unit: "kt", std: 350, src: "JATF OM R04 §3.6 (initial a 350 kt)", tol: "± 25" },
   { id: "shBreak", group: "case1", it: "Shit hot break: velocità minima all'inizio della break", en: "Shit hot break: minimum speed at the start of the break", unit: "kt", std: 450, src: "regola del 527th" },
   { id: "shG", group: "case1", it: "Shit hot break: G minimi in virata, in % della velocità (500 kt × 1% = 5 G)", en: "Shit hot break: minimum G in the turn, as % of the speed (500 kt × 1% = 5 G)", unit: "%", std: 1, src: "regola del 527th" },
-  { id: "ninety", group: "case1", it: "Al 90°", en: "At the 90", unit: "ft", std: 450, src: "P-1211", tol: "± 50" },
-  { id: "fortyfive", group: "case1", it: "Al 45°", en: "At the 45", unit: "ft", std: [325, 375], src: "P-1211" },
+  { id: "ninety", group: "case1", it: "Al 90°", en: "At the 90", unit: "ft", std: [450, 500], src: "JATF OM R04 §3.6" },
+  { id: "fortyfive", group: "case1", it: "Al 45°", en: "At the 45", unit: "ft", std: [370, 400], src: "JATF OM R04 §3.6" },
   { id: "groove", group: "case1", it: "Groove", en: "Groove", unit: "s", std: [15, 18], src: "P-1211" },
   { id: "glide", group: "lso", it: "Glideslope", en: "Glideslope", unit: "°", std: 3.5, src: "P-1211", tol: "± 0,25" },
   { id: "gsTol", group: "lso", it: "Glideslope: scarto \"un po'\" (oltre = molto)", en: "Glideslope: \"a little\" (beyond = a lot)", unit: "°", std: [0.25, 0.6], src: "predefinito del sito" },
@@ -44,7 +46,8 @@ export const PARAMS: ParamDef[] = [
   { id: "wires", group: "lso", it: "Cavi: distanza dalla rampa (1° – 4°, passo uguale)", en: "Wires: distance from the ramp (1st – 4th, evenly spaced)", unit: "m", std: [33, 84], src: "misurato sui nostri Tacview e confrontato con DKS (8 cavi su 9 uguali)" },
   { id: "angled", group: "lso", it: "Ponte angolato rispetto alla prua", en: "Angled deck from the bow", unit: "°", std: 9.7, src: "misurato sui nostri Tacview (classe Nimitz: circa 9°)" },
   { id: "platform", group: "case3", it: "Platform", en: "Platform", unit: "ft", std: 5000, src: "P-1211" },
-  { id: "dirty", group: "case3", it: "Dirty-up a 10 nm", en: "Dirty-up at 10 nm", unit: "ft", std: 1200, src: "P-1211" },
+  { id: "dirty", group: "case3", it: "Quota livellata fino all'intercetto (dopo il platform)", en: "Level height down to the intercept (after the platform)", unit: "ft", std: 1200, src: "P-1211 / JATF OM R04 §3.7" },
+  { id: "dirtyNm", group: "case3", it: "Dirty-up: distanza dalla nave", en: "Dirty-up: distance from the ship", unit: "nm", std: 8, src: "JATF OM R04 §3.7 (P-1211: 10 nm)" },
   { id: "intercept", group: "case3", it: "Intercetto del glideslope", en: "Glideslope intercept", unit: "nm", std: 3, src: "P-1211" },
   // Landing Board · Atterraggi (Tommy 8/12): starts at 5, −0,5 a little out, −1,5 a lot, −1 big bounce.
   { id: "ldSlight", group: "land", it: "Voce un po' fuori finestra", en: "Item a little out of its window", unit: "punti", std: 0.5, src: "Tommy 8/12" },
@@ -97,6 +100,8 @@ export const withDefaults = (v?: Params): Params => ({ ...DEFAULTS, ...(v ?? {})
 export const num = (p: Params, id: string): number => { const v = p[id] ?? DEFAULTS[id]; return Array.isArray(v) ? (v[0] + v[1]) / 2 : v; };
 export const range = (p: Params, id: string): [number, number] => { const v = p[id] ?? DEFAULTS[id]; return Array.isArray(v) ? v : [v, v]; };
 export const fmtParam = (v: number | [number, number], lang = "it") => { const t = Array.isArray(v) ? `${v[0]} – ${v[1]}` : String(v); return lang === "en" ? t : t.replace(/\./g, ","); };
+/** A window: a range as it is, a single value ± `pm` (settings saved before it became a range). */
+export const win = (p: Params, id: string, pm: number): [number, number] => { const [a, b] = range(p, id); return a === b ? [a - pm, b + pm] : [a, b]; };
 export const same = (a: number | [number, number], b: number | [number, number]) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Reads "1,1 – 1,3" or "800": a number or a range; null if it isn't one. */

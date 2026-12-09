@@ -13,7 +13,7 @@
 // - Carrier passes graded from the trajectory (as DKS does), always correctable by
 //   the LSO; DCS's "no comms" is ignored: only the landing counts.
 import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
-import { withDefaults, num, range, type Params } from "./stats-params.ts";
+import { withDefaults, num, range, win, type Params } from "./stats-params.ts";
 import { readLanding, type RunwayLanding } from "./landing.ts";
 
 export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
@@ -65,6 +65,8 @@ export type Pass = {
   aoaS?: [number, number][];
   /** Break (Case I): speed at its start (kt) and the highest G in the turn to downwind. */
   brkKt?: number; brkG?: number;
+  /** Initial (Case I, ~3 nm astern on the ship's course before the break): speed (kt) and height (ft). */
+  initKt?: number; initZ?: number;
   /** AoA estimated (pitch − flight path) because the Tacview has none. */
   aoaEst?: boolean;
   /** Speed along pre + prof (m from the ramp, kt): IAS when the Tacview has it, otherwise from the track (no wind). */
@@ -561,10 +563,24 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       const kase: 1 | 3 = night || brk === null ? 3 : 1;
       // Shit hot break (Tommy 9/12): the break is out of standard on purpose (≥ shBreak kt, G ≥ 1% of the speed: 500 kt → 5 G;
       // bank, height and downwind don't count); from the 90 on everything in standard and the grade at least (OK).
-      let brkKt: number | undefined, brkG: number | undefined, shitHot = false;
+      let brkKt: number | undefined, brkG: number | undefined, initKt: number | undefined, initZ: number | undefined, shitHot = false;
       if (kase === 1 && brk !== null) {
         const ias = o.props.IAS ? propAt(o, "IAS", brk) : undefined;
         brkKt = Math.round((ias ?? velAt(o, brk, 1).tas) * KT);
+        // Initial (Tommy 9/12: speed at the initial and at the break among the parameters): going back from the break
+        // while the flight is on the ship's course, the point closest to 3 nm astern (or the first one, if it joined later).
+        let best: number | null = null, bd = Infinity;
+        for (let u = brk - 1; u >= Math.max(t0, brk - 120); u -= 1) {
+          const f2 = frame(o, c, u, angled); if (!f2) break;
+          const v = velAt(o, u, 2), sv = velAt(c, u, 10);
+          if (Math.abs(wrap(deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy)) - shipHdg(c, u))) > 25) break;
+          const d = Math.abs(f2.y + 3 * NM); if (d < bd) { bd = d; best = u; }
+        }
+        if (best !== null && best < brk - 4) {
+          const ia = o.props.IAS ? propAt(o, "IAS", best) : undefined;
+          initKt = Math.round((ia ?? velAt(o, best, 1).tas) * KT);
+          initZ = Math.round(Math.max(0, frame(o, c, best, angled)?.z ?? 0));
+        }
         let gm = 0;
         for (let u = brk; u <= brk + 30; u += 0.25) {
           gm = Math.max(gm, gAt(o, u));
@@ -572,9 +588,9 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
           if (u > brk + 5 && Math.abs(wrap(deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy)) - (shipHdg(c, u) - angled))) > 165) break;
         }
         brkG = r1(gm);
-        const n90 = num(P, "ninety"), [f1, f2] = range(P, "fortyfive");
+        const [n1, n2] = win(P, "ninety", 50), [f1, f2] = range(P, "fortyfive");
         shitHot = brkKt >= num(P, "shBreak") && brkG >= (brkKt * num(P, "shG")) / 100
-          && pattern.ninety !== undefined && Math.abs(pattern.ninety - n90) <= 50
+          && pattern.ninety !== undefined && pattern.ninety >= n1 && pattern.ninety <= n2
           && pattern.fortyfive !== undefined && pattern.fortyfive >= f1 && pattern.fortyfive <= f2
           && result === "trap" && (grade === "OK" || grade === "(OK)");
       }
@@ -610,7 +626,7 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       }
       prof.forEach(([y], i) => { if (i % 2) return; const al = aoaAt(ptime[i]); if (al !== undefined) aoaS.push([y, r1(al)]); spdS.push([y, ktAt(ptime[i])]); });
       const step = Math.max(1, Math.ceil(prof.length / 60));
-      out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true, ...(shitHot ? { shitHot } : {}), ...(brkKt !== undefined ? { brkKt, brkG } : {}),
+      out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true, ...(shitHot ? { shitHot } : {}), ...(brkKt !== undefined ? { brkKt, brkG } : {}), ...(initKt !== undefined ? { initKt, initZ } : {}),
         comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
     }
   }
