@@ -20,6 +20,6 @@ export function withCadets<R>(rows: R[], isCadet: (r: R) => boolean, lang: strin
   const ag = rows.filter((r) => !isCadet(r)), ca = rows.filter(isCadet);
   return [
     ...ag.map(row),
-    ...(ca.length ? [<tr key="cadets-h" className="bsec"><td colSpan={cols}><span>{lang === "en" ? "Cadets" : "Cadetti"}</span></td></tr>, ...ca.map(row)] : []),
+    ...(ca.length ? [<tr key="cadets-h" className="bsec"><td className="who">{lang === "en" ? "Cadets" : "Cadetti"}</td><td className="num" />{cols > 2 && <td colSpan={cols - 2} />}</tr>, ...ca.map(row)] : []),
   ];
 }
