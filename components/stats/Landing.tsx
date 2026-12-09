@@ -11,6 +11,7 @@ import { withDefaults, range, type Params } from "@/lib/stats-params";
 import { Dropdown } from "./Dropdown";
 import { FilterBar, nf } from "./FlightStats";
 import { Who, withCadets } from "./BoardWho";
+import { CircuitView } from "./Circuit";
 
 type L = "it" | "en";
 const FT = 3.28084, NM = 1852;
@@ -178,6 +179,7 @@ export function LandingDetail({ o, lang, onClose }: { o: Open; lang: L; onClose:
           <LateralView land={land} lang={lang} />
           <div className="pn"><span className="t">{L.drift2}</span><DriftView drift={land.drift ?? 0} lang={lang} /></div>
           <div className="pn"><span className="t">{L.pa}</span><PitchView land={land} ideal={W.aoa ? (W.aoa[0] + W.aoa[1]) / 2 : undefined} lang={lang} /></div>
+          <CircuitView land={land} ac={o.ac} lang={lang} />
           <div className="pn full"><span className="t">{L.aoaT}</span><AoaTrace land={land} win={W.aoa} lang={lang} /></div>
           <div className="pn full"><span className="t">{L.table}</span><ApproachTable land={land} ac={o.ac} P={P} lang={lang} /></div>
         </div>
@@ -260,16 +262,18 @@ function ProfileView({ land, lang }: { land: RunwayLanding; lang: L }) {
   const L = T[lang];
   const [dm, setDm] = useState(5);
   const ref = approachRef(land);
-  const W = 540, H = 270, pl = 118, pr = 40, pb = 24;
+  const W = 540, pl = 118, pr = 52, pb = 24, PH = 218;   // PH: plot height of the real view
   const [vm, setVm] = useState<"real" | "exp">("real");
   const E = vm === "exp" ? 3 : 1;   // expanded: deviations from the 3° glidepath ×3, a wider fan (Tommy 9/12)
   const gsFt = (d: number) => Math.tan(rad(3)) * d * FT, dev = (d: number, k: number) => gsFt(d) + (Math.tan(rad(3 + k * 0.35)) - Math.tan(rad(3))) * d * FT * E;
-  const maxD = dm * NM, top = dev(maxD, 2);
-  const stepFt = [100, 200, 250, 500, 1000].find((s) => top / s <= 5) ?? 1000;
-  const maxH = Math.ceil(top / stepFt) * stepFt;
+  const maxD = dm * NM, top = dev(maxD, 2), g = gsFt(maxD);
+  // where the 3° line ends (Tommy 9/12): real, where −1 dot was (flatter); expanded, where +1 dot was (steeper, taller chart)
+  const greenPx = vm === "exp" ? PH * (dev(maxD, 1) / top) : PH * (Math.tan(rad(2.65)) / Math.tan(rad(3.7)));
+  const pxFt = greenPx / g, ph = Math.max(PH, Math.ceil(top * pxFt) + 6), H = pb + 28 + ph, maxH = ph / pxFt;
+  const stepFt = [100, 200, 250, 500, 1000].find((s) => maxH / s <= 5) ?? 1000;
   const x = (dBefore: number) => q(pl + (1 - dBefore / maxD) * (W - pl - pr));
-  const y = (ft: number) => q(H - pb - (ft / maxH) * (H - pb - 28));
-  const path = (land.path ?? []).map((p) => [ref.gpi - p[0], p[2]] as [number, number]).filter(([d]) => d <= maxD && d >= -200).map(([d, h]) => [d, gsFt(d) + (h - gsFt(d)) * E] as [number, number]);
+  const y = (ft: number) => q(H - pb - ft * pxFt);
+  const path = finalLeg(land.path ?? []).map((p) => [ref.gpi - p[0], p[2]] as [number, number]).filter(([d]) => d <= maxD && d >= -200).map(([d, h]) => [d, gsFt(d) + (h - gsFt(d)) * E] as [number, number]);
   const nmStep = dm >= 10 ? 2 : dm >= 3 ? 1 : 0.25;
   const ticks: number[] = []; for (let n = dm; n >= -1e-9; n -= nmStep) ticks.push(Math.round(n * 100) / 100);
   return (
@@ -282,7 +286,7 @@ function ProfileView({ land, lang }: { land: RunwayLanding; lang: L }) {
         {path.length > 1 && <polyline points={path.map(([d, h]) => `${x(d).toFixed(1)},${y(h).toFixed(1)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2} />}
         {path.length > 0 && <circle cx={x(path[path.length - 1][0])} cy={y(path[path.length - 1][1])} r={3} fill="#fff" />}
         {ticks.map((n) => <text key={n} x={x(n * NM)} y={H - 6} fill="#9a9ea6" fontSize={10} textAnchor="middle">{f2(n, lang)} nm</text>)}
-                {E === 1 && Array.from({ length: maxH / stepFt + 1 }, (_, k) => k * stepFt).map((ft) => <text key={ft} x={W - pr + 6} y={y(ft) + 4} fill="#9a9ea6" fontSize={10}>{ft === maxH ? `${ft} ft` : ft}</text>)}
+                {E === 1 && Array.from({ length: Math.floor(maxH / stepFt) + 1 }, (_, k) => k * stepFt).map((ft, k, all) => <text key={ft} x={W - pr + 6} y={y(ft) + 4} fill="#9a9ea6" fontSize={10}>{k === all.length - 1 ? `${ft} ft` : ft}</text>)}
       </svg>
       <p className="meta cap">{L.profD} {E === 1 ? L.profR : L.profX}</p>
     </div>
