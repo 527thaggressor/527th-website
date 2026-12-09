@@ -259,7 +259,19 @@
 .oleg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .oleg i.k-campaign{background:rgba(236,27,48,.6)}.oleg i.k-operation{background:rgba(255,138,61,.6)}.oleg i.k-training{background:rgba(243,178,35,.6)}
 .oleg i.k-meeting{background:rgba(140,100,220,.6)}.oleg i.k-jatf{background:#3a6fd8}.oleg i.k-allies{background:rgba(63,176,106,.6)}
-@media(max-width:700px){.ocd{min-height:58px;padding:3px}.oce{font-size:9.5px;padding:1px 3px}.oce em{display:none}.ocal{padding:10px}}
+.ocal-list{display:none;list-style:none;margin:12px 0 0;padding:0}
+@media(max-width:700px){
+  .ocd{min-height:52px;padding:3px}.ocal{padding:10px}
+  .oce{height:6px;margin-top:4px;padding:0;font-size:0;border-radius:3px;pointer-events:none;overflow:hidden}.oce *{display:none} /* coloured mark only; the list below has the names */
+  .oce.k-jatf{background:#3a6fd8}.oce.k-allies{background:rgba(63,176,106,.8)}.oce.k-campaign{background:rgba(236,27,48,.8)}.oce.k-operation{background:rgba(255,138,61,.8)}.oce.k-training{background:rgba(243,178,35,.8)}.oce.k-meeting{background:rgba(140,100,220,.8)}
+  .ocal-list{display:grid;gap:6px}
+  .ocal-list li{border-left:4px solid var(--line);background:var(--bg);border-radius:2px}
+  .ocal-list a,.ocal-list span{display:block;padding:9px 10px;color:var(--ink);text-decoration:none;font-size:14px}
+  .ocal-list em{display:block;font-style:normal;font-size:12px;color:var(--mute);text-transform:capitalize;margin-bottom:2px}
+  .ocal-list .k-campaign{border-left-color:rgba(236,27,48,.8)}.ocal-list .k-operation{border-left-color:rgba(255,138,61,.8)}.ocal-list .k-training{border-left-color:rgba(243,178,35,.8)}
+  .ocal-list .k-meeting{border-left-color:rgba(140,100,220,.8)}.ocal-list .k-jatf{border-left-color:#3a6fd8}.ocal-list .k-allies{border-left-color:rgba(63,176,106,.8)}
+  .ocal-list .off a,.ocal-list .off span{color:var(--mute);text-decoration:line-through}
+}
 /* filters */
 .ofilt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:var(--bg);border:1px solid var(--line);border-radius:3px}
 .ofilt .lbl{font:600 12px var(--display);color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
