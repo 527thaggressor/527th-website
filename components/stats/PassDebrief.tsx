@@ -163,9 +163,9 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   // Two modes (Tommy 9/12): "real" draws the true angles, height over distance; "expanded" opens the fan GK times,
   // so every IFLOLS cell keeps its place and the flight is drawn in the same cell it was in on the lens, only wider.
   // Expanded (Tommy 9/12): the 3.5° line stays exactly where it is in the real chart (same slope on screen); the fan
-  // opens ×2 below it (lowest red at glide − 1.7°) and ×4 above it, and the chart grows upward to hold it. Real: true angles.
+  // opens ×3 the same above and below it (lowest red still above the deck), and the chart grows upward to hold it.
   const exp = gsMode === "exp";
-  const GKu = exp ? 4 : 1, GKd = exp ? 2 : 1;
+  const GKu = exp ? 3 : 1, GKd = GKu;
   const ex = (t: number) => (t < 0 ? GKd * t : GKu * t);
   const dispZ = ([y, z]: [number, number, number]) => { const d = Math.max(1, touch - y); const th = Math.max(-1.2, Math.min(3, (Math.atan(z / FT / d) * 180) / Math.PI - glide)); return Math.max(0, slopeFt(glide + ex(th), y)); };
   // Only what is in front of the ramp (within ~25° of the final course): the downwind leg abeam the ship is not on the lens.
@@ -362,7 +362,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
             {entryY(gz, dispZ)}
             <ShipSide x0={px(0)} y0={gz(0)} k={64 / 333} />
           </svg>
-          <p className="cap" style={{ margin: "2px 8px 4px" }}><span style={{ color: C.ok }}>— {glide}°</span><span style={{ marginLeft: 14, color: C.warn }}>{en ? "- - amber cells" : "- - celle ambra"}</span><span style={{ marginLeft: 14, color: C.bad }}>{en ? "- - red cells (low)" : "- - celle rosse (basso)"}</span><span style={{ marginLeft: 14, color: C.mute }}>{en ? `12 IFLOLS cells, limits ±0.85°${exp ? ", fan ×2 below, ×4 above" : ""}` : `12 celle IFLOLS, limiti ±0,85°${exp ? ", raggiera ×2 sotto, ×4 sopra" : ""}`}</span></p>
+          <p className="cap" style={{ margin: "2px 8px 4px" }}><span style={{ color: C.ok }}>— {glide}°</span><span style={{ marginLeft: 14, color: C.warn }}>{en ? "- - amber cells" : "- - celle ambra"}</span><span style={{ marginLeft: 14, color: C.bad }}>{en ? "- - red cells (low)" : "- - celle rosse (basso)"}</span><span style={{ marginLeft: 14, color: C.mute }}>{en ? `12 IFLOLS cells, limits ±0.85°${exp ? ", fan ×3" : ""}` : `12 celle IFLOLS, limiti ±0,85°${exp ? ", raggiera ×3" : ""}`}</span></p>
         </div>
         <div className="chart"><span className="t">{L.lu.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>
           <svg viewBox={`0 0 ${W} ${H1}`} width="100%" role="img" aria-label={L.lu}>
