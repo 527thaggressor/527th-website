@@ -209,3 +209,15 @@
 .lrd .cb{position:absolute;left:0;right:0;top:calc(100% + 4px);height:4px;border-radius:2px}
 .lrow{padding-bottom:8px}.gleg .lrd .cb{height:3px;top:calc(100% + 2px)}
 .gmini{padding-bottom:6px}
+
+/* Boards wider than the page (30 squares): pilot and average stay put, only the squares scroll (Tommy 9/12/2026).
+   No border spacing, so the row lines and the column's shadow run without gaps; the gaps are cell padding. */
+.gboard{border-spacing:0}
+.gboard td{padding:3px 0}
+.gboard td:nth-child(3){padding-left:3px}
+.gboard th{padding:0 0 6px}
+.gboard th:nth-child(1),.gboard td.who{position:sticky;left:0;z-index:2;background:var(--bg2);box-shadow:-20px 0 0 var(--bg2);width:300px;min-width:300px;max-width:300px;padding-right:14px}
+.gboard th:nth-child(2),.gboard td.num{position:sticky;left:300px;z-index:2;background:var(--bg2);box-shadow:8px 0 8px -6px rgba(0,0,0,.7);width:72px;min-width:72px;text-align:center;padding-left:0;padding-right:0}
+.gboard .who{white-space:normal}
+.gboard tr.bsec td{padding:14px 0 4px}
+@media (max-width:640px){.gboard th:nth-child(1),.gboard td.who{width:150px;min-width:150px;max-width:150px}.gboard th:nth-child(2),.gboard td.num{left:150px;width:56px;min-width:56px}}
