@@ -99,8 +99,9 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
     <section className="band zonep">
       <div className="in">
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi" || page === "gruppo"}>
-          {page !== "plancia" && <h2 className="disp zh">{title}</h2>}
-          {lead && <p className="lead">{lead}</p>}
+          {/* Pannello admin (Tommy 9/12/2026): no double header, each section has its own title. */}
+          {page !== "plancia" && page !== "admin" && <h2 className="disp zh">{title}</h2>}
+          {lead && page !== "admin" && <p className="lead">{lead}</p>}
           {page === "plancia" && <Plancia items={items} lang={lang} pilots={zp} count={all.length} fcount={fcount} t={{ profile: t.profile, modules: t.modules, events: t.events, hangar: t.hangar, menuD: t.menuD }} />}
           {page === "profilo" && <div className="zprof">
             <div className="zcol">

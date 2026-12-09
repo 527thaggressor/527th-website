@@ -5,6 +5,7 @@
 // Officers and warrants change them; the history says who changed what.
 import { useEffect, useState } from "react";
 import { PARAMS, PARAM_GROUPS, DEFAULTS, fmtParam, same, paramEn, type Params, type ParamChange } from "@/lib/stats-params";
+import { TOP_MODES, topRule, topRuleText } from "@/lib/top-rule";
 
 const TX = {
   it: { lead: "I valori con cui il sito giudica e conta: circuito e appontaggi, atterraggi (voto a punti e finestre per velivolo: ● verde manuale DCS o guida di Chuck, ● giallo forum, ● rosso valore di categoria), rifornimenti, classifiche. Nella colonna Standard c'è il valore corretto con la sua fonte; In uso è quello che il sito usa adesso. Si possono usare anche per altre statistiche in futuro.", std: "Standard", src: "Fonte dello standard", use: "In uso", unit: "Unità", tol: "Tolleranza", reset: "↺ Ripristina", save: "Salva le modifiche", saved: "Salvato.", bad: "Valore non valido", hist: "Storico delle modifiche", none: "Nessuna modifica finora.", only: "Solo officer e warrant possono cambiarli.", err: "Non riesco a caricare i parametri.", changed: "modificato" },
@@ -39,7 +40,7 @@ export function AdminParams({ lang }: { lang: string }) {
     <div className="stx">
       <p className="meta">{L.lead}</p>
       {!staff && <p className="warn">{L.only}</p>}
-      {PARAM_GROUPS.map((g) => (
+      {PARAM_GROUPS.map((g) => g.id === "top" ? <TopRules key={g.id} lang={lang} vals={vals} draft={draft} setDraft={setDraft} staff={staff} title={lang === "en" ? g.en : g.it} /> : (
         <section key={g.id}>
           <h3 className="disp">{lang === "en" ? g.en : g.it}</h3>
           <div className="swrap"><table className="stbl sparams">
@@ -63,5 +64,44 @@ export function AdminParams({ lang }: { lang: string }) {
       <h3 className="disp">{L.hist}</h3>
       {log.length ? <ul className="plog">{log.slice(0, 50).map((c, i) => <li key={i}><span className="meta">{new Date(c.at).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span> · <b>{c.by}</b> · {name(c.id)}: {c.from} → {c.to}</li>)}</ul> : <p className="meta">{L.none}</p>}
     </div>
+  );
+}
+
+// Top Hook and Top Landing by period (Tommy 9/12/2026, preview top-hook-periodo-v1): for each, what the
+// average is taken on (last N, weeks or months, year, latest campaign, two dates) and the minimum.
+const MODE_T = { it: ["Ultimi N", "Settimane", "Mesi", "Anno", "Campagna", "Dal … al"], en: ["Last N", "Weeks", "Months", "Year", "Campaign", "From … to"] };
+const toIso = (v: number) => (v ? `${Math.floor(v / 10000)}-${String(Math.floor(v / 100) % 100).padStart(2, "0")}-${String(v % 100).padStart(2, "0")}` : "");
+const fromIso = (s: string) => (s ? s.replace(/-/g, "") : "0");
+function TopRules({ lang, vals, draft, setDraft, staff, title }: { lang: string; vals: Params; draft: Record<string, string>; setDraft: (d: Record<string, string>) => void; staff: boolean; title: string }) {
+  const en = lang === "en", T = MODE_T[en ? "en" : "it"];
+  const cur: Params = { ...vals };
+  for (const [k, v] of Object.entries(draft)) if (/^(th|tl)|^topHook$/.test(k) && v !== "" && isFinite(Number(v))) cur[k] = Number(v);
+  const set = (k: string, v: string | number) => setDraft({ ...draft, [k]: String(v) });
+  const row = (k: "th" | "tl") => {
+    const r = topRule(cur, k), minId = k === "th" ? "topHook" : "tlMin";
+    const unit = k === "th" ? (en ? "traps" : "trap") : (en ? "landings" : "atterraggi");
+    return <tr key={k}>
+      <td><b>{k === "th" ? "Top Hook" : "Top Landing"}</b></td>
+      <td className="std">{k === "th" ? (en ? "by period (cruise / line period), min. 5 traps" : "a periodo (crociera / line period), min. 5 trap") : (en ? "as the Top Hook" : "come il Top Hook")}</td>
+      <td>
+        <div className="thm">{TOP_MODES.map((m) => <button key={m} type="button" className={`chip${r.mode === m ? " on" : ""}`} disabled={!staff} onClick={() => set(`${k}Mode`, m)}>{T[m]}</button>)}</div>
+        <div className="thv">
+          {(r.mode === 0 || r.mode === 1 || r.mode === 2) && <><span className="meta">{en ? "last" : r.mode === 1 ? "ultime" : "ultimi"}</span><input type="number" min={1} value={draft[`${k}N`] ?? String(r.n)} disabled={!staff} onChange={(e) => set(`${k}N`, e.target.value)} style={{ width: 70 }} /><span className="meta">{r.mode === 0 ? unit.replace(/^trap$/, "appontaggi") : r.mode === 1 ? (en ? "weeks" : "settimane") : (en ? "months" : "mesi")}</span></>}
+          {r.mode === 5 && <><span className="meta">{en ? "from" : "dal"}</span><input type="date" value={toIso(r.from)} disabled={!staff} onChange={(e) => set(`${k}From`, fromIso(e.target.value))} /><span className="meta">{en ? "to" : "al"}</span><input type="date" value={toIso(r.to)} disabled={!staff} onChange={(e) => set(`${k}To`, fromIso(e.target.value))} /></>}
+          {(r.mode === 3 || r.mode === 4) && <span className="meta">{topRuleText(r, lang)}</span>}
+        </div>
+      </td>
+      <td className="thmin"><input type="number" min={1} value={draft[minId] ?? String(r.min)} disabled={!staff} onChange={(e) => set(minId, e.target.value)} style={{ width: 70 }} /> <span className="meta">{unit}</span></td>
+    </tr>;
+  };
+  return (
+    <section>
+      <h3 className="disp">{title}</h3>
+      <div className="swrap"><table className="stbl sparams thtbl">
+        <thead><tr><th></th><th className="std">Standard</th><th>{en ? "What the average is taken on" : "Su quali passaggi si calcola la media"}</th><th>{en ? "Minimum in the period" : "Minimo nel periodo"}</th></tr></thead>
+        <tbody>{row("th")}{row("tl")}</tbody>
+      </table></div>
+      <p className="meta">{en ? "Each Top Hook and Top Landing goes, aircraft by aircraft, to the best average on these passes. The boards say what it is taken on." : "Ogni Top Hook e Top Landing va, velivolo per velivolo, alla media migliore su questi passaggi. Nei board c'è scritto su cosa è calcolato."}</p>
+    </section>
   );
 }
