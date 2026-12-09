@@ -11,7 +11,7 @@ import { acName } from "@/lib/flight-log";
 import type { Grade, Pass } from "@/lib/tacstats";
 import { lsoTranslate } from "@/lib/tacstats";
 import { GRADE_STYLE, GRADES, gradeLabel } from "@/lib/greenie";
-import { withDefaults, range, num, type Params } from "@/lib/stats-params";
+import { withDefaults, range, num, win, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
 import { LsoCalls } from "./LsoCode";
 
@@ -91,11 +91,16 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
     const from = holding ? com : 0;
     const find = (f: (p: [number, number, number]) => boolean) => { const i = app3.findIndex((p, j) => j > from && f(p)); return i < 0 ? undefined : i; };
     return { zHold, holding, com: holding ? com : undefined, hold: holding ? app3.slice(0, com + 1).reduce((bi, x, i, arr) => (x[0] < arr[bi][0] ? i : bi), 0) : undefined,
-      plat: holding ? find((p) => p[1] <= num(P, "platform") + 150) : undefined, dirty: find((p) => -p[0] <= 10 * NM && -p[0] > 9 * NM), icp: find((p) => -p[0] <= num(P, "intercept") * NM && -p[0] > (num(P, "intercept") - 0.6) * NM) };
+      plat: holding ? find((p) => p[1] <= num(P, "platform") + 150) : undefined, dirty: find((p) => -p[0] <= num(P, "dirtyNm") * NM && -p[0] > (num(P, "dirtyNm") - 1) * NM), icp: find((p) => -p[0] <= num(P, "intercept") * NM && -p[0] > (num(P, "intercept") - 0.6) * NM) };
   })();
   if (pass.case === 1) {
-    const b = num(P, "break"), d = num(P, "downwind"), n = num(P, "ninety"), [aLo, aHi] = range(P, "abeam"), [fLo, fHi] = range(P, "fortyfive");
-    circ.push({ k: "Break", std: `${b} ft · ${en ? "over or past the ship" : "sopra o oltre la nave"}`, v: pat.break !== undefined ? `${pat.break} ft` : undefined, lvl: pass.shitHot ? null : lvl(pat.break, b - 50, b + 50, 100) });
+    const b = num(P, "break"), d = num(P, "downwind"), [n1, n2] = win(P, "ninety", 50), [aLo, aHi] = range(P, "abeam"), [fLo, fHi] = range(P, "fortyfive");
+    const iK = num(P, "initialKt"), bK = num(P, "breakKt");
+    const mx = (...l: (number | null)[]) => (l.every((x) => x === null) ? null : Math.max(...l.map((x) => x ?? 0)));
+    circ.push({ k: "Initial", std: `${b} ft · ${iK} kt · ${en ? "3 nm astern" : "3 nm dietro la nave"}`, v: pass.initKt !== undefined ? `${pass.initZ} ft · ${pass.initKt} kt` : undefined,
+      lvl: pass.initKt === undefined || pass.shitHot ? null : mx(lvl(pass.initZ, b - 50, b + 50, 100), lvl(pass.initKt, iK - 25, iK + 25, 25)) });
+    circ.push({ k: "Break", std: `${b} ft · ${bK} kt · ${en ? "over or past the ship" : "sopra o oltre la nave"}`, v: pat.break !== undefined ? `${pat.break} ft${pass.brkKt !== undefined ? ` · ${pass.brkKt} kt` : ""}` : undefined,
+      lvl: pass.shitHot ? null : mx(lvl(pat.break, b - 50, b + 50, 100), lvl(pass.brkKt, bK - 25, bK + 25, 25)) });
     if (pass.brkKt !== undefined) {
       const sk = num(P, "shBreak"), sg = num(P, "shG"), need = (pass.brkKt * sg) / 100, sh = pass.brkKt >= sk && (pass.brkG ?? 0) >= need;
       circ.push({ k: "Shit hot break", std: en ? `≥ ${sk} kt · G ≥ ${sg}% of the speed · then in standard from the 90` : `≥ ${sk} kt · G ≥ ${String(sg).replace(".", ",")}% della velocità · poi in standard dal 90°`,
@@ -103,7 +108,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
     }
     circ.push({ k: en ? "Downwind" : "Sottovento", std: `${d} ft · ${en ? "gear and flaps down" : "carrello e flap giù"}`, v: pat.downwind !== undefined ? `${pat.downwind} ft` : undefined, lvl: pass.shitHot ? null : lvl(pat.downwind, d - 50, d + 50, 100) });
     circ.push({ k: "Abeam", std: `${aLo}–${aHi} nm ${en ? "from the ship" : "dalla nave"}`, v: pat.abeam !== undefined ? `${pat.abeam} nm` : undefined, call: !pass.shitHot && pat.abeam !== undefined && (pat.abeam > aHi || pat.abeam < aLo) ? (pat.abeam > aHi ? "(WIDE)AB" : "(NRW)AB") : undefined, lvl: pass.shitHot ? null : lvl(pat.abeam, aLo, aHi, 0.25) });
-    circ.push({ k: "90°", std: `${n} ft`, v: pat.ninety !== undefined ? `${pat.ninety} ft` : undefined, lvl: lvl(pat.ninety, n - 50, n + 50, 100) });
+    circ.push({ k: "90°", std: `${n1}–${n2} ft`, v: pat.ninety !== undefined ? `${pat.ninety} ft` : undefined, lvl: lvl(pat.ninety, n1, n2, 100) });
     circ.push({ k: "45°", std: `${fLo}–${fHi} ft`, v: pat.fortyfive !== undefined ? `${pat.fortyfive} ft` : undefined, lvl: lvl(pat.fortyfive, fLo, fHi, 75) });
   } else {
     const A = ph?.holding ? Math.round(ph.zHold / 1000) : undefined;
@@ -112,7 +117,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
     circ.push({ k: "Marshal", std: en ? "angels A, A+15 nm behind the ship" : "angels A, a A+15 nm dietro la nave", v: A !== undefined ? `angels ${A} · ${dAt(ph?.com)?.toFixed(1)} nm` : undefined, lvl: A !== undefined && dAt(ph?.com) !== undefined ? lvl(dAt(ph?.com), A + 14, A + 16, 2) : null });
     circ.push({ k: "Commence", std: en ? "from the marshal fix · 250 kt · 4,000 ft/min" : "dal fix del marshal · 250 kt · 4.000 ft/min", v: ph?.com !== undefined ? `${dAt(ph.com)!.toFixed(1)} nm${hd ? "" : ""}` : undefined, lvl: null });
     circ.push({ k: "Platform", std: `${num(P, "platform")} ft · ${en ? "then 2,000 ft/min" : "poi 2.000 ft/min"}`, v: ph?.plat !== undefined ? `${dAt(ph.plat)!.toFixed(1)} nm` : undefined, lvl: null });
-    circ.push({ k: "Dirty-up", std: `10 nm · ${num(P, "dirty")} ft`, v: ph?.dirty !== undefined ? `${app3[ph.dirty][1]} ft` : undefined, lvl: ph?.dirty !== undefined ? lvl(app3[ph.dirty][1], num(P, "dirty") - 100, num(P, "dirty") + 100, 200) : null });
+    circ.push({ k: "Dirty-up", std: `${num(P, "dirtyNm")} nm · ${num(P, "dirty")} ft`, v: ph?.dirty !== undefined ? `${app3[ph.dirty][1]} ft` : undefined, lvl: ph?.dirty !== undefined ? lvl(app3[ph.dirty][1], num(P, "dirty") - 100, num(P, "dirty") + 100, 200) : null });
     circ.push({ k: en ? "Glideslope intercept" : "Intercetto glideslope", std: `${num(P, "intercept")} nm · ${num(P, "dirty")} ft`, v: ph?.icp !== undefined ? `${app3[ph.icp][1]} ft` : undefined, lvl: ph?.icp !== undefined ? lvl(app3[ph.icp][1], num(P, "dirty") - 100, num(P, "dirty") + 100, 250) : null });
   }
   const grooveRows: Row[] = [];
@@ -150,7 +155,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const clip = (H: number) => <defs><clipPath id={`${cid}${H}`}><rect x={40} y={8} width={W - 40} height={H - 30} /></clipPath></defs>;   // ramp on the right, as the v3
   // Distance marks: the LSO groove sections (X, IM, IC, AR: the same in Case I and Case III); in Case III also the
   // approach fixes further out (dirty-up at 10 nm, glideslope intercept at 3 nm) and the ball call at ¾ nm (at X).
-  const FIX3: [number, string][] = pass.case === 3 ? [[10 * NM, "Dirty-up 10 nm"], [num(P, "intercept") * NM, `Glideslope intercept ${num(P, "intercept")} nm`]] : [];
+  const FIX3: [number, string][] = pass.case === 3 ? [[num(P, "dirtyNm") * NM, `Dirty-up ${num(P, "dirtyNm")} nm`], [num(P, "intercept") * NM, `Glideslope intercept ${num(P, "intercept")} nm`]] : [];
   const marks = (H: number) => <>{SECS.map((k) => SEC_D[k] <= dmax && <g key={k}><line x1={px(-SEC_D[k])} x2={px(-SEC_D[k])} y1={14} y2={H - 18} stroke={C.grid} strokeDasharray="3 4" />{(k === "X" || px(-SEC_D.AR) - px(-SEC_D.X) > 120) && <text x={px(-SEC_D[k]) - 6} y={H - 4} fill={C.mute} fontSize="12" >{k}{k === "X" && px(-SEC_D.AR) - px(-SEC_D.X) <= 120 ? "–AR" : ""}{k === "X" && pass.case === 3 ? " · ball call" : ""}</text>}</g>)}
     {FIX3.map(([d, n]) => d <= dmax * 1.001 && <g key={n}><line x1={px(-d)} x2={px(-d)} y1={14} y2={H - 18} stroke="#8b8d94" strokeDasharray="6 4" />{(() => { const left = px(-SEC_D.X) - px(-d) < 170 && px(-d) - px(-dmax) > 130; return <text x={px(-d) + (left ? -4 : 4)} y={H - 4} textAnchor={left ? "end" : "start"} fill="#cacaca" fontSize="12">{n}</text>; })()}</g>)}</>;
   const gin = pass.gin && pass.gin <= dmax ? pass.gin : undefined;
@@ -258,7 +263,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const ax = (i: number) => 50 + ((i - a0) / aN) * (aW - 80), ay = (z: number) => AH - 34 - (z / aMax) * (AH - 54);
   const tTicks: number[] = [];
   for (let t = tEnd; t >= 0; t -= 10) tTicks.push(t);
-  const stdAlt: Partial<Record<string, [number, number]>> = { break: [num(P, "break") - 50, num(P, "break") + 50], downwind: [num(P, "downwind") - 50, num(P, "downwind") + 50], abeam: [num(P, "downwind") - 50, num(P, "downwind") + 50], ninety: [num(P, "ninety") - 50, num(P, "ninety") + 50], fortyfive: range(P, "fortyfive") };
+  const stdAlt: Partial<Record<string, [number, number]>> = { break: [num(P, "break") - 50, num(P, "break") + 50], downwind: [num(P, "downwind") - 50, num(P, "downwind") + 50], abeam: [num(P, "downwind") - 50, num(P, "downwind") + 50], ninety: win(P, "ninety", 50), fortyfive: range(P, "fortyfive") };
   // Case III: the approach from the side.
   const cW = 900, cH = 270;
   const far = app3;
@@ -267,13 +272,13 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const fk = (fx(0) - fx(-fMax)) / fMax, fpy = (x: number) => cH / 2 + x * fk;   // from above: same scale both ways
   let f3 = far.length - 1; while (f3 > 0 && far[f3 - 1][0] <= far[f3][0]) f3--;
   const fEntryI = pass.gin && far.length ? far.reduce((bi, x, i) => (i >= f3 && Math.abs(x[0] + pass.gin!) < Math.abs(far[bi][0] + pass.gin!) ? i : bi), f3) : undefined;
-  const platD = 10 + (num(P, "platform") - num(P, "dirty")) / 480;
+  const platD = num(P, "dirtyNm") + (num(P, "platform") - num(P, "dirty")) / 480;
   const stdC3: [number, number][] = ph?.holding
-    ? [[-fMax, ph.zHold], [-(platD + (ph.zHold - num(P, "platform")) / 960) * NM, ph.zHold], [-platD * NM, num(P, "platform")], [-10 * NM, num(P, "dirty")], [-num(P, "intercept") * NM, num(P, "dirty")], [0, 12]]
-    : [[-fMax, num(P, "dirty")], [-10 * NM, num(P, "dirty")], [-num(P, "intercept") * NM, num(P, "dirty")], [0, 12]];
+    ? [[-fMax, ph.zHold], [-(platD + (ph.zHold - num(P, "platform")) / 960) * NM, ph.zHold], [-platD * NM, num(P, "platform")], [-num(P, "dirtyNm") * NM, num(P, "dirty")], [-num(P, "intercept") * NM, num(P, "dirty")], [0, 12]]
+    : [[-fMax, num(P, "dirty")], [-num(P, "dirtyNm") * NM, num(P, "dirty")], [-num(P, "intercept") * NM, num(P, "dirty")], [0, 12]];
   const PH3: [number | undefined, string, string][] = [
     [ph?.hold, `Marshal · angels ${ph ? Math.round(ph.zHold / 1000) : ""}`, "#e8e8e8"], [ph?.com, "Commence", "#e8e8e8"], [ph?.plat, `Platform ${num(P, "platform")} ft`, "#e8e8e8"],
-    [ph?.dirty, "Dirty-up 10 nm", "#e8e8e8"], [ph?.icp, `Glideslope intercept ${num(P, "intercept")} nm`, "#e8e8e8"], [fEntryI, entryLabel, entryCol]];
+    [ph?.dirty, `Dirty-up ${num(P, "dirtyNm")} nm`, "#e8e8e8"], [ph?.icp, `Glideslope intercept ${num(P, "intercept")} nm`, "#e8e8e8"], [fEntryI, entryLabel, entryCol]];
   const LB: [number, number, "start" | "middle" | "end"][] = [[0, -12, "middle"], [0, 20, "middle"], [10, -8, "start"], [0, 20, "middle"], [0, -12, "middle"], [0, 20, "end"]];
   const lab3 = (j: number, x: number, y: number, n: string, col: string) => <text x={x + LB[j][0]} y={y + LB[j][1]} fill={col} fontSize="12" textAnchor={LB[j][2]} fontWeight={col === "#e8e8e8" ? 400 : 600} paintOrder="stroke" stroke="#1b1c20" strokeWidth={3}>{n}</text>;
   const ticks3 = [5, 10, 15, 20, 25, 30, 35, 40].filter((d) => d * NM <= fMax);
