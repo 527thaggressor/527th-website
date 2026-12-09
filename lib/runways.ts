@@ -11,6 +11,7 @@
 
 import { RUNWAY_DATA } from "./runways-data.ts";
 import { RUNWAY_AIM } from "./runways-aim.ts";
+import { aimCentre } from "./runway-marks.ts";
 
 export type Runway = { map: string; ab: string; name: string; thr: { x: number; z: number }; hdg: number; len: number; wid: number; lat?: number; lon?: number; aim?: number; tdz?: number };
 
@@ -23,8 +24,9 @@ export const RUNWAYS: Runway[] = RUNWAY_DATA.map(([map, ab, name, x, z, hdg, len
   return r;
 });
 
-/** ICAO (Annex 14): aiming point by landing distance available. */
-export const aimDist = (r: Pick<Runway, "len" | "aim">) => r.aim ?? (r.len < 800 ? 150 : r.len < 1200 ? 250 : r.len < 2400 ? 300 : 400);
+/** Centre of the aiming point from the threshold: measured (r.aim = start of its stripes) or the
+ *  one of the runway's length class (runway-marks.ts, Tommy 9/12: on the 150 m steps, 450 m on long runways). */
+export const aimDist = (r: Pick<Runway, "len" | "aim">) => aimCentre(r.len, r.aim);
 
 /** Where (u, v) is from the threshold of r: metres along the course and to its right. */
 export function onAxis(r: Runway, u: number, v: number) {
