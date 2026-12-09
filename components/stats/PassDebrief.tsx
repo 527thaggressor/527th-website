@@ -134,6 +134,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const maxAvail = Math.max(1, ...prof.map(([y]) => -y)) / NM;
   const OPTS = [10, 5, 3, 2, 1].filter((d) => d <= Math.ceil(maxAvail * 1.05) || d === 1);
   const [range0, setRange] = useState<number>(Math.min(1, OPTS[0]));
+  const [gsMode, setGsMode] = useState<"exp" | "real">("exp");
   const dmax = range0 * NM;
   const shown = finalSeg.filter(([y]) => -y <= dmax);
   const px = (y: number) => 40 + ((dmax + y) / dmax) * (W - 110);
@@ -152,12 +153,23 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const CELL = 1.7 / 12;
   const IFLOLS: [number, string, string][] = Array.from({ length: 13 }, (_, i) => { const t = (i - 6) * CELL; return [t, t === 0 ? C.ok : i <= 2 ? C.bad : C.warn, t === 0 ? "6 5" : "3 4"]; });
   const slopeFt = (deg: number, y: number) => Math.tan((deg * Math.PI) / 180) * (touch - y) * FT;
-  const gzMax = Math.max(slopeFt(glide + 0.85, -dmax) * 1.08, ...shown.map((p) => p[1] * 1.05), 60);
+  // Two modes (Tommy 9/12): "real" draws the true angles, height over distance; "expanded" opens the fan GK times,
+  // so every IFLOLS cell keeps its place and the flight is drawn in the same cell it was in on the lens, only wider.
+  const GK = gsMode === "exp" ? 2 : 1;
+  const dispZ = ([y, z]: [number, number, number]) => { const d = Math.max(1, touch - y); const th = Math.max(-1.2, Math.min(3, (Math.atan(z / FT / d) * 180) / Math.PI - glide)); return Math.max(0, slopeFt(glide + GK * th, y)); };
+  const gzMax = slopeFt(glide + 0.85 * GK, -dmax) * 1.06;
+  // Only what is in front of the ramp (within ~25° of the final course): the downwind leg abeam the ship is not on the lens.
+  const gsLine = prof.filter(([y, , x]) => Math.abs(x) < 0.45 * Math.max(1, touch - y));
   const gz = (v: number) => H1 - 28 - (v / gzMax) * (H1 - 46);
   const fan = (f: (d: number) => number, yf: (v: number) => number, col: string, dash: string, key: string) => <g key={key}>{[1, -1].map((s) => <line key={s} x1={px(0)} y1={yf(0)} x2={px(-dmax)} y2={yf(s * f(dmax))} stroke={col} strokeDasharray={dash} />)}</g>;
   const entryY = (yf: (v: number) => number, val: (p: [number, number, number]) => number) => { if (!gin) return null; const p = finalSeg.reduce((a, x) => (Math.abs(x[0] + gin) < Math.abs(a[0] + gin) ? x : a), finalSeg[0]); return p ? <g><circle cx={px(-gin)} cy={yf(val(p))} r={5} fill={entryCol} /><text x={px(-gin)} y={yf(val(p)) - 10} fill={entryCol} fontSize="13" textAnchor="middle" fontWeight={600}>{entryLabel}</text></g> : null; };
   // Lineup.
-  const luMax = Math.max(Math.tan((luTol[1] * Math.PI) / 180) * dmax * 1.25, ...shown.map(([, , x]) => Math.abs(x)), 10);
+  // The fan fills the box: the turn before the groove no longer squeezes it (it is clipped at the edge).
+  // The fan of the Long Range Laser Lineup System (DCS Supercarrier guide): steady amber within 0.5° of the centreline;
+  // red to the left, green to the right: steady to 0.75°, slow flashing to 4°, fast flashing to 6°.
+  const lat = (deg: number) => Math.tan((deg * Math.PI) / 180) * dmax;
+  const LRLS: [number, number, string, number][] = [[-0.5, 0.5, C.warn, 0.22], [0.5, 0.75, C.ok, 0.22], [0.75, 4, C.ok, 0.1], [4, 6, C.ok, 0.04], [-0.75, -0.5, C.bad, 0.22], [-4, -0.75, C.bad, 0.1], [-6, -4, C.bad, 0.04]];
+  const luMax = lat(gsMode === "exp" ? 3.2 : 6.3);   // expanded: the same zoom ×2 as the glideslope
   const ly = (v: number) => H1 / 2 + (v / luMax) * (H1 / 2 - 20);
   // Ramp and wires: the last 160 m and the deck.
   const RW = W, RH = 200, rx = (y: number) => 60 + ((y + 160) / 280) * (RW - 90), ry = (z: number) => RH - 30 - (z / 60) * (RH - 50);
@@ -328,27 +340,29 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
           <h3 style={{ margin: 0 }}>{L.gT}</h3><span className="meta">{L.gD}</span>
           <span className="schips" style={{ marginLeft: "auto" }}><span className="meta" style={{ marginRight: 6 }}>{L.dist}</span>{OPTS.map((d) => <button key={d} type="button" className={range0 === d ? "on" : ""} onClick={() => setRange(d)}>{d} nm</button>)}</span>
         </div>
-        <div className="chart"><span className="t">{L.gs.toUpperCase()}</span>
+        <div className="chart"><span className="t">{L.gs.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>
           <svg viewBox={`0 0 ${W} ${H1}`} width="100%" role="img" aria-label={L.gs}>
             {marks(H1)}
-            {IFLOLS.map(([t, col, dash]) => <line key={t} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(glide + t, -dmax))} stroke={col} strokeDasharray={dash} strokeWidth={t === 0 ? 1.4 : 0.9} strokeOpacity={t === 0 || Math.abs(t) > 0.84 ? 1 : 0.7} />)}
-            <text x={W - 12} y={20} textAnchor="end" fontSize="11"><tspan fill={C.ok}>— {glide}°</tspan><tspan dx={14} fill={C.warn}>— {en ? "IFLOLS cells" : "celle IFLOLS"} ({en ? CELL.toFixed(2) : CELL.toFixed(2).replace(".", ",")}° {en ? "each" : "l'una"})</tspan><tspan dx={14} fill={C.bad}>— {en ? "red cells (low)" : "celle rosse (basso)"}</tspan><tspan dx={14} fill={C.mute}>{en ? "limits ±0.85°" : "limiti ±0,85°"}</tspan></text>
-            {[gzMax / 4, gzMax / 2, (3 * gzMax) / 4].map((v) => { const r = v > 400 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10; return <text key={v} x={6} y={gz(r) + 4} fill={C.mute} fontSize="11">{r} ft</text>; })}
-            {clip(H1)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${H1})`} points={prof.map((p) => `${px(p[0])},${gz(Math.max(0, Math.min(gzMax * 1.5, p[1])))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={H1 / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
-            {entryY(gz, (p) => p[1])}
+            {IFLOLS.map(([t, col, dash]) => <line key={t} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(glide + GK * t, -dmax))} stroke={col} strokeDasharray={dash} strokeWidth={t === 0 ? 1.4 : 0.9} strokeOpacity={t === 0 || Math.abs(t) > 0.84 ? 1 : 0.7} />)}
+            {GK === 1 && [gzMax / 4, gzMax / 2, (3 * gzMax) / 4].map((v) => { const r = v > 400 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10; return <text key={v} x={6} y={gz(r) + 4} fill={C.mute} fontSize="11">{r} ft</text>; })}
+            {clip(H1)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${H1})`} points={gsLine.map((p) => `${px(p[0])},${gz(dispZ(p))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={H1 / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
+            {entryY(gz, dispZ)}
             <ShipSide x0={px(0)} y0={gz(0)} k={64 / 333} />
           </svg>
+          <p className="cap" style={{ margin: "2px 8px 4px" }}><span style={{ color: C.ok }}>— {glide}°</span><span style={{ marginLeft: 14, color: C.warn }}>{en ? "- - amber cells" : "- - celle ambra"}</span><span style={{ marginLeft: 14, color: C.bad }}>{en ? "- - red cells (low)" : "- - celle rosse (basso)"}</span><span style={{ marginLeft: 14, color: C.mute }}>{en ? `12 IFLOLS cells, limits ±0.85°${GK > 1 ? `, fan ×${GK}` : ""}` : `12 celle IFLOLS, limiti ±0,85°${GK > 1 ? `, raggiera ×${GK}` : ""}`}</span></p>
         </div>
-        <div className="chart"><span className="t">{L.lu.toUpperCase()}</span>
+        <div className="chart"><span className="t">{L.lu.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>
           <svg viewBox={`0 0 ${W} ${H1}`} width="100%" role="img" aria-label={L.lu}>
             {marks(H1)}
             <text x={px(-dmax) + 4} y={30} fill={C.mute} fontSize="11">{L.left}</text><text x={px(-dmax) + 4} y={H1 - 26} fill={C.mute} fontSize="11">{L.right}</text>
-            <line x1={px(-dmax)} x2={px(0)} y1={ly(0)} y2={ly(0)} stroke={C.ok} strokeDasharray="6 5" />
-            {fan((d) => Math.tan((luTol[0] * Math.PI) / 180) * d, ly, C.warn, "4 4", "c")}{fan((d) => Math.tan((luTol[1] * Math.PI) / 180) * d, ly, C.bad, "4 4", "d")}
+            {LRLS.map(([a0, a1, col, op], i) => <polygon key={`l${i}`} clipPath={`url(#${cid}${H1 + 1})`} points={`${px(0)},${ly(0)} ${px(-dmax)},${ly(lat(a0))} ${px(-dmax)},${ly(lat(a1))}`} fill={col} fillOpacity={op} />)}
+            {[0.5, 0.75, 4, 6].flatMap((a) => [a, -a]).map((a) => <line key={a} clipPath={`url(#${cid}${H1 + 1})`} x1={px(0)} y1={ly(0)} x2={px(-dmax)} y2={ly(lat(a))} stroke={Math.abs(a) === 0.5 ? C.warn : a > 0 ? C.ok : C.bad} strokeDasharray={Math.abs(a) <= 0.75 ? undefined : Math.abs(a) === 4 ? "8 5" : "2 3"} strokeWidth={0.9} strokeOpacity={0.8} />)}
+            <line x1={px(-dmax)} x2={px(0)} y1={ly(0)} y2={ly(0)} stroke={C.warn} strokeDasharray="6 5" strokeOpacity={0.6} />
             {clip(H1 + 1)}{shown.length > 1 && <polyline clipPath={`url(#${cid}${H1 + 1})`} points={prof.map(([y, , x]) => `${px(y)},${ly(Math.max(-luMax * 3, Math.min(luMax * 3, x)))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />}
             {entryY(ly, (p) => p[2])}
             <Ship to={(x, y) => [px(0) + y * 0.2, ly(0) + x * 0.2]} angled={num(P, "angled")} wires={wires} wire={pass.wire} />
           </svg>
+          <p className="cap" style={{ margin: "2px 8px 4px" }}>{en ? "LRLS laser: amber steady ±0.5° · red (left) / green (right) steady to 0.75°, slow flashing to 4°, fast flashing to 6° · solid line = steady, long dashes = slow flashing, dots = fast flashing" : "Laser LRLS: ambra fisso ±0,5° · rosso (sinistra) / verde (destra) fisso fino a 0,75°, lampeggio lento fino a 4°, veloce fino a 6° · riga continua = fisso, trattini lunghi = lampeggio lento, puntini = lampeggio veloce"}</p>
         </div>
         <div className="chart"><span className="t">{L.aoaT.toUpperCase()}</span>
           {SECS.some((k) => pass.pts[k]?.aoa !== undefined) || pass.aoaS?.length ? (
