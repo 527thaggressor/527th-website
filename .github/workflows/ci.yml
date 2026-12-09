@@ -1,0 +1,20 @@
+# Check on every pull request (Tommy, 9/12/2026): tests and a full build on GitHub, free for a
+# public repository. Vercel builds only main (vercel.json, git.deploymentEnabled), so the
+# daily deploy limit of the free plan goes to the real releases, not to branch previews.
+name: Build e test
+on:
+  pull_request:
+  workflow_dispatch:
+concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env: { NEXT_TELEMETRY_DISABLED: "1" }
