@@ -107,7 +107,7 @@ export function useLandingDetail(log: FlightLog) {
 export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang: L; params: Params; only?: string }) {
   const L = T[lang];
   const [f, setF] = useState<Filter>({});
-  const [n, setN] = useState(Number(params.ldLast ?? 10));
+  const [n, setN] = useState(Number(params.ldLast ?? 20));
   const fl = useMemo(() => filterLog(log, f), [log, f]);
   const d = useLandingDetail(log);
   const ls = fl.landings ?? [];

@@ -131,7 +131,7 @@ export function useDebrief(log: FlightLog) {
 export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang: L; params: Params; only?: string }) {
   const L = S[lang].gb;
   const [f, setF] = useState<Filter>({});
-  const [n, setN] = useState(Number(params.gpaLast ?? 10));
+  const [n, setN] = useState(Number(params.gbLast ?? 20));
   const [src, setSrc] = useState<"" | "lso" | "auto">("");
   const [kc, setKc] = useState<"" | "1" | "3">("");
   const [dn, setDn] = useState<"" | "d" | "n">("");

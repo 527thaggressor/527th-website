@@ -75,7 +75,7 @@ export const PARAMS: ParamDef[] = [
   ]),
   ...(["usaf", "navy"] as Family[]).flatMap((f) => CIRCUIT_ITEMS.filter((x) => CIRCUIT_STD[f][x.k]).map((x): ParamDef => (
     { id: `cu.${f}.${x.k}`, group: "circuit", it: `${CIRCUIT_NAME[f].it} · ${x.it}`, en: `${CIRCUIT_NAME[f].en} · ${x.en}`, unit: x.unit, std: CIRCUIT_STD[f][x.k]!, src: CIRCUIT_NAME[f].src }))),
-  { id: "ldLast", group: "land", it: "Media atterraggi: ultimi", en: "Landing average: last", unit: "atterraggi", std: 10, src: "come la Greenie Board" },
+  { id: "ldLast", group: "land", it: "Media atterraggi: ultimi", en: "Landing average: last", unit: "atterraggi", std: 20, src: "come la Greenie Board" },
   ...LANDING_STD.flatMap((a): ParamDef[] => {
     const src = a.src === "g" ? "manuale DCS / guida di Chuck" : a.src === "y" ? "forum, da verificare" : "valore di categoria";
     return [
@@ -98,6 +98,7 @@ export const PARAMS: ParamDef[] = [
   { id: "tlFrom", group: "top", it: "Top Landing: dal", en: "Top Landing: from", unit: "", std: 0, src: "" },
   { id: "tlTo", group: "top", it: "Top Landing: al", en: "Top Landing: to", unit: "", std: 0, src: "" },
   { id: "tlMin", group: "top", it: "Top Landing: atterraggi minimi", en: "Top Landing: fewest landings", unit: "", std: 5, src: "come il Top Hook" },
+  { id: "gbLast", group: "rank", it: "Greenie Board: caselle mostrate", en: "Greenie Board: squares shown", unit: "appontaggi", std: 20, src: "Tommy 9/12" },
   { id: "gpaLast", group: "rank", it: "Media voti: ultimi", en: "Grade average: last", unit: "appontaggi", std: 10, src: "DKS / Marina" },
   { id: "accMin", group: "rank", it: "Precisione armi: lanci minimi", en: "Weapon accuracy: fewest shots", unit: "", std: 4, src: "predefinito del sito" },
 ];
