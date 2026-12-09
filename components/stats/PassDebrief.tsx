@@ -145,7 +145,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const clip = (H: number) => <defs><clipPath id={`${cid}${H}`}><rect x={40} y={8} width={W - 40} height={H - 30} /></clipPath></defs>;   // ramp on the right, as the v3
   // Distance marks: the LSO groove sections (X, IM, IC, AR: the same in Case I and Case III); in Case III also the
   // approach fixes further out (dirty-up at 10 nm, glideslope intercept at 3 nm) and the ball call at ¾ nm (at X).
-  const FIX3: [number, string][] = pass.case === 3 ? [[10 * NM, "Dirty-up 10 nm"], [num(P, "intercept") * NM, `${en ? "Glideslope" : "Planata"} ${num(P, "intercept")} nm`]] : [];
+  const FIX3: [number, string][] = pass.case === 3 ? [[10 * NM, "Dirty-up 10 nm"], [num(P, "intercept") * NM, `Glideslope intercept ${num(P, "intercept")} nm`]] : [];
   const marks = (H: number) => <>{SECS.map((k) => SEC_D[k] <= dmax && <g key={k}><line x1={px(-SEC_D[k])} x2={px(-SEC_D[k])} y1={14} y2={H - 18} stroke={C.grid} strokeDasharray="3 4" />{(k === "X" || px(-SEC_D.AR) - px(-SEC_D.X) > 120) && <text x={px(-SEC_D[k]) - 6} y={H - 4} fill={C.mute} fontSize="12" >{k}{k === "X" && px(-SEC_D.AR) - px(-SEC_D.X) <= 120 ? "–AR" : ""}{k === "X" && pass.case === 3 ? " · ball call" : ""}</text>}</g>)}
     {FIX3.map(([d, n]) => d <= dmax * 1.001 && <g key={n}><line x1={px(-d)} x2={px(-d)} y1={14} y2={H - 18} stroke="#8b8d94" strokeDasharray="6 4" />{(() => { const left = px(-SEC_D.X) - px(-d) < 170 && px(-d) - px(-dmax) > 130; return <text x={px(-d) + (left ? -4 : 4)} y={H - 4} textAnchor={left ? "end" : "start"} fill="#cacaca" fontSize="12">{n}</text>; })()}</g>)}</>;
   const gin = pass.gin && pass.gin <= dmax ? pass.gin : undefined;
@@ -162,16 +162,18 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const slopeFt = (deg: number, y: number) => Math.tan((deg * Math.PI) / 180) * (touch - y) * FT;
   // Two modes (Tommy 9/12): "real" draws the true angles, height over distance; "expanded" opens the fan GK times,
   // so every IFLOLS cell keeps its place and the flight is drawn in the same cell it was in on the lens, only wider.
-  // Expanded (Tommy 9/12): the lowest red line stays at glide − 2 × 0.85°, the fan opens ×4 above it (the 3.5° line
-  // is drawn at about glide + 1.7°). The chart is taller than the others, so the slopes read steeper. Real: the true angles.
-  const GK = gsMode === "exp" ? 4 : 1;
-  const CEN = gsMode === "exp" ? glide + 1.7 : glide;
-  const dispZ = ([y, z]: [number, number, number]) => { const d = Math.max(1, touch - y); const th = Math.max(-1.2, Math.min(3, (Math.atan(z / FT / d) * 180) / Math.PI - glide)); return Math.max(0, slopeFt(CEN + GK * th, y)); };
-  const gzMax = slopeFt(CEN + 0.85 * GK, -dmax) * 1.06;
+  // Expanded (Tommy 9/12): the 3.5° line stays exactly where it is in the real chart (same slope on screen); the fan
+  // opens ×2 below it (lowest red at glide − 1.7°) and ×4 above it, and the chart grows upward to hold it. Real: true angles.
+  const exp = gsMode === "exp";
+  const GKu = exp ? 4 : 1, GKd = exp ? 2 : 1;
+  const ex = (t: number) => (t < 0 ? GKd * t : GKu * t);
+  const dispZ = ([y, z]: [number, number, number]) => { const d = Math.max(1, touch - y); const th = Math.max(-1.2, Math.min(3, (Math.atan(z / FT / d) * 180) / Math.PI - glide)); return Math.max(0, slopeFt(glide + ex(th), y)); };
   // Only what is in front of the ramp (within ~25° of the final course): the downwind leg abeam the ship is not on the lens.
   const gsLine = prof.filter(([y, , x]) => Math.abs(x) < 0.45 * Math.max(1, touch - y));
-  const HG = 300;
-  const gz = (v: number) => HG - 28 - (v / gzMax) * (HG - 46);
+  const HR = 300, gzR = slopeFt(glide + 0.85, -dmax) * 1.06, pxFt = (HR - 46) / gzR;
+  const gzMax = exp ? slopeFt(glide + ex(0.85), -dmax) * 1.06 : gzR;
+  const HG = Math.round(46 + gzMax * pxFt);
+  const gz = (v: number) => HG - 28 - v * pxFt;
   const fan = (f: (d: number) => number, yf: (v: number) => number, col: string, dash: string, key: string) => <g key={key}>{[1, -1].map((s) => <line key={s} x1={px(0)} y1={yf(0)} x2={px(-dmax)} y2={yf(s * f(dmax))} stroke={col} strokeDasharray={dash} />)}</g>;
   const entryY = (yf: (v: number) => number, val: (p: [number, number, number]) => number) => { if (!gin) return null; const p = finalSeg.reduce((a, x) => (Math.abs(x[0] + gin) < Math.abs(a[0] + gin) ? x : a), finalSeg[0]); return p ? <g><circle cx={px(-gin)} cy={yf(val(p))} r={5} fill={entryCol} /><text x={px(-gin)} y={yf(val(p)) - 10} fill={entryCol} fontSize="13" textAnchor="middle" fontWeight={600}>{entryLabel}</text></g> : null; };
   // Lineup.
@@ -235,7 +237,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
     : [[-fMax, num(P, "dirty")], [-10 * NM, num(P, "dirty")], [-num(P, "intercept") * NM, num(P, "dirty")], [0, 12]];
   const PH3: [number | undefined, string, string][] = [
     [ph?.hold, `Marshal · angels ${ph ? Math.round(ph.zHold / 1000) : ""}`, "#e8e8e8"], [ph?.com, "Commence", "#e8e8e8"], [ph?.plat, `Platform ${num(P, "platform")} ft`, "#e8e8e8"],
-    [ph?.dirty, "Dirty-up 10 nm", "#e8e8e8"], [ph?.icp, `${en ? "Glideslope" : "Planata"} ${num(P, "intercept")} nm`, "#e8e8e8"], [fEntryI, entryLabel, entryCol]];
+    [ph?.dirty, "Dirty-up 10 nm", "#e8e8e8"], [ph?.icp, `Glideslope intercept ${num(P, "intercept")} nm`, "#e8e8e8"], [fEntryI, entryLabel, entryCol]];
   const LB: [number, number, "start" | "middle" | "end"][] = [[0, -12, "middle"], [0, 20, "middle"], [10, -8, "start"], [0, 20, "middle"], [0, -12, "middle"], [0, 20, "end"]];
   const lab3 = (j: number, x: number, y: number, n: string, col: string) => <text x={x + LB[j][0]} y={y + LB[j][1]} fill={col} fontSize="12" textAnchor={LB[j][2]} fontWeight={col === "#e8e8e8" ? 400 : 600} paintOrder="stroke" stroke="#1b1c20" strokeWidth={3}>{n}</text>;
   const ticks3 = [5, 10, 15, 20, 25, 30, 35, 40].filter((d) => d * NM <= fMax);
@@ -354,13 +356,13 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
         <div className="chart"><span className="t">{L.gs.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>
           <svg viewBox={`0 0 ${W} ${HG}`} width="100%" role="img" aria-label={L.gs}>
             {marks(HG)}
-            {IFLOLS.map(([t, col, dash]) => <line key={t} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(CEN + GK * t, -dmax))} stroke={col} strokeDasharray={dash} strokeWidth={t === 0 ? 1.4 : 0.9} strokeOpacity={t === 0 || Math.abs(t) > 0.84 ? 1 : 0.7} />)}
-            {GK === 1 && [gzMax / 4, gzMax / 2, (3 * gzMax) / 4].map((v) => { const r = v > 400 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10; return <text key={v} x={6} y={gz(r) + 4} fill={C.mute} fontSize="11">{r} ft</text>; })}
+            {IFLOLS.map(([t, col, dash]) => <line key={t} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(glide + ex(t), -dmax))} stroke={col} strokeDasharray={dash} strokeWidth={t === 0 ? 1.4 : 0.9} strokeOpacity={t === 0 || Math.abs(t) > 0.84 ? 1 : 0.7} />)}
+            {!exp && [gzMax / 4, gzMax / 2, (3 * gzMax) / 4].map((v) => { const r = v > 400 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10; return <text key={v} x={6} y={gz(r) + 4} fill={C.mute} fontSize="11">{r} ft</text>; })}
             {clip(HG)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${HG})`} points={gsLine.map((p) => `${px(p[0])},${gz(dispZ(p))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={HG / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
             {entryY(gz, dispZ)}
             <ShipSide x0={px(0)} y0={gz(0)} k={64 / 333} />
           </svg>
-          <p className="cap" style={{ margin: "2px 8px 4px" }}><span style={{ color: C.ok }}>— {glide}°</span><span style={{ marginLeft: 14, color: C.warn }}>{en ? "- - amber cells" : "- - celle ambra"}</span><span style={{ marginLeft: 14, color: C.bad }}>{en ? "- - red cells (low)" : "- - celle rosse (basso)"}</span><span style={{ marginLeft: 14, color: C.mute }}>{en ? `12 IFLOLS cells, limits ±0.85°${GK > 1 ? `, fan ×${GK}` : ""}` : `12 celle IFLOLS, limiti ±0,85°${GK > 1 ? `, raggiera ×${GK}` : ""}`}</span></p>
+          <p className="cap" style={{ margin: "2px 8px 4px" }}><span style={{ color: C.ok }}>— {glide}°</span><span style={{ marginLeft: 14, color: C.warn }}>{en ? "- - amber cells" : "- - celle ambra"}</span><span style={{ marginLeft: 14, color: C.bad }}>{en ? "- - red cells (low)" : "- - celle rosse (basso)"}</span><span style={{ marginLeft: 14, color: C.mute }}>{en ? `12 IFLOLS cells, limits ±0.85°${exp ? ", fan ×2 below, ×4 above" : ""}` : `12 celle IFLOLS, limiti ±0,85°${exp ? ", raggiera ×2 sotto, ×4 sopra" : ""}`}</span></p>
         </div>
         <div className="chart"><span className="t">{L.lu.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>
           <svg viewBox={`0 0 ${W} ${H1}`} width="100%" role="img" aria-label={L.lu}>
