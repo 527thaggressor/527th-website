@@ -4,8 +4,9 @@
 // changed value shows in yellow with "Ripristina". Ranges are [min, max].
 
 import { LANDING_STD } from "./landing-std.ts";
+import { CIRCUIT_STD, CIRCUIT_NAME, CIRCUIT_ITEMS, type Family } from "./circuit-std.ts";
 
-export type ParamGroup = "case1" | "case3" | "lso" | "land" | "landac" | "aar" | "top" | "rank";
+export type ParamGroup = "case1" | "case3" | "lso" | "land" | "landrw" | "circuit" | "landac" | "aar" | "top" | "rank";
 export type ParamDef = { id: string; group: ParamGroup; it: string; en: string; unit: string; std: number | [number, number]; src: string; tol?: string; min?: number; max?: number;
   /** How sure the standard is (landings by aircraft): g manual or Chuck, y forum or partial, r not found (category value). */ dot?: "g" | "y" | "r" };
 
@@ -14,6 +15,8 @@ export const PARAM_GROUPS: { id: ParamGroup; it: string; en: string }[] = [
   { id: "case3", it: "Case III", en: "Case III" },
   { id: "lso", it: "LSO e appontaggi", en: "LSO and traps" },
   { id: "land", it: "Atterraggi · voto a punti", en: "Landings · points" },
+  { id: "landrw", it: "Atterraggi · punto di contatto", en: "Landings · touchdown point" },
+  { id: "circuit", it: "Circuito a vista (overhead)", en: "Visual circuit (overhead)" },
   { id: "landac", it: "Atterraggi per velivolo", en: "Landings by aircraft" },
   { id: "aar", it: "Rifornimenti in volo", en: "Air-to-air refuelling" },
   { id: "top", it: "Top Hook e Top Landing", en: "Top Hook and Top Landing" },
@@ -25,7 +28,7 @@ const EN_TEXT: Record<string, string> = { "predefinito del sito": "site default"
   "misurato sui nostri Tacview e confrontato con DKS (8 cavi su 9 uguali)": "measured on our Tacviews and checked against DKS (8 wires out of 9 match)",
   "misurato sui nostri Tacview (classe Nimitz: circa 9°)": "measured on our Tacviews (Nimitz class: about 9°)", appontaggi: "traps",
   punti: "points", atterraggi: "landings", "come la Greenie Board": "as the Greenie Board", "come il Top Hook": "as the Top Hook", "Marina: a periodo (crociera / line period)": "Navy: by period (cruise / line period)", "manuale DCS / guida di Chuck": "DCS manual / Chuck's guide", "forum, da verificare": "forum, to be checked", "valore di categoria": "category value",
-  "ICAO Annesso 14 (un terzo della pista se più corta)": "ICAO Annex 14 (a third of the runway if shorter)", "ILS: 1 dot = 0,35° glideslope, 1,25° localizer": "ILS: 1 dot = 0.35° glideslope, 1.25° localizer" };
+  "ICAO Annesso 14 (metà pista se più corta di 1800 m)": "ICAO Annex 14 (half the runway if shorter than 1800 m)", "Tommy 9/12": "Tommy 9/12", "ILS: 1 dot = 0,35° glideslope, 1,25° localizer": "ILS: 1 dot = 0.35° glideslope, 1.25° localizer" };
 export const paramEn = (s: string) => EN_TEXT[s] ?? s.replace(/(\d),(\d)/g, "$1.$2");
 
 export const PARAMS: ParamDef[] = [
@@ -58,11 +61,20 @@ export const PARAMS: ParamDef[] = [
   { id: "ldRateTol", group: "land", it: "Rateo di discesa: \"un po'\" oltre il massimo fino a", en: "Rate: \"a little\" over the top up to", unit: "%", std: 50, src: "predefinito del sito" },
   { id: "ldAoaTol", group: "land", it: "AoA: \"un po'\" fuori finestra fino a", en: "AoA: \"a little\" out up to", unit: "°", std: 1.5, src: "predefinito del sito" },
   { id: "ldPitchTol", group: "land", it: "Assetto (pitch): \"un po'\" sopra il massimo fino a", en: "Pitch: \"a little\" over the top up to", unit: "°", std: 1, src: "predefinito del sito" },
+  { id: "ldG", group: "land", it: "G al contatto: in finestra / un po' (oltre = molto)", en: "G at the contact: in window / a little (beyond = a lot)", unit: "G", std: [1.5, 2], src: "predefinito del sito, da tarare sui Tacview" },
   { id: "ldDrift", group: "land", it: "Deriva: in finestra / un po' (oltre = molto)", en: "Drift: in window / a little (beyond = a lot)", unit: "°", std: [3, 6], src: "predefinito del sito" },
-  { id: "ldCl", group: "land", it: "Asse pista: in finestra / un po' (% di metà pista)", en: "Centreline: in window / a little (% of half the width)", unit: "%", std: [25, 50], src: "predefinito del sito" },
+  { id: "ldCl", group: "land", it: "Asse pista: in finestra / un po' (% di metà pista)", en: "Centreline: in window / a little (% of half the width)", unit: "%", std: [20, 40], src: "Tommy 9/12" },
   { id: "ldDots", group: "land", it: "Ultimo miglio: in finestra / un po' (glide slope e localizer)", en: "Last mile: in window / a little (glideslope and localizer)", unit: "dot", std: [1, 2], src: "ILS: 1 dot = 0,35° glideslope, 1,25° localizer" },
-  { id: "ldTdz", group: "land", it: "Touchdown zone dalla soglia", en: "Touchdown zone from the threshold", unit: "m", std: 900, src: "ICAO Annesso 14 (un terzo della pista se più corta)" },
-  { id: "ldLong", group: "land", it: "Lungo: \"un po'\" oltre la touchdown zone fino a", en: "Long: \"a little\" past the touchdown zone up to", unit: "m", std: 300, src: "predefinito del sito" },
+  { id: "ldTdz", group: "landrw", it: "Touchdown zone dalla soglia (oltre = L)", en: "Touchdown zone from the threshold (beyond = L)", unit: "m", std: 900, src: "ICAO Annesso 14 (metà pista se più corta di 1800 m)" },
+  // Bands of the touchdown point from the centre of the aiming point, by runway length (Tommy 9/12/2026, "Taratura pista ICAO").
+  ...([["a", "< 800 m", 25, 25, 75, 100], ["b", "800–1199 m", 50, 50, 150, 150], ["c", "1200–2399 m", 50, 50, 150, 200], ["d", "≥ 2400 m", 75, 75, 225, 225]] as const).flatMap(([k, t, ob, oa, sh, lo]): ParamDef[] => [
+    { id: `ldZob.${k}`, group: "landrw", it: `Piste ${t} · ottimale: prima dell'aiming point fino a`, en: `Runways ${t} · optimal: before the aiming point up to`, unit: "m", std: ob, src: "Tommy 9/12" },
+    { id: `ldZoa.${k}`, group: "landrw", it: `Piste ${t} · ottimale: dopo l'aiming point fino a`, en: `Runways ${t} · optimal: past the aiming point up to`, unit: "m", std: oa, src: "Tommy 9/12" },
+    { id: `ldZs.${k}`, group: "landrw", it: `Piste ${t} · un po' corto: prima dell'aiming point fino a (oltre = molto corto)`, en: `Runways ${t} · a little short: before the aiming point up to (beyond = well short)`, unit: "m", std: sh, src: "Tommy 9/12" },
+    { id: `ldZl.${k}`, group: "landrw", it: `Piste ${t} · un po' lungo: dopo l'aiming point fino a (oltre = molto lungo)`, en: `Runways ${t} · a little long: past the aiming point up to (beyond = well long)`, unit: "m", std: lo, src: "Tommy 9/12" },
+  ]),
+  ...(["usaf", "navy"] as Family[]).flatMap((f) => CIRCUIT_ITEMS.filter((x) => CIRCUIT_STD[f][x.k]).map((x): ParamDef => (
+    { id: `cu.${f}.${x.k}`, group: "circuit", it: `${CIRCUIT_NAME[f].it} · ${x.it}`, en: `${CIRCUIT_NAME[f].en} · ${x.en}`, unit: x.unit, std: CIRCUIT_STD[f][x.k]!, src: CIRCUIT_NAME[f].src }))),
   { id: "ldLast", group: "land", it: "Media atterraggi: ultimi", en: "Landing average: last", unit: "atterraggi", std: 10, src: "come la Greenie Board" },
   ...LANDING_STD.flatMap((a): ParamDef[] => {
     const src = a.src === "g" ? "manuale DCS / guida di Chuck" : a.src === "y" ? "forum, da verificare" : "valore di categoria";

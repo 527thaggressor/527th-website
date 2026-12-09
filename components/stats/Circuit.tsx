@@ -1,0 +1,85 @@
+"use client";
+// Visual circuit before a runway landing (Tommy 9/12/2026): recognised and graded in lib/circuit.ts
+// (overhead break or "circuit without break"), 5 → 1 apart from the landing, on the USAF overhead
+// or, ticked by hand by an editor, on the Navy field break (FCLP, carrier practice).
+import { useState } from "react";
+import type { RunwayLanding, OnRunway } from "@/lib/landing";
+import type { Params } from "@/lib/stats-params";
+import { readCircuit, circuitStd, type CPt } from "@/lib/circuit";
+import { CIRCUIT_NAME, CIRCUIT_ITEMS, type Win } from "@/lib/circuit-std";
+
+const NM = 1852;
+const q = (n: number) => Math.round(n * 10) / 10;
+type L = "it" | "en";
+
+const COL = ["#6fd897", "#f3b223", "#ff6b78"];
+const RC: Record<number, [string, string]> = { 5: ["#0f6b37", "#fff"], 4: ["#1d8f4a", "#fff"], 3: ["#c99a1c", "#1a1a1a"], 2: ["#7a4b2a", "#fff"], 1: ["#b3202e", "#fff"] };
+
+type Props = { land: RunwayLanding; rw?: OnRunway; P: Params; editor?: boolean; event?: string; sortie?: string; onFclp?: (v: boolean) => void; lang: L };
+export function CircuitView({ land, rw, P, editor, event, sortie, onFclp, lang }: Props) {
+  const [busy, setBusy] = useState(false);
+  const c = readCircuit(land, P, rw);
+  if (!c || !rw) return null;
+  const S = circuitStd(c.fam, P), N = CIRCUIT_NAME[c.fam];
+  const it = lang === "it";
+  const setFclp = async (v: boolean) => {
+    if (!event || !sortie) return;
+    setBusy(true);
+    const r = await fetch("/api/zone/stats", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ act: "landing", event, id: sortie, fclp: v }) }).catch(() => null);
+    setBusy(false);
+    if (r?.ok) onFclp?.(v);
+  };
+  const first = c.brk ?? c.abeam;
+  // top-down: along (x) and cross (y), same scale
+  const W = 1140, H = 300, minA = Math.min(...c.pts.map((p) => p.a), -S.roll[1] * NM - 300), maxA = Math.max(rw.len, ...c.pts.map((p) => p.a)) + 300;
+  const maxC = Math.max(S.abeam[1] * NM, ...c.pts.map((p) => Math.abs(p.c))) + 300;
+  const side = Math.sign(c.dw.c === 0 ? -1 : c.pts.find((p) => Math.abs(p.c) > 800)?.c ?? -1);
+  const sc = Math.min((W - 60) / (maxA - minA), (H - 50) / (maxC + 300));
+  const X = (a: number) => q(30 + (a - minA) * sc), Y = (v: number) => q(H - 40 - (v + 300) * sc);   // v: metres out to the circuit side
+  const std = (() => { // the standard racetrack, dashed
+    const r = ((S.abeam[0] + S.abeam[1]) / 2) * NM / 2, b = rw.len * ((S.brk[0] + S.brk[1]) / 2), rollA = -((S.roll[0] + S.roll[1]) / 2) * NM;
+    const pts: string[] = [];
+    for (let a = -5 * NM / 2; a <= b; a += 100) pts.push(`${X(a)},${Y(0)}`);
+    for (let k = 0; k <= 18; k++) { const th = Math.PI * (k / 18); pts.push(`${X(b + r * Math.sin(th))},${Y((r - r * Math.cos(th)))}`); }
+    for (let a = b; a >= rollA; a -= 100) pts.push(`${X(a)},${Y(2 * r)}`);
+    for (let k = 0; k <= 18; k++) { const th = Math.PI * (k / 18); pts.push(`${X(rollA - r * Math.sin(th))},${Y(r + r * Math.cos(th))}`); }
+    for (let a = rollA; a <= 0; a += 100) pts.push(`${X(a)},${Y(0)}`);
+    return pts.join(" ");
+  })();
+  const marks: [CPt, string][] = [...(c.init ? [[c.init, "initial"] as [CPt, string]] : []), ...(c.brk ? [[c.brk, "break"] as [CPt, string]] : []), [c.abeam, it ? "traverso" : "abeam"], [c.perch, "perch"], [c.p90, "90°"], [c.roll, it ? "in finale" : "rolled out"]];
+  // height along the circuit, by time from 5 s before the break
+  const t0 = (c.init ?? first).t - (c.brk ? 5 : 10), t1 = c.td.t, HW = 1140, HH = 220, pl = 54, pb = 24;
+  const hMax = Math.ceil((Math.max(...c.pts.filter((p) => p.t >= t0).map((p) => p.h), S.init[1]) + 100) / 250) * 250;
+  const tx = (t: number) => q(pl + ((t - t0) / (t1 - t0)) * (HW - pl - 16)), hy = (h: number) => q(HH - pb - (h / hMax) * (HH - pb - 12));
+  const seg = (ta: number, tb: number, w: Win | undefined, k: string) => !w ? null : <rect key={k} x={tx(ta)} y={hy(w[1])} width={Math.max(0, tx(tb) - tx(ta))} height={hy(w[0]) - hy(w[1])} fill="#1d8f4a" opacity={0.22} />;
+  const [rb, rf] = RC[c.grade];
+  return (
+    <div className="pn full"><span className="t">{it ? "Circuito a vista" : "Visual circuit"} · {N[lang]}{c.nobreak ? (it ? " · senza break" : " · without break") : ""}</span>
+      {editor && <label className="meta" style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", margin: "26px 2px 0" }}><input type="checkbox" checked={c.fam === "navy"} disabled={busy} onChange={(e) => setFclp(e.target.checked)} />{it ? "Training portaerei (FCLP): voto sul field break della Marina" : "Carrier training (FCLP): graded on the Navy field break"}</label>}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 2px 4px" }}>
+        <span style={{ width: 40, height: 40, borderRadius: "50%", background: rb, color: rf, display: "grid", placeItems: "center", font: "700 20px var(--display)" }}>{c.grade}</span>
+        <span className="meta">{it ? `Voto del circuito ${c.grade}, a parte da quello dell'atterraggio. Standard ${N.it}: si cambia in Standard e parametri.${c.nobreak ? " Entrato in sottovento senza break: votati solo i punti fatti." : ""}` : `Circuit grade ${c.grade}, apart from the landing's. Standard: ${N.en}, editable in Standards and parameters.${c.nobreak ? " Downwind entered without a break: only the points flown are graded." : ""}`}</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%">
+        <rect x={0} y={0} width={W} height={H} fill="#22271f" />
+        <rect x={X(0)} y={Y(25)} width={rw.len * sc} height={Math.max(4, 50 * sc)} fill="#3b3d44" stroke="#fff" strokeWidth={0.6} />
+        <polyline points={std} fill="none" stroke="#6fd897" strokeDasharray="6 5" strokeWidth={1.4} opacity={0.8} />
+        <polyline points={c.pts.map((p) => `${X(p.a)},${Y(p.c * side)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2.2} />
+        {marks.map(([p, n]) => <g key={n}><circle cx={X(p.a)} cy={Y(p.c * side)} r={4} fill="#fff" /><text x={X(p.a) + 7} y={Y(p.c * side) - 7} fill="#fff" fontSize={11.5}>{n} · {Math.round(p.h)} ft · {Math.round(p.kt)} kt</text></g>)}
+        <text x={W - 10} y={H - 10} fill="#9a9ea6" fontSize={10.5} textAnchor="end">{it ? "tratteggio verde = circuito standard · rosso = il tuo" : "green dashes = standard circuit · red = yours"}</text>
+      </svg>
+      <span className="t" style={{ position: "static", display: "block", margin: "14px 0 4px" }}>{it ? "Quota lungo il circuito" : "Height along the circuit"}</span>
+      <svg viewBox={`0 0 ${HW} ${HH}`} width="100%">
+        {c.init && c.brk && seg(c.init.t, c.brk.t + 2, S.init, "i")}{seg(c.abeam.t - 15, c.perch.t, S.dw, "d")}
+        {S.p90 && seg(c.p90.t - 3, c.p90.t + 3, S.p90, "9")}{seg(c.roll.t - 3, c.roll.t + 3, S.rollH, "r")}
+        {Array.from({ length: hMax / 250 + 1 }, (_, k) => k * 250).filter((h) => h % 500 === 0).map((h) => <g key={h}><line x1={pl} x2={HW - 16} y1={hy(h)} y2={hy(h)} stroke="#2c2f36" /><text x={pl - 6} y={hy(h) + 4} fill="#9a9ea6" fontSize={10} textAnchor="end">{h} ft</text></g>)}
+        {marks.map(([p, n]) => <g key={n}><line x1={tx(p.t)} x2={tx(p.t)} y1={12} y2={HH - pb} stroke="#5b6170" strokeDasharray="3 4" /><text x={tx(p.t) + 4} y={22} fill="#9a9ea6" fontSize={10.5}>{n}</text></g>)}
+        <polyline points={c.pts.filter((p) => p.t >= t0).map((p) => `${tx(p.t)},${hy(p.h)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2.2} />
+        {Array.from({ length: Math.floor((t1 - t0) / 15) + 1 }, (_, k) => k * 15).map((s) => <text key={s} x={tx(t0 + s)} y={HH - 6} fill="#9a9ea6" fontSize={10} textAnchor="middle">{s} s</text>)}
+      </svg>
+      <table className="stbl" style={{ marginTop: 10 }}><thead><tr><th>{it ? "Voce" : "Item"}</th><th>Standard</th><th>{it ? "Tuo" : "Yours"}</th><th>{it ? "Punti" : "Points"}</th></tr></thead>
+        <tbody>{c.items.map((x) => <tr key={x.k}><td>{(() => { const d = CIRCUIT_ITEMS.find((y) => y.k === x.k)!; return x.k === "fin" && c.fam === "navy" ? (it ? "Groove (secondi in finale)" : "Groove (seconds on final)") : it ? d.it : d.en; })()}</td><td>{x.win[0].toLocaleString(lang)}–{x.win[1].toLocaleString(lang)} {x.unit}</td><td style={{ color: COL[x.level] }}>{x.v.toLocaleString(lang)} {x.unit}</td><td style={{ color: COL[x.level] }}>{x.level === 0 ? "—" : x.level === 1 ? "−0,5" : "−1,5"}</td></tr>)}</tbody></table>
+      <p className="meta cap">{it ? `Fonte: ${N.src}. Tutti con l'overhead USAF; il field break della Marina solo se l'atterraggio è segnato come training portaerei (FCLP).` : `Source: ${N.src}. Everyone on the USAF overhead; the Navy field break only when the landing is ticked as carrier training (FCLP).`}</p>
+    </div>
+  );
+}

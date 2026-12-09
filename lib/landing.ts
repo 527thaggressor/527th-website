@@ -19,10 +19,11 @@
 // is the AGL coming back to its value on the ground. Runways are not in the Tacview: their
 // table (lib/runways.ts) comes from DCS (Airbase:getRunways) and from the statics Tommy puts
 // on each aiming point; until a runway is in it, touchdown point and centreline aren't judged.
-import { idxAt, posAt, velAt, propAt, type Obj } from "./acmi.ts";
+import { idxAt, posAt, velAt, propAt, gAt, type Obj } from "./acmi.ts";
 import { num, range, type Params } from "./stats-params.ts";
 import { runwayFor, aimDist, onAxis, type Runway } from "./runways.ts";
 import { stdOf } from "./landing-std.ts";
+import { rwClass } from "./runway-marks.ts";
 export { LANDING_STD, stdOf, type LandingStd } from "./landing-std.ts";
 
 const FT = 3.28084, KT = 1.943844, NM = 1852;
@@ -52,6 +53,8 @@ export type RunwayLanding = {
   ga?: number[];
   /** Grade given by hand (editor and admins): replaces the automatic one. */
   over?: { pts: number; by: string; at: string };
+  /** Carrier practice (FCLP), ticked by hand: the circuit is graded on the Navy field break (Tommy 9/12). */
+  fclp?: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -158,7 +161,8 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
     } }
   const [lat, lon] = c.latLon(o.x[ti], o.y[ti]);
   const u = o.u?.[ti], vv = o.v?.[ti];
-  const out: RunwayLanding = { at: c.epoch(t), fpm, g: 1, gEst: true, carrier, aoa: aoa === null ? null : r1(aoa), aoaRec: aRec !== undefined || undefined, pitch: pitch === null ? null : r1(pitch), drift: drift === null ? null : r1(drift),
+  const gRec = !!o.props.VerticalGForce, gTd = Math.max(...[-0.4, -0.2, 0, 0.2, 0.4].map((dt) => gAt(o, t + dt, 0.5)).filter((x) => isFinite(x)), 1);
+  const out: RunwayLanding = { at: c.epoch(t), fpm, g: Math.round(gTd * 100) / 100, gEst: !gRec, carrier, aoa: aoa === null ? null : r1(aoa), aoaRec: aRec !== undefined || undefined, pitch: pitch === null ? null : r1(pitch), drift: drift === null ? null : r1(drift),
     kt: Math.round(v.gs * KT), bounce, night: sunElevation(lat, lon, c.epoch(t)) < -6, axis: Math.round(axis * 10) / 10, path, ga: ga.length ? ga : undefined };
   if (u !== undefined && isFinite(u) && vv !== undefined && isFinite(vv)) { out.u = Math.round(u); out.v = Math.round(vv); }
   if (isFinite(lat) && isFinite(lon)) out.ll = [Math.round(lat * 1e4) / 1e4, Math.round(lon * 1e4) / 1e4];
@@ -190,12 +194,44 @@ export function windows(ac: string, P: Params) {
   return { std: s, aoa, pitch, rate };
 }
 
-/** End of the touchdown zone: measured, or ICAO (900 m, a third of the runway if shorter). */
+/** End of the touchdown zone: measured, or ICAO (900 m, half the runway when shorter than 1800 m). */
 export const tdzOf = (r: OnRunway, P: Params) => r.tdz ?? Math.round(Math.min(num(P, "ldTdz"), r.len / 2));   // ICAO: 900 m from the threshold
 
-export type ItemKey = "rate" | "aoa" | "pitch" | "drift" | "point" | "cl" | "gs" | "loc" | "bounce";
+export type ItemKey = "rate" | "g" | "aoa" | "pitch" | "drift" | "point" | "cl" | "gs" | "loc" | "bounce";
 export type Item = { k: ItemKey; level: 0 | 1 | 2; minus: number; v?: number };
-export type LandingGrade = { pts: number; auto: boolean; items: Item[]; off: boolean; long: boolean; big: boolean; star: boolean; crash: boolean };
+/** zone: where the touchdown point fell (Tommy 9/12): from the centre of the aiming point. */
+export type Zone = "off" | "short2" | "short1" | "ok" | "long1" | "long2" | "L";
+export type LandingGrade = { pts: number; auto: boolean; items: Item[]; off: boolean; long: boolean; big: boolean; star: boolean; crash: boolean; zone?: Zone };
+
+/** The runway of a landing as the table has it now (the aiming point and the marks may have
+ *  changed since the Tacview was read); the stored one when it can't be found again. */
+export function runwayOf(l: RunwayLanding): OnRunway | undefined {
+  return (l.u !== undefined ? locate(l) : undefined) ?? l.rw;
+}
+
+/** The bands of the touchdown point, metres from the centre of the aiming point, by runway length. */
+export function zonesOf(len: number, P: Params) {
+  const k = rwClass(len);
+  return { ob: num(P, `ldZob.${k}`), oa: num(P, `ldZoa.${k}`), s: num(P, `ldZs.${k}`), l: num(P, `ldZl.${k}`) };
+}
+/** Where a touchdown point (m from the threshold) falls on its runway. */
+export function zoneAt(r: OnRunway, along: number, P: Params): Zone {
+  const z = zonesOf(r.len, P), tdz = tdzOf(r, P), d = along - r.aim;
+  if (along < 0 || along > r.len) return "off";
+  if (along > tdz) return "L";
+  return d < -z.s ? "short2" : d < -z.ob ? "short1" : d <= z.oa ? "ok" : d <= z.l ? "long1" : "long2";
+}
+
+/** AoA on the final, from 1 nm to the start of the flare (50 ft): the worst point out of the
+ *  window and the window's middle when all in (Tommy 9/12: graded before the flare, not at the contact). */
+export function finalAoa(l: RunwayLanding, win?: [number, number]) {
+  if (!win || !l.path?.length) return undefined;
+  const xs = finalLeg(l.path).filter((p) => -p[0] <= NM && p[2] > 50 && p[5] !== null).map((p) => p[5] as number);
+  if (xs.length < 3) return undefined;
+  const out = (a: number) => (a < win[0] ? win[0] - a : a > win[1] ? a - win[1] : 0);
+  const worst = xs.reduce((w, a) => (out(a) > out(w) ? a : w), xs[0]);
+  return { worst, out: out(worst), n: xs.length };
+}
 
 /** The final leg of the approach: going back from the touchdown while the aircraft keeps
  *  coming along the axis (an overhead break flies over the runway first: that isn't the final). */
@@ -231,30 +267,31 @@ export function gradeLanding(l: RunwayLanding, ac: string, P: Params, end?: stri
   const fpm = Math.abs(l.fpm);
   const [rLo, rHi] = W.rate;
   add("rate", fpm < rLo ? 1 : fpm <= rHi ? 0 : fpm <= rHi * (1 + num(P, "ldRateTol") / 100) ? 1 : 2, fpm);
-  if (W.aoa && l.aoa !== null && l.aoa !== undefined) {
-    const out = l.aoa < W.aoa[0] ? W.aoa[0] - l.aoa : l.aoa > W.aoa[1] ? l.aoa - W.aoa[1] : 0;
-    add("aoa", out === 0 ? 0 : out <= num(P, "ldAoaTol") ? 1 : 2, l.aoa);
-  }
+  // G at the contact (Tommy 9/12): with rate and pitch, what counts at the touchdown. Old imports have g = 1 (not read).
+  if (l.g > 1.001 && !crash) { const [a, b] = range(P, "ldG"); add("g", l.g <= a ? 0 : l.g <= b ? 1 : 2, l.g); }
+  const fa = finalAoa(l, W.aoa);
+  if (fa) add("aoa", fa.out === 0 ? 0 : fa.out <= num(P, "ldAoaTol") ? 1 : 2, r1(fa.worst));
   if (W.pitch !== undefined && l.pitch !== null && l.pitch !== undefined) {
     const over = l.pitch - W.pitch;
     add("pitch", l.pitch < -0.5 ? 2 : over <= 0 ? 0 : over <= num(P, "ldPitchTol") ? 1 : 2, l.pitch);
   }
   const helo = W.std.key === "Elicotteri";
   if (!helo && l.drift !== null && l.drift !== undefined) { const [a, b] = range(P, "ldDrift"); const d = Math.abs(l.drift); add("drift", d <= a ? 0 : d <= b ? 1 : 2, l.drift); }
-  let off = false, long = false;
-  if (l.rw) {
-    const r = l.rw, half = r.wid / 2;
-    if (r.along < 0 || r.along > r.len || Math.abs(r.cross) > half) off = true;
-    const over = r.along - tdzOf(r, P);
-    long = !off && over > 0;
-    add("point", off ? 2 : over <= 0 ? 0 : over <= num(P, "ldLong") ? 1 : 2, r.along);
+  let off = false, long = false, zone: Zone | undefined;
+  const rw = runwayOf(l);
+  if (rw) {
+    const r = rw, half = r.wid / 2;
+    zone = zoneAt(r, r.along, P);
+    if (zone === "off" || Math.abs(r.cross) > half) { off = true; zone = "off"; }
+    long = zone === "L";
+    add("point", zone === "ok" ? 0 : zone === "short1" || zone === "long1" ? 1 : 2, r.along);
     const [a, b] = range(P, "ldCl"); const pc = (Math.abs(r.cross) / half) * 100;
     add("cl", pc <= a ? 0 : pc <= b ? 1 : 2, r.cross);
   }
   // Stability in the last mile: the largest deviation in dots, on the final only, and only
   // with the runway known (the glidepath starts at its aiming point).
-  if (l.path?.length && l.rw && !helo) {
-    const ref = approachRef(l);
+  if (l.path?.length && rw && !helo) {
+    const ref = approachRef({ ...l, rw });
     let gs = 0, loc = 0, n = 0;
     for (const p of finalLeg(l.path)) { const d = ref.gpi - p[0]; if (d > NM || d < 150) continue; const x = dotsAt(p, ref); gs = Math.max(gs, Math.abs(x.gs)); loc = Math.max(loc, Math.abs(x.loc)); n++; }
     if (n >= 3) { const [a, b] = range(P, "ldDots"); add("gs", gs <= a ? 0 : gs <= b ? 1 : 2, r1(gs)); add("loc", loc <= a ? 0 : loc <= b ? 1 : 2, r1(loc)); }
@@ -265,6 +302,6 @@ export function gradeLanding(l: RunwayLanding, ac: string, P: Params, end?: stri
   if (off) pts = 1;
   if (crash) pts = 0;
   const star = !crash && !off && !big && !long && items.every((x) => x.level === 0);
-  if (l.over) return { pts: l.over.pts, auto: false, items, off, long, big, star: star && l.over.pts === 5, crash: l.over.pts === 0 };
-  return { pts, auto: true, items, off, long, big, star, crash };
+  if (l.over) return { pts: l.over.pts, auto: false, items, off, long, big, star: star && l.over.pts === 5, crash: l.over.pts === 0, zone };
+  return { pts, auto: true, items, off, long, big, star, crash, zone };
 }

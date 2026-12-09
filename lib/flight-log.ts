@@ -7,7 +7,8 @@ import { topRule, eventsIn, lastOf, type TopRule } from "./top-rule.ts";
 import { LANDING_STD } from "./landing-std.ts";
 import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
-import { gradeLanding } from "./landing.ts";
+import { gradeLanding, runwayOf } from "./landing.ts";
+import { readCircuit } from "./circuit.ts";
 import { withDefaults, type Params } from "./stats-params.ts";
 
 export type LogEvent = { id: string; title: string; date: string; kind: string; campaign?: string; day?: number };
@@ -26,7 +27,8 @@ export type LogPass = { e: number; p: number; id: string; at: number; ac: string
 /** A runway landing of the Landing Board (Tommy 8/12): points 5 → 1, D = destroyed (0),
  *  GA = go-around (doesn't count). id = the sortie's (a go-around: "<sortie>#ga<n>"). */
 export type LogLanding = { e: number; p: number; id: string; at: number; ac: string; pts: number | null; ga?: boolean; auto: boolean;
-  night?: boolean; star?: boolean; long?: boolean; big?: boolean; off?: boolean; crash?: boolean; fpm?: number; place?: string };
+  night?: boolean; star?: boolean; long?: boolean; big?: boolean; off?: boolean; crash?: boolean; fpm?: number; place?: string;
+  /** Grade of the visual circuit before it (Tommy 9/12: a bar under the round); none without a circuit. */ cg?: number };
 export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[]; landings: LogLanding[] };
 
 /** What one mission brings: its stats, who is who, the mission type of each pilot. */
@@ -66,7 +68,8 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       if (s.land && !s.land.carrier && s.land.path) {
         const l = s.land, g = gradeLanding(l, acName(s.ac), P, s.end);
         (l.ga ?? []).forEach((at, k) => log.landings.push({ e, p, id: `${s.id}#ga${k}`, at, ac: acName(s.ac), pts: null, ga: true, auto: true, night: l.night }));
-        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place });
+        const cg = readCircuit(l, P, runwayOf(l))?.grade;
+        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place });
       }
     }
     for (const x of moments) {
