@@ -5,7 +5,7 @@
 import { db, dbReady, newId, now } from "./db/index.ts";
 
 export type Actor = { id: string; name: string; level: string } | "site";
-export type Outcome = "done" | "pending" | "approved" | "denied";
+export type Outcome = "done" | "pending" | "approved" | "denied" | "cancelled";
 export type AuditEntry = {
   section: string; action: string;
   target?: string | null; targetId?: string | null;
@@ -66,7 +66,7 @@ export async function listAudit(f: AuditFilter): Promise<{ rows: AuditRow[]; mor
   const role = lines.filter((r) => r.ref?.startsWith("role:")).map((r) => r.ref!.slice(5));
   const state = new Map<string, { state: string; who: string | null }>();
   if (req.length) for (const r of await k.selectFrom("admin_requests").select(["id", "state", "who_name"]).where("id", "in", [...new Set(req)]).execute()) state.set(`req:${r.id}`, { state: r.state, who: r.who_name });
-  if (role.length) for (const r of await k.selectFrom("role_requests").select(["id", "state", "who_name", "at"]).where("id", "in", [...new Set(role)]).execute()) state.set(`role:${r.id}`, { state: r.state === "approved" ? "approved" : r.state === "pending" ? "pending" : "denied", who: r.who_name });
+  if (role.length) for (const r of await k.selectFrom("role_requests").select(["id", "state", "who_name", "at"]).where("id", "in", [...new Set(role)]).execute()) state.set(`role:${r.id}`, { state: r.state === "approved" ? "approved" : r.state === "pending" ? "pending" : r.state === "cancelled" ? "cancelled" : "denied", who: r.who_name });
   let rows: AuditRow[] = lines.map((r) => {
     const live = r.ref ? state.get(r.ref) : undefined;
     const outcome = r.outcome === "pending" && live ? (live.state === "failed" ? "denied" : live.state === "running" ? "pending" : live.state) : r.outcome;

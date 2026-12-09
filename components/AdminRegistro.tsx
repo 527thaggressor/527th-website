@@ -11,11 +11,11 @@ const TX = {
   it: {
     lead: "Ogni cambiamento fatto con poteri da admin, nel pannello e nel resto del sito. Si scrive da solo: nessuno può aggiungere, cancellare o modificare righe, nemmeno gli officer.",
     waiting: "Richieste in attesa di un officer", noWaiting: "Nessuna richiesta in attesa.", asked: "chiesta da {by} il {at}", confirm: "Conferma", refuse: "Rifiuta",
-    own: "è una tua richiesta: la conferma un altro officer", needOfficer: "la conferma un officer", confirmSure: "Confermi? L'azione parte subito.", refuseSure: "Rifiutare la richiesta?",
+    own: "è una tua richiesta: la conferma un altro officer", needOfficer: "la conferma un officer", confirmSure: "Confermi? L'azione parte subito.", refuseSure: "Rifiutare la richiesta?", cancel: "Annulla richiesta", cancelSure: "Annullare la tua richiesta? Non cambia niente.",
     who: "Chi l'ha fatto", on: "Su chi", any: "tutti", anyF: "tutte", period: "Periodo", today: "oggi", d7: "ultimi 7 giorni", d30: "ultimi 30 giorni", all: "sempre", custom: "da – a",
     section: "Sezione", action: "Azione", outcome: "Esito", requests: "Solo con conferma", params: "Solo Standard e parametri", search: "Cerca nomi, file, eventi…",
     when: "Quando", by: "Chi", what: "Sezione · azione", target: "Su chi / cosa", change: "Prima → dopo", res: "Esito", det: "Dettagli",
-    out: { done: "Fatto", pending: "In attesa", approved: "Confermato", denied: "Rifiutato" } as Record<string, string>, by2: "da {who}",
+    out: { done: "Fatto", pending: "In attesa", approved: "Confermato", denied: "Rifiutato", cancelled: "Annullato" } as Record<string, string>, by2: "da {who}",
     lv: { officer: "Officer", warrant: "Warrant", aggressor: "Aggressor", cadet: "Cadetto", guest: "Guest", site: "Automatico" } as Record<string, string>,
     more: "Carica altri", xlsx: "Scarica Excel", none: "Nessuna riga con questi filtri.", count: "{n} righe", clear: "Togli i filtri", onX: "solo su {n}",
     undo: "Rimetti {v}", undoSure: "Rimettere «{n}» a {v}?", undone: "Rimesso.", err: "Non riesco a leggere il Registro: riprova tra poco.", saveErr: "Non riuscito: riprova.", self: "Non puoi confermare una tua richiesta.", failed: "Confermata, ma non è riuscita",
@@ -23,11 +23,11 @@ const TX = {
   en: {
     lead: "Every change made with admin powers, in the panel and on the rest of the site. It writes itself: nobody can add, delete or change lines, not even the officers.",
     waiting: "Requests waiting for an officer", noWaiting: "No requests waiting.", asked: "asked by {by} on {at}", confirm: "Confirm", refuse: "Refuse",
-    own: "your own request: another officer confirms it", needOfficer: "an officer confirms it", confirmSure: "Confirm? It runs at once.", refuseSure: "Refuse the request?",
+    own: "your own request: another officer confirms it", needOfficer: "an officer confirms it", confirmSure: "Confirm? It runs at once.", refuseSure: "Refuse the request?", cancel: "Cancel request", cancelSure: "Cancel your request? Nothing changes.",
     who: "Who did it", on: "On whom", any: "everyone", anyF: "all", period: "Period", today: "today", d7: "last 7 days", d30: "last 30 days", all: "always", custom: "from – to",
     section: "Section", action: "Action", outcome: "Outcome", requests: "Only with confirmation", params: "Only Standards and parameters", search: "Search names, files, events…",
     when: "When", by: "Who", what: "Section · action", target: "On whom / what", change: "Before → after", res: "Outcome", det: "Details",
-    out: { done: "Done", pending: "Waiting", approved: "Confirmed", denied: "Refused" } as Record<string, string>, by2: "by {who}",
+    out: { done: "Done", pending: "Waiting", approved: "Confirmed", denied: "Refused", cancelled: "Cancelled" } as Record<string, string>, by2: "by {who}",
     lv: { officer: "Officer", warrant: "Warrant", aggressor: "Aggressor", cadet: "Cadet", guest: "Guest", site: "Automatic" } as Record<string, string>,
     more: "Load more", xlsx: "Download Excel", none: "No lines with these filters.", count: "{n} lines", clear: "Clear filters", onX: "only on {n}",
     undo: "Put back {v}", undoSure: "Put «{n}» back to {v}?", undone: "Put back.", err: "Can't read the Log: try again shortly.", saveErr: "Didn't work: try again.", self: "You can't confirm your own request.", failed: "Confirmed, but it failed",
@@ -35,7 +35,7 @@ const TX = {
 };
 
 type Period = "all" | "today" | "d7" | "d30" | "custom";
-type Data = { rows: AuditRow[]; more: boolean; people?: { id: string; name: string }[]; requests?: AdminRequest[]; me: string; officer: boolean };
+type Data = { rows: AuditRow[]; more: boolean; people?: { id: string; name: string }[]; requests?: AdminRequest[]; me: string; officer: boolean; superAdmin?: boolean };
 
 export function AdminRegistro({ lang }: { lang: string }) {
   const L = TX[lang === "en" ? "en" : "it"];
@@ -78,10 +78,10 @@ export function AdminRegistro({ lang }: { lang: string }) {
   }, [params, L.err]);
   useEffect(() => { load(); }, [load]);
 
-  const decide = async (r: AdminRequest, approve: boolean) => {
-    if (!confirm(approve ? L.confirmSure : L.refuseSure)) return;
+  const decide = async (r: AdminRequest, approve: boolean, cancel = false) => {
+    if (!confirm(cancel ? L.cancelSure : approve ? L.confirmSure : L.refuseSure)) return;
     setBusy(true); setMsg((x) => ({ ...x, [r.id]: "…" }));
-    const res = await fetch("/api/zone/admin/registro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, approve }) }).catch(() => null);
+    const res = await fetch("/api/zone/admin/registro", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, approve, cancel }) }).catch(() => null);
     const j = (await res?.json().catch(() => null)) as { error?: string; message?: string } | null;
     setBusy(false);
     setMsg((x) => ({ ...x, [r.id]: res?.ok ? "" : j?.error === "self" ? L.self : j?.error === "failed" ? `${L.failed}: ${j.message ?? ""}` : L.saveErr }));
@@ -110,10 +110,11 @@ export function AdminRegistro({ lang }: { lang: string }) {
           <li key={r.id}>
             <span><b>{sectionLabel(r.section, lang)}</b> · {r.summary}</span>
             <small className="meta">{L.asked.replace("{by}", r.by).replace("{at}", fmt(r.at))}</small>
-            {d.officer && r.byId !== d.me ? <span className="wrow">
+            {d.officer && (r.byId !== d.me || d.superAdmin) ? <span className="wrow">
               <button type="button" className="btn s" disabled={busy || r.state !== "pending"} onClick={() => decide(r, true)}>{L.confirm}</button>
               <button type="button" className="btn s o" disabled={busy || r.state !== "pending"} onClick={() => decide(r, false)}>{L.refuse}</button>
             </span> : <small className="meta">{r.byId === d.me ? L.own : L.needOfficer}</small>}
+            {r.byId === d.me && <span className="wrow"><button type="button" className="btn s o" disabled={busy || r.state !== "pending"} onClick={() => decide(r, false, true)}>{L.cancel}</button></span>}
             {msg[r.id] && <small className="warn" aria-live="polite">{msg[r.id]}</small>}
           </li>
         ))}</ul>}
@@ -127,7 +128,7 @@ export function AdminRegistro({ lang }: { lang: string }) {
         {period === "custom" && <span className="rgdates"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="da" /> – <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="a" /></span>}
         <label>{L.section} <select value={section} onChange={(e) => { setSection(e.target.value); setAction(""); }}><option value="">{L.anyF}</option>{sections.map((s) => <option key={s} value={s}>{sectionLabel(s, lang)}</option>)}</select></label>
         <label>{L.action} <select value={action} onChange={(e) => setAction(e.target.value)}><option value="">{L.anyF}</option>{actions.map((a) => <option key={a} value={a}>{actionLabel(a, lang)}</option>)}</select></label>
-        <label>{L.outcome} <select value={outcome} onChange={(e) => setOutcome(e.target.value)}><option value="">{L.any}</option>{["done", "pending", "approved", "denied"].map((o) => <option key={o} value={o}>{L.out[o]}</option>)}</select></label>
+        <label>{L.outcome} <select value={outcome} onChange={(e) => setOutcome(e.target.value)}><option value="">{L.any}</option>{["done", "pending", "approved", "denied", "cancelled"].map((o) => <option key={o} value={o}>{L.out[o]}</option>)}</select></label>
         <label className="chip"><input type="checkbox" checked={requests} onChange={(e) => setRequests(e.target.checked)} /> {L.requests}</label>
         <button type="button" className={paramsOnly ? "chip on" : "chip"} aria-pressed={paramsOnly} onClick={() => { setSection(paramsOnly ? "" : "parametri"); setAction(""); }}>{L.params}</button>
         <input className="hsearch" type="search" placeholder={L.search} value={q} onChange={(e) => setQ(e.target.value)} />

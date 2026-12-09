@@ -8,6 +8,7 @@
 import { db, newId, now, json, parse } from "./db/index.ts";
 import { audit, type Actor } from "./audit.ts";
 import { canConfirm } from "./admin-rights.ts";
+import { isSuper } from "./role-policy.ts";
 import { toOfficers } from "./role-requests.ts";
 
 export type ReqKind = "modules-import" | "presenze-ignore" | "presenze-medals";
@@ -63,13 +64,28 @@ async function run(kind: ReqKind, payload: Record<string, any>, who: string): Pr
 
 export type Decided = { ok: true; request: AdminRequest } | { ok: false; error: "not-found" | "done" | "self" | "forbidden" | "failed"; message?: string };
 
+/** Who asked takes back a request still waiting (Tommy, 9/12/2026). */
+export async function cancelAdmin(id: string, who: Who): Promise<Decided> {
+  const k = await db();
+  const r = await k.selectFrom("admin_requests").selectAll().where("id", "=", id).executeTakeFirst();
+  if (!r) return { ok: false, error: "not-found" };
+  if (r.state !== "pending") return { ok: false, error: "done" };
+  if (r.by_id !== who.id) return { ok: false, error: "forbidden" };
+  const done = now();
+  const took = await k.updateTable("admin_requests").set({ state: "cancelled", who_id: who.id, who_name: who.name, done_at: done }).where("id", "=", id).where("state", "=", "pending").executeTakeFirst();
+  if (!Number(took.numUpdatedRows)) return { ok: false, error: "done" };
+  await audit(who as Actor, { section: r.section, action: "request-cancelled", target: r.target, targetId: r.target_id, details: r.summary, ref: `req:${id}`, outcome: "cancelled" });
+  await toOfficers({ content: `↩️ **${who.name}** ha annullato la sua richiesta: ${r.summary}.` }).catch(() => false);
+  return { ok: true, request: view({ ...r, state: "cancelled", who_name: who.name, done_at: done }) };
+}
+
 /** An officer (not who asked) confirms or refuses. */
 export async function decideAdmin(id: string, approve: boolean, who: Who): Promise<Decided> {
   const k = await db();
   const r = await k.selectFrom("admin_requests").selectAll().where("id", "=", id).executeTakeFirst();
   if (!r) return { ok: false, error: "not-found" };
   if (r.state !== "pending") return { ok: false, error: "done" };
-  if (r.by_id === who.id) return { ok: false, error: "self" };
+  if (r.by_id === who.id && !isSuper(who.id)) return { ok: false, error: "self" };
   if (!canConfirm(who, { byId: r.by_id })) return { ok: false, error: "forbidden" };
   // Taken first, so two officers pressing at once don't run it twice.
   const took = await k.updateTable("admin_requests").set({ state: "running", who_id: who.id, who_name: who.name }).where("id", "=", id).where("state", "=", "pending").executeTakeFirst();

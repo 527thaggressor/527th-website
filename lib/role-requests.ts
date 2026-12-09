@@ -4,10 +4,11 @@
 //     Oberkommando (env DISCORD_OFFICERS_CHANNEL_ID), confirmed by another officer
 //     in Pannello admin > Permessi;
 //   - everything else (aggressor, cadet, guest, blocks of warrants and below) at once.
-// A super admin (env SUPER_ADMINS, nobody by default) skips the confirmations.
+// A super admin (env SUPER_ADMINS) makes the same requests and can confirm his own.
 import { createHash, randomBytes } from "node:crypto";
 import { db, newId, now } from "./db/index.ts";
 import { savePermission } from "./permissions.ts";
+import { isSuper } from "./role-policy.ts";
 import { mailReady, mailTo, sendMail } from "./mail.ts";
 
 import type { Via, Change } from "./role-policy.ts";
@@ -38,6 +39,7 @@ export async function logDirect(target: { id: string; name: string }, from: stri
   await k.insertInto("role_requests").values({ id: newId(), target_id: target.id, target_name: target.name, from_level: from, to_level: to, level: c.level, blocked: c.blocked ? 1 : 0, note: c.note, via: "direct", token_hash: null, by_id: by.id, by_name: by.name, at, state: "applied", who_name: by.name, done_at: at }).execute();
 }
 
+export const officersChannel = () => !!(process.env.DISCORD_BOT_TOKEN && process.env.DISCORD_OFFICERS_CHANNEL_ID);
 export async function toOfficers(body: object): Promise<boolean> {
   const bot = process.env.DISCORD_BOT_TOKEN, ch = process.env.DISCORD_OFFICERS_CHANNEL_ID;
   if (!bot || !ch) return false;
@@ -69,7 +71,7 @@ export async function createRequest(via: "mail" | "discord", target: { id: strin
     return { id, sent };
   }
   const sent = await toOfficers({
-    content: `🎖️ **${by.name}** chiede di cambiare **${target.name}** ${what}. Serve la conferma di un altro officer.`,
+    content: `🎖️ **${by.name}** chiede di cambiare **${target.name}** ${what}. Serve la conferma di un altro officer${isSuper(by.id) ? " (o di chi l'ha chiesta: super admin)" : ""}.`,
     components: [{ type: 1, components: [{ type: 2, style: 5, label: "Apri la richiesta sul sito", url: `${site}/it/zona/admin#permessi` }] }],
   });
   return { id, sent };
@@ -85,7 +87,7 @@ async function decide(where: { id?: string; tokenHash?: string }, approve: boole
   if (!r) return { ok: false, error: "not-found" };
   if (r.state !== "pending") return { ok: false, error: "done" };
   if (expired(r)) return { ok: false, error: "expired" };
-  if (who.id && who.id === r.by_id) return { ok: false, error: "self" };
+  if (who.id && who.id === r.by_id && !isSuper(who.id)) return { ok: false, error: "self" };
   if (approve) await savePermission(r.target_id, { level: r.level, blocked: Number(r.blocked) === 1, note: r.note }, `${r.by_name} + ${who.name}`);
   const done = now();
   await k.updateTable("role_requests").set({ state: approve ? "approved" : "denied", who_name: who.name, done_at: done, token_hash: null }).where("id", "=", r.id).execute();
@@ -100,6 +102,20 @@ export async function decideByOfficer(id: string, approve: boolean, who: { id: s
   const d = await decide({ id }, approve, who);
   if (d.ok) await toOfficers({ content: `${approve ? "✅" : "❌"} **${who.name}** ha ${approve ? "confermato" : "rifiutato"}: **${d.request.targetName}** ${d.request.from !== d.request.to ? `da ${label(d.request.from)} a ${label(d.request.to)}` : d.request.blocked ? "bloccato" : "sbloccato"} (chiesto da ${d.request.by}).` });
   return d;
+}
+
+/** Who asked takes back a request still waiting (Tommy, 9/12/2026): "cancelled", nothing changes. */
+export async function cancelRequest(id: string, by: { id: string; name: string }): Promise<Decided> {
+  const k = await db();
+  const r = await k.selectFrom("role_requests").selectAll().where("id", "=", id).executeTakeFirst();
+  if (!r) return { ok: false, error: "not-found" };
+  if (r.state !== "pending") return { ok: false, error: "done" };
+  if (r.by_id !== by.id) return { ok: false, error: "self" };
+  const done = now();
+  await k.updateTable("role_requests").set({ state: "cancelled", who_name: by.name, done_at: done, token_hash: null }).where("id", "=", id).where("state", "=", "pending").execute();
+  const d = row({ ...r, state: "cancelled", who_name: by.name, done_at: done });
+  await toOfficers({ content: `↩️ **${by.name}** ha annullato la sua richiesta: **${d.targetName}** ${d.from !== d.to ? `da ${label(d.from)} a ${label(d.to)}` : d.blocked ? "bloccato" : "sbloccato"}.` });
+  return { ok: true, request: d };
 }
 
 /** From the link in the mail: whoever reads the 527 mailbox confirms. */
