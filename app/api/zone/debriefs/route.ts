@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
       const { xlsx } = await import("@/lib/xlsx-write");
       const ids = new Set((q.get("ids") ?? "").split(",").filter(Boolean));
       const pick = ids.size ? rows.filter((r) => ids.has(`${r.event}/${r.flight}`)) : rows;
-      return new Response(Buffer.from(xlsx([{ title: "Debrief", rows: exportRows(pick) }])), { headers: { ...NO_STORE, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="527th-debrief-${new Date().toISOString().slice(0, 10)}.xlsx"` } });
+      return new Response(Buffer.from(xlsx([{ title: "Debrief", rows: exportRows(pick, q.get("lang") ?? "it") }])), { headers: { ...NO_STORE, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="527th-debrief-${new Date().toISOString().slice(0, 10)}.xlsx"` } });
     }
     return NextResponse.json({ rows, editors: await names(rows.flatMap((r) => (r.editor ? [r.editor] : []))), drive: (await import("@/lib/drive-write")).driveWriteReady() }, { headers: NO_STORE });
   }
