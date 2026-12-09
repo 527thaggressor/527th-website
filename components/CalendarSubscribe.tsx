@@ -22,8 +22,8 @@ export function CalendarSubscribe({ site, lang, t, open = false }: { site: strin
       <div className="calsub-btns">
         <a className="btn s" href={l.google} target="_blank" rel="noopener noreferrer">{t.google}</a>
         <a className="btn s" href={l.webcal}>{t.apple}</a>
-        <a className="btn s o" href={l.outlook} target="_blank" rel="noopener noreferrer">{t.outlook}</a>
-        <button type="button" className="btn s o" onClick={() => navigator.clipboard?.writeText(l.https).then(() => { setOk(true); setTimeout(() => setOk(false), 2000); })}>{ok ? t.copied : t.copy}</button>
+        <a className="btn s" href={l.outlook} target="_blank" rel="noopener noreferrer">{t.outlook}</a>
+        <button type="button" className="btn s" onClick={() => navigator.clipboard?.writeText(l.https).then(() => { setOk(true); setTimeout(() => setOk(false), 2000); })}>{ok ? t.copied : t.copy}</button>
       </div>
       {mine && <ul className="calsub-tips"><li>{t.apple15}</li><li>{t.google15}</li></ul>}
       <small className="meta">{t.note}</small>

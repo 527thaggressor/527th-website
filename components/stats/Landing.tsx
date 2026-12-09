@@ -5,12 +5,13 @@
 // dots, the lateral alignment with ILS/VOR/TACAN dots coming out of the station, drift,
 // pitch and AoA, the approach point by point. Lines only, a white dot on the aircraft.
 import { useMemo, useState } from "react";
-import { filterLog, landingAvg, ord, type FlightLog, type Filter, type LogLanding } from "@/lib/flight-log";
+import { filterLog, landingAvg, ord, topLandings, type FlightLog, type Filter, type LogLanding } from "@/lib/flight-log";
 import { gradeLanding, windows, approachRef, dotsAt, finalLeg, tdzOf, type RunwayLanding, type Item, type ItemKey } from "@/lib/landing";
 import { withDefaults, range, type Params } from "@/lib/stats-params";
 import { Dropdown } from "./Dropdown";
 import { FilterBar, nf } from "./FlightStats";
 import { Who, withCadets } from "./BoardWho";
+import { topRule, topRuleText } from "@/lib/top-rule";
 
 type L = "it" | "en";
 const FT = 3.28084, NM = 1852;
@@ -22,15 +23,15 @@ export const ROUND_COLOR: Record<number, [string, string]> = { 5: ["#0f6b37", "#
 const T = {
   it: {
     board: "Atterraggi", lead: "Gli atterraggi su pista dei piloti del 527th, con il voto da 5 a 1 calcolato dal Tacview. Clicca un tondo per il dettaglio.", pilot: "Pilota", avg: "Media", last: "Ultimi", n: "atterraggi", none: "Nessun atterraggio con questi filtri.", login: "Accedi per vedere il dettaglio dell'atterraggio.", legend: "Legenda",
-    pts: "punti", ga: "go-around: non conta nella media", d: "distrutto (0)", star: "perfetto: tutto in finestra", night: "notte", long: "lungo, oltre la touchdown zone", bounce: "rimbalzone (più di 1 m o di 1 s in aria)",
-    title: "Dettaglio dell'atterraggio", auto: "Automatico dal Tacview", byHand: "Corretto da", rate: "ft/min", aoa: "AoA al contatto", pitch: "pitch", drift: "drift", speed: "velocità al suolo", thr: "dalla soglia", cl: "dalla centerline", bounces: "rimbalzi",
+    pts: "punti", ga: "riattaccata (GA): non conta nella media", d: "distrutto (0)", star: "perfetto: tutto in finestra", night: "notte", long: "lungo, oltre la touchdown zone", bounce: "rimbalzone (più di 1 m o di 1 s in aria)",
+    title: "Dettaglio dell'atterraggio", auto: "Automatico dal Tacview", byHand: "Corretto da", rate: "ft/min", aoa: "AoA al contatto", pitch: "assetto", drift: "deriva", speed: "velocità al suolo", thr: "dalla soglia", cl: "dall'asse pista", bounces: "rimbalzi",
     win: "finestra", under: "sotto", within: "entro", none2: "nessuno", left: "a sx", right: "a dx", calc: "calcolato", rec: "registrato nel Tacview",
-    runway: "Pista · dove hai toccato", runwayN: "Pista {n} (dalla direzione della pista) · dove hai toccato", whole: "pista intera", zoom: "riquadro = zoom (larghezza ×1,5)", contact: "contatto", fromThr: "dalla soglia", toLeft: "a sinistra", toRight: "a destra", noRw: "Pista non ancora rilevata: punto di contatto e centerline non sono giudicati. Arriveranno con la tabella delle piste di DCS e la posizione degli aiming point.", tdz: "touchdown zone", aim: "aiming point", off: "fuori pista", longL: "oltre = lungo (L)", start: "inizio TDZ · soglia", end: "fine TDZ",
-    prof: "Profilo verticale · glide slope", profD: "Planata 3°, 1 dot = 0,35° come l'indicatore ILS.", lat: "Allineamento laterale", latD: "I dot partono a raggiera dalla stazione, come sullo strumento: ILS 1,25° per dot (antenna a fine pista). VOR e TACAN 5° per dot, approssimati: dipende da dove sta la stazione.", latNo: "Senza la pista si vede solo lo scostamento dall'asse della corsa a terra.", visual: "A vista",
-    drift2: "Drift al contatto", nose: "muso", track: "traiettoria", pa: "Pitch e angolo d'attacco", horizon: "orizzonte", desc: "discesa", ideal: "AoA ideale", x4: "angolo ingrandito ×4", x2: "angoli ingranditi ×2",
-    table: "L'avvicinamento punto per punto", point: "Punto", gsC: "Planata (dot)", locC: "Allineamento (dot)", spd: "Velocità", rateC: "Rateo ft/min", thrP: "Soglia", tdP: "Contatto",
+    runway: "Pista · dove hai toccato", runwayN: "Pista {n} (dalla direzione della pista) · dove hai toccato", whole: "pista intera", zoom: "riquadro = zoom (larghezza ×1,5)", contact: "contatto", fromThr: "dalla soglia", toLeft: "a sinistra", toRight: "a destra", noRw: "Pista non ancora rilevata: punto di contatto e asse pista non sono giudicati. Arriveranno con la tabella delle piste di DCS e la posizione degli aiming point.", tdz: "touchdown zone", aim: "aiming point", off: "fuori pista", longL: "oltre = lungo (L)", start: "inizio TDZ · soglia", end: "fine TDZ",
+    prof: "Profilo verticale · glideslope", profD: "Glideslope 3°, 1 dot = 0,35° come l'indicatore ILS.", lat: "Allineamento laterale", latD: "I dot partono a raggiera dalla stazione, come sullo strumento: ILS 1,25° per dot (antenna a fine pista). VOR e TACAN 5° per dot, approssimati: dipende da dove sta la stazione.", latNo: "Senza la pista si vede solo lo scostamento dall'asse della corsa a terra.", visual: "A vista",
+    drift2: "Deriva al contatto", nose: "muso", track: "traiettoria", pa: "Assetto e angolo d'attacco", horizon: "orizzonte", desc: "discesa", ideal: "AoA ideale", x4: "angolo ingrandito ×4", x2: "angoli ingranditi ×2",
+    table: "L'avvicinamento punto per punto", point: "Punto", gsC: "Glideslope (dot)", locC: "Allineamento (dot)", spd: "Velocità", rateC: "Rateo di discesa (ft/min)", thrP: "Soglia", tdP: "Contatto",
     grade: "Voto", minus: "per", fix: "Correggi il voto", save: "Salva", cancel: "Annulla", close: "Chiudi", restore: "Torna al voto automatico",
-    items: { rate: "rateo", aoa: "AoA", pitch: "pitch", drift: "drift", point: "punto di contatto", cl: "centerline", gs: "planata nell'ultimo miglio", loc: "allineamento nell'ultimo miglio", bounce: "rimbalzone" } as Record<ItemKey, string>,
+    items: { rate: "rateo di discesa", aoa: "AoA", pitch: "assetto", drift: "deriva", point: "punto di contatto", cl: "asse pista", gs: "glideslope nell'ultimo miglio", loc: "allineamento nell'ultimo miglio", bounce: "rimbalzone" } as Record<ItemKey, string>,
     perfect: "Tutto in finestra: voto 5.", perfectH: "Atterraggio perfetto", offH: "Fuori pista", crashH: "Velivolo distrutto", okH: "In finestra", dotW: "dot", onGlide: "3° on glide", centre: "centro", sxS: "sx", dxS: "dx", rwS: "pista", offRw: "Fuori pista: voto 1.", crash: "Velivolo distrutto all'atterraggio.",
   },
   en: {
@@ -108,6 +109,8 @@ export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang
   const ps = [...new Set(ls.map((x) => x.p))].filter((p) => !only || fl.pilots[p]?.id === only);
   const rows = ps.map((p) => { const mine = ls.filter((x) => x.p === p).sort((a, b) => ord(b) - ord(a)); return { p, mine, avg: landingAvg(mine, n), count: mine.filter((x) => !x.ga).length }; })
     .sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+  const tlr = topRule(withDefaults(params), "tl");
+  const tl = useMemo(() => topLandings(log, tlr), [log, tlr.mode, tlr.n, tlr.from, tlr.to, tlr.min]);
   return (
     <div className="stx">
       {!only && <p className="sub">{L.lead}</p>}
@@ -115,11 +118,12 @@ export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang
       <div className="sfilt"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.n}` }))} /></div>
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th style={{ textAlign: "right" }}>{L.avg}</th><th>{L.last} {n}</th></tr></thead><tbody>
         {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
-          <Who p={fl.pilots[r.p]} lang={lang}><small>{r.count} {r.count === 1 ? (lang === "en" ? "landing" : "atterraggio") : L.n}</small></Who>
+          <Who p={fl.pilots[r.p]} lang={lang}>{(tl[fl.pilots[r.p]?.id ?? ""] ?? []).map((k) => <span key={k} className="tophook">TOP LANDING · {k}</span>)}<small>{r.count} {r.count === 1 ? (lang === "en" ? "landing" : "atterraggio") : L.n}</small></Who>
           <td className="num">{r.avg === null ? "–" : nf(r.avg, lang, 2)}</td>
           <td><div className="row">{Array.from({ length: n }, (_, k) => r.mine[k] ?? null).map((x, k) => <LRound key={k} l={x} onClick={x ? () => d.show(x) : undefined} title={x ? `${fl.events[x.e]?.title ?? ""} · ${x.ac}${x.place ? ` · ${x.place}` : ""}${x.fpm !== undefined && !x.ga ? ` · ${Math.abs(x.fpm)} ft/min` : ""}` : undefined} />)}</div></td>
         </tr>)}
       </tbody></table></div> : <p className="meta">{L.none}</p>}
+      {!only && <p className="meta tlrule">Top Landing: {topRuleText(tlr, lang, log, "tl")} · {lang === "en" ? `min. ${tlr.min} landings` : `minimo ${tlr.min} atterraggi`}</p>}
       {d.msg === "login" && <p className="meta">{L.login}</p>}
       {!only && <details style={{ marginTop: 12 }}><summary className="meta">{L.legend}</summary><div style={{ marginTop: 10 }}><LLegend lang={lang} /></div></details>}
       {d.open && <LandingDetail o={d.open} lang={lang} onClose={() => d.setOpen(null)} />}
@@ -330,7 +334,7 @@ function DriftView({ drift, lang }: { drift: number; lang: L }) {
       <line x1={cx} y1={cy} x2={cx} y2={cy - 180} stroke="#6fd897" strokeWidth={2} />
       <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#ec1b30" strokeWidth={2} />
       <path d={arc(cx, cy, 140, 90, 90 - drift * M)} stroke="#f3b223" fill="none" strokeWidth={2.5} /><circle cx={cx} cy={cy} r={3} fill="#fff" />
-      <text x={6} y={40} fill="#f3b223" fontSize={14} fontWeight={600}>drift {f1(Math.abs(drift), lang)}° {drift < 0 ? L.left : L.right}</text><text x={6} y={56} fill="#9a9ea6" fontSize={10}>{L.x4}</text>
+      <text x={6} y={40} fill="#f3b223" fontSize={14} fontWeight={600}>{lang === "en" ? "drift" : "deriva"} {f1(Math.abs(drift), lang)}° {drift < 0 ? L.left : L.right}</text><text x={6} y={56} fill="#9a9ea6" fontSize={10}>{L.x4}</text>
       <g fontSize={11} fill="#9a9ea6"><line x1={205} x2={221} y1={196} y2={196} stroke="#ec1b30" strokeWidth={2} /><text x={226} y={200}>{L.nose}</text><line x1={205} x2={221} y1={214} y2={214} stroke="#6fd897" strokeWidth={2} /><text x={226} y={218}>{L.track}</text></g>
     </svg>
   );
