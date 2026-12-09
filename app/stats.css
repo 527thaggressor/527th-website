@@ -192,3 +192,10 @@
 .gboard .bav{flex:none;width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--bg3);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font:600 14px var(--display);color:var(--grey)}
 .gboard .bnm{min-width:0}
 .gboard tr.bsec td{padding:14px 0 4px;border-bottom:1px solid var(--line);font:600 11.5px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--grey)}
+/* Top Hook / Top Landing by period (Tommy 9/12/2026). */
+.thtbl td{vertical-align:top;padding-top:10px;padding-bottom:10px}
+.thm{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.thm .chip{font:500 14px var(--text);color:var(--grey);padding:0 12px;min-height:28px;background:none;border:1px solid var(--line);border-radius:2px;cursor:pointer}
+.thm .chip.on{color:#fff;border-color:var(--red);background:rgba(236,27,48,.12)}
+.thv{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.thv input,.thmin input{width:auto}
+.tlrule{margin:8px 0 0;font-size:13px}

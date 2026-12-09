@@ -16,7 +16,9 @@ import { profiles } from "@/lib/profiles";
 import { StaffMotto } from "@/components/MottoField";
 import { PilotFlightStats } from "@/components/stats/FlightStats";
 import { PilotSummary } from "@/components/stats/PilotSummary";
-import { topHooks } from "@/lib/flight-log";
+import { topHooks, topLandings } from "@/lib/flight-log";
+import { topRule } from "@/lib/top-rule";
+import { withDefaults } from "@/lib/stats-params";
 import type { FlightLog } from "@/lib/flight-log";
 
 export const revalidate = 600;
@@ -53,7 +55,9 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
   const fs = process.env.DATABASE_URL ? await import("@/lib/db/flight-stats") : null;
   const log: FlightLog | null = fs ? await fs.flightLog().catch(() => null) : null;
   const sp = fs ? await fs.params().catch(() => null) : null;
-  const hooks = log ? topHooks(log, Number(sp?.topHook ?? 5), Number(sp?.gpaLast ?? 10))[p.discordId] ?? [] : [];
+  const P = withDefaults(sp ?? {});
+  const hooks = log ? topHooks(log, topRule(P, "th"))[p.discordId] ?? [] : [];
+  const lands = log ? topLandings(log, topRule(P, "tl"))[p.discordId] ?? [] : [];
   const campaigns = items.filter((it) => isCampaign(it.medal.id));
   const patch = (k: keyof typeof PATCHES) => ({ src: PATCHES[k].src, name: PATCHES[k].name, text: PATCHES[k][lang] });
   const box = {
@@ -69,7 +73,7 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
           <div>
             <h1 className="disp"><Modex value={p.modex} /> {p.callsign}</h1>
             {p.aka && <span className="aka">AKA {p.aka} <small>{lang === "en" ? "on Discord" : "su Discord"}</small></span>}
-            <span className="lvl1">{d.levelOne[p.level]}{hooks.map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}</span>
+            <span className="lvl1">{d.levelOne[p.level]}{hooks.map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}{lands.map((k) => <span key={"l" + k} className="tophook">TOP LANDING · {k}</span>)}</span>
             {p.level === "cadet"
               ? <Image className="wing cadet" src="/img/wing_cadet.webp" alt="527th cadet wing" width={300} height={126} />
               : <Image className="wing" src="/img/wing.webp" alt="527th wings" width={340} height={118} />}
