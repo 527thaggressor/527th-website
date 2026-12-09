@@ -26,8 +26,8 @@ const T = {
     title: "Dettaglio dell'atterraggio", auto: "Automatico dal Tacview", byHand: "Corretto da", rate: "ft/min", aoa: "AoA al contatto", pitch: "pitch", drift: "drift", speed: "velocità al suolo", thr: "dalla soglia", cl: "dalla centerline", bounces: "rimbalzi",
     win: "finestra", under: "sotto", within: "entro", none2: "nessuno", left: "a sx", right: "a dx", calc: "calcolato", rec: "registrato nel Tacview",
     runway: "Pista · dove hai toccato", runwayN: "Pista {n} (dalla direzione della pista) · dove hai toccato", whole: "pista intera", zoom: "riquadro = zoom (larghezza ×1,5)", contact: "contatto", fromThr: "dalla soglia", toLeft: "a sinistra", toRight: "a destra", noRw: "Pista non ancora rilevata: punto di contatto e centerline non sono giudicati. Arriveranno con la tabella delle piste di DCS e la posizione degli aiming point.", tdz: "touchdown zone", aim: "aiming point", off: "fuori pista", longL: "oltre = lungo (L)", start: "inizio TDZ · soglia", end: "fine TDZ",
-    prof: "Profilo verticale · glide slope", profD: "Planata 3°, 1 dot = 0,35° come l'indicatore ILS.", lat: "Allineamento laterale", latD: "I dot partono a raggiera dalla stazione, come sullo strumento: ILS 1,25° per dot (antenna a fine pista). VOR e TACAN 5° per dot, approssimati: dipende da dove sta la stazione.", latNo: "Senza la pista si vede solo lo scostamento dall'asse della corsa a terra.", visual: "A vista",
-    drift2: "Drift al contatto", nose: "muso", track: "traiettoria", pa: "Pitch e angolo d'attacco", horizon: "orizzonte", desc: "discesa", ideal: "AoA ideale", x4: "angolo ingrandito ×4", x2: "angoli ingranditi ×2",
+    prof: "Profilo verticale · glide slope", profD: "Planata 3°, 1 dot = 0,35° come l'indicatore ILS.", profX: "Scostamenti dalla planata ingranditi ×3; quote in piedi della planata.", latV: "A vista: linee ogni 50 m dall'asse pista, fino a 250 m per lato.", lat: "Allineamento laterale", latD: "I dot partono a raggiera dalla stazione, come sullo strumento: ILS 1,25° per dot (antenna a fine pista). VOR e TACAN 5° per dot, approssimati: dipende da dove sta la stazione.", latNo: "Senza la pista si vede solo lo scostamento dall'asse della corsa a terra.", visual: "A vista",
+    drift2: "Drift al contatto", nose: "muso", track: "traiettoria", pa: "Pitch e angolo d'attacco", horizon: "orizzonte", desc: "discesa", ideal: "AoA ideale", idealNose: "muso ideale", speedTd: "velocità al contatto", rateTd: "rateo al contatto", x4: "angolo ingrandito ×4", x2: "angoli ingranditi ×2",
     table: "L'avvicinamento punto per punto", point: "Punto", gsC: "Planata (dot)", locC: "Allineamento (dot)", spd: "Velocità", rateC: "Rateo ft/min", thrP: "Soglia", tdP: "Contatto",
     grade: "Voto", minus: "per", fix: "Correggi il voto", save: "Salva", cancel: "Annulla", close: "Chiudi", restore: "Torna al voto automatico",
     items: { rate: "rateo", aoa: "AoA", pitch: "pitch", drift: "drift", point: "punto di contatto", cl: "centerline", gs: "planata nell'ultimo miglio", loc: "allineamento nell'ultimo miglio", bounce: "rimbalzone" } as Record<ItemKey, string>,
@@ -39,8 +39,8 @@ const T = {
     title: "Landing detail", auto: "Automatic from the Tacview", byHand: "Corrected by", rate: "ft/min", aoa: "AoA at the contact", pitch: "pitch", drift: "drift", speed: "ground speed", thr: "from the threshold", cl: "from the centreline", bounces: "bounces",
     win: "window", under: "under", within: "within", none2: "none", left: "left", right: "right", calc: "calculated", rec: "recorded in the Tacview",
     runway: "Runway · where you touched", runwayN: "Runway {n} (seen from the approach) · where you touched", whole: "whole runway", zoom: "box = zoom (width ×1.5)", contact: "touchdown", fromThr: "from the threshold", toLeft: "left", toRight: "right", noRw: "Runway not surveyed yet: touchdown point and centreline are not judged. They come with DCS's runway table and the aiming point positions.", tdz: "touchdown zone", aim: "aiming point", off: "off the runway", longL: "past it = long (L)", start: "TDZ start · threshold", end: "TDZ end",
-    prof: "Vertical profile · glideslope", profD: "3° glidepath, 1 dot = 0.35° as the ILS indicator.", lat: "Lateral alignment", latD: "The dots come out of the station, as on the instrument: ILS 1.25° per dot (antenna at the runway end). VOR and TACAN 5° per dot, approximate: it depends on where the station is.", latNo: "Without the runway only the offset from the rollout axis shows.", visual: "Visual",
-    drift2: "Drift at the contact", nose: "nose", track: "track", pa: "Pitch and angle of attack", horizon: "horizon", desc: "descent", ideal: "ideal AoA", x4: "angle magnified ×4", x2: "angles magnified ×2",
+    prof: "Vertical profile · glideslope", profD: "3° glidepath, 1 dot = 0.35° as the ILS indicator.", profX: "Deviations from the glidepath magnified ×3; heights in feet of the glidepath.", latV: "Visual: lines every 50 m from the runway axis, up to 250 m each side.", lat: "Lateral alignment", latD: "The dots come out of the station, as on the instrument: ILS 1.25° per dot (antenna at the runway end). VOR and TACAN 5° per dot, approximate: it depends on where the station is.", latNo: "Without the runway only the offset from the rollout axis shows.", visual: "Visual",
+    drift2: "Drift at the contact", nose: "nose", track: "track", pa: "Pitch and angle of attack", horizon: "horizon", desc: "descent", ideal: "ideal AoA", idealNose: "ideal nose", speedTd: "speed at touchdown", rateTd: "sink rate at touchdown", x4: "angle magnified ×4", x2: "angles magnified ×2",
     table: "The approach point by point", point: "Point", gsC: "Glideslope (dot)", locC: "Lineup (dot)", spd: "Speed", rateC: "Rate ft/min", thrP: "Threshold", tdP: "Contact",
     grade: "Grade", minus: "for", fix: "Correct the grade", save: "Save", cancel: "Cancel", close: "Close", restore: "Back to the automatic grade",
     items: { rate: "rate", aoa: "AoA", pitch: "pitch", drift: "drift", point: "touchdown point", cl: "centreline", gs: "glideslope in the last mile", loc: "lineup in the last mile", bounce: "big bounce" } as Record<ItemKey, string>,
@@ -259,13 +259,15 @@ function ProfileView({ land, lang }: { land: RunwayLanding; lang: L }) {
   const L = T[lang];
   const [dm, setDm] = useState(5);
   const ref = approachRef(land);
-  const W = 540, H = 250, pl = 118, pr = 40, pb = 24;
-  const maxD = dm * NM, top = Math.tan(rad(3 + 2 * 0.35)) * maxD * FT;
+  const W = 540, H = 270, pl = 118, pr = 40, pb = 24;
+  const E = 3;   // deviations from the 3° glidepath magnified ×3: a wider fan (Tommy 9/12)
+  const gsFt = (d: number) => Math.tan(rad(3)) * d * FT, dev = (d: number, k: number) => gsFt(d) + (Math.tan(rad(3 + k * 0.35)) - Math.tan(rad(3))) * d * FT * E;
+  const maxD = dm * NM, top = dev(maxD, 2);
   const stepFt = [100, 200, 250, 500, 1000].find((s) => top / s <= 5) ?? 1000;
   const maxH = Math.ceil(top / stepFt) * stepFt;
   const x = (dBefore: number) => q(pl + (1 - dBefore / maxD) * (W - pl - pr));
   const y = (ft: number) => q(H - pb - (ft / maxH) * (H - pb - 28));
-  const path = (land.path ?? []).map((p) => [ref.gpi - p[0], p[2]] as [number, number]).filter(([d]) => d <= maxD && d >= -200);
+  const path = (land.path ?? []).map((p) => [ref.gpi - p[0], p[2]] as [number, number]).filter(([d]) => d <= maxD && d >= -200).map(([d, h]) => [d, gsFt(d) + (h - gsFt(d)) * E] as [number, number]);
   const nmStep = dm >= 10 ? 2 : dm >= 3 ? 1 : 0.25;
   const ticks: number[] = []; for (let n = dm; n >= -1e-9; n -= nmStep) ticks.push(Math.round(n * 100) / 100);
   return (
@@ -273,14 +275,14 @@ function ProfileView({ land, lang }: { land: RunwayLanding; lang: L }) {
       <span className="chips">{[10, 5, 3, 1].map((n) => <button key={n} type="button" className={dm === n ? "on" : ""} onClick={() => setDm(n)}>{n} nm</button>)}</span>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%">
         <line x1={pl} x2={W - pr} y1={H - pb} y2={H - pb} stroke="#5b6170" strokeWidth={2} />
-        {RAYS.map(([k, c, da]) => { const a = 3 + k * 0.35, yy = y(Math.tan(rad(a)) * maxD * FT); return <g key={k}><line x1={x(0)} y1={y(0)} x2={x(maxD)} y2={yy} stroke={c} strokeDasharray={da} strokeWidth={1.2} /><text x={x(maxD) - 5} y={yy + 3.5} fill={c} fontSize={9.5} textAnchor="end">{k === 0 ? L.onGlide : `${k > 0 ? "+" : "−"}${Math.abs(k)} ${L.dotW} · ${f2(a, lang)}°`}</text></g>; })}
+        {RAYS.map(([k, c, da]) => { const a = 3 + k * 0.35, yy = y(dev(maxD, k)); return <g key={k}><line x1={x(0)} y1={y(0)} x2={x(maxD)} y2={yy} stroke={c} strokeDasharray={da} strokeWidth={1.2} /><text x={x(maxD) - 5} y={yy + 3.5} fill={c} fontSize={9.5} textAnchor="end">{k === 0 ? L.onGlide : `${k > 0 ? "+" : "−"}${Math.abs(k)} ${L.dotW} · ${f2(a, lang)}°`}</text></g>; })}
         {path.length > 1 && <polyline points={path.map(([d, h]) => `${x(d).toFixed(1)},${y(h).toFixed(1)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2} />}
         {path.length > 0 && <circle cx={x(path[path.length - 1][0])} cy={y(path[path.length - 1][1])} r={3} fill="#fff" />}
-        {ticks.map((n) => <text key={n} x={x(n * NM)} y={H - 6} fill="#9a9ea6" fontSize={10} textAnchor="middle">{f1(n, lang).replace(/,0$|\.0$/, "")} nm</text>)}
+        {ticks.map((n) => <text key={n} x={x(n * NM)} y={H - 6} fill="#9a9ea6" fontSize={10} textAnchor="middle">{f2(n, lang)} nm</text>)}
         <text x={W - pr + 6} y={y(maxH) - 12} fill="#9a9ea6" fontSize={10}>ft</text>
         {Array.from({ length: maxH / stepFt + 1 }, (_, k) => k * stepFt).map((ft) => <text key={ft} x={W - pr + 6} y={y(ft) + 4} fill="#9a9ea6" fontSize={10}>{ft}</text>)}
       </svg>
-      <p className="meta cap">{L.profD}</p>
+      <p className="meta cap">{L.profD} {L.profX}</p>
     </div>
   );
 }
@@ -288,27 +290,35 @@ function ProfileView({ land, lang }: { land: RunwayLanding; lang: L }) {
 function LateralView({ land, lang }: { land: RunwayLanding; lang: L }) {
   const L = T[lang];
   const [mode, setMode] = useState<"ils" | "vor" | "tacan" | "vis">("ils");
+  const [dm, setDm] = useState(5);
   const ref = approachRef(land);
-  const W = 540, H = 250, pl = 118, pr = 48;
-  const maxD = 5 * NM;
+  const W = 540, H = 270, pl = 118, pr = 48;
+  const maxD = dm * NM;
   const perDot = mode === "ils" ? 1.25 : 5;
-  const span = Math.round(Math.tan(rad(2.4 * perDot)) * (ref.loc + maxD) * (mode === "vis" ? 0.3 : 1));
-  const x = (dBefore: number) => q(pl + (1 - dBefore / maxD) * (W - pl - pr));
-  const y = (m: number) => q(H / 2 - 6 + (m / span) * (H / 2 - 22));
-  const path = finalLeg(land.path ?? []).map((p) => [(ref.thr ?? 0) - p[0], p[1] - ref.offset] as [number, number]).filter(([d]) => d <= maxD && d >= -300);
   const stX = ref.loc - (ref.thr ?? 0);   // station: metres past the threshold
+  // visual: parallel lines every 50 m up to 250 m each side (Tommy 9/12); the instruments: the fan from the station
+  const span = mode === "vis" ? 280 : Math.round(Math.tan(rad(2.2 * perDot)) * (stX + maxD));
+  const x = (dBefore: number) => q(pl + (1 - dBefore / maxD) * (W - pl - pr));
+  const y = (m: number) => q(H / 2 - 8 + (m / span) * (H / 2 - 26));
+  const path = finalLeg(land.path ?? []).map((p) => [(ref.thr ?? 0) - p[0], p[1] - ref.offset] as [number, number]).filter(([d, m]) => d <= maxD && d >= 0 && Math.abs(m) < span * 1.1);
+  const nmStep = dm >= 10 ? 2 : dm >= 3 ? 1 : 0.25;
+  const ticks: number[] = []; for (let n = dm; n >= -1e-9; n -= nmStep) ticks.push(Math.round(n * 100) / 100);
+  const VIS = [50, 100, 150, 200, 250];
   return (
     <div className="pn"><span className="t">{L.lat}</span>
       <span className="chips">{([["ils", "ILS"], ["vor", "VOR"], ["tacan", "TACAN"], ["vis", L.visual]] as const).map(([k, t]) => <button key={k} type="button" className={mode === k ? "on" : ""} onClick={() => setMode(k)}>{t}</button>)}</span>
+      <div className="chips2">{[10, 5, 3, 1].map((n) => <button key={n} type="button" className={dm === n ? "on" : ""} onClick={() => setDm(n)}>{n} nm</button>)}</div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%">
-        <line x1={pl} x2={W - pr} y1={y(0)} y2={y(0)} stroke="#5b6170" /><line x1={x(0) - 4} x2={x(0) + 8} y1={y(0)} y2={y(0)} stroke="#fff" strokeWidth={2} /><text x={x(0) + 12} y={y(0) + 4} fill="#9a9ea6" fontSize={10}>{L.rwS}</text>
-        {mode !== "vis" && RAYS.map(([k, c, da]) => { const a = Math.tan(rad(k * perDot)); return <g key={k}><line x1={x(0)} y1={y(a * stX)} x2={x(maxD)} y2={y(a * (stX + maxD))} stroke={c} strokeDasharray={da} strokeWidth={1.3} /><text x={x(maxD) - 5} y={y(a * (stX + maxD)) + 3.5} fill={c} fontSize={9.5} textAnchor="end">{k === 0 ? L.centre : `${Math.abs(k)} ${L.dotW} ${k < 0 ? L.sxS : L.dxS} · ${f2(Math.abs(k) * perDot, lang)}°`}</text></g>; })}
-        {path.length > 1 && <polyline points={path.map(([d, m]) => `${x(d).toFixed(1)},${y(m).toFixed(1)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2.2} />}
+        <line x1={pl} x2={W - pr} y1={y(0)} y2={y(0)} stroke="#6fd897" strokeDasharray="6 4" strokeWidth={1.3} /><text x={pl - 5} y={y(0) + 3.5} fill="#6fd897" fontSize={9.5} textAnchor="end">{L.centre}</text>
+        <line x1={x(0) - 4} x2={x(0) + 8} y1={y(0)} y2={y(0)} stroke="#fff" strokeWidth={2} /><text x={x(0) + 12} y={y(0) + 4} fill="#9a9ea6" fontSize={10}>{L.rwS}</text>
+        {mode === "vis" && VIS.flatMap((m) => [-1, 1].map((sd) => { const c = m <= 100 ? "#c99a1c" : "#b3202e", op = m % 100 === 0 || m === 250 ? 1 : 0.55; return <g key={`${m}${sd}`} opacity={op}><line x1={pl} x2={W - pr} y1={y(sd * m)} y2={y(sd * m)} stroke={c} strokeDasharray="3 4" strokeWidth={1.1} /><text x={pl - 5} y={y(sd * m) + 3.5} fill={c} fontSize={9.5} textAnchor="end">{m} m {sd < 0 ? L.sxS : L.dxS}</text></g>; }))}
+        {mode !== "vis" && RAYS.filter(([k]) => k !== 0).map(([k, c, da]) => { const a = Math.tan(rad(k * perDot)); return <g key={k}><line x1={x(0)} y1={y(a * stX)} x2={x(maxD)} y2={y(a * (stX + maxD))} stroke={c} strokeDasharray={da} strokeWidth={1.2} /><text x={x(maxD) - 5} y={y(a * (stX + maxD)) + 3.5} fill={c} fontSize={9.5} textAnchor="end">{`${Math.abs(k)} ${L.dotW} ${k < 0 ? L.sxS : L.dxS} · ${f2(Math.abs(k) * perDot, lang)}°`}</text></g>; })}
+        {path.length > 1 && <polyline points={path.map(([d, m]) => `${x(d).toFixed(1)},${y(m).toFixed(1)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2} />}
         {path.length > 0 && <circle cx={x(path[path.length - 1][0])} cy={y(path[path.length - 1][1])} r={3} fill="#fff" />}
-        {[0, 1, 2, 3, 4, 5].map((n) => <text key={n} x={x(n * NM)} y={H - 6} fill="#9a9ea6" fontSize={10} textAnchor="middle">{n} nm</text>)}
+        {ticks.map((n) => <text key={n} x={x(n * NM)} y={H - 6} fill="#9a9ea6" fontSize={10} textAnchor="middle">{f2(n, lang)} nm</text>)}
         <text x={W - pr + 12} y={y(-span * 0.85) + 4} fill="#9a9ea6" fontSize={10}>{L.sxS}</text><text x={W - pr + 12} y={y(span * 0.85) + 4} fill="#9a9ea6" fontSize={10}>{L.dxS}</text>
       </svg>
-      <p className="meta cap">{land.rw ? L.latD : L.latNo}</p>
+      <p className="meta cap">{mode === "vis" ? L.latV : land.rw ? L.latD : L.latNo}</p>
     </div>
   );
 }
@@ -339,19 +349,28 @@ function DriftView({ drift, lang }: { drift: number; lang: L }) {
 function PitchView({ land, ideal, lang }: { land: RunwayLanding; ideal?: number; lang: L }) {
   const L = T[lang];
   const pitch = land.pitch ?? 0, aoa = land.aoa ?? pitch, gam = pitch - aoa;
-  const ox = 60, oy = 140, K = 2, Lr = 250;
+  const ox = 60, oy = 150, K = 2, Lr = 250;
   const ray = (a: number, r: number) => [q(ox + r * Math.cos(rad(a * K))), q(oy - r * Math.sin(rad(a * K)))];
   const [px, py] = ray(pitch, Lr), [gx, gy] = ray(gam, Lr);
+  const NOSE = "#7cc4ff", PATH = "#6fd897", AOA = "#f3b223";
+  const lab = (a: number, r: number, dy = 0) => { const [x, y] = ray(a, r); return { x: x + 8, y: y + 4 + dy }; };
   return (
-    <svg viewBox="0 0 440 240" width="100%" style={{ maxHeight: 290 }}>
-      <line x1={10} x2={430} y1={oy} y2={oy} stroke="#5b6170" strokeWidth={1.5} /><text x={12} y={oy + 18} fill="#9a9ea6" fontSize={11}>{L.horizon}</text><text x={12} y={24} fill="#9a9ea6" fontSize={10}>{L.x2}</text>
-      <line x1={ox} y1={oy} x2={px} y2={py} stroke="#ec1b30" strokeWidth={2} /><line x1={ox} y1={oy} x2={gx} y2={gy} stroke="#6fd897" strokeWidth={2} />
-      <path d={arc(ox, oy, 190, 0, pitch * K)} stroke="#7cc4ff" fill="none" strokeWidth={2} /><path d={arc(ox, oy, 235, gam * K, pitch * K)} stroke="#f3b223" fill="none" strokeWidth={2.5} />
-      {ideal !== undefined && (() => { const [a, b] = ray(gam + ideal, 226), [c, d] = ray(gam + ideal, 246); return <><line x1={a} y1={b} x2={c} y2={d} stroke="#fff" strokeWidth={2} /><text x={c - 4} y={d - 8} fill="#fff" fontSize={11} textAnchor="end">{L.ideal} {f1(ideal, lang)}°</text></>; })()}
-      <circle cx={ox} cy={oy} r={3} fill="#fff" />
-      <text x={px + 6} y={py - 6} fill="#7cc4ff" fontSize={13} fontWeight={600}>pitch {f1(pitch, lang)}°</text>
-      <text x={ox + Lr + 6} y={oy + 20} fill="#f3b223" fontSize={13} fontWeight={600}>AoA {land.aoa !== null && land.aoa !== undefined ? `${f1(aoa, lang)}°` : "—"}</text>
-      <text x={ox + Lr + 6} y={oy + 36} fill="#6fd897" fontSize={12}>{L.desc} {f1(gam, lang)}°</text>
+    <svg viewBox="0 0 520 250" width="100%" style={{ maxHeight: 300 }}>
+      <line x1={10} x2={510} y1={oy} y2={oy} stroke="#5b6170" strokeWidth={1.5} /><text x={12} y={oy + 18} fill="#9a9ea6" fontSize={11}>{L.horizon}</text><text x={12} y={22} fill="#9a9ea6" fontSize={10}>{L.x2}</text>
+      {ideal !== undefined && (() => { const [ix, iy] = ray(gam + ideal, Lr - 20); return <>
+        <line x1={ox} y1={oy} x2={ix} y2={iy} stroke="#fff" strokeWidth={1.5} strokeDasharray="5 4" />
+        <path d={arc(ox, oy, 120, gam * K, (gam + ideal) * K)} stroke="#fff" fill="none" strokeWidth={1.8} strokeDasharray="4 3" />
+        <line x1={300} x2={326} y1={18} y2={18} stroke="#fff" strokeWidth={1.5} strokeDasharray="5 4" /><text x={332} y={22} fill="#fff" fontSize={11.5}>{L.idealNose} · {L.ideal} {f1(ideal, lang)}°</text></>; })()}
+      <line x1={ox} y1={oy} x2={gx} y2={gy} stroke={PATH} strokeWidth={2.2} />
+      <line x1={ox} y1={oy} x2={px} y2={py} stroke={NOSE} strokeWidth={2.4} />
+      <path d={arc(ox, oy, 180, 0, pitch * K)} stroke={NOSE} fill="none" strokeWidth={2} opacity={0.8} />
+      <path d={arc(ox, oy, 225, gam * K, pitch * K)} stroke={AOA} fill="none" strokeWidth={3} />
+      <circle cx={ox} cy={oy} r={3.5} fill="#fff" />
+      <text x={12} y={240} fill="#fff" fontSize={14} fontWeight={700}>{land.kt ?? "—"} kt</text><text x={12} y={224} fill="#9a9ea6" fontSize={10}>{L.speedTd}</text>
+      <text x={510} y={240} fill="#fff" fontSize={14} fontWeight={700} textAnchor="end">{Math.abs(land.fpm)} ft/min</text><text x={510} y={224} fill="#9a9ea6" fontSize={10} textAnchor="end">{L.rateTd}</text>
+      <text {...lab(pitch, Lr, -4)} fill={NOSE} fontSize={13} fontWeight={600}>{L.nose} · pitch {f1(pitch, lang)}°</text>
+      <text {...lab(gam, Lr, 6)} fill={PATH} fontSize={12.5} fontWeight={600}>{L.track} · {L.desc} {f1(gam, lang)}°</text>
+      {(() => { const [x, y] = ray((gam + pitch) / 2, 232); return <text x={x + 8} y={y + 4} fill={AOA} fontSize={13} fontWeight={700}>AoA {land.aoa !== null && land.aoa !== undefined ? `${f1(aoa, lang)}°` : "—"}</text>; })()}
     </svg>
   );
 }
