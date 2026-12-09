@@ -152,7 +152,7 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
         <span className="lab">Case</span><Dropdown label="Case" value={kc} onChange={(v) => setKc(v as "" | "1" | "3")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "1", t: "Case I" }, { v: "3", t: "Case III" }]} />
         <span className="lab">{lang === "en" ? "Day / night" : "Giorno / notte"}</span><Dropdown label={lang === "en" ? "Day / night" : "Giorno / notte"} value={dn} onChange={(v) => setDn(v as "" | "d" | "n")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "d", t: lang === "en" ? "Day" : "Giorno" }, { v: "n", t: lang === "en" ? "Night" : "Notte" }]} /></div>
       {!only && <details style={{ marginTop: 12, marginBottom: 12 }}><summary className="meta">{L.legend}</summary><div style={{ marginTop: 10 }}><GLegend lang={lang} /></div></details>}
-      {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th style={{ textAlign: "right" }}>{L.gpa}</th><th>{L.last} {n}</th></tr></thead><tbody>
+      {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th>{L.gpa}</th><th>{L.last} {n}</th></tr></thead><tbody>
         {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
           <Who p={fl.pilots[r.p]} lang={lang}>{(th[fl.pilots[r.p]?.id ?? ""] ?? []).map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}<small>{r.traps} {r.traps === 1 ? (lang === "en" ? "trap" : "appontaggio") : L.traps.toLowerCase()}</small></Who>
           <td className="num">{r.g === null ? "–" : nf(r.g, lang, 2)}</td>
