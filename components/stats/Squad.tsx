@@ -99,12 +99,14 @@ export function SquadYear({ log, lang, params }: { log: FlightLog; lang: L; para
         {(["sorties", "hours", "aa", "ag", "ship", "surv", "top", "role", "aar", "multi", "helo"] as const).map((id) => <RankCard key={`${id}:${JSON.stringify(f)}`} log={fl} id={id} lang={lang} params={params} />)}
       </div>
       <h3 style={{ marginTop: 24 }}>{L.recs}</h3><p className="sub">{L.recsD}</p>
-      <div className="rgrid">{tables.filter((x) => x.rows.length).map(({ d, rows }) => (
+      {[...new Set(RECORDS.map((d) => d.group))].map((g) => { const tg = tables.filter((x) => x.d.group === g && x.rows.length); return tg.length ? <div key={g}>
+      <div className="rgrp"><i style={{ background: GROUP_COLOR[g] }} /><h4>{F.groups[g]}</h4></div>
+      <div className="rgrid">{tg.map(({ d, rows }) => (
         <div key={d.id} className="rtile" style={{ ["--c" as string]: GROUP_COLOR[d.group], cursor: "default" }}>
           <div className="t">{lang === "en" ? d.en : d.it}</div>
           <ol style={{ margin: "6px 0 0", paddingLeft: 0, listStyle: "none" }}>{rows.map((r, k) => <li key={r.p} style={{ display: "flex", gap: 8, fontSize: 14, padding: "2px 0" }}>{d.negative ? <span className="rpos neg">{posLabel(k + 1, lang)}</span> : <span className={`rpos p${k + 1}`}><b>★</b></span>}<span>{fl.pilots[r.p]?.name}</span><b style={{ marginLeft: "auto" }}>{nf(r.v, lang, 2)}{d.unit ? ` ${d.unit}` : ""}</b></li>)}</ol>
         </div>
-      ))}</div>
+      ))}</div></div> : null; })}
     </div>
   );
 }
