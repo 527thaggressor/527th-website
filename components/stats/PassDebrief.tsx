@@ -95,9 +95,14 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   })();
   if (pass.case === 1) {
     const b = num(P, "break"), d = num(P, "downwind"), n = num(P, "ninety"), [aLo, aHi] = range(P, "abeam"), [fLo, fHi] = range(P, "fortyfive");
-    circ.push({ k: "Break", std: `${b} ft · ${en ? "over or past the ship" : "sopra o oltre la nave"}`, v: pat.break !== undefined ? `${pat.break} ft` : undefined, lvl: lvl(pat.break, b - 50, b + 50, 100) });
-    circ.push({ k: en ? "Downwind" : "Sottovento", std: `${d} ft · ${en ? "gear and flaps down" : "carrello e flap giù"}`, v: pat.downwind !== undefined ? `${pat.downwind} ft` : undefined, lvl: lvl(pat.downwind, d - 50, d + 50, 100) });
-    circ.push({ k: "Abeam", std: `${aLo}–${aHi} nm ${en ? "from the ship" : "dalla nave"}`, v: pat.abeam !== undefined ? `${pat.abeam} nm` : undefined, call: pat.abeam !== undefined && (pat.abeam > aHi || pat.abeam < aLo) ? (pat.abeam > aHi ? "(WIDE)AB" : "(NRW)AB") : undefined, lvl: lvl(pat.abeam, aLo, aHi, 0.25) });
+    circ.push({ k: "Break", std: `${b} ft · ${en ? "over or past the ship" : "sopra o oltre la nave"}`, v: pat.break !== undefined ? `${pat.break} ft` : undefined, lvl: pass.shitHot ? null : lvl(pat.break, b - 50, b + 50, 100) });
+    if (pass.brkKt !== undefined) {
+      const sk = num(P, "shBreak"), sg = num(P, "shG"), need = (pass.brkKt * sg) / 100, sh = pass.brkKt >= sk && (pass.brkG ?? 0) >= need;
+      circ.push({ k: "Shit hot break", std: en ? `≥ ${sk} kt · G ≥ ${sg}% of the speed · then in standard from the 90` : `≥ ${sk} kt · G ≥ ${String(sg).replace(".", ",")}% della velocità · poi in standard dal 90°`,
+        v: `${pass.brkKt} kt · ${(pass.brkG ?? 0).toFixed(1).replace(".", en ? "." : ",")} G${pass.shitHot ? " · ✓" : sh ? (en ? " · rest of the pattern out" : " · resto fuori") : ""}`, lvl: null });
+    }
+    circ.push({ k: en ? "Downwind" : "Sottovento", std: `${d} ft · ${en ? "gear and flaps down" : "carrello e flap giù"}`, v: pat.downwind !== undefined ? `${pat.downwind} ft` : undefined, lvl: pass.shitHot ? null : lvl(pat.downwind, d - 50, d + 50, 100) });
+    circ.push({ k: "Abeam", std: `${aLo}–${aHi} nm ${en ? "from the ship" : "dalla nave"}`, v: pat.abeam !== undefined ? `${pat.abeam} nm` : undefined, call: !pass.shitHot && pat.abeam !== undefined && (pat.abeam > aHi || pat.abeam < aLo) ? (pat.abeam > aHi ? "(WIDE)AB" : "(NRW)AB") : undefined, lvl: pass.shitHot ? null : lvl(pat.abeam, aLo, aHi, 0.25) });
     circ.push({ k: "90°", std: `${n} ft`, v: pat.ninety !== undefined ? `${pat.ninety} ft` : undefined, lvl: lvl(pat.ninety, n - 50, n + 50, 100) });
     circ.push({ k: "45°", std: `${fLo}–${fHi} ft`, v: pat.fortyfive !== undefined ? `${pat.fortyfive} ft` : undefined, lvl: lvl(pat.fortyfive, fLo, fHi, 75) });
   } else {
