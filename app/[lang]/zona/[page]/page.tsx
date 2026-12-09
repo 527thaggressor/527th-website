@@ -63,7 +63,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   const PRESET = PREVIEW && (page === "moduli" || page === "profilo") ? sample(all) : undefined;
   // The pilot header of the Zona (layout B, Tommy 8/12/2026): public roster data only.
   const zp: ZonePilot[] = all.map((p) => ({ discordId: p.discordId, callsign: p.callsign, modex: p.modex ?? "", slug: p.slug, level: p.level, quals: p.qualifications, attendance: p.attendance,
-    ribbons: p.medals.flatMap((m) => { const d = medal(m.medal); return d ? [{ id: d.id, name: d.name, src: d.ribbon }] : []; }) }));
+    ribbons: p.medals.flatMap((m) => { const d = medal(m.medal, lang); return d ? [{ id: d.id, name: d.name, src: d.ribbon }] : []; }) }));
   const gfs = (page === "greenie" || page === "plancia") && process.env.DATABASE_URL ? await import("@/lib/db/flight-stats") : null;
   const [glog, gprm] = gfs ? await Promise.all([gfs.flightLog().catch(() => null), gfs.params().catch(() => ({}))]) : [null, {}];
   // Plancia: how many sorties and traps each pilot has, for the numbers on the two flight tiles.

@@ -23,7 +23,7 @@ export default async function Pubs({ params }: { params: Promise<{ lang: string;
   const t = zt(lang);
   const all = await pilots();
   const zp: ZonePilot[] = all.map((p) => ({ discordId: p.discordId, callsign: p.callsign, modex: p.modex ?? "", slug: p.slug, level: p.level, quals: p.qualifications, attendance: p.attendance,
-    ribbons: p.medals.flatMap((m) => { const d = medal(m.medal); return d ? [{ id: d.id, name: d.name, src: d.ribbon }] : []; }) }));
+    ribbons: p.medals.flatMap((m) => { const d = medal(m.medal, lang); return d ? [{ id: d.id, name: d.name, src: d.ribbon }] : []; }) }));
   const [book, sid] = slug;
   return (
     <>
