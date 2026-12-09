@@ -3,6 +3,7 @@
 // (aggressor, cadets, guests), and what can't be undone or touches everyone goes to an
 // officer as a request (lib/admin-requests.ts). Every change ends in the Registro.
 // Pure rules, no database: used by the panel, the APIs and the tests.
+import { isSuper } from "./role-policy.ts";
 
 export const PANEL = ["officer", "warrant"];
 export const SECTIONS = ["statistiche", "membri", "alleati", "file", "gestione", "permessi", "moduli", "presenze", "debrief", "tacview", "parametri", "dati", "media", "integrazioni", "sicurezza", "registro", "testing"] as const;
@@ -31,4 +32,5 @@ export function canActOn(actor: string, target: string | null | undefined): bool
  * Who confirms a request (Tommy, 8/12/2026): one made by a warrant or an officer is
  * confirmed by an officer other than who asked; nobody confirms their own.
  */
-export const canConfirm = (who: { id: string; level: string }, req: { byId: string }) => who.level === "officer" && who.id !== req.byId;
+// A super admin (env SUPER_ADMINS) also confirms his own requests (Tommy, 9/12/2026).
+export const canConfirm = (who: { id: string; level: string }, req: { byId: string }) => who.level === "officer" && (who.id !== req.byId || isSuper(who.id));

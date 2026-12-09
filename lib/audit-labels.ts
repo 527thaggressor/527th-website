@@ -14,7 +14,7 @@ export const SECTION_LABEL: Record<string, L> = {
 export const ACTION_LABEL: Record<string, L> = {
   level: { it: "cambiato livello", en: "level changed" }, block: { it: "bloccato", en: "blocked" }, unblock: { it: "sbloccato", en: "unblocked" },
   "let-in": { it: "fatto entrare come guest", en: "let in as guest" }, note: { it: "nota cambiata", en: "note changed" }, "reject-ignore": { it: "respinto ignorato", en: "turned-away ignored" },
-  "request-approved": { it: "richiesta confermata", en: "request confirmed" }, "request-denied": { it: "richiesta rifiutata", en: "request refused" }, "request-failed": { it: "richiesta confermata, non riuscita", en: "request confirmed, failed" },
+  "request-approved": { it: "richiesta confermata", en: "request confirmed" }, "request-denied": { it: "richiesta rifiutata", en: "request refused" }, "request-cancelled": { it: "richiesta annullata", en: "request cancelled" }, "request-failed": { it: "richiesta confermata, non riuscita", en: "request confirmed, failed" },
   "allies-save": { it: "gruppi alleati salvati", en: "allied groups saved" },
   "file-upload": { it: "file caricato", en: "file uploaded" }, "file-replace": { it: "file sostituito", en: "file replaced" }, "file-rename": { it: "file rinominato", en: "file renamed" },
   "file-delete": { it: "file eliminato", en: "file deleted" }, "file-mkdir": { it: "cartella creata", en: "folder created" }, "file-request": { it: "cancellazione chiesta", en: "deletion asked" },
