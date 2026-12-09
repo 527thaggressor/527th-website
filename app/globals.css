@@ -1525,3 +1525,13 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 .ptbl .pact .pdelb{color:#ff6b78;border-color:rgba(236,27,48,.6)}
 .ptbl .pact .psplit{background:var(--red);color:#fff;border-color:var(--red)}
 .dembed .dsub{font-size:12px;color:#949ba4}
+
+/* Graphic fixes v4 (Tommy, 9/12/2026). */
+.registro .rgf .hsearch{height:28px;padding:0 10px;font-size:14px}
+.registro .rgtab td{white-space:normal}
+.registro .rgtab td:nth-child(1),.registro .rgtab td:nth-child(2),.registro .rgtab td:nth-child(6){white-space:nowrap}
+.registro .rgtab td:nth-child(4){overflow-wrap:anywhere;max-width:380px}
+.registro .rgtab td:nth-child(7){overflow-wrap:anywhere;max-width:260px}
+.calsub-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.calsub-btns .btn{justify-content:center;text-align:center;margin:0}
+.fpick .btn{flex-direction:row;color:#fff}
+.mtools .hsearch{height:28px;padding:0 10px;font-size:14px}
