@@ -132,8 +132,11 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   let fs = prof.length - 1; while (fs > 0 && prof[fs - 1][0] <= prof[fs][0]) fs--;
   const finalSeg = prof.slice(fs);
   const maxAvail = Math.max(1, ...prof.map(([y]) => -y)) / NM;
-  const OPTS = [10, 5, 3, 2, 1].filter((d) => d <= Math.ceil(maxAvail * 1.05) || d === 1);
-  const [range0, setRange] = useState<number>(Math.min(1, OPTS[0]));
+  // Case III (Tommy 9/12): 1 to 20 nm, plus "Marshal": as far as the nearest point of the marshal stack, the whole approach.
+  const mDist = pass.case === 3 && ph?.holding && ph.com !== undefined ? -Math.max(...app3.slice(0, ph.com + 1).map(([y]) => y)) / NM : 0;
+  const OPTS: [number, string][] = [...(pass.case === 3 ? [20, 15, 10, 5, 3, 1] : [10, 5, 3, 2, 1]).filter((d) => d <= Math.ceil(maxAvail * 1.05) || d === 1).map((d): [number, string] => [d, `${d} nm`]),
+    ...(mDist > 1 ? [[Math.ceil(mDist * 10) / 10, "Marshal"] as [number, string]] : [])].sort((a, b) => b[0] - a[0]);
+  const [range0, setRange] = useState<number>(1);
   const [gsMode, setGsMode] = useState<"exp" | "real">("exp");
   const dmax = range0 * NM;
   const shown = finalSeg.filter(([y]) => -y <= dmax);
@@ -143,8 +146,8 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   // Distance marks: the LSO groove sections (X, IM, IC, AR: the same in Case I and Case III); in Case III also the
   // approach fixes further out (dirty-up at 10 nm, glideslope intercept at 3 nm) and the ball call at ¾ nm (at X).
   const FIX3: [number, string][] = pass.case === 3 ? [[10 * NM, "Dirty-up 10 nm"], [num(P, "intercept") * NM, `${en ? "Glideslope" : "Planata"} ${num(P, "intercept")} nm`]] : [];
-  const marks = (H: number) => <>{SECS.map((k) => SEC_D[k] <= dmax && <g key={k}><line x1={px(-SEC_D[k])} x2={px(-SEC_D[k])} y1={14} y2={H - 18} stroke={C.grid} strokeDasharray="3 4" />{(k === "X" || px(-SEC_D.AR) - px(-SEC_D.X) > 120) && <text x={px(-SEC_D[k]) - 6} y={H - 4} fill={C.mute} fontSize="12" >{k}{k === "X" && px(-SEC_D.AR) - px(-SEC_D.X) <= 120 ? "–AR" : ""}{k === "X" && pass.case === 3 && px(-SEC_D.AR) - px(-SEC_D.X) > 120 ? (en ? " · ball call ¾ nm" : " · chiamata palla ¾ nm") : ""}</text>}</g>)}
-    {FIX3.map(([d, n]) => d <= dmax * 1.001 && <g key={n}><line x1={px(-d)} x2={px(-d)} y1={14} y2={H - 18} stroke="#8b8d94" strokeDasharray="6 4" /><text x={px(-d) + 4} y={H - 4} fill="#cacaca" fontSize="12">{n}</text></g>)}</>;
+  const marks = (H: number) => <>{SECS.map((k) => SEC_D[k] <= dmax && <g key={k}><line x1={px(-SEC_D[k])} x2={px(-SEC_D[k])} y1={14} y2={H - 18} stroke={C.grid} strokeDasharray="3 4" />{(k === "X" || px(-SEC_D.AR) - px(-SEC_D.X) > 120) && <text x={px(-SEC_D[k]) - 6} y={H - 4} fill={C.mute} fontSize="12" >{k}{k === "X" && px(-SEC_D.AR) - px(-SEC_D.X) <= 120 ? "–AR" : ""}{k === "X" && pass.case === 3 ? " · ball call" : ""}</text>}</g>)}
+    {FIX3.map(([d, n]) => d <= dmax * 1.001 && <g key={n}><line x1={px(-d)} x2={px(-d)} y1={14} y2={H - 18} stroke="#8b8d94" strokeDasharray="6 4" />{(() => { const left = px(-SEC_D.X) - px(-d) < 170 && px(-d) - px(-dmax) > 130; return <text x={px(-d) + (left ? -4 : 4)} y={H - 4} textAnchor={left ? "end" : "start"} fill="#cacaca" fontSize="12">{n}</text>; })()}</g>)}</>;
   const gin = pass.gin && pass.gin <= dmax ? pass.gin : undefined;
   const entryLabel = `${L.entry} · T-${pass.groove ?? "?"} s`;
   const entryCol = pass.groove !== undefined && pass.groove >= gLo && pass.groove <= gHi ? C.ok : C.warn;
@@ -159,15 +162,16 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const slopeFt = (deg: number, y: number) => Math.tan((deg * Math.PI) / 180) * (touch - y) * FT;
   // Two modes (Tommy 9/12): "real" draws the true angles, height over distance; "expanded" opens the fan GK times,
   // so every IFLOLS cell keeps its place and the flight is drawn in the same cell it was in on the lens, only wider.
-  // Expanded (Tommy 9/12): the lowest red line stays at glide − 2 × 0.85°, the fan opens ×3 above it, so the 3.5° line
-  // is drawn halfway up (about glide + 0.85°). Real: the true angles.
-  const GK = gsMode === "exp" ? 3 : 1;
-  const CEN = gsMode === "exp" ? glide + 0.85 : glide;
+  // Expanded (Tommy 9/12): the lowest red line stays at glide − 2 × 0.85°, the fan opens ×4 above it (the 3.5° line
+  // is drawn at about glide + 1.7°). The chart is taller than the others, so the slopes read steeper. Real: the true angles.
+  const GK = gsMode === "exp" ? 4 : 1;
+  const CEN = gsMode === "exp" ? glide + 1.7 : glide;
   const dispZ = ([y, z]: [number, number, number]) => { const d = Math.max(1, touch - y); const th = Math.max(-1.2, Math.min(3, (Math.atan(z / FT / d) * 180) / Math.PI - glide)); return Math.max(0, slopeFt(CEN + GK * th, y)); };
   const gzMax = slopeFt(CEN + 0.85 * GK, -dmax) * 1.06;
   // Only what is in front of the ramp (within ~25° of the final course): the downwind leg abeam the ship is not on the lens.
   const gsLine = prof.filter(([y, , x]) => Math.abs(x) < 0.45 * Math.max(1, touch - y));
-  const gz = (v: number) => H1 - 28 - (v / gzMax) * (H1 - 46);
+  const HG = 300;
+  const gz = (v: number) => HG - 28 - (v / gzMax) * (HG - 46);
   const fan = (f: (d: number) => number, yf: (v: number) => number, col: string, dash: string, key: string) => <g key={key}>{[1, -1].map((s) => <line key={s} x1={px(0)} y1={yf(0)} x2={px(-dmax)} y2={yf(s * f(dmax))} stroke={col} strokeDasharray={dash} />)}</g>;
   const entryY = (yf: (v: number) => number, val: (p: [number, number, number]) => number) => { if (!gin) return null; const p = finalSeg.reduce((a, x) => (Math.abs(x[0] + gin) < Math.abs(a[0] + gin) ? x : a), finalSeg[0]); return p ? <g><circle cx={px(-gin)} cy={yf(val(p))} r={5} fill={entryCol} /><text x={px(-gin)} y={yf(val(p)) - 10} fill={entryCol} fontSize="13" textAnchor="middle" fontWeight={600}>{entryLabel}</text></g> : null; };
   // Lineup.
@@ -345,14 +349,14 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
         {/* The groove point by point. */}
         <div className="dh" style={{ display: "flex", gap: 14, alignItems: "baseline", flexWrap: "wrap" }}>
           <h3 style={{ margin: 0 }}>{L.gT}</h3><span className="meta">{L.gD}</span>
-          <span className="schips" style={{ marginLeft: "auto" }}><span className="meta" style={{ marginRight: 6 }}>{L.dist}</span>{OPTS.map((d) => <button key={d} type="button" className={range0 === d ? "on" : ""} onClick={() => setRange(d)}>{d} nm</button>)}</span>
+          <span className="schips" style={{ marginLeft: "auto" }}><span className="meta" style={{ marginRight: 6 }}>{L.dist}</span>{OPTS.map(([d, t]) => <button key={t} type="button" className={range0 === d ? "on" : ""} onClick={() => setRange(d)}>{t}</button>)}</span>
         </div>
         <div className="chart"><span className="t">{L.gs.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>
-          <svg viewBox={`0 0 ${W} ${H1}`} width="100%" role="img" aria-label={L.gs}>
-            {marks(H1)}
+          <svg viewBox={`0 0 ${W} ${HG}`} width="100%" role="img" aria-label={L.gs}>
+            {marks(HG)}
             {IFLOLS.map(([t, col, dash]) => <line key={t} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(CEN + GK * t, -dmax))} stroke={col} strokeDasharray={dash} strokeWidth={t === 0 ? 1.4 : 0.9} strokeOpacity={t === 0 || Math.abs(t) > 0.84 ? 1 : 0.7} />)}
             {GK === 1 && [gzMax / 4, gzMax / 2, (3 * gzMax) / 4].map((v) => { const r = v > 400 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10; return <text key={v} x={6} y={gz(r) + 4} fill={C.mute} fontSize="11">{r} ft</text>; })}
-            {clip(H1)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${H1})`} points={gsLine.map((p) => `${px(p[0])},${gz(dispZ(p))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={H1 / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
+            {clip(HG)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${HG})`} points={gsLine.map((p) => `${px(p[0])},${gz(dispZ(p))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={HG / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
             {entryY(gz, dispZ)}
             <ShipSide x0={px(0)} y0={gz(0)} k={64 / 333} />
           </svg>
