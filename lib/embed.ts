@@ -116,7 +116,8 @@ export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, s
   }
   if (op.mods.length) fields.push({ name: `${ic("f_mods")}${o.mods}`, value: op.mods.map((m) => `• **${m.name}**${m.info ? ` · *${m.info}*` : ""}`).join("\n") });
   const r = { yes: by("yes"), maybe: by("maybe"), no: by("no") };
-  fields.push({ name: `${ic("f_yes")}${t.yes} · ${r.yes.length}`, value: list(r.yes), inline: true }, { name: `${ic("f_maybe")}${t.maybe} · ${r.maybe.length}`, value: list(r.maybe), inline: true }, { name: `${ic("f_no")}${t.no} · ${r.no.length}`, value: list(r.no), inline: true });
+  // «Ci sono» full width (one name per line, no wrapping), «Forse» and «Non ci sono» side by side below (Tommy 9/12).
+  fields.push({ name: `${ic("f_yes")}${t.yes} · ${r.yes.length}`, value: list(r.yes) }, { name: `${ic("f_maybe")}${t.maybe} · ${r.maybe.length}`, value: list(r.maybe), inline: true }, { name: `${ic("f_no")}${t.no} · ${r.no.length}`, value: list(r.no), inline: true });
   return {
     author: { name: op.kind === "training" ? "527th Tactical School" : "527th Aggressor Squadron", url: `${site}/${lang}`, icon_url: `${site}${logo}` },
     thumbnail: { url: `${site}${logo}` }, title: e.title, url, color: RED,

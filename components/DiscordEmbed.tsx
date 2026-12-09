@@ -29,7 +29,7 @@ export function DiscordEmbed({ embed, when, labels }: { embed: Embed; when: stri
         {embed.description && <p dangerouslySetInnerHTML={{ __html: md(embed.description, when) }} />}
         <div className="df">
           {embed.fields.map((f, i) => (
-            <div key={i} className={f.inline ? "i" : "w"}>
+            <div key={i} className={f.inline ? "i" : "w"} style={f.inline ? { gridColumn: `span ${12 / rowOf(embed.fields, i)}` } : undefined}>
               <b dangerouslySetInnerHTML={{ __html: md(f.name, when) }} />
               <span dangerouslySetInnerHTML={{ __html: md(f.value, when) }} />
             </div>
@@ -44,4 +44,14 @@ export function DiscordEmbed({ embed, when, labels }: { embed: Embed; when: stri
       </div>
     </div>
   );
+}
+
+/** Like Discord: inline fields go up to 3 per row and share the row equally (2 → halves, 3 → thirds). */
+function rowOf(fields: { inline?: boolean }[], i: number): number {
+  let start = i;
+  while (start > 0 && fields[start - 1].inline) start--;
+  let end = i;
+  while (end + 1 < fields.length && fields[end + 1].inline) end++;
+  const run = end - start + 1, pos = i - start, full = Math.floor(run / 3) * 3;
+  return pos < full ? 3 : run - full;
 }

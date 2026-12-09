@@ -5,7 +5,7 @@
 
 import { LANDING_STD } from "./landing-std.ts";
 
-export type ParamGroup = "case1" | "case3" | "lso" | "land" | "landac" | "aar" | "rank";
+export type ParamGroup = "case1" | "case3" | "lso" | "land" | "landac" | "aar" | "top" | "rank";
 export type ParamDef = { id: string; group: ParamGroup; it: string; en: string; unit: string; std: number | [number, number]; src: string; tol?: string; min?: number; max?: number;
   /** How sure the standard is (landings by aircraft): g manual or Chuck, y forum or partial, r not found (category value). */ dot?: "g" | "y" | "r" };
 
@@ -16,6 +16,7 @@ export const PARAM_GROUPS: { id: ParamGroup; it: string; en: string }[] = [
   { id: "land", it: "Atterraggi · voto a punti", en: "Landings · points" },
   { id: "landac", it: "Atterraggi per velivolo", en: "Landings by aircraft" },
   { id: "aar", it: "Rifornimenti in volo", en: "Air-to-air refuelling" },
+  { id: "top", it: "Top Hook e Top Landing", en: "Top Hook and Top Landing" },
   { id: "rank", it: "Classifiche e record", en: "Rankings and records" },
 ];
 
@@ -23,8 +24,8 @@ export const PARAM_GROUPS: { id: ParamGroup; it: string; en: string }[] = [
 const EN_TEXT: Record<string, string> = { "predefinito del sito": "site default", "DKS / Marina": "DKS / Navy", "Tommy 8/12": "Tommy 8/12",
   "misurato sui nostri Tacview e confrontato con DKS (8 cavi su 9 uguali)": "measured on our Tacviews and checked against DKS (8 wires out of 9 match)",
   "misurato sui nostri Tacview (classe Nimitz: circa 9°)": "measured on our Tacviews (Nimitz class: about 9°)", appontaggi: "traps",
-  punti: "points", atterraggi: "landings", "come la Greenie Board": "as the Greenie Board", "manuale DCS / guida di Chuck": "DCS manual / Chuck's guide", "forum, da verificare": "forum, to be checked", "valore di categoria": "category value",
-  "ICAO Annesso 14 (un terzo della pista se più corta)": "ICAO Annex 14 (a third of the runway if shorter)", "ILS: 1 dot = 0,35° planata, 1,25° localizer": "ILS: 1 dot = 0.35° glideslope, 1.25° localizer" };
+  punti: "points", atterraggi: "landings", "come la Greenie Board": "as the Greenie Board", "come il Top Hook": "as the Top Hook", "Marina: a periodo (crociera / line period)": "Navy: by period (cruise / line period)", "manuale DCS / guida di Chuck": "DCS manual / Chuck's guide", "forum, da verificare": "forum, to be checked", "valore di categoria": "category value",
+  "ICAO Annesso 14 (un terzo della pista se più corta)": "ICAO Annex 14 (a third of the runway if shorter)", "ILS: 1 dot = 0,35° glideslope, 1,25° localizer": "ILS: 1 dot = 0.35° glideslope, 1.25° localizer" };
 export const paramEn = (s: string) => EN_TEXT[s] ?? s.replace(/(\d),(\d)/g, "$1.$2");
 
 export const PARAMS: ParamDef[] = [
@@ -34,27 +35,27 @@ export const PARAMS: ParamDef[] = [
   { id: "ninety", group: "case1", it: "Al 90°", en: "At the 90", unit: "ft", std: 450, src: "P-1211", tol: "± 50" },
   { id: "fortyfive", group: "case1", it: "Al 45°", en: "At the 45", unit: "ft", std: [325, 375], src: "P-1211" },
   { id: "groove", group: "case1", it: "Groove", en: "Groove", unit: "s", std: [15, 18], src: "P-1211" },
-  { id: "glide", group: "lso", it: "Planata", en: "Glideslope", unit: "°", std: 3.5, src: "P-1211", tol: "± 0,25" },
-  { id: "gsTol", group: "lso", it: "Planata: scarto \"un po'\" (oltre = molto)", en: "Glideslope: \"a little\" (beyond = a lot)", unit: "°", std: [0.25, 0.6], src: "predefinito del sito" },
+  { id: "glide", group: "lso", it: "Glideslope", en: "Glideslope", unit: "°", std: 3.5, src: "P-1211", tol: "± 0,25" },
+  { id: "gsTol", group: "lso", it: "Glideslope: scarto \"un po'\" (oltre = molto)", en: "Glideslope: \"a little\" (beyond = a lot)", unit: "°", std: [0.25, 0.6], src: "predefinito del sito" },
   { id: "luTol", group: "lso", it: "Allineamento: scarto \"un po'\" (oltre = molto)", en: "Lineup: \"a little\" (beyond = a lot)", unit: "°", std: [0.5, 1.5], src: "predefinito del sito" },
   { id: "aoa", group: "lso", it: "AoA on speed (F/A-18C)", en: "On-speed AoA (F/A-18C)", unit: "°", std: 8.1, src: "NATOPS", tol: "6,7 – 9,1" },
   { id: "wires", group: "lso", it: "Cavi: distanza dalla rampa (1° – 4°, passo uguale)", en: "Wires: distance from the ramp (1st – 4th, evenly spaced)", unit: "m", std: [33, 84], src: "misurato sui nostri Tacview e confrontato con DKS (8 cavi su 9 uguali)" },
   { id: "angled", group: "lso", it: "Ponte angolato rispetto alla prua", en: "Angled deck from the bow", unit: "°", std: 9.7, src: "misurato sui nostri Tacview (classe Nimitz: circa 9°)" },
   { id: "platform", group: "case3", it: "Platform", en: "Platform", unit: "ft", std: 5000, src: "P-1211" },
   { id: "dirty", group: "case3", it: "Dirty-up a 10 nm", en: "Dirty-up at 10 nm", unit: "ft", std: 1200, src: "P-1211" },
-  { id: "intercept", group: "case3", it: "Intercetto della planata", en: "Glideslope intercept", unit: "nm", std: 3, src: "P-1211" },
+  { id: "intercept", group: "case3", it: "Intercetto del glideslope", en: "Glideslope intercept", unit: "nm", std: 3, src: "P-1211" },
   // Landing Board · Atterraggi (Tommy 8/12): starts at 5, −0,5 a little out, −1,5 a lot, −1 big bounce.
   { id: "ldSlight", group: "land", it: "Voce un po' fuori finestra", en: "Item a little out of its window", unit: "punti", std: 0.5, src: "Tommy 8/12" },
   { id: "ldFar", group: "land", it: "Voce molto fuori finestra", en: "Item well out of its window", unit: "punti", std: 1.5, src: "Tommy 8/12" },
   { id: "ldBounce", group: "land", it: "Rimbalzone", en: "Big bounce", unit: "punti", std: 1, src: "Tommy 8/12" },
   { id: "ldBounceM", group: "land", it: "Rimbalzone: più alto di", en: "Big bounce: higher than", unit: "m", std: 1, src: "Tommy 8/12" },
   { id: "ldBounceS", group: "land", it: "Rimbalzone: più lungo di", en: "Big bounce: longer than", unit: "s", std: 1, src: "Tommy 8/12" },
-  { id: "ldRateTol", group: "land", it: "Rateo: \"un po'\" oltre il massimo fino a", en: "Rate: \"a little\" over the top up to", unit: "%", std: 50, src: "predefinito del sito" },
+  { id: "ldRateTol", group: "land", it: "Rateo di discesa: \"un po'\" oltre il massimo fino a", en: "Rate: \"a little\" over the top up to", unit: "%", std: 50, src: "predefinito del sito" },
   { id: "ldAoaTol", group: "land", it: "AoA: \"un po'\" fuori finestra fino a", en: "AoA: \"a little\" out up to", unit: "°", std: 1.5, src: "predefinito del sito" },
-  { id: "ldPitchTol", group: "land", it: "Pitch: \"un po'\" sopra il massimo fino a", en: "Pitch: \"a little\" over the top up to", unit: "°", std: 1, src: "predefinito del sito" },
-  { id: "ldDrift", group: "land", it: "Drift: in finestra / un po' (oltre = molto)", en: "Drift: in window / a little (beyond = a lot)", unit: "°", std: [3, 6], src: "predefinito del sito" },
-  { id: "ldCl", group: "land", it: "Centerline: in finestra / un po' (% di metà pista)", en: "Centreline: in window / a little (% of half the width)", unit: "%", std: [25, 50], src: "predefinito del sito" },
-  { id: "ldDots", group: "land", it: "Ultimo miglio: in finestra / un po' (glide slope e localizer)", en: "Last mile: in window / a little (glideslope and localizer)", unit: "dot", std: [1, 2], src: "ILS: 1 dot = 0,35° planata, 1,25° localizer" },
+  { id: "ldPitchTol", group: "land", it: "Assetto (pitch): \"un po'\" sopra il massimo fino a", en: "Pitch: \"a little\" over the top up to", unit: "°", std: 1, src: "predefinito del sito" },
+  { id: "ldDrift", group: "land", it: "Deriva: in finestra / un po' (oltre = molto)", en: "Drift: in window / a little (beyond = a lot)", unit: "°", std: [3, 6], src: "predefinito del sito" },
+  { id: "ldCl", group: "land", it: "Asse pista: in finestra / un po' (% di metà pista)", en: "Centreline: in window / a little (% of half the width)", unit: "%", std: [25, 50], src: "predefinito del sito" },
+  { id: "ldDots", group: "land", it: "Ultimo miglio: in finestra / un po' (glide slope e localizer)", en: "Last mile: in window / a little (glideslope and localizer)", unit: "dot", std: [1, 2], src: "ILS: 1 dot = 0,35° glideslope, 1,25° localizer" },
   { id: "ldTdz", group: "land", it: "Touchdown zone dalla soglia", en: "Touchdown zone from the threshold", unit: "m", std: 900, src: "ICAO Annesso 14 (un terzo della pista se più corta)" },
   { id: "ldLong", group: "land", it: "Lungo: \"un po'\" oltre la touchdown zone fino a", en: "Long: \"a little\" past the touchdown zone up to", unit: "m", std: 300, src: "predefinito del sito" },
   { id: "ldLast", group: "land", it: "Media atterraggi: ultimi", en: "Landing average: last", unit: "atterraggi", std: 10, src: "come la Greenie Board" },
@@ -69,7 +70,17 @@ export const PARAMS: ParamDef[] = [
   { id: "aarRange", group: "aar", it: "Sessione col tanker (raggio)", en: "Tanker session (radius)", unit: "nm", std: 5, src: "Tommy 8/12" },
   { id: "aarContact", group: "aar", it: "Aggancio: distanza dal tanker", en: "Contact: distance from the tanker", unit: "m", std: 35, src: "predefinito del sito" },
   { id: "aarMin", group: "aar", it: "Aggancio: durata minima", en: "Contact: shortest", unit: "s", std: 30, src: "predefinito del sito" },
-  { id: "topHook", group: "rank", it: "Top Hook: appontaggi minimi", en: "Top Hook: fewest traps", unit: "", std: 5, src: "DKS / Marina" },
+  // Top Hook and Top Landing by period (Tommy 9/12/2026): mode 0 last N, 1 weeks, 2 months, 3 year, 4 campaign, 5 dates (yyyymmdd). Edited in their own box.
+  { id: "thMode", group: "top", it: "Top Hook: su cosa si fa la media", en: "Top Hook: what the average is taken on", unit: "", std: 0, src: "Marina: a periodo (crociera / line period)" },
+  { id: "thN", group: "top", it: "Top Hook: quanti (passaggi, settimane o mesi)", en: "Top Hook: how many (passes, weeks or months)", unit: "", std: 10, src: "DKS / Marina" },
+  { id: "thFrom", group: "top", it: "Top Hook: dal", en: "Top Hook: from", unit: "", std: 0, src: "" },
+  { id: "thTo", group: "top", it: "Top Hook: al", en: "Top Hook: to", unit: "", std: 0, src: "" },
+  { id: "topHook", group: "top", it: "Top Hook: appontaggi minimi", en: "Top Hook: fewest traps", unit: "", std: 5, src: "DKS / Marina" },
+  { id: "tlMode", group: "top", it: "Top Landing: su cosa si fa la media", en: "Top Landing: what the average is taken on", unit: "", std: 0, src: "come il Top Hook" },
+  { id: "tlN", group: "top", it: "Top Landing: quanti (atterraggi, settimane o mesi)", en: "Top Landing: how many (landings, weeks or months)", unit: "", std: 10, src: "come il Top Hook" },
+  { id: "tlFrom", group: "top", it: "Top Landing: dal", en: "Top Landing: from", unit: "", std: 0, src: "" },
+  { id: "tlTo", group: "top", it: "Top Landing: al", en: "Top Landing: to", unit: "", std: 0, src: "" },
+  { id: "tlMin", group: "top", it: "Top Landing: atterraggi minimi", en: "Top Landing: fewest landings", unit: "", std: 5, src: "come il Top Hook" },
   { id: "gpaLast", group: "rank", it: "Media voti: ultimi", en: "Grade average: last", unit: "appontaggi", std: 10, src: "DKS / Marina" },
   { id: "accMin", group: "rank", it: "Precisione armi: lanci minimi", en: "Weapon accuracy: fewest shots", unit: "", std: 4, src: "predefinito del sito" },
 ];
