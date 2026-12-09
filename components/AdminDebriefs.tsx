@@ -112,7 +112,7 @@ export function AdminDebriefs({ lang }: { lang: string }) {
         <span className={rows.some((r) => !r.debrief) ? "bad" : ""}><b>{rows.filter((r) => !r.debrief).length}</b>{L.nMiss}</span>
         <span><b>{votes.length ? (Math.round((votes.reduce((a, b) => a + b, 0) / votes.length) * 10) / 10) : "—"}</b>{L.nAvg}</span>
         <span className="wrow mdall">
-          <a className="btn s o" href={`/api/zone/debriefs?scope=all&format=xlsx${rows.length !== d.rows.length ? `&ids=${encodeURIComponent(ids)}` : ""}`}>{L.export}</a>
+          <a className="btn s o" href={`/api/zone/debriefs?scope=all&format=xlsx&lang=${lang}${rows.length !== d.rows.length ? `&ids=${encodeURIComponent(ids)}` : ""}`}>{L.export}</a>
           {d.drive && <button type="button" className="btn s o" disabled={busy || !rows.some((r) => r.debrief)} onClick={resave}>{L.resave}</button>}
         </span>
       </div>
