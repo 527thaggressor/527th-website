@@ -114,6 +114,7 @@ export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang
       {!only && <p className="sub">{L.lead}</p>}
       <FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="sfilt"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.n}` }))} /></div>
+      {!only && <details style={{ margin: "4px 0 10px" }}><summary className="meta">{L.legend}</summary><div style={{ marginTop: 10 }}><LLegend lang={lang} /></div></details>}
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th style={{ textAlign: "right" }}>{L.avg}</th><th>{L.last} {n}</th></tr></thead><tbody>
         {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
           <Who p={fl.pilots[r.p]} lang={lang}><small>{r.count} {r.count === 1 ? (lang === "en" ? "landing" : "atterraggio") : L.n}</small></Who>
@@ -122,7 +123,6 @@ export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang
         </tr>)}
       </tbody></table></div> : <p className="meta">{L.none}</p>}
       {d.msg === "login" && <p className="meta">{L.login}</p>}
-      {!only && <details style={{ marginTop: 12 }}><summary className="meta">{L.legend}</summary><div style={{ marginTop: 10 }}><LLegend lang={lang} /></div></details>}
       {d.open && <LandingDetail o={d.open} lang={lang} onClose={() => d.setOpen(null)} />}
     </div>
   );
