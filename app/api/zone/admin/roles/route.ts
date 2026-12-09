@@ -6,6 +6,7 @@ import { canPanel } from "@/lib/admin-rights";
 import { audit } from "@/lib/audit";
 import { listRequests, decideByOfficer } from "@/lib/role-requests";
 import { mailReady } from "@/lib/mail";
+import { isSuper } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
   if (!s || !canPanel(s.level)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   try {
-    return NextResponse.json({ requests: await listRequests(), mail: mailReady(), channel: !!process.env.DISCORD_OFFICERS_CHANNEL_ID }, { headers: NO_STORE });
+    return NextResponse.json({ requests: await listRequests(), mail: mailReady(), channel: !!process.env.DISCORD_OFFICERS_CHANNEL_ID, superAdmin: isSuper(s.id) }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }
 

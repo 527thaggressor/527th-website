@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { dbReady } from "@/lib/db";
 import { panelSession } from "@/lib/admin-guard";
+import { isSuper } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
     }
     const { listAdminRequests } = await import("@/lib/admin-requests");
     const [people, requests] = await Promise.all([q.get("before") ? Promise.resolve(undefined) : auditPeople(), q.get("before") ? Promise.resolve(undefined) : listAdminRequests()]);
-    return NextResponse.json({ rows, more, people, requests: requests?.filter((r) => r.state === "pending" || r.state === "running"), me: s.id, officer: s.level === "officer" }, { headers: NO_STORE });
+    return NextResponse.json({ rows, more, people, requests: requests?.filter((r) => r.state === "pending" || r.state === "running"), me: s.id, officer: s.level === "officer", superAdmin: isSuper(s.id) }, { headers: NO_STORE });
   } catch (e) {
     console.error("registro:", e);
     return NextResponse.json({ error: "source" }, { status: 502 });

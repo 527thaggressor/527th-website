@@ -35,7 +35,7 @@ const TX = {
 };
 
 type Period = "all" | "today" | "d7" | "d30" | "custom";
-type Data = { rows: AuditRow[]; more: boolean; people?: { id: string; name: string }[]; requests?: AdminRequest[]; me: string; officer: boolean };
+type Data = { rows: AuditRow[]; more: boolean; people?: { id: string; name: string }[]; requests?: AdminRequest[]; me: string; officer: boolean; superAdmin?: boolean };
 
 export function AdminRegistro({ lang }: { lang: string }) {
   const L = TX[lang === "en" ? "en" : "it"];
@@ -110,7 +110,7 @@ export function AdminRegistro({ lang }: { lang: string }) {
           <li key={r.id}>
             <span><b>{sectionLabel(r.section, lang)}</b> · {r.summary}</span>
             <small className="meta">{L.asked.replace("{by}", r.by).replace("{at}", fmt(r.at))}</small>
-            {d.officer && r.byId !== d.me ? <span className="wrow">
+            {d.officer && (r.byId !== d.me || d.superAdmin) ? <span className="wrow">
               <button type="button" className="btn s" disabled={busy || r.state !== "pending"} onClick={() => decide(r, true)}>{L.confirm}</button>
               <button type="button" className="btn s o" disabled={busy || r.state !== "pending"} onClick={() => decide(r, false)}>{L.refuse}</button>
             </span> : <small className="meta">{r.byId === d.me ? L.own : L.needOfficer}</small>}

@@ -38,10 +38,11 @@ test("warrant: lets someone without a role in as guest, nothing more", () => {
   assert.equal(policy(warrant, "9", "aggressor", undefined, ch("guest")), "level");
 });
 
-test("super admin: none by default; when set, skips confirmations and can't be touched", () => {
+test("super admin: none by default; when set, still makes requests (confirms them himself) and can't be touched", () => {
   assert.equal(policy({ id: "7", level: "officer" }, "9", "warrant", undefined, ch("officer")), "discord");
   process.env.SUPER_ADMINS = "7";
-  assert.equal(policy({ id: "7", level: "officer" }, "9", "warrant", undefined, ch("officer")), "direct");
+  assert.equal(policy({ id: "7", level: "officer" }, "9", "warrant", undefined, ch("officer")), "discord");
+  assert.equal(policy({ id: "7", level: "officer" }, "9", "aggressor", undefined, ch("cadet")), "direct");
   assert.equal(policy(officer, "7", "officer", undefined, ch(null, true)), "super");
   delete process.env.SUPER_ADMINS;
 });

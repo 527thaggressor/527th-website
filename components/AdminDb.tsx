@@ -19,9 +19,9 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
   const [reload, setReload] = useState(0);
   // Three parts (Tommy, 6/12/2026): the members, the requests waiting, the register of everything.
   const [tab, setTab] = useState<"membri" | "richieste" | "registro">("membri");
-  const [reqs, setReqs] = useState<RoleReq[] | null>(null);
+  const [reqs, setReqs] = useState<RoleReq[] | null>(null), [superAdmin, setSuper] = useState(false);
   useEffect(() => {
-    fetch("/api/zone/admin/roles").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => setReqs(j.requests)).catch(() => setReqs([]));
+    fetch("/api/zone/admin/roles").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => { setReqs(j.requests); setSuper(!!j.superAdmin); }).catch(() => setReqs([]));
   }, [reload]);
   const waiting = (reqs ?? []).filter((r) => r.state === "pending").length;
   const [all, setAll] = useState(perms);
@@ -35,7 +35,7 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
           {t.ptabs[k]}{k === "richieste" && waiting > 0 && <small>({waiting})</small>}
         </button>
       ))}</div>}
-      {tab === "richieste" && <RoleRequests t={t} me={me} officer={officer} levelNames={levelNames} list={reqs} onDone={() => setReload((n) => n + 1)} />}
+      {tab === "richieste" && <RoleRequests t={t} me={me} officer={officer} superAdmin={superAdmin} levelNames={levelNames} list={reqs} onDone={() => setReload((n) => n + 1)} />}
       {tab === "registro" && <RoleLog t={t} levelNames={levelNames} list={reqs} />}
       {tab === "membri" && search}
       {tab === "membri" && <ul className="mcards perms">{rows.map((m) => {
@@ -63,10 +63,10 @@ export function PermForm({ t, m, p, levelNames, officer, onSaved }: { t: DbT; m:
     const np = { level: (f.get("level") as string) || null, blocked: f.get("blocked") === "on", note: ((f.get("note") as string) || "").trim() || null };
     setMsg("…");
     const r = await fetch("/api/zone/admin/permissions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, ...np }) }).catch(() => null);
-    const j = (await r?.json().catch(() => null)) as { pending?: string; sent?: boolean; error?: string } | null;
+    const j = (await r?.json().catch(() => null)) as { pending?: string; sent?: boolean; channel?: boolean; error?: string } | null;
     // Officers and warrant officers wait for a confirmation (lib/role-requests.ts).
     if (r?.ok && j?.pending) {
-      setMsg(j.pending === "mail" ? (j.sent ? t.pendMail : t.pendMailFail) : j.sent ? t.pendDiscord : t.pendNoCh);
+      setMsg(j.pending === "mail" ? (j.sent ? t.pendMail : t.pendMailFail) : j.sent ? t.pendDiscord : j.channel ? t.pendDiscordFail : t.pendNoCh);
       onSaved(null);
       return;
     }
@@ -103,7 +103,7 @@ const viaName = (t: DbT, v: string) => (v === "mail" ? t.viaMail : v === "discor
 
 /** Waiting requests: Conferma/Rifiuta for those another officer confirms;
  *  the mail ones are confirmed from the 527 mailbox. */
-function RoleRequests({ t, me, officer, levelNames, list, onDone }: { t: DbT; me: string; officer: boolean; levelNames: Record<string, string>; list: RoleReq[] | null; onDone: () => void }) {
+function RoleRequests({ t, me, officer, superAdmin, levelNames, list, onDone }: { t: DbT; me: string; officer: boolean; superAdmin: boolean; levelNames: Record<string, string>; list: RoleReq[] | null; onDone: () => void }) {
   const [msg, setMsg] = useState("");
   if (!list) return <p className="meta">…</p>;
   const decide = async (r: RoleReq, approve: boolean) => {
@@ -121,7 +121,7 @@ function RoleRequests({ t, me, officer, levelNames, list, onDone }: { t: DbT; me
         <li key={r.id}>
           <span>{what(t, levelNames, r)}</span>
           <small className="meta">{t.sentAt} {when(r.at)} · {viaName(t, r.via)}</small>
-          {officer && r.via === "discord" && r.byId !== me ? <span>
+          {officer && r.via === "discord" && (r.byId !== me || superAdmin) ? <span>
             <button type="button" className="btn s" onClick={() => decide(r, true)}>{t.confirm}</button>{" "}
             <button type="button" className="btn s o" onClick={() => decide(r, false)}>{t.reject}</button>
           </span> : <small className="meta">{r.via === "mail" ? t.waitMail : r.byId === me ? t.selfReq : t.onlyOfficer}</small>}
