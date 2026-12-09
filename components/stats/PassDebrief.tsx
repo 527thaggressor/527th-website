@@ -148,8 +148,11 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const H1 = 230;
   const fanG = (deg: number, d: number) => Math.tan((deg * Math.PI) / 180) * d * FT;
   // Drawn as the real height above the deck: the glideslope and its tolerances climb from the touchdown point (Tommy 8/12).
+  // The fan as the IFLOLS shows it: 12 cells over 1.7° (P-1211), the two lowest red; the outer lines are the lens limits.
+  const CELL = 1.7 / 12;
+  const IFLOLS: [number, string, string][] = Array.from({ length: 13 }, (_, i) => { const t = (i - 6) * CELL; return [t, t === 0 ? C.ok : i <= 2 ? C.bad : C.warn, t === 0 ? "6 5" : "3 4"]; });
   const slopeFt = (deg: number, y: number) => Math.tan((deg * Math.PI) / 180) * (touch - y) * FT;
-  const gzMax = Math.max(slopeFt(glide + gsTol[1], -dmax) * 1.08, ...shown.map((p) => p[1] * 1.05), 60);
+  const gzMax = Math.max(slopeFt(glide + 0.85, -dmax) * 1.08, ...shown.map((p) => p[1] * 1.05), 60);
   const gz = (v: number) => H1 - 28 - (v / gzMax) * (H1 - 46);
   const fan = (f: (d: number) => number, yf: (v: number) => number, col: string, dash: string, key: string) => <g key={key}>{[1, -1].map((s) => <line key={s} x1={px(0)} y1={yf(0)} x2={px(-dmax)} y2={yf(s * f(dmax))} stroke={col} strokeDasharray={dash} />)}</g>;
   const entryY = (yf: (v: number) => number, val: (p: [number, number, number]) => number) => { if (!gin) return null; const p = finalSeg.reduce((a, x) => (Math.abs(x[0] + gin) < Math.abs(a[0] + gin) ? x : a), finalSeg[0]); return p ? <g><circle cx={px(-gin)} cy={yf(val(p))} r={5} fill={entryCol} /><text x={px(-gin)} y={yf(val(p)) - 10} fill={entryCol} fontSize="13" textAnchor="middle" fontWeight={600}>{entryLabel}</text></g> : null; };
@@ -328,8 +331,8 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
         <div className="chart"><span className="t">{L.gs.toUpperCase()}</span>
           <svg viewBox={`0 0 ${W} ${H1}`} width="100%" role="img" aria-label={L.gs}>
             {marks(H1)}
-            {[[0, C.ok, "6 5"], [gsTol[0], C.warn, "4 4"], [-gsTol[0], C.warn, "4 4"], [gsTol[1], C.bad, "4 4"], [-gsTol[1], C.bad, "4 4"]].map(([t, col, dash]) => <line key={String(t)} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(glide + (t as number), -dmax))} stroke={col as string} strokeDasharray={dash as string} />)}
-            <text x={W - 12} y={20} textAnchor="end" fontSize="11"><tspan fill={C.ok}>— {glide}°</tspan><tspan dx={14} fill={C.warn}>— ±{gsTol[0]}°</tspan><tspan dx={14} fill={C.bad}>— ±{gsTol[1]}°</tspan></text>
+            {IFLOLS.map(([t, col, dash]) => <line key={t} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(glide + t, -dmax))} stroke={col} strokeDasharray={dash} strokeWidth={t === 0 ? 1.4 : 0.9} strokeOpacity={t === 0 || Math.abs(t) > 0.84 ? 1 : 0.7} />)}
+            <text x={W - 12} y={20} textAnchor="end" fontSize="11"><tspan fill={C.ok}>— {glide}°</tspan><tspan dx={14} fill={C.warn}>— {en ? "IFLOLS cells" : "celle IFLOLS"} ({en ? CELL.toFixed(2) : CELL.toFixed(2).replace(".", ",")}° {en ? "each" : "l'una"})</tspan><tspan dx={14} fill={C.bad}>— {en ? "red cells (low)" : "celle rosse (basso)"}</tspan><tspan dx={14} fill={C.mute}>{en ? "limits ±0.85°" : "limiti ±0,85°"}</tspan></text>
             {[gzMax / 4, gzMax / 2, (3 * gzMax) / 4].map((v) => { const r = v > 400 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10; return <text key={v} x={6} y={gz(r) + 4} fill={C.mute} fontSize="11">{r} ft</text>; })}
             {clip(H1)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${H1})`} points={prof.map((p) => `${px(p[0])},${gz(Math.max(0, Math.min(gzMax * 1.5, p[1])))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={H1 / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
             {entryY(gz, (p) => p[1])}
