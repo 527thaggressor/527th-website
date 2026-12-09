@@ -115,9 +115,9 @@ export function AdminPresenze({ lang }: { lang: string }) {
         <div className="pmwrap"><table className="rlog pmtable">
           <thead><tr><th>{L.pilot}</th><th>{L.modex}</th><th className="n">{L.sq}</th><th className="n">{L.jatf}</th><th className="n">{L.food}</th><th>{L.since}</th><th>{L.ribbons}</th><th /></tr></thead>
           <tbody>{pilots.map((p) => <tr key={p.key}>
-            <td><b>{p.name}</b></td><td>{p.modex}</td>
-            <td className="n">{p.att.squadron}</td><td className="n">{p.att.jatf}</td><td className="n">{p.att.food}</td>
-            <td>{p.since ? fmt(p.since, false) : "—"}</td>
+            <td><b>{p.name}</b></td><td data-l={L.modex}>{p.modex}</td>
+            <td className="n" data-l={L.sq}>{p.att.squadron}</td><td className="n" data-l={L.jatf}>{p.att.jatf}</td><td className="n" data-l={L.food}>{p.att.food}</td>
+            <td data-l={L.since}>{p.since ? fmt(p.since, false) : "—"}</td>
             <td><div className="pmrack">{p.awards.map((id) => <img key={id} src={rib(id)} alt={mname(id, lang)} title={mname(id, lang)} />)}</div></td>
             <td><button type="button" className="btn s o" disabled={!d.master} onClick={() => setEdit(p)}>{L.edit}</button></td>
           </tr>)}</tbody>
@@ -143,7 +143,7 @@ export function AdminPresenze({ lang }: { lang: string }) {
         <p className="meta">{L.namesD}</p>
         {!d.names.length ? <p className="meta">{L.namesNone}</p> : <table className="rlog">
           <thead><tr><th>{L.tac}</th><th>{L.member}</th><th className="n">{L.uses}</th><th /></tr></thead>
-          <tbody>{d.names.map((n) => <tr key={n.name}><td><b>{n.name}</b></td><td>{n.ignored ? <span className="tag o">🤖 {L.ai}</span> : (n.id && byId.get(n.id)?.name) ?? n.id ?? "—"}</td><td className="n">{n.uses}</td>
+          <tbody>{d.names.map((n) => <tr key={n.name}><td><b>{n.name}</b></td><td>{n.ignored ? <span className="tag o">🤖 {L.ai}</span> : (n.id && byId.get(n.id)?.name) ?? n.id ?? "—"}</td><td className="n" data-l={L.uses}>{n.uses}</td>
             <td><button type="button" className="btn s o" onClick={() => { if (confirm(L.forgetSure)) act({ act: "forget", name: n.name }, () => ""); }}>{L.forget}</button></td></tr>)}</tbody>
         </table>}
       </>}

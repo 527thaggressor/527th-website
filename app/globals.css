@@ -607,7 +607,7 @@ html,body{overflow-x:clip}
   .navt:checked + .burger i:nth-child(2){opacity:0}
   .navt:checked + .burger i:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
   header.site nav{display:none;position:absolute;left:0;right:0;top:100%;margin:0;width:auto;flex-direction:column;align-items:stretch;gap:0;
-    background:rgba(24,24,26,.98);border-bottom:3px solid var(--red);padding:6px max(16px,env(safe-area-inset-left)) 14px;max-height:calc(100dvh - 70px);overflow-y:auto;font-size:17px}
+    flex-wrap:nowrap;background:#18181a;border-bottom:3px solid var(--red);padding:6px max(16px,env(safe-area-inset-left)) 14px;max-height:calc(100dvh - 70px);overflow-y:auto;font-size:17px}
   .navt:checked ~ nav{display:flex}
   header.site nav > a{padding:13px 2px;border-bottom:1px solid var(--line)}
   header.site nav > *:not(a){margin-top:12px}
@@ -1535,3 +1535,56 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 .calsub-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}.calsub-btns .btn{justify-content:center;text-align:center;margin:0}
 .fpick .btn{flex-direction:row;color:#fff}
 .mtools .hsearch{height:28px;padding:0 10px;font-size:14px}
+/* ---- Phones: mobile sweep (Tommy 9/12/2026) ---- */
+.face[data-edge=r] .tip{left:auto;right:0;translate:0 0}.face[data-edge=r] .tip::after{left:auto;right:17px}
+@media(max-width:640px){
+  /* tiles: an odd last tile takes the whole row instead of sitting alone on half of it */
+  .kpi{grid-template-columns:1fr 1fr}
+  .kpi>div:last-child:nth-child(odd){grid-column:1/-1}
+  .akpis{display:grid;grid-template-columns:1fr 1fr}
+  .akpis div{min-width:0}
+  /* "Statistiche di volo" + link on one line each */
+  .flyh{flex-wrap:wrap;gap:4px 12px}
+  .flyh h3,.flyh a{white-space:nowrap}
+  /* tab bars scroll sideways with a fade that says there is more */
+  .htabs,.ztabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .htabs::-webkit-scrollbar,.ztabs::-webkit-scrollbar{display:none}
+  .htabs button{flex:none;white-space:nowrap;padding:8px 10px;font-size:14px}
+  /* search fields take the whole row */
+  .mtools .hsearch,.hsearch{flex:1 1 100%;max-width:none;width:100%}
+  /* Registro filters: label on top, two per row */
+  .registro .rgf{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .registro .rgf label:not(.chip){display:grid;gap:4px;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  .registro .rgf select{width:100%;min-width:0}
+  .registro .rgf .hsearch,.registro .rgf .rgdates{grid-column:1/-1}
+  .registro .rgf .chip,.registro .rgf .btn{justify-self:start;margin-left:0;white-space:nowrap}
+  .registro .rgf button.chip{grid-column:1/-1}
+  /* stacked tables show what each number is */
+  .rlog td[data-l]::before,.sparams td[data-l]::before{content:attr(data-l) ": ";color:var(--mute);font-size:12px}
+  .rlog td[data-l]:empty,.sparams td[data-l]:empty{display:none}
+  .pmtable td.n{text-align:left}
+  .pmtable td[data-l]{display:inline-block;margin-right:14px}
+  .pmtable td:first-child,.pmtable td:nth-last-child(-n+2){display:block}
+  /* Standard e parametri: name on top, values under it */
+  .sparams thead{display:none}
+  .sparams tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+  .stbl.sparams td{display:block;border:0;padding:2px 0;background:none!important}
+  .stbl.sparams td[data-l]{display:inline-block;margin-right:14px;vertical-align:middle}
+  .stbl.sparams td:empty{display:none}
+  .stbl.sparams,.sparams tbody{display:block;width:100%;min-width:0}
+  .sparams input:not([type=checkbox]){min-height:0;height:28px;width:90px;padding:0 8px;font-size:16px}
+  .sparams td:first-child{font-weight:600;padding-bottom:4px}
+  .sparams td.std{color:#7cc4ff}
+  .sparams tr.chg td:first-child{border-left:0}
+  .swrap:has(.sparams){overflow:visible}
+  /* My debriefs filters */
+  .mdfilt{display:grid;grid-template-columns:1fr 1fr}
+  .mdfilt select{width:100%;max-width:none}
+  /* debrief warning scrolls away instead of covering the screen */
+  .debbar{position:static;font-size:13px;gap:2px 10px;padding:8px 12px}
+  .debbar b{font-size:14px}
+  /* empty livery slots: one line instead of a 16:9 box */
+  .livcard.empty{aspect-ratio:auto;padding:10px}
+  /* check boxes big enough for a finger */
+  input[type=checkbox],input[type=radio]{width:18px;height:18px}
+}
