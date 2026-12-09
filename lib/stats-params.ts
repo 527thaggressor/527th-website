@@ -21,7 +21,7 @@ export const PARAM_GROUPS: { id: ParamGroup; it: string; en: string }[] = [
 ];
 
 /** Sources and units in English (the table keeps the Italian text as written). */
-const EN_TEXT: Record<string, string> = { "predefinito del sito": "site default", "DKS / Marina": "DKS / Navy", "Tommy 8/12": "Tommy 8/12",
+const EN_TEXT: Record<string, string> = { "predefinito del sito": "site default", "regola del 527th": "527th rule", "DKS / Marina": "DKS / Navy", "Tommy 8/12": "Tommy 8/12",
   "misurato sui nostri Tacview e confrontato con DKS (8 cavi su 9 uguali)": "measured on our Tacviews and checked against DKS (8 wires out of 9 match)",
   "misurato sui nostri Tacview (classe Nimitz: circa 9°)": "measured on our Tacviews (Nimitz class: about 9°)", appontaggi: "traps",
   punti: "points", atterraggi: "landings", "come la Greenie Board": "as the Greenie Board", "come il Top Hook": "as the Top Hook", "Marina: a periodo (crociera / line period)": "Navy: by period (cruise / line period)", "manuale DCS / guida di Chuck": "DCS manual / Chuck's guide", "forum, da verificare": "forum, to be checked", "valore di categoria": "category value",
@@ -32,6 +32,8 @@ export const PARAMS: ParamDef[] = [
   { id: "break", group: "case1", it: "Break", en: "Break", unit: "ft", std: 800, src: "CV NATOPS / P-1211", tol: "± 50" },
   { id: "downwind", group: "case1", it: "Sottovento", en: "Downwind", unit: "ft", std: 600, src: "P-1211", tol: "± 50" },
   { id: "abeam", group: "case1", it: "Abeam (distanza dalla nave)", en: "Abeam (distance from the ship)", unit: "nm", std: [0.9, 1.1], src: "P-1211" },
+  { id: "shBreak", group: "case1", it: "Shit hot break: velocità minima all'inizio della break", en: "Shit hot break: minimum speed at the start of the break", unit: "kt", std: 450, src: "regola del 527th" },
+  { id: "shG", group: "case1", it: "Shit hot break: G minimi in virata, in % della velocità (500 kt × 1% = 5 G)", en: "Shit hot break: minimum G in the turn, as % of the speed (500 kt × 1% = 5 G)", unit: "%", std: 1, src: "regola del 527th" },
   { id: "ninety", group: "case1", it: "Al 90°", en: "At the 90", unit: "ft", std: 450, src: "P-1211", tol: "± 50" },
   { id: "fortyfive", group: "case1", it: "Al 45°", en: "At the 45", unit: "ft", std: [325, 375], src: "P-1211" },
   { id: "groove", group: "case1", it: "Groove", en: "Groove", unit: "s", std: [15, 18], src: "P-1211" },

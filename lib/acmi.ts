@@ -23,7 +23,7 @@ export type Obj = {
   t: number[]; x: number[]; y: number[]; z: number[]; hdg: number[];
   /** Aircraft only, for the landings (Landing Board, Tommy 8/12): pitch (deg) and DCS's flat
    *  coordinates U/V (m) of each sample, NaN where the file doesn't write them. */
-  pitch?: number[]; u?: number[]; v?: number[];
+  pitch?: number[]; roll?: number[]; u?: number[]; v?: number[];
   /** Extra telemetry when the file has it: name → [time, value][]. */
   props: Record<string, [number, number][]>;
 };
@@ -142,11 +142,11 @@ export function parseAcmi(text: string): Acmi {
       const x = lon * M_PER_DEG * cosLat, y = lat * M_PER_DEG;
       const k = o.t.length;
       // Same time twice: keep the newest values.
-      const pit = prev[4], u = prev[6], vv = prev[7];
-      if (k && o.t[k - 1] === t) { o.x[k - 1] = x; o.y[k - 1] = y; o.z[k - 1] = alt; o.hdg[k - 1] = hdg; if (o.pitch) { o.pitch[k - 1] = pit; o.u![k - 1] = u; o.v![k - 1] = vv; } }
+      const pit = prev[4], rol = prev[3], u = prev[6], vv = prev[7];
+      if (k && o.t[k - 1] === t) { o.x[k - 1] = x; o.y[k - 1] = y; o.z[k - 1] = alt; o.hdg[k - 1] = hdg; if (o.pitch) { o.pitch[k - 1] = pit; o.roll![k - 1] = rol; o.u![k - 1] = u; o.v![k - 1] = vv; } }
       else {
         o.t.push(t); o.x.push(x); o.y.push(y); o.z.push(isFinite(alt) ? alt : (k ? o.z[k - 1] : 0)); o.hdg.push(hdg);
-        if (air(o)) { if (!o.pitch) { o.pitch = new Array(k).fill(NaN); o.u = new Array(k).fill(NaN); o.v = new Array(k).fill(NaN); } o.pitch.push(pit); o.u!.push(u); o.v!.push(vv); }
+        if (air(o)) { if (!o.pitch) { o.pitch = new Array(k).fill(NaN); o.roll = new Array(k).fill(NaN); o.u = new Array(k).fill(NaN); o.v = new Array(k).fill(NaN); } o.pitch.push(pit); o.roll!.push(rol); o.u!.push(u); o.v!.push(vv); }
       }
     }
   }
@@ -176,6 +176,21 @@ export function velAt(o: Obj, t: number, span = 1): { vx: number; vy: number; vz
   const vx = (b.x - a.x) / span, vy = (b.y - a.y) / span, vz = (b.z - a.z) / span;
   const gs = Math.hypot(vx, vy);
   return { vx, vy, vz, gs, tas: Math.hypot(gs, vz) };
+}
+/** Load factor at time t (Tommy 9/12: physics, as Tacview computes it): n = (a − g)/g, with a the second derivative
+ *  of the position (east/north/up) and g = 9.81 m/s² down. Projected on the aircraft's vertical axis (roll, pitch,
+ *  heading) it is the G the pilot reads; without the attitude, the magnitude. The file's VerticalGForce wins if written. */
+export function gAt(o: Obj, t: number, span = 1): number {
+  const rec = o.props.VerticalGForce ? propAt(o, "VerticalGForce", t) : undefined;
+  if (rec !== undefined) return rec;
+  const a = velAt(o, t - span / 2, span), b = velAt(o, t + span / 2, span);
+  const fx = (b.vx - a.vx) / span, fy = (b.vy - a.vy) / span, fz = (b.vz - a.vz) / span + 9.81;
+  const k = idxAt(o, t), th = o.pitch?.[k], ph = o.roll?.[k], ps = o.hdg[k];
+  if (k < 0 || th === undefined || ph === undefined || !isFinite(th) || !isFinite(ph) || !isFinite(ps)) return Math.hypot(fx, fy, fz) / 9.81;
+  const r = Math.PI / 180, sT = Math.sin(th * r), cT = Math.cos(th * r), sP = Math.sin(ps * r), cP = Math.cos(ps * r), sR = Math.sin(ph * r), cR = Math.cos(ph * r);
+  // Up axis: level up (−sinψ sinθ, −cosψ sinθ, cosθ) turned toward the right wing (cosψ, −sinψ, 0) by the roll.
+  const ux = cR * -sP * sT + sR * cP, uy = cR * -cP * sT - sR * sP, uz = cR * cT;
+  return (fx * ux + fy * uy + fz * uz) / 9.81;
 }
 /** Value of an extra property at time t (last written before t), or undefined. */
 export function propAt(o: Obj, k: string, t: number): number | undefined {
