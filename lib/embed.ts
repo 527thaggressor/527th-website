@@ -16,8 +16,8 @@ export type Embed = {
 };
 const RED = 0xec1b30;
 const L = {
-  it: { when: "Quando", server: "Server", dur: "Durata", seats: "Posti", filled: "occupati", attending: "presenti", open: "libero", yes: "Ci sono", maybe: "Forse", no: "Non ci sono", dyn: "Voli dinamici: aprite un volo dalla Zona Aggressors", site: "Iscriviti sul sito", mission: "Missione", ctl: "Controllori", side: "coalizione", srs: "SRS", muster: "Ritrovo su Discord", before: "min prima", notes: "Note", open4: "Aperto a:", brief: "Briefing", dksL: "ATO e kneeboard su DKS" },
-  en: { when: "When", server: "Server", dur: "Duration", seats: "Seats", filled: "filled", attending: "attending", open: "open", yes: "Attending", maybe: "Maybe", no: "Not attending", dyn: "Dynamic flights: open one from the Aggressors Zone", site: "Sign up on the site", mission: "Mission", ctl: "Controllers", side: "coalition", srs: "SRS", muster: "Discord muster", before: "min before", notes: "Notes", open4: "Open to:", brief: "Briefing", dksL: "ATO and kneeboards on DKS" },
+  it: { when: "Quando", server: "Server", dur: "Durata", seats: "Posti", filled: "occupati", attending: "presenti", open: "libero", yes: "Ci sono", maybe: "Forse", no: "Non ci sono", aggN: "Aggressor presenti", cadN: "Cadetti presenti", dyn: "Voli dinamici: aprite un volo dalla Zona Aggressors", site: "Iscriviti sul sito", mission: "Missione", ctl: "Controllori", side: "coalizione", srs: "SRS", muster: "Ritrovo su Discord", before: "min prima", notes: "Note", open4: "Aperto a:", brief: "Briefing", dksL: "ATO e kneeboard su DKS" },
+  en: { when: "When", server: "Server", dur: "Duration", seats: "Seats", filled: "filled", attending: "attending", open: "open", yes: "Attending", maybe: "Maybe", no: "Not attending", aggN: "Aggressors attending", cadN: "Cadets attending", dyn: "Dynamic flights: open one from the Aggressors Zone", site: "Sign up on the site", mission: "Mission", ctl: "Controllers", side: "coalition", srs: "SRS", muster: "Discord muster", before: "min before", notes: "Notes", open4: "Open to:", brief: "Briefing", dksL: "ATO and kneeboards on DKS" },
 };
 const dur = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
 const list = (xs: string[]) => (xs.length ? xs.join("\n") : "—");
@@ -66,7 +66,7 @@ export function eventEmbed(e: SquadEvent, site: string, lang: "it" | "en" = "it"
 // ——— v2 events (Tommy 6/12/2026) ———
 // No SRS, no controllers; seats split by coalition, at most 5 flights each (then a
 // "+ N more · See all" link to the page); mods in use; Ci sono / Forse / Non ci sono columns.
-type Row = { id: string; name: string; rsvp: string; flight: string | null; slot: number | null; coal?: string | null };
+type Row = { id: string; name: string; rsvp: string; flight: string | null; slot: number | null; coal?: string | null; /** Squadron level from the Discord roles (withDiscordNames). */ lvl?: string };
 type Opened = { key: string; name: string; number: number; aircraft: string; task: string; size: number; coal?: string };
 const OPL = {
   it: { kinds: { training: "Training", operation: "Operazione", campaign: "Campagna", meeting: "Riunione" }, coal: { blue: "🟦 Coalizione blu", red: "🟥 Coalizione rossa" }, flights: "Voli", more: "+ altri {n} voli · [Vedi tutti ↗]({u})", support: "Ruoli di supporto", mods: "Mod in uso", nolimit: "senza limite", dyn: "Voli dinamici", flying: "in volo", place: "Dove", room: "🔊 Situation Room" },
@@ -118,6 +118,10 @@ export function opEmbed(e: SquadEvent, st: { rows: Row[]; flights: Opened[] }, s
   const r = { yes: by("yes"), maybe: by("maybe"), no: by("no") };
   // «Ci sono» full width (one name per line, no wrapping), «Forse» and «Non ci sono» side by side below (Tommy 9/12).
   fields.push({ name: `${ic("f_yes")}${t.yes} · ${r.yes.length}`, value: list(r.yes) }, { name: `${ic("f_maybe")}${t.maybe} · ${r.maybe.length}`, value: list(r.maybe), inline: true }, { name: `${ic("f_no")}${t.no} · ${r.no.length}`, value: list(r.no), inline: true });
+  // Squadron counter under the answers, in small grey subtext (Tommy 9/12): cadets only when there are some.
+  const yesLvl = st.rows.filter((x) => x.rsvp === "yes").map((x) => x.lvl);
+  const agg = yesLvl.filter((l) => l === "officer" || l === "warrant" || l === "aggressor").length, cad = yesLvl.filter((l) => l === "cadet").length;
+  if (agg || cad) fields.push({ name: "\u200b", value: `-# ${t.aggN} · ${agg}${cad ? ` · ${t.cadN} · ${cad}` : ""}` });
   return {
     author: { name: op.kind === "training" ? "527th Tactical School" : "527th Aggressor Squadron", url: `${site}/${lang}`, icon_url: `${site}${logo}` },
     thumbnail: { url: `${site}${logo}` }, title: e.title, url, color: RED,

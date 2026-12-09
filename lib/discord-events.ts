@@ -108,8 +108,12 @@ export async function withDiscordNames(st: SignupState): Promise<SignupState> {
     const { readSnapshot } = await import("./db/snapshots.ts");
     const snap = await readSnapshot("discord.members");
     if (!snap) return st;
-    const nick = new Map((JSON.parse(snap.data) as { nick?: string | null; user: { id: string; global_name?: string | null; username: string } }[]).map((m) => [m.user.id, m.nick || m.user.global_name || m.user.username]));
-    return { ...st, rows: st.rows.map((r) => ({ ...r, name: nick.get(r.id) ?? r.name })) };
+    const { fromRoles } = await import("./discord.ts");
+    const list = JSON.parse(snap.data) as { nick?: string | null; roles?: string[]; user: { id: string; global_name?: string | null; username: string } }[];
+    const nick = new Map(list.map((m) => [m.user.id, m.nick || m.user.global_name || m.user.username]));
+    // The squadron level too, for the "Aggressor presenti" counter (Tommy 9/12).
+    const lvl = new Map(list.map((m) => [m.user.id, fromRoles(m.roles).level]));
+    return { ...st, rows: st.rows.map((r) => ({ ...r, name: nick.get(r.id) ?? r.name, lvl: lvl.get(r.id) })) };
   } catch { return st; }
 }
 

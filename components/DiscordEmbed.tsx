@@ -17,7 +17,9 @@ const md = (s: string, when: string) =>
     .replace(/&lt;:(\w+):(\d+)>/g, (_, n: string, id: string) => `<img class="demoji" alt="" src="${id === "0" ? `/discord-emoji/${n}.png` : `https://cdn.discordapp.com/emojis/${id}.png`}">`)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     // Bold first (Discord's **…**), then italics: a lone * pair inside bold text stays italics.
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>").replace(/\n/g, "<br>");
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>")
+    // Discord subtext (-# …): small and grey.
+    .replace(/(^|\n)-# ([^\n]*)/g, '$1<small class="dsub">$2</small>').replace(/\n/g, "<br>");
 
 export function DiscordEmbed({ embed, when, labels }: { embed: Embed; when: string; labels: { copy: string; copied: string; post: string; note: string } }) {
   return (
