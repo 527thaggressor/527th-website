@@ -47,11 +47,11 @@ export async function POST(req: NextRequest) {
   const s = await panelSession(req, "registro");
   if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
-  const b = (await req.json().catch(() => ({}))) as { id?: unknown; approve?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { id?: unknown; approve?: unknown; cancel?: unknown };
   if (typeof b.id !== "string") return NextResponse.json({ error: "bad-id" }, { status: 400 });
   try {
-    const { decideAdmin } = await import("@/lib/admin-requests");
-    const d = await decideAdmin(b.id, b.approve === true, s);
+    const { decideAdmin, cancelAdmin } = await import("@/lib/admin-requests");
+    const d = b.cancel === true ? await cancelAdmin(b.id, s) : await decideAdmin(b.id, b.approve === true, s);
     if (d.ok) { try { const c = await import("next/cache"); c.revalidateTag("pilots"); c.revalidateTag("modules"); } catch { /* */ } }
     return d.ok ? NextResponse.json(d, { headers: NO_STORE }) : NextResponse.json(d, { status: d.error === "not-found" ? 404 : d.error === "forbidden" ? 403 : d.error === "failed" ? 502 : 409 });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }

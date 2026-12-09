@@ -104,6 +104,20 @@ export async function decideByOfficer(id: string, approve: boolean, who: { id: s
   return d;
 }
 
+/** Who asked takes back a request still waiting (Tommy, 9/12/2026): "cancelled", nothing changes. */
+export async function cancelRequest(id: string, by: { id: string; name: string }): Promise<Decided> {
+  const k = await db();
+  const r = await k.selectFrom("role_requests").selectAll().where("id", "=", id).executeTakeFirst();
+  if (!r) return { ok: false, error: "not-found" };
+  if (r.state !== "pending") return { ok: false, error: "done" };
+  if (r.by_id !== by.id) return { ok: false, error: "self" };
+  const done = now();
+  await k.updateTable("role_requests").set({ state: "cancelled", who_name: by.name, done_at: done, token_hash: null }).where("id", "=", id).where("state", "=", "pending").execute();
+  const d = row({ ...r, state: "cancelled", who_name: by.name, done_at: done });
+  await toOfficers({ content: `↩️ **${by.name}** ha annullato la sua richiesta: **${d.targetName}** ${d.from !== d.to ? `da ${label(d.from)} a ${label(d.to)}` : d.blocked ? "bloccato" : "sbloccato"}.` });
+  return { ok: true, request: d };
+}
+
 /** From the link in the mail: whoever reads the 527 mailbox confirms. */
 export const decideByMail = (token: string, approve: boolean) => decide({ tokenHash: hash(token) }, approve, { name: "mail 527" });
 
