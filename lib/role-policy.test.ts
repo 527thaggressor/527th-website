@@ -5,13 +5,13 @@ import { policy } from "./role-policy.ts";
 const officer = { id: "1", level: "officer" }, warrant = { id: "2", level: "warrant" };
 const ch = (level: string | null, blocked = false) => ({ level, blocked, note: null });
 
-test("officer: officer changes and officer blocks go by mail", () => {
+test("officer: officer changes and officer blocks go to Oberkommando", () => {
   delete process.env.SUPER_ADMINS;
-  assert.equal(policy(officer, "9", "warrant", undefined, ch("officer")), "mail");
-  assert.equal(policy(officer, "9", "officer", undefined, ch("aggressor")), "mail");
-  assert.equal(policy(officer, "9", "officer", undefined, ch(null, true)), "mail");
+  assert.equal(policy(officer, "9", "warrant", undefined, ch("officer")), "discord");
+  assert.equal(policy(officer, "9", "officer", undefined, ch("aggressor")), "discord");
+  assert.equal(policy(officer, "9", "officer", undefined, ch(null, true)), "discord");
   // Back to Discord after a hand-made officer: still removing an officer.
-  assert.equal(policy(officer, "9", "aggressor", { level: "officer", blocked: false }, ch(null)), "mail");
+  assert.equal(policy(officer, "9", "aggressor", { level: "officer", blocked: false }, ch(null)), "discord");
 });
 
 test("officer: warrant changes go to Oberkommando, the rest at once", () => {
@@ -39,7 +39,7 @@ test("warrant: lets someone without a role in as guest, nothing more", () => {
 });
 
 test("super admin: none by default; when set, skips confirmations and can't be touched", () => {
-  assert.equal(policy({ id: "7", level: "officer" }, "9", "warrant", undefined, ch("officer")), "mail");
+  assert.equal(policy({ id: "7", level: "officer" }, "9", "warrant", undefined, ch("officer")), "discord");
   process.env.SUPER_ADMINS = "7";
   assert.equal(policy({ id: "7", level: "officer" }, "9", "warrant", undefined, ch("officer")), "direct");
   assert.equal(policy(officer, "7", "officer", undefined, ch(null, true)), "super");
