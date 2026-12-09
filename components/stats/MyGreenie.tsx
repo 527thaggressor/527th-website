@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { gpa, ord, GRADE_POINTS, type FlightLog, type LogPass } from "@/lib/flight-log";
 import { CARRIER_AC, GRADE_STYLE } from "@/lib/greenie";
-import { withDefaults, range, num, type Params } from "@/lib/stats-params";
+import { withDefaults, range, num, win, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
 import { GreenieBoard, useDebrief } from "./Squad";
 import { PassDebrief } from "./PassDebrief";
@@ -62,7 +62,7 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
     pat("break", num(P, "break") - 50, num(P, "break") + 50, "Break");
     pat("downwind", num(P, "downwind") - 50, num(P, "downwind") + 50, lang === "en" ? "Downwind" : "Sottovento");
     pat("abeam", ...range(P, "abeam"), "Abeam");
-    pat("ninety", num(P, "ninety") - 50, num(P, "ninety") + 50, "90°");
+    pat("ninety", ...win(P, "ninety", 50), "90°");
     pat("fortyfive", ...range(P, "fortyfive"), "45°");
     const gv = xs.filter((x) => x.groove !== undefined); out.push({ k: "Groove", ok: gv.filter((x) => x.groove! >= range(P, "groove")[0] && x.groove! <= range(P, "groove")[1]).length, n: gv.length });
     for (const s of SECS) out.push({ k: s, ok: xs.filter((x) => !calls(x.comment).some((c) => c.sec === s)).length, n: xs.length });
