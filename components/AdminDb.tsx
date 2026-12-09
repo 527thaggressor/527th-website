@@ -106,9 +106,10 @@ const viaName = (t: DbT, v: string) => (v === "mail" ? t.viaMail : v === "discor
 function RoleRequests({ t, me, officer, superAdmin, levelNames, list, onDone }: { t: DbT; me: string; officer: boolean; superAdmin: boolean; levelNames: Record<string, string>; list: RoleReq[] | null; onDone: () => void }) {
   const [msg, setMsg] = useState("");
   if (!list) return <p className="meta">…</p>;
-  const decide = async (r: RoleReq, approve: boolean) => {
+  const decide = async (r: RoleReq, approve: boolean, cancel = false) => {
+    if (cancel && !confirm(t.cancelSure)) return;
     setMsg("…");
-    const res = await fetch("/api/zone/admin/roles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, approve }) }).catch(() => null);
+    const res = await fetch("/api/zone/admin/roles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, approve, cancel }) }).catch(() => null);
     const j = (await res?.json().catch(() => null)) as { error?: string } | null;
     setMsg(res?.ok ? t.done : j?.error === "self" ? t.selfReq : t.saveErr);
     onDone();
@@ -125,6 +126,7 @@ function RoleRequests({ t, me, officer, superAdmin, levelNames, list, onDone }: 
             <button type="button" className="btn s" onClick={() => decide(r, true)}>{t.confirm}</button>{" "}
             <button type="button" className="btn s o" onClick={() => decide(r, false)}>{t.reject}</button>
           </span> : <small className="meta">{r.via === "mail" ? t.waitMail : r.byId === me ? t.selfReq : t.onlyOfficer}</small>}
+          {r.byId === me && <span><button type="button" className="btn s o" onClick={() => decide(r, false, true)}>{t.cancelReq}</button></span>}
         </li>
       ))}</ul>
       {msg && <small className="meta" aria-live="polite">{msg}</small>}
