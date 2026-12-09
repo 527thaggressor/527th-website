@@ -556,11 +556,11 @@ details.embed{margin-top:14px}details.embed > summary{cursor:pointer;color:var(-
 .dembed img.demoji{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.3em;margin:0 4px 0 0;border-radius:0}.dembed strong{color:#f2f3f5}
 .dembed .dansi{margin:2px 0 0;background:#1e1f22;border:1px solid #1a1b1e;border-radius:4px;padding:6px 9px;font:13px Consolas,monospace;color:#b5bac1;white-space:pre-wrap}.dembed .dansi .ab{color:#4f9cff;font-weight:700}.dembed .dansi .ar{color:#ff5b66;font-weight:700}
 .dembed code{background:#1e1f22;border-radius:3px;padding:0 4px;font-size:12px}
-.dembed .df{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
+.dembed .df{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px 12px}
 .dembed .df .w{grid-column:1/-1}.dembed .df b{display:block;color:#f2f3f5;font-size:13.5px;margin-bottom:2px;overflow-wrap:anywhere}
 .dembed img{display:block;max-width:100%;border-radius:3px;margin-top:14px}
 .dembed small{display:block;margin-top:8px;font-size:12px;color:#b5bac1}
-@media(max-width:520px){.dembed .df{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.dembed .df .i{grid-column:span 6!important}}
 .tzpick{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:end;margin:0 0 18px}
 .tzpick label{display:grid;gap:4px;font-size:12px;color:var(--mute)}
 .tzpick select{background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:6px 8px;font:inherit;font-size:14px}
