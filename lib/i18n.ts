@@ -151,7 +151,7 @@ const en: typeof it = {
     soon: "Coming soon.",
   },
   counters: { pilots: "Active pilots", events: "527th sorties", jatf: "JATF sorties", years: "Years together" },
-  map: { title: "Where we fly from", lead: "Italy, Romania, Spain and the Emirates: one squadron across four countries, each of us from home.", sample: "Example positions: the real ones appear once the admins fill in the sheet's \"Città\" column.", pilots: "pilots" },
+  map: { title: "Where we fly from", lead: "Italy, Romania, Spain and the Emirates: one squadron across four countries, each of us from home.", sample: "Example positions: the real ones appear once the admins fill in the city column of the sheet.", pilots: "pilots" },
   sections: { upcoming: "Upcoming events", pilots: "Pilots", aggressors: "The Aggressors", fly: "What we fly", stats: "Statistics", medals: "Medals", perAircraft: "Hours per aircraft", flights: "Flights" },
   levels: { officer: "Officers", warrant: "Warrant Officers", aggressor: "Aggressors", cadet: "Cadets" },
   levelOne: { officer: "Officer", warrant: "Warrant Officer", aggressor: "Aggressor", cadet: "Cadet" },

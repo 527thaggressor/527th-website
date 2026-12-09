@@ -44,7 +44,7 @@ const TX = {
     logNone: "The register is empty.", when: "When", who: "Who", what: "What",
     name: "Name", counters: "Attendance", note: "Note (required if you change attendance)", noteNeed: "Write a note: why are you changing attendance by hand?", isGrounded: "GROUNDED (suspended)",
     auto: "Automatic", autoD: "From the sheet's rules: years from «Member since», levels from attendance, JATF and Food. Not ticked by hand.", manual: "Given by hand", hist: "Attendance history", histNone: "No attendance recorded by the site.", names: "Tacview names used", save: "Save", cancel: "Close", err: "Couldn't save: try again.", saved: "Saved.", byHand: "by hand", byEvent: "mission",
-    off: "This needs the site's database.", medalsAsked: "Saved. The medals wait for an officer's confirmation: you'll find the request in the Registro.", ignoreAsked: "Request sent: an officer confirms ignoring the mission. You'll find it in the Registro.",
+    off: "This needs the site's database.", medalsAsked: "Saved. The medals wait for an officer's confirmation: you'll find the request in the Log.", ignoreAsked: "Request sent: an officer confirms ignoring the mission. You'll find it in the Registro.",
   },
 };
 
