@@ -3,6 +3,7 @@
 // of the site with every function of a normal one. Here the details of the mission (read
 // from the file, all changeable); then the event page opens and the usual after-mission
 // flow matches the names, confirms attendance and works out the statistics.
+import { FilePick } from "@/components/FilePick";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MAPS, mapName } from "@/lib/dcs";
@@ -77,7 +78,7 @@ export function AdminTacImport({ lang }: { lang: string }) {
     <div className="stx">
       <p className="meta">{L.lead}</p>
       <div className="sform">
-        <label>{L.file}<input type="file" accept=".acmi,.zip" onChange={(e) => pick(e.target.files?.[0])} /></label>
+        <div className="flab">{L.file}<FilePick lang={lang} accept=".acmi,.zip" onPick={(fs) => fs?.[0] && pick(fs[0])} /></div>
         {info && <p className="meta">{L.found}: {info.pilots} {L.pilots} · {L.dur} {Math.floor(info.dur / 3600)} h {String(Math.round((info.dur % 3600) / 60)).padStart(2, "0")} min</p>}
         {file && <>
           <label>{L.kind}<select value={f.kind} onChange={(e) => set("kind", e.target.value as typeof f.kind)}>{(["operation", "campaign", "training"] as const).map((k) => <option key={k} value={k}>{L.kinds[k]}</option>)}</select></label>

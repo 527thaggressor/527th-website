@@ -4,6 +4,7 @@
 // Hangar's file browser). Any file can be uploaded into a section, as if dropped on Drive;
 // Word files also become manuals split into paragraphs. Per file: read receipts (manuals),
 // visible to cadets, new revision; whole folders can be opened to cadets too.
+import { FilePick } from "@/components/FilePick";
 import { useRef, useState } from "react";
 import { usePubIndex, FileLink, Viewer, PX, type PubIndex } from "./Pubs";
 import type { HangarFile } from "@/lib/ftp";
@@ -89,7 +90,7 @@ export function PubManage({ lang }: { lang: string }) {
         <button type="button" className="btn s" onClick={() => setForm(form ? null : {})} disabled={!d.write} title={d.write ? undefined : M.driveOff}>{M.up}</button>
       </div>
       {!d.write && <p className="meta">{M.driveOff}</p>}
-      {form && <Upload key={form.replace?.id ?? "new"} M={M} d={d} replace={form.replace} onClose={() => setForm(null)} onDone={reload} />}
+      {form && <Upload lang={lang} key={form.replace?.id ?? "new"} M={M} d={d} replace={form.replace} onClose={() => setForm(null)} onDone={reload} />}
       {note && <p className="warn">{note}</p>}
       {!d.folder ? <NewSection M={M} onDone={reload} /> : (
         <div className="tblwrap"><table className="admtbl ptbl">
@@ -120,7 +121,7 @@ function NewSection({ M, onDone }: { M: (typeof MX)["it"]; onDone: () => void })
   return <div className="zcard"><p className="meta">{M.none}</p><p className="wrow"><input value={v} onChange={(e) => setV(e.target.value)} placeholder={M.secName} /><button type="button" className="btn s" disabled={!v.trim() || st === "busy"} onClick={go}>{M.create}</button></p>{st === "err" && <p className="warn">{M.err}</p>}</div>;
 }
 
-function Upload({ M, d, replace, onClose, onDone }: { M: (typeof MX)["it"]; d: PubIndex; replace?: { id: string; name: string; dir: string }; onClose: () => void; onDone: () => void }) {
+function Upload({ M, lang, d, replace, onClose, onDone }: { M: (typeof MX)["it"]; lang: string; d: PubIndex; replace?: { id: string; name: string; dir: string }; onClose: () => void; onDone: () => void }) {
   const [dir, setDir] = useState(replace?.dir ?? d.dirs[0]?.path ?? "");
   const [nd, setNd] = useState<string | null>(d.dirs.length ? null : "");
   const [file, setFile] = useState<File | null>(null);
@@ -154,7 +155,7 @@ function Upload({ M, d, replace, onClose, onDone }: { M: (typeof MX)["it"]; d: P
           ? <select value={dir} onChange={(e) => (e.target.value === "+" ? setNd("") : setDir(e.target.value))}>{d.dirs.map((x) => <option key={x.path} value={x.path}>{x.path.replace(/\//g, " / ")}</option>)}<option value="+">{M.newSec}</option></select>
           : <input autoFocus value={nd} onChange={(e) => setNd(e.target.value)} placeholder={M.secName} />}
       </label>}
-      <label>{M.file}<input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /><small className="meta">{M.any}</small></label>
+      <div className="flab">{M.file}<FilePick lang={lang} onPick={(fs) => setFile(fs?.[0] ?? null)} /><small className="meta">{M.any}</small></div>
       {word && <div className="pupw">
         <label>{M.title}<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label>{M.rev}<input value={f.rev} onChange={(e) => setF({ ...f, rev: e.target.value })} /></label>
