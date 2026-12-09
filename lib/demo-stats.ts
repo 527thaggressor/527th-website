@@ -210,8 +210,9 @@ function demoPass(r: () => number, id: string, pilot: string, ac: string, at: nu
   for (const [y, z, x] of prof) add(x, y, z);
   const comment = [lsoComment(pts, result, 0.35, 0.7, 0.45, 0.9)].filter(Boolean).join(" ");
   return { id, at, pilot, ac, ship: "CVN_71", case: night ? 3 : 1, night, result, grade, wire: result === "trap" ? (grade === "_OK_" || grade === "OK" ? 3 : 1 + Math.floor(r() * 4)) : undefined,
-    auto: r() < 0.7, shitHot: !night && r() < 0.08, comment, groove: Math.round(14 + r() * 7 + (grade === "---" ? 4 : 0)), gin, ramp,
+    auto: r() < 0.7, comment, groove: Math.round(14 + r() * 7 + (grade === "---" ? 4 : 0)), gin, ramp,
     pts, pattern: night ? {} : { break: Math.round(P.brk), downwind: Math.round(P.dw), abeam: Math.round(P.ab * 100) / 100, ninety: Math.round(P.n), fortyfive: Math.round(P.f) },
+    ...(() => { if (night) return {}; const sh = (grade === "OK" || grade === "(OK)") && r() < 0.12; const kt = Math.round(sh ? 460 + r() * 70 : 320 + r() * 60); return { shitHot: sh || undefined, brkKt: kt, brkG: Math.round((sh ? kt / 100 + 0.2 + r() * 0.8 : 2.8 + r() * 1.4) * 10) / 10 }; })(),
     track, talt, pidx, prof, far, pre, aoaS: [...pre, ...prof].filter((_, i) => i % 2 === 0).map(([y]) => [y, Math.round((8.1 + Math.sin(y / 300) * off * 1.2 + (y > -gin ? 0 : -0.6 * Math.min(1, (-gin - y) / 400))) * 10) / 10] as [number, number]),
     spdS: [...pre, ...prof].filter((_, i) => i % 2 === 0).map(([y]) => [y, Math.round(140 + Math.sin(y / 420) * off * 6 + (y > -gin ? 0 : Math.min(110, (-gin - y) / 60)))] as [number, number]) };
 }
