@@ -118,7 +118,7 @@ export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang
         {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
           <Who p={fl.pilots[r.p]} lang={lang}><small>{r.count} {r.count === 1 ? (lang === "en" ? "landing" : "atterraggio") : L.n}</small></Who>
           <td className="num">{r.avg === null ? "–" : nf(r.avg, lang, 2)}</td>
-          <td><div className="row">{Array.from({ length: n }, (_, k) => r.mine[k] ?? null).map((x, k) => <LRound key={k} l={x} onClick={x ? () => d.show(x) : undefined} title={x ? `${fl.events[x.e]?.title ?? ""} · ${x.ac}${x.place ? ` · ${x.place}` : ""}${x.fpm !== undefined && !x.ga ? ` · ${Math.abs(x.fpm)} ft/min` : ""}` : undefined} />)}</div></td>
+          <td><div className="row lrow">{Array.from({ length: n }, (_, k) => r.mine[k] ?? null).map((x, k) => <LRound key={k} l={x} onClick={x ? () => d.show(x) : undefined} title={x ? `${fl.events[x.e]?.title ?? ""} · ${x.ac}${x.place ? ` · ${x.place}` : ""}${x.fpm !== undefined && !x.ga ? ` · ${Math.abs(x.fpm)} ft/min` : ""}` : undefined} />)}</div></td>
         </tr>)}
       </tbody></table></div> : <p className="meta">{L.none}</p>}
       {d.msg === "login" && <p className="meta">{L.login}</p>}
