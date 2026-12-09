@@ -20,7 +20,7 @@ const T = {
     nemesis: "Chi ti ha abbattuto", nemesisD: "Chi ti ha mandato giù più spesso.", nobody: "Nessuno, finora.", victims: "Chi hai abbattuto", victimsD: "I velivoli che hai mandato giù più spesso.",
     ff: "Fuoco amico", ffNote: "Il fuoco amico è segnato e non conta come abbattimento.", ffK: "Fuoco amico", ffKd: "uccisioni della tua parte", neg: "record negativo",
     empty: "Nessuna sortita nei Tacview con questi filtri. Le statistiche arrivano dai Tacview caricati nel dopo missione.", src: "Dai Tacview delle missioni.",
-    groups: { aa: "Aria-aria", ag: "Aria-suolo", volo: "Volo", surv: "Sopravvivenza", app: "Carrier Ops" }, shared: "condiviso" },
+    groups: { aa: "Aria-aria", ag: "Aria-superficie", volo: "Volo", surv: "Sopravvivenza", app: "Carrier Ops" }, shared: "condiviso" },
   en: { year: "Year", all: "All", period: "Period", any: "All time", d30: "Last 30 days", d90: "Last 90 days", d365: "Last 12 months", what: "Missions", allM: "All", training: "Training only", ops: "Operations and campaigns only", camp: "Campaign", ac: "Aircraft", allAc: "All aircraft",
     sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", helo: "Helicopters shot down", surv: "Survivability", survD: "sorties back to base", aar: "Air-to-air refuelling", missions: "Missions",
     byTask: "By mission type", noTask: "Not set", byTaskD: "Statistics by role: what you do most and where you do best.", most: "Most flown role", byAc: "Sorties by aircraft", task: "Type", ac1: "Aircraft", acTop: "Most used aircraft",
@@ -31,7 +31,7 @@ const T = {
     nemesis: "Who shot you down", nemesisD: "Who brought you down most often.", nobody: "Nobody, so far.", victims: "Who you shot down", victimsD: "The aircraft you brought down most often.",
     ff: "Friendly fire", ffNote: "Friendly fire is marked and never counts as a kill.", ffK: "Friendly fire", ffKd: "own-side kills", neg: "negative record",
     empty: "No sorties in the Tacviews with these filters. Statistics come from the Tacviews uploaded after the mission.", src: "From the missions' Tacviews.",
-    groups: { aa: "Air-to-air", ag: "Air-to-ground", volo: "Flying", surv: "Survival", app: "Carrier Ops" }, shared: "shared" },
+    groups: { aa: "Air-to-air", ag: "Air-to-surface", volo: "Flying", surv: "Survival", app: "Carrier Ops" }, shared: "shared" },
 };
 export const GROUP_COLOR: Record<RecordDef["group"], string> = { aa: "#ec1b30", ag: "#f28a1c", volo: "#3a8fd8", surv: "#3fbf6a", app: "#2bb3b1" };
 export const nf = (n: number, lang: L, d = 1) => n.toLocaleString(lang === "en" ? "en-GB" : "it-IT", { maximumFractionDigits: d });

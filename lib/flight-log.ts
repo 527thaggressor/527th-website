@@ -3,6 +3,8 @@
 // from the matching after the mission). Public (Tommy 8/12: the "albo" is public),
 // so only callsigns, never anything private. The pages filter and add it up in the
 // browser (year, last days, campaign, training, single operations, aircraft, type).
+import { topRule, eventsIn, lastOf, type TopRule } from "./top-rule.ts";
+import { LANDING_STD } from "./landing-std.ts";
 import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
 import { gradeLanding } from "./landing.ts";
@@ -362,22 +364,41 @@ export const TOP_HOOK_AC: { key: string; re: RegExp }[] = [
   { key: "F-14", re: /F-14|Tomcat/i },
   { key: "A-4", re: /A-4/i },
 ];
-/** Best grade average on that aircraft with at least `min` traps on it, by pilot index (null = nobody yet). */
-export function topHookOn(log: FlightLog, key: string, min = 5, last = 10): { p: number; g: number } | null {
+/** Best grade average on that aircraft with at least `min` traps on it, by pilot index (null = nobody yet).
+ *  The rule says what the average is taken on (Tommy 9/12/2026): last N passes or a period. */
+export function topHookOn(log: FlightLog, key: string, rule: TopRule = topRule({}, "th")): { p: number; g: number } | null {
   const re = TOP_HOOK_AC.find((x) => x.key === key)?.re;
   if (!re) return null;
+  const evs = eventsIn(log, rule);
   let best: { p: number; g: number } | null = null;
   for (const p of new Set(log.passes.map((x) => x.p))) {
-    const P = log.passes.filter((x) => x.p === p && re.test(x.ac));
-    const g = gpa(P, last);
-    if (g !== null && P.filter((x) => x.result === "trap").length >= min && (!best || g > best.g)) best = { p, g };
+    const P = log.passes.filter((x) => x.p === p && re.test(x.ac) && (!evs || evs.has(x.e)));
+    const g = gpa(P, lastOf(rule));
+    if (g !== null && P.filter((x) => x.result === "trap").length >= rule.min && (!best || g > best.g)) best = { p, g };
   }
   return best;
 }
 /** The aircraft each pilot is Top Hook on, by pilot id. */
-export function topHooks(log: FlightLog, min = 5, last = 10): Record<string, string[]> {
+export function topHooks(log: FlightLog, rule: TopRule = topRule({}, "th")): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const { key } of TOP_HOOK_AC) { const t = topHookOn(log, key, min, last); const id = t && log.pilots[t.p]?.id; if (id) (out[id] ??= []).push(key); }
+  for (const { key } of TOP_HOOK_AC) { const t = topHookOn(log, key, rule); const id = t && log.pilots[t.p]?.id; if (id) (out[id] ??= []).push(key); }
+  return out;
+}
+/** Top Landing (Tommy 9/12/2026): as the Top Hook, on runway landings, one per aircraft type of the landing standards. */
+export function topLandings(log: FlightLog, rule: TopRule = topRule({}, "tl")): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  const evs = eventsIn(log, rule);
+  const ls = (log.landings ?? []).filter((x) => !evs || evs.has(x.e));
+  for (const std of LANDING_STD) {
+    let best: { p: number; g: number } | null = null;
+    for (const p of new Set(ls.map((x) => x.p))) {
+      const L = ls.filter((x) => x.p === p && std.re.test(x.ac));
+      const g = landingAvg(L, lastOf(rule));
+      if (g !== null && L.filter((x) => !x.ga).length >= rule.min && (!best || g > best.g)) best = { p, g };
+    }
+    const id = best && log.pilots[best.p]?.id;
+    if (id) (out[id] ??= []).push(std.key);
+  }
   return out;
 }
 
