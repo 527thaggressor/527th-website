@@ -200,13 +200,17 @@ export async function POST(req: NextRequest) {
     if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
     const so = st.sorties.find((x) => x.id === b.id);
     if (!so?.land) return NextResponse.json({ error: "bad" }, { status: 400 });
-    const pts = b.pts === null ? null : Number(b.pts);
-    if (pts === null) delete so.land.over;
-    else if ([0, 1, 2, 3, 4, 5].includes(pts)) so.land.over = { pts, by: s.name, at: stamp.at };
-    else return NextResponse.json({ error: "bad" }, { status: 400 });
+    // FCLP tick (Tommy 9/12): the circuit graded on the Navy field break, for carrier practice.
+    if (b.fclp !== undefined) { if (b.fclp) so.land.fclp = true; else delete so.land.fclp; }
+    else {
+      const pts = b.pts === null ? null : Number(b.pts);
+      if (pts === null) delete so.land.over;
+      else if ([0, 1, 2, 3, 4, 5].includes(pts)) so.land.over = { pts, by: s.name, at: stamp.at };
+      else return NextResponse.json({ error: "bad" }, { status: 400 });
+    }
     await fs.saveStats(ev.id, st);
     revalidatePath(`/it/operazioni/${ev.id}`); revalidatePath(`/en/operazioni/${ev.id}`); fs.touchStats();
-    return NextResponse.json({ ok: true, over: so.land.over ?? null }, { headers: NO_STORE });
+    return NextResponse.json({ ok: true, over: so.land.over ?? null, fclp: !!so.land.fclp }, { headers: NO_STORE });
   }
   if (b.act === "clear") {
     if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
