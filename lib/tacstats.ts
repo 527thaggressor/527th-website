@@ -63,6 +63,10 @@ export type Pass = {
   pre?: [number, number, number][];
   /** AoA along pre + prof (m from the ramp, degrees), when the Tacview has it. */
   aoaS?: [number, number][];
+  /** AoA estimated (pitch − flight path) because the Tacview has none. */
+  aoaEst?: boolean;
+  /** Speed along pre + prof (m from the ramp, kt): IAS when the Tacview has it, otherwise from the track (no wind). */
+  spdS?: [number, number][];
   /** Groove entry (NATOPS: wings level on final, lined up): metres behind the ramp. `groove` counts the seconds from there. */
   gin?: number;
   /** Height over the ramp when crossing it (ft above the deck, about the hook's: the ideal is ~14 ft on the Hornet). */
@@ -569,16 +573,24 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       }
       // Before the groove: the turn to final and the descent, every second (behind the ramp only).
       const pre: [number, number, number][] = [];
-      const aoaS: [number, number][] = [];
+      const aoaS: [number, number][] = [], spdS: [number, number][] = [];
+      // AoA: recorded, or pitch − flight path angle (Tommy 9/12: the cursor on the glideslope chart shows it).
+      const aoaAt = (u: number): number | undefined => {
+        if (o.props.AOA) return propAt(o, "AOA", u);
+        const k = idxAt(o, u), pit = o.pitch?.[k]; if (pit === undefined || !isFinite(pit)) return undefined;
+        const v = velAt(o, u, 1); return v.gs > 20 ? pit - deg(Math.atan2(v.vz, v.gs)) : undefined;
+      };
+      const ktAt = (u: number) => { const ias = o.props.IAS ? propAt(o, "IAS", u) : undefined; return Math.round((ias ?? velAt(o, u, 1).tas) * KT); };
       for (let u = Math.max(t0, start - 120); u < start; u += 1) {
         const f2 = frame(o, c, u, angled); if (!f2 || f2.y > 0 || f2.y < -4 * NM) continue;
         pre.push([Math.round(f2.y), Math.round(f2.z), Math.round(f2.x)]);
-        const al = o.props.AOA ? propAt(o, "AOA", u) : undefined; if (al !== undefined) aoaS.push([Math.round(f2.y), r1(al)]);
+        const al = aoaAt(u); if (al !== undefined) aoaS.push([Math.round(f2.y), r1(al)]);
+        spdS.push([Math.round(f2.y), ktAt(u)]);
       }
-      if (o.props.AOA) prof.forEach(([y], i) => { const al = propAt(o, "AOA", ptime[i]); if (al !== undefined && i % 2 === 0) aoaS.push([y, r1(al)]); });
+      prof.forEach(([y], i) => { if (i % 2) return; const al = aoaAt(ptime[i]); if (al !== undefined) aoaS.push([y, r1(al)]); spdS.push([y, ktAt(ptime[i])]); });
       const step = Math.max(1, Math.ceil(prof.length / 60));
       out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true,
-        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS } : {}) });
+        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
     }
   }
   return out;

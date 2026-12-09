@@ -174,6 +174,37 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const gzMax = slopeFt(glide + ex(0.85), -dmax) * 1.06;
   const HG = Math.round(46 + gzMax * pxFt);
   const gz = (v: number) => HG - 28 - v * pxFt;
+  // Cursor along the trajectory (Tommy 9/12, variant B): dot on the line and a box beside it with height, distance,
+  // AoA and speed; white = in standard, amber = a little out, red = a lot (same limits as the LSO grading).
+  const [hov, setHov] = useState<number | null>(null);
+  const tail = (a?: [number, number][]) => { if (!a?.length) return []; let i = a.length - 1; while (i > 0 && a[i - 1][0] <= a[i][0]) i--; return a.slice(i); };
+  const aoaT = tail(pass.aoaS), spdT = tail(pass.spdS);
+  const nearV = (a: [number, number][], y: number) => (a.length ? a.reduce((b, x) => (Math.abs(x[0] - y) < Math.abs(b[0] - y) ? x : b), a[0])[1] : undefined);
+  const hovPts = gsLine.filter(([y]) => -y <= dmax && y <= touch);
+  const onHov = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), sx = ((e.clientX - r.left) / r.width) * W;
+    if (!hovPts.length || sx < px(-dmax) - 4 || sx > px(touch) + 4) { setHov(null); return; }
+    let bi = 0; hovPts.forEach(([y], i) => { if (Math.abs(px(y) - sx) < Math.abs(px(hovPts[bi][0]) - sx)) bi = i; }); setHov(bi);
+  };
+  const dec = (v: number, d: number) => (en ? v.toFixed(d) : v.toFixed(d).replace(".", ","));
+  const hp = hov !== null ? hovPts[hov] : undefined;
+  const hovBox = (() => {
+    if (!hp) return null;
+    const [y, z] = hp, d = Math.max(1, touch - y), dev = (Math.atan(z / FT / d) * 180) / Math.PI - glide;
+    const lv = (x: number, a: number, b: number) => (Math.abs(x) <= a ? 0 : Math.abs(x) <= b ? 1 : 2);
+    const al = nearV(aoaT, y), kt = nearV(spdT, y);
+    const col = (l: number) => (l === 2 ? C.bad : l === 1 ? C.warn : "#fff");
+    const rows: [string, string, number][] = [
+      [en ? "Height" : "Quota", `${Math.round(z)} ft`, lv(dev, gsTol[0], gsTol[1])],
+      [en ? "Distance" : "Distanza", `${dec(Math.max(0, -y) / NM, 2)} nm`, 0],
+      ...(al !== undefined ? [[en ? "Angle of attack" : "Angolo d'attacco", `${pass.aoaEst ? "≈" : ""}${dec(al, 1)}°`, al - aoa > 1 || aoa - al > 1.4 ? 2 : Math.abs(al - aoa) > 0.7 ? 1 : 0] as [string, string, number]] : []),
+      ...(kt !== undefined ? [[en ? "Speed" : "Velocità", `${kt} kt`, 0] as [string, string, number]] : []),
+    ];
+    const cx = (px(y) / W) * 100, cy = (gz(dispZ(hp)) / HG) * 100, right = cx < 70;
+    return <div style={{ position: "absolute", left: right ? `calc(${cx}% + 14px)` : undefined, right: right ? undefined : `calc(${100 - cx}% + 14px)`, top: `max(24px, calc(${cy}% - 92px))`, pointerEvents: "none", background: "#121317ee", border: "1px solid #8a8d96", borderRadius: 2, padding: "6px 10px", fontSize: 14, lineHeight: 1.45, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+      {rows.map(([k, v, l]) => <div key={k}><span style={{ color: C.mute }}>{k}</span> <b style={{ color: col(l), fontWeight: 600 }}>{v}</b></div>)}
+    </div>;
+  })();
   const fan = (f: (d: number) => number, yf: (v: number) => number, col: string, dash: string, key: string) => <g key={key}>{[1, -1].map((s) => <line key={s} x1={px(0)} y1={yf(0)} x2={px(-dmax)} y2={yf(s * f(dmax))} stroke={col} strokeDasharray={dash} />)}</g>;
   const entryY = (yf: (v: number) => number, val: (p: [number, number, number]) => number) => { if (!gin) return null; const p = finalSeg.reduce((a, x) => (Math.abs(x[0] + gin) < Math.abs(a[0] + gin) ? x : a), finalSeg[0]); return p ? <g><circle cx={px(-gin)} cy={yf(val(p))} r={5} fill={entryCol} /><text x={px(-gin)} y={yf(val(p)) - 10} fill={entryCol} fontSize="13" textAnchor="middle" fontWeight={600}>{entryLabel}</text></g> : null; };
   // Lineup.
@@ -354,13 +385,15 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
           <span className="schips" style={{ marginLeft: "auto" }}><span className="meta" style={{ marginRight: 6 }}>{L.dist}</span>{OPTS.map(([d, t]) => <button key={t} type="button" className={range0 === d ? "on" : ""} onClick={() => setRange(d)}>{t}</button>)}</span>
         </div>
         <div className="chart"><span className="t">{L.gs.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>
-          <svg viewBox={`0 0 ${W} ${HG}`} width="100%" role="img" aria-label={L.gs}>
+          <svg viewBox={`0 0 ${W} ${HG}`} width="100%" role="img" aria-label={L.gs} style={{ touchAction: "pan-y", cursor: "crosshair" }} onPointerMove={onHov} onPointerDown={onHov} onPointerLeave={() => setHov(null)}>
             {marks(HG)}
             {IFLOLS.map(([t, col, dash]) => <line key={t} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(glide + ex(t), -dmax))} stroke={col} strokeDasharray={dash} strokeWidth={t === 0 ? 1.4 : 0.9} strokeOpacity={t === 0 || Math.abs(t) > 0.84 ? 1 : 0.7} />)}
             {clip(HG)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${HG})`} points={gsLine.map((p) => `${px(p[0])},${gz(dispZ(p))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={HG / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
             {entryY(gz, dispZ)}
             <ShipSide x0={px(0)} y0={gz(0)} k={64 / 333} />
+            {hp && <g pointerEvents="none"><line x1={px(hp[0])} x2={px(hp[0])} y1={14} y2={HG - 18} stroke="#cacaca" /><circle cx={px(hp[0])} cy={gz(dispZ(hp))} r={5} fill="#fff" stroke="#16171b" strokeWidth={2} /></g>}
           </svg>
+          {hovBox}
           <p className="cap" style={{ margin: "2px 8px 4px" }}><span style={{ color: C.ok }}>— {glide}°</span><span style={{ marginLeft: 14, color: C.warn }}>{en ? "- - amber cells" : "- - celle ambra"}</span><span style={{ marginLeft: 14, color: C.bad }}>{en ? "- - red cells (low)" : "- - celle rosse (basso)"}</span><span style={{ marginLeft: 14, color: C.mute }}>{en ? `12 IFLOLS cells, limits ±0.85°${`, fan ×${GKu}`}` : `12 celle IFLOLS, limiti ±0,85°${`, raggiera ×${String(GKu).replace(".", ",")}`}`}</span></p>
         </div>
         <div className="chart"><span className="t">{L.lu.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>

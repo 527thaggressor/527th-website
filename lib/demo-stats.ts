@@ -212,5 +212,6 @@ function demoPass(r: () => number, id: string, pilot: string, ac: string, at: nu
   return { id, at, pilot, ac, ship: "CVN_71", case: night ? 3 : 1, night, result, grade, wire: result === "trap" ? (grade === "_OK_" || grade === "OK" ? 3 : 1 + Math.floor(r() * 4)) : undefined,
     auto: r() < 0.7, shitHot: !night && r() < 0.08, comment, groove: Math.round(14 + r() * 7 + (grade === "---" ? 4 : 0)), gin, ramp,
     pts, pattern: night ? {} : { break: Math.round(P.brk), downwind: Math.round(P.dw), abeam: Math.round(P.ab * 100) / 100, ninety: Math.round(P.n), fortyfive: Math.round(P.f) },
-    track, talt, pidx, prof, far, pre, aoaS: [...pre, ...prof].filter((_, i) => i % 2 === 0).map(([y]) => [y, Math.round((8.1 + Math.sin(y / 300) * off * 1.2 + (y > -gin ? 0 : -0.6 * Math.min(1, (-gin - y) / 400))) * 10) / 10] as [number, number]) };
+    track, talt, pidx, prof, far, pre, aoaS: [...pre, ...prof].filter((_, i) => i % 2 === 0).map(([y]) => [y, Math.round((8.1 + Math.sin(y / 300) * off * 1.2 + (y > -gin ? 0 : -0.6 * Math.min(1, (-gin - y) / 400))) * 10) / 10] as [number, number]),
+    spdS: [...pre, ...prof].filter((_, i) => i % 2 === 0).map(([y]) => [y, Math.round(140 + Math.sin(y / 420) * off * 6 + (y > -gin ? 0 : Math.min(110, (-gin - y) / 60)))] as [number, number]) };
 }
