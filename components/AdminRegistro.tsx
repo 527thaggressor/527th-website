@@ -30,7 +30,7 @@ const TX = {
     out: { done: "Done", pending: "Waiting", approved: "Confirmed", denied: "Refused" } as Record<string, string>, by2: "by {who}",
     lv: { officer: "Officer", warrant: "Warrant", aggressor: "Aggressor", cadet: "Cadet", guest: "Guest", site: "Automatic" } as Record<string, string>,
     more: "Load more", xlsx: "Download Excel", none: "No lines with these filters.", count: "{n} lines", clear: "Clear filters", onX: "only on {n}",
-    undo: "Put back {v}", undoSure: "Put «{n}» back to {v}?", undone: "Put back.", err: "Can't read the Registro: try again shortly.", saveErr: "Didn't work: try again.", self: "You can't confirm your own request.", failed: "Confirmed, but it failed",
+    undo: "Put back {v}", undoSure: "Put «{n}» back to {v}?", undone: "Put back.", err: "Can't read the Log: try again shortly.", saveErr: "Didn't work: try again.", self: "You can't confirm your own request.", failed: "Confirmed, but it failed",
   },
 };
 

@@ -3,7 +3,7 @@
 // comes from) and the value in use, which officers and warrants may change; a
 // changed value shows in yellow with "Ripristina". Ranges are [min, max].
 
-import { LANDING_STD } from "./landing-std.ts";
+import { LANDING_STD, NOTE_EN, stdName } from "./landing-std.ts";
 import { CIRCUIT_STD, CIRCUIT_NAME, CIRCUIT_ITEMS, type Family } from "./circuit-std.ts";
 
 export type ParamGroup = "case1" | "case3" | "lso" | "land" | "landrw" | "circuit" | "landac" | "aar" | "top" | "rank";
@@ -29,7 +29,7 @@ const EN_TEXT: Record<string, string> = { "predefinito del sito": "site default"
   "misurato sui nostri Tacview (classe Nimitz: circa 9°)": "measured on our Tacviews (Nimitz class: about 9°)", appontaggi: "traps",
   punti: "points", atterraggi: "landings", "come la Greenie Board": "as the Greenie Board", "come il Top Hook": "as the Top Hook", "Marina: a periodo (crociera / line period)": "Navy: by period (cruise / line period)", "manuale DCS / guida di Chuck": "DCS manual / Chuck's guide", "forum, da verificare": "forum, to be checked", "valore di categoria": "category value",
   "ICAO Annesso 14 (metà pista se più corta di 1800 m)": "ICAO Annex 14 (half the runway if shorter than 1800 m)", "Tommy 9/12": "Tommy 9/12", "ILS: 1 dot = 0,35° glideslope, 1,25° localizer": "ILS: 1 dot = 0.35° glideslope, 1.25° localizer" };
-export const paramEn = (s: string) => EN_TEXT[s] ?? s.replace(/(\d),(\d)/g, "$1.$2");
+export const paramEn = (s: string) => EN_TEXT[s] ?? NOTE_EN[s] ?? s.replace(/(\d),(\d)/g, "$1.$2");
 
 export const PARAMS: ParamDef[] = [
   { id: "break", group: "case1", it: "Break", en: "Break", unit: "ft", std: 800, src: "CV NATOPS / P-1211", tol: "± 50" },
@@ -79,9 +79,9 @@ export const PARAMS: ParamDef[] = [
   ...LANDING_STD.flatMap((a): ParamDef[] => {
     const src = a.src === "g" ? "manuale DCS / guida di Chuck" : a.src === "y" ? "forum, da verificare" : "valore di categoria";
     return [
-      ...(a.aoa ? [{ id: `ld.${a.key}.aoa`, group: "landac" as const, it: `${a.it} · AoA in finestra`, en: `${a.it} · AoA window`, unit: "°", std: a.aoa, src: a.note || src, dot: a.src }] : []),
-      ...(a.pitch !== undefined ? [{ id: `ld.${a.key}.pitch`, group: "landac" as const, it: `${a.it} · pitch massimo al contatto`, en: `${a.it} · highest pitch at the contact`, unit: "°", std: a.pitch, src, dot: a.src }] : []),
-      { id: `ld.${a.key}.rate`, group: "landac" as const, it: `${a.it} · rateo al contatto`, en: `${a.it} · rate at the contact`, unit: "ft/min", std: a.rate, src, dot: a.src },
+      ...(a.aoa ? [{ id: `ld.${a.key}.aoa`, group: "landac" as const, it: `${a.it} · AoA in finestra`, en: `${stdName(a, "en")} · AoA window`, unit: "°", std: a.aoa, src: a.note || src, dot: a.src }] : []),
+      ...(a.pitch !== undefined ? [{ id: `ld.${a.key}.pitch`, group: "landac" as const, it: `${a.it} · pitch massimo al contatto`, en: `${stdName(a, "en")} · highest pitch at the contact`, unit: "°", std: a.pitch, src, dot: a.src }] : []),
+      { id: `ld.${a.key}.rate`, group: "landac" as const, it: `${a.it} · rateo al contatto`, en: `${stdName(a, "en")} · rate at the contact`, unit: "ft/min", std: a.rate, src, dot: a.src },
     ];
   }),
   { id: "aarRange", group: "aar", it: "Sessione col tanker (raggio)", en: "Tanker session (radius)", unit: "nm", std: 5, src: "Tommy 8/12" },
