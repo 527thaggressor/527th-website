@@ -65,9 +65,12 @@ export function editedBy(rows: FlightRow[], id: string, confirmed: Set<string>, 
 }
 
 /** The admin export: one line per flight. */
-export function exportRows(rows: FlightRow[]): (string | number)[][] {
-  const O: Record<Outcome, string> = { success: "Raggiunto", partial: "Parziale", fail: "Non raggiunto" };
-  return [["Data", "Missione", "Campagna", "Giornata", "Volo", "Aereo", "Compito", "Piloti", "Esito", "Scritto da", "Voto all'editor", "Commento", "Ricostruzione", "Drive"],
+export function exportRows(rows: FlightRow[], lang = "it"): (string | number)[][] {
+  const en = lang === "en";
+  const O: Record<Outcome, string> = en ? { success: "Achieved", partial: "Partial", fail: "Not achieved" } : { success: "Raggiunto", partial: "Parziale", fail: "Non raggiunto" };
+  const head = en ? ["Date", "Mission", "Campaign", "Day", "Flight", "Aircraft", "Task", "Pilots", "Outcome", "Written by", "Editor rating", "Comment", "Reconstruction", "Drive"]
+    : ["Data", "Missione", "Campagna", "Giornata", "Volo", "Aereo", "Compito", "Piloti", "Esito", "Scritto da", "Voto all'editor", "Commento", "Ricostruzione", "Drive"];
+  return [head,
     ...rows.map((r) => [r.date.slice(0, 10), r.title, r.campaign?.name ?? "", r.campaign?.day ?? "", r.label, r.aircraft, r.task, r.pilots.map((p) => p.name).join(", "),
-      r.debrief ? O[r.debrief.outcome] : "mancante", r.debrief?.byName ?? "", r.vote?.vote ?? "", r.vote?.comment ?? "", r.debrief?.recon ?? "", r.drive?.url ?? ""])];
+      r.debrief ? O[r.debrief.outcome] : en ? "missing" : "mancante", r.debrief?.byName ?? "", r.vote?.vote ?? "", r.vote?.comment ?? "", r.debrief?.recon ?? "", r.drive?.url ?? ""])];
 }
