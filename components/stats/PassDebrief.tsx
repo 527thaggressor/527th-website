@@ -95,9 +95,14 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   })();
   if (pass.case === 1) {
     const b = num(P, "break"), d = num(P, "downwind"), n = num(P, "ninety"), [aLo, aHi] = range(P, "abeam"), [fLo, fHi] = range(P, "fortyfive");
-    circ.push({ k: "Break", std: `${b} ft · ${en ? "over or past the ship" : "sopra o oltre la nave"}`, v: pat.break !== undefined ? `${pat.break} ft` : undefined, lvl: lvl(pat.break, b - 50, b + 50, 100) });
-    circ.push({ k: en ? "Downwind" : "Sottovento", std: `${d} ft · ${en ? "gear and flaps down" : "carrello e flap giù"}`, v: pat.downwind !== undefined ? `${pat.downwind} ft` : undefined, lvl: lvl(pat.downwind, d - 50, d + 50, 100) });
-    circ.push({ k: "Abeam", std: `${aLo}–${aHi} nm ${en ? "from the ship" : "dalla nave"}`, v: pat.abeam !== undefined ? `${pat.abeam} nm` : undefined, call: pat.abeam !== undefined && (pat.abeam > aHi || pat.abeam < aLo) ? (pat.abeam > aHi ? "(WIDE)AB" : "(NRW)AB") : undefined, lvl: lvl(pat.abeam, aLo, aHi, 0.25) });
+    circ.push({ k: "Break", std: `${b} ft · ${en ? "over or past the ship" : "sopra o oltre la nave"}`, v: pat.break !== undefined ? `${pat.break} ft` : undefined, lvl: pass.shitHot ? null : lvl(pat.break, b - 50, b + 50, 100) });
+    if (pass.brkKt !== undefined) {
+      const sk = num(P, "shBreak"), sg = num(P, "shG"), need = (pass.brkKt * sg) / 100, sh = pass.brkKt >= sk && (pass.brkG ?? 0) >= need;
+      circ.push({ k: "Shit hot break", std: en ? `≥ ${sk} kt · G ≥ ${sg}% of the speed · then in standard from the 90` : `≥ ${sk} kt · G ≥ ${String(sg).replace(".", ",")}% della velocità · poi in standard dal 90°`,
+        v: `${pass.brkKt} kt · ${(pass.brkG ?? 0).toFixed(1).replace(".", en ? "." : ",")} G${pass.shitHot ? " · ✓" : sh ? (en ? " · rest of the pattern out" : " · resto fuori") : ""}`, lvl: null });
+    }
+    circ.push({ k: en ? "Downwind" : "Sottovento", std: `${d} ft · ${en ? "gear and flaps down" : "carrello e flap giù"}`, v: pat.downwind !== undefined ? `${pat.downwind} ft` : undefined, lvl: pass.shitHot ? null : lvl(pat.downwind, d - 50, d + 50, 100) });
+    circ.push({ k: "Abeam", std: `${aLo}–${aHi} nm ${en ? "from the ship" : "dalla nave"}`, v: pat.abeam !== undefined ? `${pat.abeam} nm` : undefined, call: !pass.shitHot && pat.abeam !== undefined && (pat.abeam > aHi || pat.abeam < aLo) ? (pat.abeam > aHi ? "(WIDE)AB" : "(NRW)AB") : undefined, lvl: pass.shitHot ? null : lvl(pat.abeam, aLo, aHi, 0.25) });
     circ.push({ k: "90°", std: `${n} ft`, v: pat.ninety !== undefined ? `${pat.ninety} ft` : undefined, lvl: lvl(pat.ninety, n - 50, n + 50, 100) });
     circ.push({ k: "45°", std: `${fLo}–${fHi} ft`, v: pat.fortyfive !== undefined ? `${pat.fortyfive} ft` : undefined, lvl: lvl(pat.fortyfive, fLo, fHi, 75) });
   } else {
@@ -162,18 +167,49 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const slopeFt = (deg: number, y: number) => Math.tan((deg * Math.PI) / 180) * (touch - y) * FT;
   // Two modes (Tommy 9/12): "real" draws the true angles, height over distance; "expanded" opens the fan GK times,
   // so every IFLOLS cell keeps its place and the flight is drawn in the same cell it was in on the lens, only wider.
-  // Expanded (Tommy 9/12): the 3.5° line stays exactly where it is in the real chart (same slope on screen); the fan
-  // opens ×3 the same above and below it (lowest red still above the deck), and the chart grows upward to hold it.
+  // Tommy 9/12 (from the test page): the 3.5° line is drawn at 15° on screen in both modes; the fan opens ×1.5 in
+  // Realistica and ×3 in Espansa, the same above and below. The chart height follows the top cell.
   const exp = gsMode === "exp";
-  const GKu = exp ? 3 : 1, GKd = GKu;
+  const GKu = exp ? 3 : 1.5, GKd = GKu;
   const ex = (t: number) => (t < 0 ? GKd * t : GKu * t);
   const dispZ = ([y, z]: [number, number, number]) => { const d = Math.max(1, touch - y); const th = Math.max(-1.2, Math.min(3, (Math.atan(z / FT / d) * 180) / Math.PI - glide)); return Math.max(0, slopeFt(glide + ex(th), y)); };
   // Only what is in front of the ramp (within ~25° of the final course): the downwind leg abeam the ship is not on the lens.
   const gsLine = prof.filter(([y, , x]) => Math.abs(x) < 0.45 * Math.max(1, touch - y));
-  const HR = 300, gzR = slopeFt(glide + 0.85, -dmax) * 1.06, pxFt = (HR - 46) / gzR;
-  const gzMax = exp ? slopeFt(glide + ex(0.85), -dmax) * 1.06 : gzR;
+  const pxFt = ((px(touch) - px(-dmax)) * Math.tan((15 * Math.PI) / 180)) / slopeFt(glide, -dmax);
+  const gzMax = slopeFt(glide + ex(0.85), -dmax) * 1.06;
   const HG = Math.round(46 + gzMax * pxFt);
   const gz = (v: number) => HG - 28 - v * pxFt;
+  // Cursor along the trajectory (Tommy 9/12, variant B): dot on the line and a box beside it with height, distance,
+  // AoA and speed; white = in standard, amber = a little out, red = a lot (same limits as the LSO grading).
+  const [hov, setHov] = useState<number | null>(null);
+  const tail = (a?: [number, number][]) => { if (!a?.length) return []; let i = a.length - 1; while (i > 0 && a[i - 1][0] <= a[i][0]) i--; return a.slice(i); };
+  const aoaT = tail(pass.aoaS), spdT = tail(pass.spdS);
+  const nearV = (a: [number, number][], y: number) => (a.length ? a.reduce((b, x) => (Math.abs(x[0] - y) < Math.abs(b[0] - y) ? x : b), a[0])[1] : undefined);
+  const hovPts = gsLine.filter(([y]) => -y <= dmax && y <= touch);
+  const onHov = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), sx = ((e.clientX - r.left) / r.width) * W;
+    if (!hovPts.length || sx < px(-dmax) - 4 || sx > px(touch) + 4) { setHov(null); return; }
+    let bi = 0; hovPts.forEach(([y], i) => { if (Math.abs(px(y) - sx) < Math.abs(px(hovPts[bi][0]) - sx)) bi = i; }); setHov(bi);
+  };
+  const dec = (v: number, d: number) => (en ? v.toFixed(d) : v.toFixed(d).replace(".", ","));
+  const hp = hov !== null ? hovPts[hov] : undefined;
+  const hovBox = (() => {
+    if (!hp) return null;
+    const [y, z] = hp, d = Math.max(1, touch - y), dev = (Math.atan(z / FT / d) * 180) / Math.PI - glide;
+    const lv = (x: number, a: number, b: number) => (Math.abs(x) <= a ? 0 : Math.abs(x) <= b ? 1 : 2);
+    const al = nearV(aoaT, y), kt = nearV(spdT, y);
+    const col = (l: number) => (l === 2 ? C.bad : l === 1 ? C.warn : "#fff");
+    const rows: [string, string, number][] = [
+      [en ? "Height" : "Quota", `${Math.round(z)} ft`, lv(dev, gsTol[0], gsTol[1])],
+      [en ? "Distance" : "Distanza", `${dec(Math.max(0, -y) / NM, 2)} nm`, 0],
+      ...(al !== undefined ? [[en ? "Angle of attack" : "Angolo d'attacco", `${pass.aoaEst ? "≈" : ""}${dec(al, 1)}°`, al - aoa > 1 || aoa - al > 1.4 ? 2 : Math.abs(al - aoa) > 0.7 ? 1 : 0] as [string, string, number]] : []),
+      ...(kt !== undefined ? [[en ? "Speed" : "Velocità", `${kt} kt`, 0] as [string, string, number]] : []),
+    ];
+    const cx = (px(y) / W) * 100, cy = (gz(dispZ(hp)) / HG) * 100, right = cx < 70;
+    return <div style={{ position: "absolute", left: right ? `calc(${cx}% + 14px)` : undefined, right: right ? undefined : `calc(${100 - cx}% + 14px)`, top: `max(24px, calc(${cy}% - 92px))`, pointerEvents: "none", background: "#121317ee", border: "1px solid #8a8d96", borderRadius: 2, padding: "6px 10px", fontSize: 14, lineHeight: 1.45, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+      {rows.map(([k, v, l]) => <div key={k}><span style={{ color: C.mute }}>{k}</span> <b style={{ color: col(l), fontWeight: 600 }}>{v}</b></div>)}
+    </div>;
+  })();
   const fan = (f: (d: number) => number, yf: (v: number) => number, col: string, dash: string, key: string) => <g key={key}>{[1, -1].map((s) => <line key={s} x1={px(0)} y1={yf(0)} x2={px(-dmax)} y2={yf(s * f(dmax))} stroke={col} strokeDasharray={dash} />)}</g>;
   const entryY = (yf: (v: number) => number, val: (p: [number, number, number]) => number) => { if (!gin) return null; const p = finalSeg.reduce((a, x) => (Math.abs(x[0] + gin) < Math.abs(a[0] + gin) ? x : a), finalSeg[0]); return p ? <g><circle cx={px(-gin)} cy={yf(val(p))} r={5} fill={entryCol} /><text x={px(-gin)} y={yf(val(p)) - 10} fill={entryCol} fontSize="13" textAnchor="middle" fontWeight={600}>{entryLabel}</text></g> : null; };
   // Lineup.
@@ -354,15 +390,16 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
           <span className="schips" style={{ marginLeft: "auto" }}><span className="meta" style={{ marginRight: 6 }}>{L.dist}</span>{OPTS.map(([d, t]) => <button key={t} type="button" className={range0 === d ? "on" : ""} onClick={() => setRange(d)}>{t}</button>)}</span>
         </div>
         <div className="chart"><span className="t">{L.gs.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>
-          <svg viewBox={`0 0 ${W} ${HG}`} width="100%" role="img" aria-label={L.gs}>
+          <svg viewBox={`0 0 ${W} ${HG}`} width="100%" role="img" aria-label={L.gs} style={{ touchAction: "pan-y", cursor: "crosshair" }} onPointerMove={onHov} onPointerDown={onHov} onPointerLeave={() => setHov(null)}>
             {marks(HG)}
             {IFLOLS.map(([t, col, dash]) => <line key={t} x1={px(touch)} y1={gz(0)} x2={px(-dmax)} y2={gz(slopeFt(glide + ex(t), -dmax))} stroke={col} strokeDasharray={dash} strokeWidth={t === 0 ? 1.4 : 0.9} strokeOpacity={t === 0 || Math.abs(t) > 0.84 ? 1 : 0.7} />)}
-            {!exp && [gzMax / 4, gzMax / 2, (3 * gzMax) / 4].map((v) => { const r = v > 400 ? Math.round(v / 100) * 100 : Math.round(v / 10) * 10; return <text key={v} x={6} y={gz(r) + 4} fill={C.mute} fontSize="11">{r} ft</text>; })}
             {clip(HG)}{shown.length > 1 ? <polyline clipPath={`url(#${cid}${HG})`} points={gsLine.map((p) => `${px(p[0])},${gz(dispZ(p))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} /> : <text x={W / 2} y={HG / 2} fill={C.mute} textAnchor="middle">{L.noData}</text>}
             {entryY(gz, dispZ)}
             <ShipSide x0={px(0)} y0={gz(0)} k={64 / 333} />
+            {hp && <g pointerEvents="none"><line x1={px(hp[0])} x2={px(hp[0])} y1={14} y2={HG - 18} stroke="#cacaca" /><circle cx={px(hp[0])} cy={gz(dispZ(hp))} r={5} fill="#fff" stroke="#16171b" strokeWidth={2} /></g>}
           </svg>
-          <p className="cap" style={{ margin: "2px 8px 4px" }}><span style={{ color: C.ok }}>— {glide}°</span><span style={{ marginLeft: 14, color: C.warn }}>{en ? "- - amber cells" : "- - celle ambra"}</span><span style={{ marginLeft: 14, color: C.bad }}>{en ? "- - red cells (low)" : "- - celle rosse (basso)"}</span><span style={{ marginLeft: 14, color: C.mute }}>{en ? `12 IFLOLS cells, limits ±0.85°${exp ? ", fan ×3" : ""}` : `12 celle IFLOLS, limiti ±0,85°${exp ? ", raggiera ×3" : ""}`}</span></p>
+          {hovBox}
+          <p className="cap" style={{ margin: "2px 8px 4px" }}><span style={{ color: C.ok }}>— {glide}°</span><span style={{ marginLeft: 14, color: C.warn }}>{en ? "- - amber cells" : "- - celle ambra"}</span><span style={{ marginLeft: 14, color: C.bad }}>{en ? "- - red cells (low)" : "- - celle rosse (basso)"}</span><span style={{ marginLeft: 14, color: C.mute }}>{en ? `12 IFLOLS cells, limits ±0.85°${`, fan ×${GKu}`}` : `12 celle IFLOLS, limiti ±0,85°${`, raggiera ×${String(GKu).replace(".", ",")}`}`}</span></p>
         </div>
         <div className="chart"><span className="t">{L.lu.toUpperCase()}</span><span className="schips" style={{ position: "absolute", right: 12, top: 8 }}>{(["exp", "real"] as const).map((m) => <button key={m} type="button" className={gsMode === m ? "on" : ""} onClick={() => setGsMode(m)}>{m === "exp" ? (en ? "Expanded" : "Espansa") : (en ? "Real" : "Realistica")}</button>)}</span>
           <svg viewBox={`0 0 ${W} ${H1}`} width="100%" role="img" aria-label={L.lu}>

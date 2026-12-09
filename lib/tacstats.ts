@@ -12,7 +12,7 @@
 //   speed, ≥ 30 s in total) and, when the file has the fuel, if the fuel went up.
 // - Carrier passes graded from the trajectory (as DKS does), always correctable by
 //   the LSO; DCS's "no comms" is ignored: only the landing counts.
-import { parseAcmi, idxAt, posAt, velAt, propAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
+import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
 import { withDefaults, num, range, type Params } from "./stats-params.ts";
 import { readLanding, type RunwayLanding } from "./landing.ts";
 
@@ -63,6 +63,12 @@ export type Pass = {
   pre?: [number, number, number][];
   /** AoA along pre + prof (m from the ramp, degrees), when the Tacview has it. */
   aoaS?: [number, number][];
+  /** Break (Case I): speed at its start (kt) and the highest G in the turn to downwind. */
+  brkKt?: number; brkG?: number;
+  /** AoA estimated (pitch − flight path) because the Tacview has none. */
+  aoaEst?: boolean;
+  /** Speed along pre + prof (m from the ramp, kt): IAS when the Tacview has it, otherwise from the track (no wind). */
+  spdS?: [number, number][];
   /** Groove entry (NATOPS: wings level on final, lined up): metres behind the ramp. `groove` counts the seconds from there. */
   gin?: number;
   /** Height over the ramp when crossing it (ft above the deck, about the hook's: the ideal is ~14 ft on the Hornet). */
@@ -553,6 +559,25 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       const hourLocal = (new Date(sec).getUTCHours() + new Date(sec).getUTCMinutes() / 60 + (a.refLon + (posAt(c, start)?.x ?? 0) / 111_320) / 15 + 24) % 24;
       const night = hourLocal < 6.5 || hourLocal > 18.5;
       const kase: 1 | 3 = night || brk === null ? 3 : 1;
+      // Shit hot break (Tommy 9/12): the break is out of standard on purpose (≥ shBreak kt, G ≥ 1% of the speed: 500 kt → 5 G;
+      // bank, height and downwind don't count); from the 90 on everything in standard and the grade at least (OK).
+      let brkKt: number | undefined, brkG: number | undefined, shitHot = false;
+      if (kase === 1 && brk !== null) {
+        const ias = o.props.IAS ? propAt(o, "IAS", brk) : undefined;
+        brkKt = Math.round((ias ?? velAt(o, brk, 1).tas) * KT);
+        let gm = 0;
+        for (let u = brk; u <= brk + 30; u += 0.25) {
+          gm = Math.max(gm, gAt(o, u));
+          const v = velAt(o, u, 2), sv = velAt(c, u, 10);
+          if (u > brk + 5 && Math.abs(wrap(deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy)) - (shipHdg(c, u) - angled))) > 165) break;
+        }
+        brkG = r1(gm);
+        const n90 = num(P, "ninety"), [f1, f2] = range(P, "fortyfive");
+        shitHot = brkKt >= num(P, "shBreak") && brkG >= (brkKt * num(P, "shG")) / 100
+          && pattern.ninety !== undefined && Math.abs(pattern.ninety - n90) <= 50
+          && pattern.fortyfive !== undefined && pattern.fortyfive >= f1 && pattern.fortyfive <= f2
+          && result === "trap" && (grade === "OK" || grade === "(OK)");
+      }
       // The approach. Case III: from the marshal stack (up to 40 min before, within 45 nm of the ship) to the groove.
       // Case I: up to 10 nm behind the ship.
       const far: [number, number, number][] = [];
@@ -569,16 +594,24 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       }
       // Before the groove: the turn to final and the descent, every second (behind the ramp only).
       const pre: [number, number, number][] = [];
-      const aoaS: [number, number][] = [];
+      const aoaS: [number, number][] = [], spdS: [number, number][] = [];
+      // AoA: recorded, or pitch − flight path angle (Tommy 9/12: the cursor on the glideslope chart shows it).
+      const aoaAt = (u: number): number | undefined => {
+        if (o.props.AOA) return propAt(o, "AOA", u);
+        const k = idxAt(o, u), pit = o.pitch?.[k]; if (pit === undefined || !isFinite(pit)) return undefined;
+        const v = velAt(o, u, 1); return v.gs > 20 ? pit - deg(Math.atan2(v.vz, v.gs)) : undefined;
+      };
+      const ktAt = (u: number) => { const ias = o.props.IAS ? propAt(o, "IAS", u) : undefined; return Math.round((ias ?? velAt(o, u, 1).tas) * KT); };
       for (let u = Math.max(t0, start - 120); u < start; u += 1) {
         const f2 = frame(o, c, u, angled); if (!f2 || f2.y > 0 || f2.y < -4 * NM) continue;
         pre.push([Math.round(f2.y), Math.round(f2.z), Math.round(f2.x)]);
-        const al = o.props.AOA ? propAt(o, "AOA", u) : undefined; if (al !== undefined) aoaS.push([Math.round(f2.y), r1(al)]);
+        const al = aoaAt(u); if (al !== undefined) aoaS.push([Math.round(f2.y), r1(al)]);
+        spdS.push([Math.round(f2.y), ktAt(u)]);
       }
-      if (o.props.AOA) prof.forEach(([y], i) => { const al = propAt(o, "AOA", ptime[i]); if (al !== undefined && i % 2 === 0) aoaS.push([y, r1(al)]); });
+      prof.forEach(([y], i) => { if (i % 2) return; const al = aoaAt(ptime[i]); if (al !== undefined) aoaS.push([y, r1(al)]); spdS.push([y, ktAt(ptime[i])]); });
       const step = Math.max(1, Math.ceil(prof.length / 60));
-      out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true,
-        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS } : {}) });
+      out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true, ...(shitHot ? { shitHot } : {}), ...(brkKt !== undefined ? { brkKt, brkG } : {}),
+        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
     }
   }
   return out;
