@@ -26,6 +26,8 @@ import { formatCoord } from "@/lib/coords";
 import { MissionShots } from "../media/MissionShots";
 import { MissionStats, tacviewStats } from "../stats/MissionStats";
 import { DKS_TX } from "./dks-text";
+import { useTacDup, recordTac } from "../stats/TacDup";
+import { tacSha, tacFacts, type TacOrigin } from "@/lib/tacfile";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null;
   att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string };
@@ -103,6 +105,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [readOne, setReadOne] = useState<Data["debriefs"][number] | null>(null);
   const [post, setPost] = useState<Post | null>(null);
   const [tm, setTm] = useState<TacMap | null>(null);
+  const dup = useTacDup(lang);
   const [view, setView] = useState<EvFile | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [fmtV] = useCoordFormat();
@@ -163,21 +166,28 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     return s.id === v ? (s.why === "ai" ? "none" : s.why as keyof L["why"]) : "hand";
   };
   const savePost = async (p: Post) => { setPost(p); await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "post", post: p }) }); };
-  const upTac = async (f?: File) => {
+  // origin: for the Registro dei Tacview. checked: the "already on the site?" question was
+  // already asked (Importa Tacview, before coming here).
+  const upTac = async (f?: File, origin: TacOrigin = "post", checked = false) => {
     if (!f) return;
-    setMsg(L.tacUp);
     try {
       const text = await readAcmi(f);
+      setMsg(dup.checking);
+      const a = checked ? { go: true, sha: await tacSha(f) } : await dup.check(f, ev.id);
+      if (!a.go) { setMsg(""); return; }
+      setMsg(L.tacUp);
       const pilots = tacviewPilots(text);
       // The file in the Hangar: if the FTP is down the rest goes on all the same.
       const path = await uploadFile(folder, f).catch(() => "");
       if (path) await savePost({ ...(post ?? { files: [], links: [] }), tacview: { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" } });
-      const map = Object.fromEntries(pilots.map((p) => { const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; }));
-      const t: TacMap = { pilots, map };
+      // A Tacview loaded again (overwrite): the names already matched by hand stay.
+      const map = Object.fromEntries(pilots.map((p) => { const was = tm?.map[p.name]; if (was) return [p.name, was]; const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; }));
+      const t: TacMap = tm ? { ...tm, pilots, map } : { pilots, map };
       setTm(t);
       await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t }) });
       // Statistics from the same file (Tommy 8/12): worked out here, only the summary is saved.
       await tacviewStats(ev.id, text, f.name, false).catch(() => false);
+      await recordTac(ev.id, { sha: a.sha, name: f.name, size: f.size, ...tacFacts(text), origin });
       setStatsKey((k) => k + 1);
       setMsg("");
     } catch { setMsg(L.tacBad); }
@@ -190,13 +200,13 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     try {
       const r = await fetch(`/api/zone/dks/tacview?event=${encodeURIComponent(ev.id)}`);
       if (!r.ok) throw new Error("http");
-      await upTac(new File([await r.blob()], op.dks.tacview.name));
+      await upTac(new File([await r.blob()], op.dks.tacview.name), "dks");
       setDksTac("");
     } catch { setDksTac("err"); }
   };
   // The editor (or an admin) opening the page after the mission: taken by itself, once.
   if (!dksRan.current && op.dks?.tacview && !post?.tacview && d.editor) { dksRan.current = true; setTimeout(() => { void fromDks(); }, 0); }
-  if (!pendingRan.current) { pendingRan.current = true; const pf = takePendingTacview(ev.id); if (pf) setTimeout(() => { void upTac(pf); }, 0); }
+  if (!pendingRan.current) { pendingRan.current = true; const pf = takePendingTacview(ev.id); if (pf) setTimeout(() => { void upTac(pf, "panel", true); }, 0); }
   const upFiles = async (list: FileList | null) => {
     if (!list) return;
     const added: EvFile[] = [];
@@ -312,6 +322,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       {op.campaign && <p><a className="btn s o" href={`/${lang}/operazioni/intel/${encodeURIComponent(op.campaign.name)}`}>{L.intelAll} →</a></p>}
       </div>
       {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={st.rows.filter((r) => r.flight && r.id !== me.id)} tac={!!post?.tacview} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}
+      {dup.dialog}
       {readOne && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setReadOne(null)}>
         <div className="opmodal-box wide debread">
           <h3>{L.form} · {readOne.label}</h3>
