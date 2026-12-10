@@ -1654,3 +1654,28 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 @media(max-width:600px){.gcorner{right:10px;bottom:10px;transform:scale(.78);transform-origin:bottom right}.gulbar{gap:10px}.gulbar .cd{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.gflip b{animation:none}}
 @media print{.gcorner,.gulbar{display:none!important}}
+
+/* Pannello admin › Gulag (Tommy, 10/12/2026) */
+.agul h3{font:700 18px var(--display);margin:22px 0 10px;letter-spacing:.02em}
+.agul-n{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border:1px solid var(--gpk);color:var(--gpk2);background:#e91e631a;font-size:13px;text-align:center;border-radius:2px;vertical-align:2px}
+.agul-in{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.agul-in label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--grey)}
+.agul input[type=date]{height:28px;background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:0 8px;font:inherit;font-size:14px;color-scheme:dark}
+.agul-search{position:relative;flex:1 1 260px;max-width:360px}
+.agul-search .hsearch{width:100%;height:28px;padding:0 10px;font-size:14px;margin:0}
+.agul-search ul{position:absolute;z-index:20;left:0;right:0;top:32px;margin:0;padding:4px 0;list-style:none;background:var(--bg2);border:1px solid var(--line);box-shadow:0 8px 24px #0008}
+.agul-search li button{display:flex;align-items:center;gap:8px;width:100%;padding:5px 10px;background:none;border:0;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.agul-search li button:hover:not(:disabled){background:var(--bg3)}
+.agul-search li button:disabled{opacity:.5;cursor:default}
+.agul-search em{margin-left:auto;font-style:normal;font-size:12px;color:var(--gpk2)}
+.agul img,.agul i{width:24px;height:24px;border-radius:50%;flex:none;background:var(--bg3);object-fit:cover}
+.agul-pick{display:flex;align-items:center;gap:8px;height:28px;font-size:14px}
+.agul-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.agul-list li{display:grid;grid-template-columns:32px minmax(160px,1fr) auto auto;align-items:center;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.agul-list img,.agul-list i{width:32px;height:32px}
+.agul-who b{display:block;font-weight:600}
+.agul-who small{display:block;font-size:12px;color:var(--grey)}
+.agul-rel{font:600 13px var(--display);letter-spacing:.06em;color:var(--gpk2);text-transform:uppercase;white-space:nowrap}
+.agul-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.agul-sure{font-size:14px}
+@media(max-width:640px){.agul-list li{grid-template-columns:32px 1fr}.agul-rel,.agul-acts{grid-column:2}.agul-acts{justify-content:flex-start}.agul input[type=date],.agul-search .hsearch{font-size:16px}}
