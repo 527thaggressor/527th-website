@@ -239,3 +239,15 @@
   .sfilt .sf{flex-direction:column;align-items:stretch;gap:4px;min-width:0}
   .sfilt .sf .sdd,.sfilt .sf .sdd>button{display:flex;width:100%;min-width:0}
 }
+/* Record values with the aircraft and weapons on hover/tap (Tommy 10/12, preview record-aereo-armamento). */
+.rv{border-bottom:1px dotted #8a8d94;cursor:help;outline:none}
+.rv.on,.rv:focus-visible{border-bottom-color:var(--c);color:#fff}
+.rtip{position:fixed;z-index:400;width:min(300px,calc(100vw - 16px));background:#141518;border:1px solid #3a3c42;border-left:3px solid var(--c);border-radius:3px;padding:9px 12px 8px;box-shadow:0 10px 28px rgba(0,0,0,.55);font:400 13px/1.45 var(--text);text-align:left;color:var(--ink);pointer-events:none}
+.rtip:before{content:"";position:absolute;top:-6px;left:var(--ax,20px);width:10px;height:10px;background:#141518;border-left:1px solid #3a3c42;border-top:1px solid #3a3c42;transform:rotate(45deg)}
+.rtip.up:before{top:auto;bottom:-6px;transform:rotate(225deg)}
+.rtip .h{font:600 11px var(--display);letter-spacing:.1em;color:var(--mute);text-transform:uppercase;margin-bottom:4px}
+.rtip dl{display:grid;grid-template-columns:78px 1fr;gap:2px 10px;margin:0}
+.rtip dt{color:var(--mute)}.rtip dd{margin:0}
+.rtip .ac{font:600 14px var(--display)}.rtip dd small{color:var(--mute);font-size:12.5px}
+.rtip .w span{display:inline-block;background:#25262a;border:1px solid #3a3c42;border-radius:2px;padding:0 6px;margin:0 4px 3px 0;font-size:12.5px}
+.rtip .m{color:var(--red);font-size:12.5px;margin-top:5px;padding-top:5px;border-top:1px dashed #33353b}
