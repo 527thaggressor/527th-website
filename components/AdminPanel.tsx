@@ -15,6 +15,7 @@ import { AdminTacImport } from "./stats/AdminTacImport";
 import { AdminAllies } from "./Allies";
 import { canPanel, canSection, SECTIONS as SECTIONS_, isOfficer, type Section } from "@/lib/admin-rights";
 import { AdminRegistro } from "./AdminRegistro";
+import { AdminGulag } from "./AdminGulag";
 import { SECTIONS as MOD_SECTIONS } from "@/lib/module-matrix";
 import { Permissions, MemberModules, DataManager } from "./AdminDb";
 import { MediaAdmin } from "./media/MediaAdmin";
@@ -24,7 +25,7 @@ import type { YearRow, SectionStats } from "@/lib/squad-stats";
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type Data = AccessData & { joins: YearRow[]; levels: Record<string, number>; sections: SectionStats[]; pilots: number; superAdmin?: boolean; supers?: string[]; lab?: boolean };
 type Sec = Section;
-const SELF: Sec[] = ["alleati", "file", "gestione", "presenze", "debrief", "tacview", "parametri", "integrazioni", "media", "dati", "registro", "testing"];   // sections that load their own data
+const SELF: Sec[] = ["alleati", "file", "gestione", "presenze", "debrief", "tacview", "parametri", "integrazioni", "media", "gulag", "dati", "registro", "testing"];   // sections that load their own data
 
 // Admin panel: sections in a bar under the Zona tabs (Tommy 8/12/2026), the chosen one below
 // (the address keeps it, e.g. #membri). Officers see everything; warrant officers (8/12/2026) the sections of
@@ -84,6 +85,7 @@ export function AdminPanel({ t, lang, levelNames, qualNames }: { t: T; lang: str
         {sees(sec) && sec === "parametri" && <AdminParams lang={lang} />}
         {sees(sec) && sec === "alleati" && <AdminAllies lang={lang} />}
         {sees(sec) && sec === "media" && <MediaAdmin lang={lang} />}
+        {sees(sec) && sec === "gulag" && <AdminGulag lang={lang} />}
         {sees(sec) && sec === "dati" && <DataManager t={t.db} levelNames={levelNames} lang={lang} />}
         {sees(sec) && sec === "sicurezza" && <LogoutAll lang={lang === "en" ? "en" : "it"} />}
         {/* Testing: only for LAB_USERS (lib/lab/access.ts). Empty when nothing is being tried out. */}

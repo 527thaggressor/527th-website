@@ -74,3 +74,70 @@ export const gulag = unstable_cache(async (): Promise<Record<string, { since: st
     return Object.fromEntries(Object.entries(JSON.parse(s.data) as GulagState).map(([id, v]) => [id, { since: v.since, until: releaseAt(v.since, d) }]));
   } catch { return {}; }
 }, ["gulag"], { revalidate: 600, tags: [GULAG_TAG, "flight-stats"] });
+
+// ── Pannello admin › Gulag (Tommy, 10/12/2026): officers and warrants put in, let out and
+// correct the arrest date by hand. The role goes through the site's bot (MEE6 announces it
+// as when it is given on Discord); the state is written at once, so the sync keeps the date.
+
+export type GulagMember = { id: string; name: string; avatar?: string; since?: string; until?: string };
+
+async function readState(): Promise<GulagState> {
+  const { readSnapshot } = await import("./db/snapshots.ts");
+  const s = await readSnapshot(SNAP);
+  return s ? (JSON.parse(s.data) as GulagState) : {};
+}
+async function writeState(s: GulagState) {
+  await (await import("./db/snapshots.ts")).saveSnapshot(SNAP, JSON.stringify(s));
+  try { (await import("next/cache")).revalidateTag(GULAG_TAG); } catch { /* outside a request */ }
+}
+
+/** The detainees (with dates) and everyone on the server, for the panel. */
+export async function gulagAdmin(): Promise<{ jailed: GulagMember[]; members: GulagMember[]; days: number }> {
+  const guild = process.env.DISCORD_GUILD_ID ?? "";
+  const { readSnapshot } = await import("./db/snapshots.ts");
+  const { avatarUrl } = await import("./discord.ts");
+  const m = await readSnapshot("discord.members");
+  const all = m ? (JSON.parse(m.data) as Member[]).filter((x) => !(x.user as { bot?: boolean }).bot) : [];
+  const members = all.map((x) => ({ id: x.user.id, name: x.nick || x.user.global_name || x.user.username, avatar: avatarUrl(x, guild, 64) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "it", { sensitivity: "base" }));
+  const state = await readState();
+  const d = await days();
+  const byId = new Map(members.map((x) => [x.id, x]));
+  const jailed = Object.entries(state).map(([id, v]) => ({ ...(byId.get(id) ?? { id, name: id }), since: v.since, until: releaseAt(v.since, d) }))
+    .sort((a, b) => a.since.localeCompare(b.since));
+  return { jailed, members, days: d };
+}
+
+async function role(id: string, method: "PUT" | "DELETE", reason: string): Promise<string | null> {
+  const guild = process.env.DISCORD_GUILD_ID;
+  const token = process.env.DISCORD_BOT_TOKEN;
+  if (!guild || !token) return "Bot Discord non collegato";
+  try {
+    const r = await fetch(`${API}/guilds/${guild}/members/${id}/roles/${GULAG_ROLE}`, { method, headers: { Authorization: `Bot ${token}`, "X-Audit-Log-Reason": encodeURIComponent(reason).slice(0, 500) }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    if (r.ok || (method === "DELETE" && r.status === 404)) return null;
+    return r.status === 403 ? "Al bot del sito manca \"Gestisci ruoli\" o il suo ruolo non è sopra \"Presto nel gulag\"" : `Discord ha risposto ${r.status}`;
+  } catch { return "Discord non risponde"; }
+}
+
+/** Puts a member in (the role, then the date: now or the one given). */
+export async function jail(id: string, since: string, by: string): Promise<string | null> {
+  const e = await role(id, "PUT", `Gulag dal sito (${by})`);
+  if (e) return e;
+  await writeState({ ...(await readState()), [id]: { since } });
+  return null;
+}
+/** Lets a member out before the time. */
+export async function free(id: string, by: string): Promise<string | null> {
+  const e = await role(id, "DELETE", `Liberato dal sito (${by})`);
+  if (e) return e;
+  const { [id]: _gone, ...rest } = await readState();
+  await writeState(rest);
+  return null;
+}
+/** Corrects the arrest date (the release follows from it). */
+export async function setSince(id: string, since: string): Promise<string | null> {
+  const s = await readState();
+  if (!s[id]) return "Non è nel Gulag";
+  await writeState({ ...s, [id]: { since } });
+  return null;
+}
