@@ -76,7 +76,7 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
           <div>
             <h1 className="disp"><Modex value={p.modex} /> {p.callsign}</h1>
             {p.aka && <span className="aka">AKA {p.aka} <small>{lang === "en" ? "on Discord" : "su Discord"}</small></span>}
-            <span className="lvl1">{d.levelOne[p.level]}{hooks.map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}{lands.map((k) => <span key={"l" + k} className="tophook">TOP LANDING · {k}</span>)}{jail && <span className="gtag gt" tabIndex={0}>⛓ {en ? "Soon in the gulag" : "Presto nel gulag"}<span className="qtip" role="tooltip"><b>{releaseText(jail.until, Date.now(), en)}</b>{en ? "In since" : "Dentro dal"} {plateDate(jail.since)}</span></span>}</span>
+            <span className="lvl1">{d.levelOne[p.level]}{hooks.map((k) => <span key={k} className="tophook">TOP HOOK · {k}</span>)}{lands.map((k) => <span key={"l" + k} className="tophook">TOP LANDING · {k}</span>)}{jail && <span className="gtag gt" tabIndex={0}>⛓ {en ? "Soon in the gulag" : "Presto nel gulag"}<span className="qtip" role="tooltip"><b>{releaseText(jail.until, Date.now(), en)}</b>{en ? "Jailed since" : "Incarcerato dal"} {plateDate(jail.since)}</span></span>}</span>
             {p.level === "cadet"
               ? <Image className="wing cadet" src="/img/wing_cadet.webp" alt="527th cadet wing" width={300} height={126} />
               : <Image className="wing" src="/img/wing.webp" alt="527th wings" width={340} height={118} />}
