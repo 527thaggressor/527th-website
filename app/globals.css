@@ -1590,3 +1590,20 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
   /* check boxes big enough for a finger */
   input[type=checkbox],input[type=radio]{width:18px;height:18px}
 }
+/* ---- Desktop touch-ups (Tommy 10/12/2026) ---- */
+/* Integrazioni: status on the name line, report button at the bottom of every card, inputs as tall as the buttons */
+.iname{flex-wrap:nowrap;align-items:baseline}.iname i{align-self:center}
+.iname b{flex:1 1 auto;min-width:0}
+.iname em{white-space:nowrap}
+.icards li>small:last-child:has(.btn){margin-top:auto;padding-top:6px}
+.icards+.opmod input,.integr .opmod input{height:28px;flex:1 1 260px;max-width:460px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:0 10px;font:inherit;font-size:14px}
+.integr .opmod{display:flex;gap:8px;align-items:center}
+.dksform input{height:28px;max-width:460px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:0 10px;font:inherit;font-size:14px}
+/* Gruppi alleati: Salva stays in view at the bottom, on the right */
+.al-save{position:sticky;bottom:0;z-index:3;justify-content:flex-end;background:var(--bg);padding:12px 0;margin-top:16px;box-shadow:0 -8px 16px -8px rgba(0,0,0,.6)}
+.al-save .btn{order:2}
+/* Registro: every filter with its label on top, same 28px height */
+.registro .rgf{align-items:end}
+.registro .rgf label:not(.chip){display:grid;gap:4px;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.registro .rgf select{height:28px;padding:0 8px;text-transform:none;letter-spacing:0}
+.registro .rgf .chip{height:28px}
