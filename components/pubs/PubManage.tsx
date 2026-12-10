@@ -4,7 +4,7 @@
 // Hangar's file browser). Any file can be uploaded into a section, as if dropped on Drive;
 // Word files also become manuals split into paragraphs. Per file: read receipts (manuals),
 // visible to cadets, new revision; whole folders can be opened to cadets too.
-import { FilePick } from "@/components/FilePick";
+import { DropPick } from "@/components/DropPick";
 import { useRef, useState } from "react";
 import { usePubIndex, FileLink, Viewer, PX, type PubIndex } from "./Pubs";
 import type { HangarFile } from "@/lib/ftp";
@@ -155,7 +155,7 @@ function Upload({ M, lang, d, replace, onClose, onDone }: { M: (typeof MX)["it"]
           ? <select value={dir} onChange={(e) => (e.target.value === "+" ? setNd("") : setDir(e.target.value))}>{d.dirs.map((x) => <option key={x.path} value={x.path}>{x.path.replace(/\//g, " / ")}</option>)}<option value="+">{M.newSec}</option></select>
           : <input autoFocus value={nd} onChange={(e) => setNd(e.target.value)} placeholder={M.secName} />}
       </label>}
-      <div className="flab">{M.file}<FilePick lang={lang} onPick={(fs) => setFile(fs?.[0] ?? null)} /><small className="meta">{M.any}</small></div>
+      <div className="flab">{M.file}<DropPick lang={lang} label={lang === "en" ? "Choose a file" : "Scegli il file"} hint={file ? <>✓ <b>{file.name}</b></> : M.any} onFiles={(fs) => setFile(fs[0] ?? null)} /></div>
       {word && <div className="pupw">
         <label>{M.title}<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label>{M.rev}<input value={f.rev} onChange={(e) => setF({ ...f, rev: e.target.value })} /></label>

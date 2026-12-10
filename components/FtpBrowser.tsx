@@ -1,4 +1,5 @@
 "use client";
+import { DropPick } from "@/components/DropPick";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FtpEntry } from "@/lib/ftp";
 import { canUpload } from "@/lib/hangar";
@@ -88,7 +89,7 @@ export function FtpBrowser({ t, lang, from = "" }: { t: T; lang: string; from?: 
         {newDir === null
           ? <button type="button" className="btn s o" onClick={() => setNewDir("")}>+ {t.newDir}</button>
           : <span className="ftpnew"><input autoFocus value={newDir} placeholder={t.newDir} onChange={(e) => setNewDir(e.target.value)} onKeyDown={(e) => e.key === "Enter" && mkdir()} /><button type="button" className="btn s" onClick={mkdir} disabled={!newDir.trim()}>{t.create}</button><button type="button" className="btn s o" onClick={() => setNewDir(null)}>{t.cancel}</button></span>}
-        <label className="btn s ftpup">{t.upload}<input type="file" multiple hidden disabled={busy} onChange={(e) => { pick(e.target.files); e.target.value = ""; }} /></label>
+        <DropPick lang={lang} inline className="ftpup" label={t.upload} multiple disabled={busy} onFiles={pick} />
       </div>
       {ups.length > 0 && (
         <div className="ftpq">

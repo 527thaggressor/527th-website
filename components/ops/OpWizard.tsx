@@ -3,6 +3,7 @@
 // Quando e dove → Voli e ruoli → Intel → Briefing e file → Pubblica. Meetings: Evento →
 // Quando e dove → Chi partecipa → Ordine del giorno → Documenti → Pubblica.
 // The whole width is the form; the preview is only in the last step.
+import { DropPick } from "@/components/DropPick";
 import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import { ALL_AIRCRAFT, MAPS, PARTICIPANT_ROLES, SQUAD_ONLY, AIRCRAFT_GROUPS, mapName } from "@/lib/dcs";
@@ -285,7 +286,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   // ——— step bodies ———
   const coverBox = <>
     <div className="gsec" data-guide="wiz-event/cover">
-    <label>{w.cover}<input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) shrink(f).then((image) => set({ image })).catch(() => setSaved("big")); }} /><small className="meta">{w.coverHint}</small></label>
+    <p className="wlab">{w.cover}</p><DropPick lang={lang} label={w.pick} accept="image/*" hint={w.coverHint} onFiles={(fs) => { shrink(fs[0]).then((image) => set({ image })).catch(() => setSaved("big")); }} />
     {d.image && <div className="opcover sm"><img src={d.image} alt="" /><button type="button" className="x" onClick={() => set({ image: "" })} aria-label={w.remove}>×</button></div>}
     </div>
   </>;
@@ -478,7 +479,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
           <div key={s} className={`opslot s-${s}`}>
             <b>{T.slot[s]}</b>
             {f ? <span>{f.name} <small className="meta">{kb(f.size)}</small></span> : <span className="meta">—</span>}
-            <label className="btn s o">{f ? w.replace : w.pick}<input type="file" hidden onChange={(e) => addFiles(e.target.files, s)} /></label>
+            <DropPick lang={lang} inline label={f ? w.replace : w.pick} onFiles={(fs) => addFiles(fs, s)} />
             {f && <button type="button" className="x" aria-label={w.remove} onClick={() => set({ files: d.files.filter((o) => o.id !== f.id) })}>×</button>}
           </div>
         );
@@ -491,7 +492,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     <div className="gsec" data-guide="wiz-files/files">
     <p className="wlab">{w.files}</p>
     <p className="meta">{w.filesD}</p>
-    <label className="btn s o opick">{w.pick}<input type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} /></label>
+    <DropPick lang={lang} label={w.pick} multiple onFiles={(fs) => addFiles(fs)} />
     {progress}
     <ul className="opfiles">{d.files.filter((f) => !f.slot).map(fileRow)}</ul>
     <p className="meta">📁 Hangar › {folder}</p>
@@ -553,7 +554,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   </div>;
   const stepDocs = <div className="gsec" data-guide="wiz-meeting/docs">
     <p className="meta">{w.docsD}</p>
-    <label className="btn s o opick">{w.pick}<input type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} /></label>
+    <DropPick lang={lang} label={w.pick} multiple onFiles={(fs) => addFiles(fs)} />
     {progress}
     <ul className="opfiles">{d.files.map(fileRow)}</ul>
     <p className="meta">📁 Hangar › {folder}</p>

@@ -1607,6 +1607,25 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 .registro .rgf label:not(.chip){display:grid;gap:4px;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
 .registro .rgf select{height:28px;padding:0 8px;text-transform:none;letter-spacing:0}
 .registro .rgf .chip{height:28px}
+/* Tacview drop zone (components/TacDrop.tsx, Tommy 10/12/2026) */
+.tdrop{padding:20px 18px;color:var(--grey)}
+.tdrop .tarr{display:block;margin:0 auto 6px;color:var(--mute)}
+.tdrop.over .tarr,.tdrop.over b{color:var(--red)}
+.tdrop b{color:var(--ink);font-weight:600}
+.tdrop.done{display:flex;align-items:center;gap:14px;text-align:left;border-style:solid;border-color:#2e9d5f;background:#1c2a1f;padding:14px 18px}
+.tdrop .tok{color:#7fd18b;font-size:20px;flex:none}
+.tdrop .tname{flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.tdrop .tname small{font-size:13px}
+.sform .tdrop{grid-column:1/-1;margin:0}
+/* Drop zone on every file upload (components/DropPick.tsx, Tommy 10/12/2026) */
+.dpick{padding:12px 14px;color:var(--grey)}
+.dpick b{color:var(--ink);font-weight:600}
+.dpick.over b{color:var(--red)}
+.dpick p{margin:2px 0}
+.dpick.in{display:inline-flex;align-items:center;gap:8px;border:1.5px dashed #5a5d66;border-radius:3px;padding:3px 3px 3px 10px;background:var(--bg2);vertical-align:middle}
+.dpick.in .meta{font-size:13px;white-space:nowrap}
+.dpick.in.over{border-color:var(--red);background:rgba(236,27,48,.06);padding-right:10px}
+.sfilt .tdrop,.wrow .mdrop{flex:1 1 100%;margin:0}
 
 /* Gulag (Tommy 9-10/12/2026, lib/gulag-core.ts): tag in the Roster and on the profile,
    banner in the Ops desk, painted placard with a flip clock in the corner for the detainee. */
