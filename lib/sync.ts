@@ -69,6 +69,11 @@ JOBS.push(
     },
   },
   {
+    // The Gulag (lib/gulag.ts): who has the role, since when, release after the set days. After discord.members.
+    source: "discord.gulag", tags: ["gulag", PILOTS_TAG],
+    async run() { return (await import("./gulag.ts")).syncGulag(); },
+  },
+  {
     source: "jatf.bookings",
     async run() {
       const r = await fetch(JATF_API, { cache: "no-store", signal: AbortSignal.timeout(10000) });
