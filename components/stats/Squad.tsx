@@ -9,7 +9,7 @@ import { HELO } from "@/lib/op-draft";
 import { lsoTranslate, type Pass } from "@/lib/tacstats";
 import { Dropdown } from "./Dropdown";
 import { taskText, taskCode } from "@/lib/ops";
-import { FilterBar, GROUP_COLOR, nf, FLIGHT_TEXT } from "./FlightStats";
+import { FilterBar, GROUP_COLOR, nf, FLIGHT_TEXT, RecVal } from "./FlightStats";
 import { GSquare, GLegend, PassDebrief } from "./Greenie";
 import { Who, withCadets } from "./BoardWho";
 import type { Params } from "@/lib/stats-params";
@@ -17,11 +17,11 @@ import { topRule, eventsIn, lastOf, topRuleText, type TopRule } from "@/lib/top-
 
 type L = "it" | "en";
 const S = {
-  it: { lead: "Le statistiche della squadriglia dai Tacview delle missioni.", total: "Totali", ranks: "Classifiche", recs: "Record della squadriglia", recsD: "I primi tre di ogni record.",
+  it: { lead: "Le statistiche della squadriglia dai Tacview delle missioni.", total: "Totali", ranks: "Classifiche", recs: "Record della squadriglia", recsD: "I primi tre di ogni record. Passa sopra un valore (o toccalo) per vedere aereo e armamento.",
     r: { sorties: "Sortite", hours: "Ore di volo", aa: "Velivoli abbattuti", ag: "Bersagli a terra", ship: "Navi affondate", surv: "Survivability", survD: "min. 3 sortite", top: "Top Hook", topD: "media voti, min. {n} appontaggi", role: "Ruolo più svolto", roleD: "sortite nel ruolo che fa di più", aar: "Rifornimenti in volo", multi: "Multiruolo", multiD: "tipi di missione diversi", helo: "Elicotteristi", heloD: "ore su elicottero" },
     nobody: "Ancora nessuno.", acAll: "Tutti i velivoli", gb: { title: "Greenie Board", lead: "Gli appontaggi dei piloti del 527th con il voto LSO. Clicca una casella per il debrief dell'appontaggio.", pilot: "Pilota", gpa: "Media", traps: "Appontaggi", last: "Ultimi", passes: "passaggi", src: "Voti", srcAll: "Tutti", srcLso: "Confermati dall'LSO", srcAuto: "Automatici", none: "Nessun appontaggio con questi filtri.", login: "Accedi per vedere il debrief completo dell'appontaggio.", legend: "Legenda" },
     my: { title: "La mia Greenie", trend: "Andamento della media", grades: "Voti", wires: "Cavi presi", dn: "Giorno / notte", day: "Giorno", night: "Notte", list: "I miei appontaggi", none: "Nessun appontaggio nei Tacview, per ora.", all: "Vedi la Greenie Board della squadriglia" } },
-  en: { lead: "The squadron's statistics from the missions' Tacviews.", total: "Totals", ranks: "Rankings", recs: "Squadron records", recsD: "The top three of each record.",
+  en: { lead: "The squadron's statistics from the missions' Tacviews.", total: "Totals", ranks: "Rankings", recs: "Squadron records", recsD: "The top three of each record. Hover over a value (or tap it) to see the aircraft and weapons.",
     r: { sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", surv: "Survivability", survD: "min. 3 sorties", top: "Top Hook", topD: "grade average, min. {n} traps", role: "Most flown role", roleD: "sorties in their main role", aar: "Air-to-air refuelling", multi: "Multirole", multiD: "different mission types", helo: "Helicopter pilots", heloD: "hours on helicopters" },
     nobody: "Nobody yet.", acAll: "All aircraft", gb: { title: "Greenie Board", lead: "The 527th pilots' carrier landings with the LSO grade. Click a square for the landing debrief.", pilot: "Pilot", gpa: "Average", traps: "Traps", last: "Last", passes: "passes", src: "Grades", srcAll: "All", srcLso: "Confirmed by the LSO", srcAuto: "Automatic", none: "No carrier landings with these filters.", login: "Sign in to see the full landing debrief.", legend: "Legend" },
     my: { title: "My Greenie", trend: "Average over time", grades: "Grades", wires: "Wires caught", dn: "Day / night", day: "Day", night: "Night", list: "My carrier landings", none: "No carrier landings in the Tacviews, for now.", all: "See the squadron's Greenie Board" } },
@@ -104,7 +104,7 @@ export function SquadYear({ log, lang, params }: { log: FlightLog; lang: L; para
       <div className="rgrid">{tg.map(({ d, rows }) => (
         <div key={d.id} className="rtile" style={{ ["--c" as string]: GROUP_COLOR[d.group], cursor: "default" }}>
           <div className="t">{lang === "en" ? d.en : d.it}</div>
-          <ol style={{ margin: "6px 0 0", paddingLeft: 0, listStyle: "none" }}>{rows.map((r, k) => <li key={r.p} style={{ display: "flex", gap: 8, fontSize: 14, padding: "2px 0" }}>{d.negative ? <span className="rpos neg">{posLabel(k + 1, lang)}</span> : <span className={`rpos p${k + 1}`}><b>★</b></span>}<span>{fl.pilots[r.p]?.name}</span><b style={{ marginLeft: "auto" }}>{nf(r.v, lang, 2)}{d.unit ? ` ${d.unit}` : ""}</b></li>)}</ol>
+          <ol style={{ margin: "6px 0 0", paddingLeft: 0, listStyle: "none" }}>{rows.map((r, k) => <li key={r.p} style={{ display: "flex", gap: 8, fontSize: 14, padding: "2px 0" }}>{d.negative ? <span className="rpos neg">{posLabel(k + 1, lang)}</span> : <span className={`rpos p${k + 1}`}><b>★</b></span>}<span>{fl.pilots[r.p]?.name}</span><b style={{ marginLeft: "auto" }}><RecVal log={fl} def={d} x={r} lang={lang}>{nf(r.v, lang, 2)}{d.unit ? ` ${d.unit}` : ""}</RecVal></b></li>)}</ol>
         </div>
       ))}</div></div> : null; })}
     </div>

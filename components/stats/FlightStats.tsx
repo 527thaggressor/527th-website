@@ -4,8 +4,9 @@
 // in volo" with rankings, and the record tiles with their popup ("I tuoi migliori 3" +
 // "Classifica 527th": the 1st on top, then who's ahead of you, you, who's behind).
 import { Dropdown } from "./Dropdown";
-import { useMemo, useState } from "react";
-import { filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, nemesis, victims, type FlightLog, type Filter, type RecEntry, type RecordDef, posLabel, recUnit } from "@/lib/flight-log";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, recordInfo, nemesis, victims, type FlightLog, type Filter, type RecEntry, type RecordDef, posLabel, recUnit } from "@/lib/flight-log";
 import { taskText, taskCode } from "@/lib/ops";
 
 type L = "it" | "en";
@@ -20,7 +21,8 @@ const T = {
     nemesis: "Chi ti ha abbattuto", nemesisD: "Chi ti ha mandato giù più spesso.", nobody: "Nessuno, finora.", victims: "Chi hai abbattuto", victimsD: "I velivoli che hai mandato giù più spesso.",
     ff: "Fuoco amico", ffNote: "Il fuoco amico è segnato e non conta come abbattimento.", ffK: "Fuoco amico", ffKd: "uccisioni della tua parte", neg: "record negativo",
     empty: "Nessuna sortita nei Tacview con questi filtri. Le statistiche arrivano dai Tacview caricati nel dopo missione.", src: "Dai Tacview delle missioni.",
-    groups: { aa: "Aria-aria", ag: "Aria-superficie", volo: "Volo", surv: "Sopravvivenza", app: "Carrier Ops" }, shared: "condiviso" },
+    groups: { aa: "Aria-aria", ag: "Aria-superficie", volo: "Volo", surv: "Sopravvivenza", app: "Carrier Ops" }, shared: "condiviso",
+    ri: { sortie: "Sortita", kill: "Colpo", op: "Operazione", streak: "Serie", ac: "Aereo", acs: "Aerei", arm: "Armamento", tgt: "Abbattuti", tgtG: "Bersagli", tgt1: "Bersaglio", rel: "Lancio", relG: "Sgancio", s1: "sortita", sN: "sortite", hint: "Passa sopra un valore (o toccalo) per vedere aereo e armamento." } },
   en: { year: "Year", all: "All", period: "Period", any: "All time", d30: "Last 30 days", d90: "Last 90 days", d365: "Last 12 months", what: "Missions", allM: "All", training: "Training only", ops: "Operations and campaigns only", camp: "Campaign", ac: "Aircraft", allAc: "All aircraft",
     sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", helo: "Helicopters shot down", surv: "Survivability", survD: "sorties back to base", aar: "Air-to-air refuelling", missions: "Missions",
     byTask: "By mission type", noTask: "Not set", byTaskD: "Statistics by role: what you do most and where you do best.", most: "Most flown role", byAc: "Sorties by aircraft", task: "Type", ac1: "Aircraft", acTop: "Most used aircraft",
@@ -31,7 +33,8 @@ const T = {
     nemesis: "Who shot you down", nemesisD: "Who brought you down most often.", nobody: "Nobody, so far.", victims: "Who you shot down", victimsD: "The aircraft you brought down most often.",
     ff: "Friendly fire", ffNote: "Friendly fire is marked and never counts as a kill.", ffK: "Friendly fire", ffKd: "own-side kills", neg: "negative record",
     empty: "No sorties in the Tacviews with these filters. Statistics come from the Tacviews uploaded after the mission.", src: "From the missions' Tacviews.",
-    groups: { aa: "Air-to-air", ag: "Air-to-surface", volo: "Flying", surv: "Survival", app: "Carrier Ops" }, shared: "shared" },
+    groups: { aa: "Air-to-air", ag: "Air-to-surface", volo: "Flying", surv: "Survival", app: "Carrier Ops" }, shared: "shared",
+    ri: { sortie: "Sortie", kill: "Shot", op: "Operation", streak: "Streak", ac: "Aircraft", acs: "Aircraft", arm: "Weapons", tgt: "Shot down", tgtG: "Targets", tgt1: "Target", rel: "Launch", relG: "Release", s1: "sortie", sN: "sorties", hint: "Hover over a value (or tap it) to see the aircraft and weapons." } },
 };
 export const GROUP_COLOR: Record<RecordDef["group"], string> = { aa: "#ec1b30", ag: "#f28a1c", volo: "#3a8fd8", surv: "#3fbf6a", app: "#2bb3b1" };
 export const nf = (n: number, lang: L, d = 1) => n.toLocaleString(lang === "en" ? "en-GB" : "it-IT", { maximumFractionDigits: d });
@@ -58,8 +61,51 @@ export function FilterBar({ log, f, setF, lang, ac = true }: { log: FlightLog; f
   );
 }
 
-const recValue = (def: RecordDef, v: number, lang: L) => `${nf(v, lang, def.unit === "h" || def.unit === "nm" || def.unit === "min" ? 1 : 2)}${def.unit ? ` ${def.unit}` : ""}`;
-const where = (log: FlightLog, x: RecEntry, lang: L) => (x.e !== undefined ? `${log.events[x.e]?.title ?? ""} · ${fmtDate(log.events[x.e]?.date ?? "", lang)}` : "");
+export const recValue = (def: RecordDef, v: number, lang: L) => `${nf(v, lang, def.unit === "h" || def.unit === "nm" || def.unit === "min" ? 1 : 2)}${def.unit ? ` ${def.unit}` : ""}`;
+export const where = (log: FlightLog, x: RecEntry, lang: L) => (x.e !== undefined ? `${log.events[x.e]?.title ?? ""} · ${fmtDate(log.events[x.e]?.date ?? "", lang)}` : "");
+
+/** A record's value with its details on hover or tap (Tommy 10/12, preview record-aereo-armamento):
+ *  aircraft, the weapons that scored (no line when there are none), targets, mission. */
+export function RecVal({ log, def, x, lang, children }: { log: FlightLog; def: RecordDef; x: RecEntry; lang: L; children: React.ReactNode }) {
+  const info = useMemo(() => recordInfo(log, def.id, x), [log, def.id, x]);
+  const ref = useRef<HTMLSpanElement>(null), kind = useRef("");
+  const [pos, setPos] = useState<{ x: number; y: number; up: boolean; ax: number } | null>(null);
+  useEffect(() => {
+    if (!pos) return;
+    const close = (e: Event) => { if (e.type === "scroll" || !ref.current?.contains(e.target as Node)) setPos(null); };
+    document.addEventListener("pointerdown", close); window.addEventListener("scroll", close, true);
+    return () => { document.removeEventListener("pointerdown", close); window.removeEventListener("scroll", close, true); };
+  }, [pos]);
+  if (!info || (!info.acs.length && !info.weapons.length)) return <>{children}</>;
+  const open = () => {
+    const r = ref.current?.getBoundingClientRect(); if (!r) return;
+    const w = Math.min(300, window.innerWidth - 16), left = Math.max(8, Math.min(r.right + 6 - w, window.innerWidth - w - 8));
+    const up = r.bottom + 230 > window.innerHeight && r.top > 240;
+    setPos({ x: left, y: up ? window.innerHeight - r.top + 8 : r.bottom + 8, up, ax: Math.max(10, Math.min(w - 20, r.left + r.width / 2 - left - 5)) });
+  };
+  const R = T[lang].ri, ag = def.group === "ag", who = log.pilots[x.p]?.name ?? "";
+  const list = (xs: { k: string; n: number }[]) => xs.map((y) => (y.n > 1 ? `${y.n} ${y.k}` : y.k)).join(", ");
+  const box = pos && createPortal(
+    <div className={`rtip${pos.up ? " up" : ""}`} role="tooltip" style={{ ["--c" as string]: GROUP_COLOR[def.group], left: pos.x, ...(pos.up ? { bottom: pos.y } : { top: pos.y }), ["--ax" as string]: `${pos.ax}px` }}>
+      <div className="h">{R[info.kind]}{who ? ` · ${who}` : ""}</div>
+      <dl>
+        {info.acs.length > 0 && <><dt>{info.acs.length > 1 ? R.acs : R.ac}</dt><dd>{info.acs.map((a, k) => <div key={k}><span className="ac">{a.ac}</span>{info.kind !== "sortie" && info.kind !== "kill" && <small> {a.n} {a.n === 1 ? R.s1 : R.sN}</small>}</div>)}</dd></>}
+        {info.weapons.length > 0 && <><dt>{R.arm}</dt><dd className="w">{info.weapons.map((w, k) => <span key={k}>{info.kind === "kill" ? w.w : `${w.n}× ${w.w}`}</span>)}</dd></>}
+        {info.targets.length > 0 && <><dt>{info.kind === "kill" ? R.tgt1 : ag ? R.tgtG : R.tgt}</dt><dd>{list(info.targets.map((t) => ({ k: t.t, n: t.n })))}</dd></>}
+        {info.kind === "kill" && info.dist !== undefined && def.id !== "aaHigh" && def.id !== "aaLow" && <><dt>{ag ? R.relG : R.rel}</dt><dd>{nf(info.dist, lang)} nm</dd></>}
+      </dl>
+      {x.e !== undefined && <div className="m">{where(log, x, lang)}</div>}
+    </div>, document.body);
+  return (
+    <span ref={ref} className={`rv${pos ? " on" : ""}`} style={{ ["--c" as string]: GROUP_COLOR[def.group] }} tabIndex={0}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") open(); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setPos(null); }}
+      onPointerDown={(e) => { kind.current = e.pointerType; }}
+      onClick={(e) => { e.stopPropagation(); if (pos && kind.current !== "mouse") setPos(null); else open(); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (pos) setPos(null); else open(); } else if (e.key === "Escape") setPos(null); }} onBlur={() => setPos(null)}>
+      {children}{box}
+    </span>
+  );
+}
 
 /** Record tiles grouped by colour; a click opens the two blocks. */
 export function RecordTiles({ log, p, lang }: { log: FlightLog; p: number; lang: L }) {
@@ -101,14 +147,14 @@ function RecordPopup({ log, def, table, p, lang, onClose }: { log: FlightLog; de
       <div className="opmodal-box rpop" style={{ ["--c" as string]: GROUP_COLOR[def.group] }}>
         <h3 className="disp">{lang === "en" ? def.en : def.it}</h3>
         <div className="blk mine"><div className="bh">{L.mine}</div>
-          {top.length ? top.map((x, k) => <div key={k} className="my"><b>{recValue(def, x.v, lang)}</b><span>{x.detail}{x.detail && x.e !== undefined ? " · " : ""}{where(log, x, lang)}</span></div>) : <p className="meta">{L.none}</p>}
+          {top.length ? top.map((x, k) => <div key={k} className="my"><b><RecVal log={log} def={def} x={x} lang={lang}>{recValue(def, x.v, lang)}</RecVal></b><span>{x.detail}{x.detail && x.e !== undefined ? " · " : ""}{where(log, x, lang)}</span></div>) : <p className="meta">{L.none}</p>}
         </div>
         <div className="blk rank"><div className="bh">{L.rank} · {table.length} {L.pilots}</div>
           <ol>{win.map(({ pos, row }, k) => (
             <li key={row.p} className={row.p === p ? "me" : ""} style={k > 0 && pos - win[k - 1].pos > 1 ? { borderTop: "1px dashed #4a4c52" } : undefined}>
               <span className="n">{posLabel(pos, lang)}{pos <= 3 && !def.negative ? <span className={`rpos p${pos}`}> <b>★</b></span> : null}</span>
               <span>{log.pilots[row.p]?.name ?? "?"}{row.p === p ? ` (${L.you})` : ""}</span>
-              <span className="v">{recValue(def, row.v, lang)}</span>
+              <span className="v"><RecVal log={log} def={def} x={row} lang={lang}>{recValue(def, row.v, lang)}</RecVal></span>
             </li>
           ))}</ol>
         </div>
