@@ -4,6 +4,7 @@
 // landings, losses, deleted, modified…), the A/A launches with the geometry, the
 // carrier passes. Editor and admins correct everything: delete a duplicate, edit,
 // add a moment by hand or from the Tacview, add a second Tacview (merged by time).
+import { TacDrop } from "@/components/TacDrop";
 import { Dropdown } from "./Dropdown";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MissionStats as MS, Moment, Pass } from "@/lib/tacstats";
@@ -116,7 +117,7 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
       {st && <p className="sub">{L.files}: {st.files.map((f) => f.name).join(" · ")}</p>}
       {d.editor && (
         <div className="sfilt">
-          <label className="btn s o opick">{L.add}<input type="file" accept=".acmi,.zip" hidden onChange={(e) => addTac(e.target.files?.[0])} /></label>
+          <TacDrop lang={lang} onPick={(f) => addTac(f)} />
           <span className="meta">{L.addD}</span>
           {st && <button type="button" className="btn s o" onClick={() => confirm(L.clearSure) && post({ act: "clear" })}>{L.clear}</button>}
           {msg && <span className="meta">{msg}</span>}

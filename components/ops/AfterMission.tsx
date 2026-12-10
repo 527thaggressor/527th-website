@@ -3,6 +3,8 @@
 // mission is over: the red call to write the debrief, the official Tacview and the
 // editor's files, Tacview names matched to members (attendance comes from there),
 // who flew with the debrief status of each flight, Bravo Zulu.
+import { DropPick } from "@/components/DropPick";
+import { TacDrop } from "@/components/TacDrop";
 import { useEffect, useRef, useState } from "react";
 import { takePendingTacview } from "@/components/stats/pending";
 import type { SquadEvent } from "@/lib/data";
@@ -218,7 +220,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           {post?.tacview ? <a className="ftile" href={fileUrl(post.tacview)}><span className="fi">📈</span><span className="fn">{post.tacview.name}</span><small className="meta">{((post.tacview.size ?? 0) / 1e6).toFixed(1)} MB</small></a> : <p className="meta">{L.noTac}</p>}
           {op.dks?.tacview && !post?.tacview && <p className="meta">{DX.tacD} <button type="button" className="btn s" disabled={dksTac === "busy"} onClick={() => void fromDks()}>{dksTac === "busy" ? DX.tacBusy : DX.tacGo}</button></p>}
           {dksTac === "err" && <p className="warn">{DX.tacBad}</p>}
-          {(d.editor || !post?.tacview) && <label className="btn s o opick">{L.upTac}<input type="file" accept=".acmi,.zip" hidden onChange={(e) => upTac(e.target.files?.[0])} /></label>}
+          {(d.editor || !post?.tacview) && <TacDrop lang={lang} onPick={(f) => upTac(f)} />}
           {msg && <p className="meta">{msg}</p>}
         </div>
         <div className="aftbox">
@@ -226,7 +228,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           <div className="ftiles">{post?.files.map((f) => tile(f))}
             {post?.links.map((l) => <a key={l.url} className="ftile" href={l.url} target="_blank" rel="noopener noreferrer"><span className="fi">🎬</span><span className="fn">{l.label ?? l.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}</span></a>)}</div>
           {d.editor && <div className="wrow">
-            <label className="btn s o opick">{L.addFiles}<input type="file" multiple hidden onChange={(e) => upFiles(e.target.files)} /></label>
+            <DropPick lang={lang} inline label={L.addFiles} multiple onFiles={(fs) => upFiles(fs)} />
             <input className="aftlink" value={link} placeholder={L.addLink} onChange={(e) => setLink(e.target.value)} />
             <button type="button" className="btn s o" disabled={!/^https?:\/\//.test(link)} onClick={() => { savePost({ ...(post ?? { files: [], links: [] }), links: [...(post?.links ?? []), { url: link }] }); setLink(""); }}>+</button>
           </div>}
@@ -401,7 +403,7 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={taskText(task, lang)} /></section>
         <section><p className="wlab">{L.s2}</p><p className="meta">{tac ? L.s2tac : L.s2man}</p>
           <div className="opgrid c4">{(["aa", "ag", "losses", "ejections"] as const).map((k) => <label key={k}>{{ aa: L.aa, ag: L.ag, losses: L.losses, ejections: L.ej }[k]}<input type="number" min={0} value={stats[k]} onChange={(e) => setStats({ ...stats, [k]: Math.max(0, +e.target.value || 0) })} /></label>)}</div>
-          {!tac && <label className="btn s o opick">{L.upTac}<input type="file" accept=".acmi,.zip" hidden onChange={(e) => onTac(e.target.files?.[0])} /></label>}</section>
+          {!tac && <TacDrop lang={lang} onPick={(f) => onTac(f)} />}</section>
         <section><p className="wlab">{L.s3}</p>
           <label>{L.recon}<textarea rows={6} value={recon} placeholder={L.reconHint} onChange={(e) => setRecon(e.target.value)} /></label>
           <p className="wlab sm">{L.points}</p>
@@ -434,13 +436,13 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
               : <label>{L.coords}<CoordInput value={x.pos} lang={lang} onChange={(pos) => setI(x.id, { pos, approx: false })} /></label>}
             {T && !x.pos && <button type="button" className="btn s o" onClick={() => setOnMap({ id: x.id, at: null })}>◇ {L.onMap}</button>}
             <div className="wrow">{(["active", "unconfirmed", "destroyed"] as const).map((k) => <button type="button" key={k} className={`chip ${x.state === k ? "on" : ""}`} onClick={() => setI(x.id, { state: k })}>{L.state[k]}</button>)}
-              <label className="btn s o opick">{L.photos}{x.photos.length ? ` (${x.photos.length})` : ""}<input type="file" accept="image/*" multiple hidden onChange={(e) => up(e.target.files, SUBFOLDER.intel, (f) => setI(x.id, { photos: [...x.photos, ...f] }))} /></label>
+              <DropPick lang={lang} inline accept="image/*" multiple label={<>{L.photos}{x.photos.length ? ` (${x.photos.length})` : ""}</>} onFiles={(fs) => up(fs, SUBFOLDER.intel, (f) => setI(x.id, { photos: [...x.photos, ...f] }))} />
               <button type="button" className="x" onClick={() => setIntel(intel.filter((y) => y.id !== x.id))}>×</button></div>
           </div>)}
           <button type="button" className="btn s o" onClick={() => setIntel([...intel, { id: newId("i"), type: "SAM", what: "", desc: "", pos: null, approx: false, side: "e", color: INTEL_PALETTE.e[0][0], alt: "", state: "active", photos: [] }])}>+ {L.addIntel}</button></section>
         <section><p className="wlab">{L.s7}</p>
           <ul className="opfiles">{files.map((f) => <li key={f.id} className="opfile"><span className="nm">{f.name}</span><button type="button" className="x" onClick={() => setFiles(files.filter((x) => x.id !== f.id))}>×</button></li>)}</ul>
-          <label className="btn s o opick">{L.addFiles}<input type="file" multiple hidden onChange={(e) => up(e.target.files, SUBFOLDER.debrief, (f) => setFiles([...files, ...f]))} /></label></section>
+          <DropPick lang={lang} label={L.addFiles} multiple onFiles={(fs) => up(fs, SUBFOLDER.debrief, (f) => setFiles([...files, ...f]))} /></section>
         <MissionShots ev={ev} lang={lang} aircraft={flight.aircraft} inForm num={9} />
         {err && <p className="warn">{err}</p>}
         <div className="wrow"><button type="button" className="btn s o" onClick={onClose}>{L.cancel}</button><button type="button" className="btn s" disabled={busy} onClick={send}>{busy ? L.sending : L.send}</button></div>
