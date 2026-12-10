@@ -247,7 +247,7 @@ export const RECORDS: RecordDef[] = [
 ];
 
 /** One entry of a record: the value, how it's shown, and where it happened. */
-export type RecEntry = { p: number; v: number; e?: number; at?: number; detail?: string };
+export type RecEntry = { p: number; v: number; e?: number; at?: number; detail?: string; from?: number; to?: number };
 
 const streak = <T,>(xs: T[], ok: (x: T) => boolean) => { let best = 0, cur = 0; for (const x of xs) { cur = ok(x) ? cur + 1 : 0; if (cur > best) best = cur; } return best; };
 const sumBy = <T,>(xs: T[], key: (x: T) => string, val: (x: T) => number) => { const m = new Map<string, number>(); for (const x of xs) m.set(key(x), (m.get(key(x)) ?? 0) + val(x)); return m; };
@@ -285,8 +285,9 @@ export function recordTable(log: FlightLog, id: string, now = Date.now()): RecEn
         const L = log.losses.filter((x) => x.p === p && !x.crash).map((x) => ord(x));
         let cur = 0, b = 0;
         const evs = [...K.filter((k) => k.kind === "aa").map((k) => ({ at: ord(k), v: k.share })), ...L.map((at) => ({ at, v: -1 }))].sort((a, c) => a.at - c.at);
-        for (const x of evs) { if (x.v < 0) cur = 0; else { cur += x.v; b = Math.max(b, cur); } }
-        if (b > 0) out.push({ p, v: r(b) }); break;
+        let start = 0, from = 0, to = 0;
+        for (const x of evs) { if (x.v < 0) cur = 0; else { if (!cur) start = x.at; cur += x.v; if (cur > b) { b = cur; from = start; to = x.at; } } }
+        if (b > 0) out.push({ p, v: r(b), from, to }); break;
       }
       case "longest": best(p, S, (s) => r(s.dur / 3600), (s) => s.e, (s) => s.t0, (s) => s.ac); break;
       case "alt": best(p, S, (s) => Math.round(s.maxAlt * 3.28084), (s) => s.e, (s) => s.t0, (s) => s.ac); break;
@@ -317,6 +318,47 @@ export function recordTable(log: FlightLog, id: string, now = Date.now()): RecEn
   }
   const low = RECORDS.find((x) => x.id === id)?.lowerBetter;
   return out.sort((a, b) => (low ? a.v - b.v : b.v - a.v));
+}
+
+/** What a record was made with (Tommy 10/12, preview record-aereo-armamento): the aircraft,
+ *  the weapons that scored, the targets; only for air-to-air, air-to-surface and flying. */
+export type RecInfo = { kind: "sortie" | "kill" | "op" | "streak"; acs: { ac: string; n: number }[]; weapons: { w: string; n: number }[]; targets: { t: string; n: number }[]; dist?: number; alt?: number };
+const inSortieOf = (s: LogSortie, x: { e: number; p: number; at: number }) => s.e === x.e && s.p === x.p && x.at >= s.t0 - 5000 && x.at <= s.t0 + s.dur * 1000 + 30_000;
+/** The aircraft a kill was made with: the shooter's sortie at that moment. */
+export const killAc = (log: FlightLog, k: LogKill) => log.sorties.find((s) => inSortieOf(s, k))?.ac;
+const tally = (xs: (string | undefined)[]) => { const m = new Map<string, number>(); for (const x of xs) if (x) m.set(x, (m.get(x) ?? 0) + 1); return [...m.entries()].map(([k, n]) => ({ k, n })).sort((a, b) => b.n - a.n); };
+const KILL_KIND: Record<string, (k: LogKill) => boolean> = {
+  aaSortie: (k) => k.kind === "aa", aaOp: (k) => k.kind === "aa", aaStreak: (k) => k.kind === "aa",
+  agSortie: (k) => k.kind === "ag", seadSortie: (k) => k.kind === "ag" && !!k.sead, agOp: (k) => k.kind === "ag", shipOp: (k) => k.kind === "ship",
+};
+const KILL_ONE = new Set(["aaFar", "aaHigh", "aaLow", "agFar"]);
+const SORTIE_REC = new Set(["aaSortie", "agSortie", "seadSortie", "longest", "alt", "mach", "g", "aarSortie", "aarLong", "soft"]);
+export function recordInfo(log: FlightLog, id: string, x: RecEntry): RecInfo | null {
+  const def = RECORDS.find((d) => d.id === id);
+  if (!def || !["aa", "ag", "volo"].includes(def.group)) return null;
+  const pack = (kind: RecInfo["kind"], S: LogSortie[], K: LogKill[], extra: Partial<RecInfo> = {}): RecInfo => ({
+    kind, ...extra,
+    acs: tally(S.map((s) => s.ac)).map(({ k, n }) => ({ ac: k, n })),
+    weapons: tally(K.map((k) => k.weapon)).map(({ k, n }) => ({ w: k, n })),
+    targets: tally(K.map((k) => k.target)).map(({ k, n }) => ({ t: k, n })),
+  });
+  if (KILL_ONE.has(id)) {
+    const k = log.kills.find((k) => k.p === x.p && k.e === x.e && k.at === x.at); if (!k) return null;
+    const ac = killAc(log, k);
+    return { kind: "kill", acs: ac ? [{ ac, n: 1 }] : [], weapons: k.weapon ? [{ w: k.weapon, n: 1 }] : [], targets: k.target ? [{ t: k.target, n: 1 }] : [],
+      dist: k.dist !== undefined ? r(k.dist / 1852, 1) : undefined, alt: k.tAlt !== undefined ? Math.max(0, Math.round(k.tAlt * 3.28084)) : undefined };
+  }
+  if (SORTIE_REC.has(id)) {
+    const s = log.sorties.find((s) => s.p === x.p && s.e === x.e && s.t0 === x.at); if (!s) return null;
+    const f = KILL_KIND[id];
+    return pack("sortie", [s], f ? log.kills.filter((k) => f(k) && inSortieOf(s, k)) : []);
+  }
+  if (id === "sortiesOp") return x.e === undefined ? null : pack("op", log.sorties.filter((s) => s.p === x.p && s.e === x.e && s.end === "landed"), []);
+  const f = KILL_KIND[id]; if (!f) return null;
+  const K = log.kills.filter((k) => k.p === x.p && f(k) && (id === "aaStreak" ? x.from !== undefined && ord(k) >= x.from && ord(k) <= x.to! : k.e === x.e));
+  if (!K.length) return null;
+  const S = log.sorties.filter((s) => K.some((k) => inSortieOf(s, k)));
+  return pack(id === "aaStreak" ? "streak" : "op", S, K);
 }
 
 /** The pilot's own best three of a record (personal list in the record's window). */
