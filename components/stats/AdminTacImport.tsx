@@ -3,7 +3,7 @@
 // of the site with every function of a normal one. Here the details of the mission (read
 // from the file, all changeable); then the event page opens and the usual after-mission
 // flow matches the names, confirms attendance and works out the statistics.
-import { FilePick } from "@/components/FilePick";
+import { TacDrop } from "@/components/TacDrop";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MAPS, mapName } from "@/lib/dcs";
@@ -78,8 +78,7 @@ export function AdminTacImport({ lang }: { lang: string }) {
     <div className="stx">
       <p className="meta">{L.lead}</p>
       <div className="sform">
-        <div className="flab">{L.file}<FilePick lang={lang} accept=".acmi,.zip" onPick={(fs) => fs?.[0] && pick(fs[0])} /></div>
-        {info && <p className="meta">{L.found}: {info.pilots} {L.pilots} · {L.dur} {Math.floor(info.dur / 3600)} h {String(Math.round((info.dur % 3600) / 60)).padStart(2, "0")} min</p>}
+        <TacDrop lang={lang} name={file?.name} onPick={pick} info={info && <>{L.found}: {info.pilots} {L.pilots} · {L.dur} {Math.floor(info.dur / 3600)} h {String(Math.round((info.dur % 3600) / 60)).padStart(2, "0")} min</>} />
         {file && <>
           <label>{L.kind}<select value={f.kind} onChange={(e) => set("kind", e.target.value as typeof f.kind)}>{(["operation", "campaign", "training"] as const).map((k) => <option key={k} value={k}>{L.kinds[k]}</option>)}</select></label>
           {f.kind === "campaign" ? <div className="wrow"><label>{L.camp}<input value={f.camp} onChange={(e) => set("camp", e.target.value)} /></label><label>{L.day}<input type="number" min={1} value={f.day} onChange={(e) => set("day", Math.max(1, Number(e.target.value) || 1))} style={{ width: 80 }} /></label></div>
