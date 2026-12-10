@@ -7,6 +7,7 @@
 .skp b{display:block;font:600 28px var(--display)}.skp span{color:var(--mute);font-size:14px}.skp small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
 .sfilt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 14px}
 .sfilt select,.sfilt input{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:6px 8px;font:inherit;font-size:14px}
+.sfilt .sf{display:inline-flex;align-items:center;gap:8px}
 .sfilt .lab{font-size:11.5px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
 .schips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .schips button{background:var(--bg2);border:1px solid var(--line);color:var(--grey);border-radius:2px;padding:0 12px;height:28px;font:inherit;font-size:14px;cursor:pointer}
@@ -220,4 +221,21 @@
 .gboard th:nth-child(2),.gboard td.num{position:sticky;left:300px;z-index:2;background:var(--bg2);box-shadow:8px 0 8px -6px rgba(0,0,0,.7);width:72px;min-width:72px;text-align:center;padding-left:0;padding-right:0}
 .gboard .who{white-space:normal}
 .gboard tr.bsec td{padding:14px 0 4px}
-@media (max-width:640px){.gboard th:nth-child(1),.gboard td.who{width:150px;min-width:150px;max-width:150px}.gboard th:nth-child(2),.gboard td.num{left:150px;width:56px;min-width:56px}}
+/* phones: narrower pinned columns so more squares show (Tommy 9/12/2026) */
+@media (max-width:640px){
+  .gboard th:nth-child(1),.gboard td.who{width:112px;min-width:112px;max-width:112px;padding-right:6px}
+  .gboard th:nth-child(2),.gboard td.num{left:112px;width:50px;min-width:50px}
+  .gboard td:nth-child(3){padding-left:6px}
+  .gboard th{font-size:11px}
+  .gboard .bwho{gap:6px}
+  .gboard .bav{width:22px;height:22px;font-size:11px}
+  .gboard .bnm small{display:none}
+  .gboard .tophook{display:block;width:max-content;max-width:100%;white-space:normal;font-size:9px;line-height:1.25;padding:1px 4px;margin:2px 0 0}
+}
+
+/* phones: each filter keeps its label on top, two per row (Tommy 9/12/2026) */
+@media (max-width:640px){
+  .sfilt:has(.sf){display:grid;grid-template-columns:1fr 1fr;gap:10px 10px}
+  .sfilt .sf{flex-direction:column;align-items:stretch;gap:4px;min-width:0}
+  .sfilt .sf .sdd,.sfilt .sf .sdd>button{display:flex;width:100%;min-width:0}
+}

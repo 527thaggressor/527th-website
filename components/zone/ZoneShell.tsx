@@ -66,7 +66,7 @@ export function ZoneShell({ lang, page, title, pilots, t, quals }: { lang: strin
             {big && <div><b>{p.ribbons.length}</b><span>{N.ribbons}</span></div>}
           </div>}
         </div>
-        <nav className="ztabs" aria-label={t.zone}>
+        <nav className="ztabs" aria-label={t.zone} ref={(n) => { const a = n?.querySelector<HTMLElement>("[aria-current]"); if (n && a && a.offsetLeft + a.offsetWidth > n.clientWidth) n.scrollLeft = a.offsetLeft - 16; }}>
           {tabs.map(([k, n]) => <Link key={k} href={`/${lang}/zona/${k}`} aria-current={page === k ? "page" : undefined}>{n}</Link>)}
           <span className="sp" />
           {me.level === "officer" && <Link className="st" href={`/${lang}/zona/admin`} aria-current={page === "admin" ? "page" : undefined}>{t.admin}</Link>}

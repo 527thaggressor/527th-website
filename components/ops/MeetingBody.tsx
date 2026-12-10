@@ -6,6 +6,7 @@
 // speak, who's in the voice channel, decisions and actions, notes. What's written
 // live is the minutes: nothing to rewrite afterwards.
 import { useEffect, useState } from "react";
+import { useHdr } from "./useHdr";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { meetingFolder, type EvFile, type AgendaItem } from "@/lib/ops";
@@ -51,6 +52,7 @@ function Timer({ from }: { from: string }) {
 }
 
 export function MeetingBody({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
+  useHdr();
   const L = TX[lang];
   const mt = ev.op!.meeting!;
   const me = useMe();
