@@ -3,7 +3,8 @@
 # daily deploy limit of the free plan goes to the real releases, not to branch previews.
 name: Build e test
 on:
-  pull_request:
+  # Off for now (Tommy 10/12): Vercel builds every PR again. When the work on the site is
+  # done, put back pull_request here and git.deploymentEnabled main only in vercel.json.
   workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
