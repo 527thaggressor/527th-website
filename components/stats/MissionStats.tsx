@@ -6,6 +6,8 @@
 // add a moment by hand or from the Tacview, add a second Tacview (merged by time).
 import { TacDrop } from "@/components/TacDrop";
 import { Dropdown } from "./Dropdown";
+import { useTacDup, recordTac } from "./TacDup";
+import { tacFacts } from "@/lib/tacfile";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MissionStats as MS, Moment, Pass } from "@/lib/tacstats";
 import { live } from "@/lib/tacstats";
@@ -62,6 +64,7 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
   const [per, setPer] = useState(15);
   const [pg, setPg] = useState(0);
   const [msg, setMsg] = useState("");
+  const dup = useTacDup(lang);
   const [form, setForm] = useState<Partial<Moment> | null>(null);
   const [pass, setPass] = useState<Pass | null>(null);
   const load = () => fetch(`/api/zone/stats?event=${encodeURIComponent(event)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => {});
@@ -85,7 +88,14 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
   const addTac = async (f?: File) => {
     if (!f) return;
     setMsg(L.reading);
-    try { const text = await readAcmi(f); const ok = await tacviewStats(event, text, f.name, true); if (ok) await onText?.(text); setMsg(ok ? "" : L.bad); load(); } catch { setMsg(L.bad); }
+    try {
+      const text = await readAcmi(f);
+      const a = await dup.check(f, event);
+      if (!a.go) { setMsg(""); return; }
+      const ok = await tacviewStats(event, text, f.name, true);
+      if (ok) { await recordTac(event, { sha: a.sha, name: f.name, size: f.size, ...tacFacts(text), origin: "extra" }); await onText?.(text); }
+      setMsg(ok ? "" : L.bad); load();
+    } catch { setMsg(L.bad); }
   };
   const FILTERS: [string, string, (m: Moment) => boolean][] = [
     ["all", L.all, (m) => !m.hidden], ["aa", L.fAA, (m) => !m.hidden && m.kind === "aa" && !m.tk], ["ag", L.fAG, (m) => !m.hidden && (m.kind === "ag" || m.kind === "ship") && !m.tk],
@@ -112,6 +122,7 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
   const endsText = (es: string[]) => { const c = new Map<string, number>(); for (const e of es) c.set(e, (c.get(e) ?? 0) + 1); return [...c.entries()].map(([e, n]) => `${L.ends[e] ?? e}${n > 1 ? ` ×${n}` : ""}`).join(" · "); };
   return (
     <div className="stx" id="statistiche">
+      {dup.dialog}
       <h3>{L.title}</h3>
       {!st && <p className="meta">{L.none}</p>}
       {st && <p className="sub">{L.files}: {st.files.map((f) => f.name).join(" · ")}</p>}

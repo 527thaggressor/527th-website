@@ -4,7 +4,9 @@
 // from the file, all changeable); then the event page opens and the usual after-mission
 // flow matches the names, confirms attendance and works out the statistics.
 import { TacDrop } from "@/components/TacDrop";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useTacDup } from "./TacDup";
+import type { TacRow, TacOrigin } from "@/lib/tacfile";
 import { useRouter } from "next/navigation";
 import { MAPS, mapName } from "@/lib/dcs";
 import { EMPTY, toEventV2, type Draft } from "@/lib/op-draft";
@@ -13,8 +15,12 @@ import { setPendingTacview } from "./pending";
 import type { Kind } from "@/lib/ops";
 
 const TX = {
-  it: { lead: "Carica un Tacview di una missione passata: diventa una missione del sito, con debrief, abbinamento dei nomi, presenze e statistiche come tutte le altre. Non viene annunciata su Discord e nessuno riceve promemoria.", file: "Tacview (.acmi o .zip.acmi)", reading: "Leggo il file…", bad: "Non riesco a leggere questo file: dev'essere un Tacview.", title: "Titolo", date: "Data e ora (ora italiana)", kind: "Tipo", camp: "Campagna", day: "Day", theatre: "Mappa", hours: "Durata (ore)", test: "Evento di test (escluso da statistiche, presenze e medagliere)", go: "Crea la missione e continua", busy: "Creo la missione…", err: "Non riuscito: riprova.", next: "Dopo: nella pagina della missione abbini i nomi del Tacview ai membri, confermi le presenze e controlli le statistiche.", found: "Nel file", pilots: "piloti", dur: "durata", kinds: { training: "Training", operation: "Operazione", campaign: "Campagna" } },
-  en: { lead: "Upload the Tacview of a past mission: it becomes a mission of the site, with debriefs, name matching, attendance and statistics like any other. It isn't announced on Discord and nobody gets reminders.", file: "Tacview (.acmi or .zip.acmi)", reading: "Reading the file…", bad: "Can't read this file: it must be a Tacview.", title: "Title", date: "Date and time (Italian time)", kind: "Type", camp: "Campaign", day: "Day", theatre: "Map", hours: "Length (hours)", test: "Test event (left out of statistics, attendance and medals)", go: "Create the mission and go on", busy: "Creating the mission…", err: "Failed: try again.", next: "Next: on the mission page you match the Tacview names to members, confirm attendance and check the statistics.", found: "In the file", pilots: "pilots", dur: "length", kinds: { training: "Training", operation: "Operation", campaign: "Campaign" } },
+  it: { lead: "Carica un Tacview di una missione passata: diventa una missione del sito, con debrief, abbinamento dei nomi, presenze e statistiche come tutte le altre. Non viene annunciata su Discord e nessuno riceve promemoria.", file: "Tacview (.acmi o .zip.acmi)", reading: "Leggo il file…", bad: "Non riesco a leggere questo file: dev'essere un Tacview.", title: "Titolo", date: "Data e ora (ora italiana)", kind: "Tipo", camp: "Campagna", day: "Day", theatre: "Mappa", hours: "Durata (ore)", test: "Evento di test (escluso da statistiche, presenze e medagliere)", go: "Crea la missione e continua", busy: "Creo la missione…", err: "Non riuscito: riprova.", next: "Dopo: nella pagina della missione abbini i nomi del Tacview ai membri, confermi le presenze e controlli le statistiche.", found: "Nel file", pilots: "piloti", dur: "durata", kinds: { training: "Training", operation: "Operazione", campaign: "Campagna" },
+    reg: "Registro dei Tacview", regD: "Tutti i Tacview caricati sul sito. Lo stesso identico file (anche rinominato) non entra due volte senza conferma.", all: "Tutti", none: "Ancora nessun Tacview.", rFile: "File", rMission: "Missione", rPilots: "Piloti", rLoaded: "Caricato", get: "Scarica",
+    origins: { panel: "Pannello", post: "Post missione", dks: "DKS", extra: "Tacview aggiunto" } as Record<TacOrigin, string>, originsF: { panel: "Importati dal pannello", post: "Post missione", dks: "Da DKS", extra: "Tacview aggiunti" } as Record<TacOrigin, string>, testTag: "Test", old: "prima del registro", more: "Mostra altri {n}" },
+  en: { lead: "Upload the Tacview of a past mission: it becomes a mission of the site, with debriefs, name matching, attendance and statistics like any other. It isn't announced on Discord and nobody gets reminders.", file: "Tacview (.acmi or .zip.acmi)", reading: "Reading the file…", bad: "Can't read this file: it must be a Tacview.", title: "Title", date: "Date and time (Italian time)", kind: "Type", camp: "Campaign", day: "Day", theatre: "Map", hours: "Length (hours)", test: "Test event (left out of statistics, attendance and medals)", go: "Create the mission and go on", busy: "Creating the mission…", err: "Failed: try again.", next: "Next: on the mission page you match the Tacview names to members, confirm attendance and check the statistics.", found: "In the file", pilots: "pilots", dur: "length", kinds: { training: "Training", operation: "Operation", campaign: "Campaign" },
+    reg: "Tacview register", regD: "Every Tacview loaded on the site. The very same file (even renamed) never goes in twice without asking.", all: "All", none: "No Tacview yet.", rFile: "File", rMission: "Mission", rPilots: "Pilots", rLoaded: "Loaded", get: "Download",
+    origins: { panel: "Panel", post: "After the mission", dks: "DKS", extra: "Added Tacview" } as Record<TacOrigin, string>, originsF: { panel: "Imported from the panel", post: "After the mission", dks: "From DKS", extra: "Added Tacviews" } as Record<TacOrigin, string>, testTag: "Test", old: "before the register", more: "Show {n} more" },
 };
 
 // Rough centre of each DCS map, to guess it from the file's reference point.
@@ -46,6 +52,7 @@ export function AdminTacImport({ lang }: { lang: string }) {
   const [info, setInfo] = useState<{ pilots: number; dur: number } | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const dup = useTacDup(lang);
   const [f, setF] = useState({ title: "", date: "", time: "21:00", kind: "operation" as Exclude<Kind, "meeting">, camp: "", day: 1, theatre: "Caucaso", hours: 2, test: false });
   const pick = async (fl?: File) => {
     if (!fl) return;
@@ -53,6 +60,11 @@ export function AdminTacImport({ lang }: { lang: string }) {
     try {
       const text = await readAcmi(fl);
       if (!/FileType=text\/acmi/.test(text.slice(0, 200))) throw new Error();
+      setMsg(dup.checking);
+      const a = await dup.check(fl);
+      if (!a.go) { setMsg(""); return; }
+      // Overwrite: the same mission reads the file again (names, attendance and debriefs stay).
+      if (a.target) { setPendingTacview(a.target, fl); router.push(`/${lang}/operazioni/${encodeURIComponent(a.target)}#dopo`); return; }
       const h = header(text);
       const when = h.rec && Date.parse(h.rec) ? romeParts(h.rec) : { date: "", time: "21:00" };
       const camp = /^(Op(?:eration)?\.?\s*)?(.+?)\s*(?:Day\s*(\d+))?$/i.exec(h.title);
@@ -92,6 +104,48 @@ export function AdminTacImport({ lang }: { lang: string }) {
         </>}
         {msg && <p className="meta">{msg}</p>}
       </div>
+      <TacRegister lang={lang} />
+      {dup.dialog}
     </div>
+  );
+}
+
+const fmtDur = (s?: number) => (s ? `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")} min` : "");
+const fmtWhen = (iso: string, lang: string, time = true) => new Date(iso).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "numeric", ...(time ? { hour: "2-digit", minute: "2-digit" } : { year: "numeric" }), timeZone: "Europe/Rome" });
+
+// Registro dei Tacview (Tommy 10/12/2026): every file loaded, where it went, who loaded it.
+function TacRegister({ lang }: { lang: string }) {
+  const L = TX[lang === "en" ? "en" : "it"];
+  const [rows, setRows] = useState<TacRow[] | null>(null);
+  const [flt, setFlt] = useState<TacOrigin | "all">("all");
+  const [n, setN] = useState(20);
+  useEffect(() => { fetch("/api/zone/stats?tacreg=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => setRows(j?.rows ?? [])).catch(() => setRows([])); }, []);
+  if (!rows) return null;
+  const count = (o: TacOrigin) => rows.filter((r) => r.origin === o).length;
+  const list = rows.filter((r) => flt === "all" || r.origin === flt);
+  const href = (r: TacRow) => `/${lang}/operazioni/${encodeURIComponent(r.event)}`;
+  return (
+    <section className="tacreg">
+      <h3>{L.reg}</h3>
+      <p className="meta">{L.regD}</p>
+      {rows.length === 0 ? <p className="meta">{L.none}</p> : <>
+        <div className="schips">
+          <button type="button" className={`chip${flt === "all" ? " on" : ""}`} onClick={() => setFlt("all")}>{L.all} ({rows.length})</button>
+          {(["panel", "post", "dks", "extra"] as TacOrigin[]).filter((o) => count(o)).map((o) => <button type="button" key={o} className={`chip${flt === o ? " on" : ""}`} onClick={() => setFlt(o)}>{L.originsF[o]} ({count(o)})</button>)}
+        </div>
+        <div className="tacregw"><table className="tacregt">
+          <thead><tr><th>{L.rFile}</th><th>{L.rMission}</th><th>{L.rPilots}</th><th>{L.rLoaded}</th><th /></tr></thead>
+          <tbody>{list.slice(0, n).map((r) => (
+            <tr key={r.event + r.name + r.at}>
+              <td><b className="fn">{r.name}</b><small className="meta">{[r.size ? (r.size < 1e5 ? `${Math.max(1, Math.round(r.size / 1e3))} KB` : `${(r.size / 1e6).toFixed(1).replace(".", lang === "en" ? "." : ",")} MB`) : "", fmtDur(r.dur)].filter(Boolean).join(" · ")}</small></td>
+              <td><a href={href(r)}>{r.title}</a><small className="meta">{fmtWhen(r.date, lang, false)}</small></td>
+              <td>{r.pilots || "–"}</td>
+              <td>{r.byName ?? ""}<small className="meta">{fmtWhen(r.at, lang)} · <span className="ttag">{L.origins[r.origin]}</span>{r.test && <> <span className="ttag t">{L.testTag}</span></>}{r.legacy && <> · {L.old}</>}</small></td>
+              <td>{r.fileId && <a href={`/api/events/${encodeURIComponent(r.event)}/file?f=${encodeURIComponent(r.fileId)}`}>{L.get}</a>}</td>
+            </tr>))}</tbody>
+        </table></div>
+        {list.length > n && <p><button type="button" className="btn s o" onClick={() => setN(n + 20)}>{L.more.replace("{n}", String(Math.min(20, list.length - n)))}</button></p>}
+      </>}
+    </section>
   );
 }

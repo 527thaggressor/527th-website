@@ -8,7 +8,9 @@ export type ItemKind =
   | "proposal" | "poll" | "vote" | "idea" | "ideavote" | "live" | "hand" | "decision" | "action" | "notes"
   | "prefs" | "notified" | "dchan" | "allies" | "drive"
   /** Tacview statistics of the mission (lib/tacstats.ts) and the "Standard e parametri" (event "-"). */
-  | "stats" | "params" | "testmode";
+  | "stats" | "params" | "testmode"
+  /** Registro dei Tacview (lib/tacfile.ts): one per file loaded, ref = its SHA-256. */
+  | "tacfile";
 export type Item<D = Record<string, unknown>> = { id: string; event: string; kind: ItemKind; owner: string | null; ref: string | null; data: D; at: string };
 
 const toItem = <D,>(r: { id: string; event_id: string; kind: string; owner: string | null; ref: string | null; data: string; at: string }): Item<D> =>
@@ -23,6 +25,13 @@ export async function itemsOf<D = Record<string, unknown>>(events: string[], kin
   if (!events.length) return [];
   const k = await db();
   return (await k.selectFrom("event_items").selectAll().where("event_id", "in", events).where("kind", "in", kinds).execute()).map((r) => toItem<D>(r));
+}
+/** Items of some kinds across every event (the Registro dei Tacview). */
+export async function itemsOfKind<D = Record<string, unknown>>(kinds: ItemKind[], ref?: string): Promise<Item<D>[]> {
+  const k = await db();
+  let q = k.selectFrom("event_items").selectAll().where("kind", "in", kinds);
+  if (ref) q = q.where("ref", "=", ref);
+  return (await q.orderBy("at").execute()).map((r) => toItem<D>(r));
 }
 export async function itemsBy<D = Record<string, unknown>>(owner: string, kinds: ItemKind[]): Promise<Item<D>[]> {
   const k = await db();

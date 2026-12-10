@@ -50,6 +50,18 @@ export async function GET(req: NextRequest) {
     const pass = it?.data.passes.find((x) => x.id === q.get("pass"));
     return pass ? NextResponse.json({ pass, params: (await (await import("@/lib/db/flight-stats")).readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
   }
+  // Registro dei Tacview (Pannello admin) and "is this file already on the site?" (any upload).
+  if (q.get("tacreg") === "1") {
+    const { canSection } = await import("@/lib/admin-rights");
+    if (!canSection(s.level, "tacview")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    return NextResponse.json({ rows: await (await import("@/lib/db/tacfiles")).tacRows() }, { headers: NO_STORE });
+  }
+  if (q.has("tacfind")) {
+    const sha = (q.get("tacfind") ?? "").toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(sha)) return NextResponse.json({ error: "bad" }, { status: 400 });
+    const rows = await (await import("@/lib/db/tacfiles")).tacFind(sha, clip(q.get("name"), 200), Number(q.get("size")) || 0);
+    return NextResponse.json({ rows: rows.map((r) => ({ event: r.event, title: r.title, date: r.date, at: r.at, byName: r.byName, name: r.name, origin: r.origin })) }, { headers: NO_STORE });
+  }
   const fs = await import("@/lib/db/flight-stats");
   if (q.get("params") === "1") return NextResponse.json({ ...(await fs.readParams()), staff: isStaff(s.level) }, { headers: NO_STORE });
   const ev = await load(q.get("event") ?? "");
@@ -135,6 +147,17 @@ export async function POST(req: NextRequest) {
   const asAdmin = isStaff(s.level) && op.editor !== s.id && !op.collab?.includes(s.id);
   const log = async (action: string, after?: string) => { if (asAdmin) await (await import("@/lib/audit")).audit(s, { section: "tacview", action, target: ev.event.title, targetId: ev.id, after }); };
   const cur = await fs.statsItem(ev.id);
+  // Registro dei Tacview: whoever may load a Tacview here records which file it was.
+  if (b.act === "tacfile") {
+    if (cur && !editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const f = b.file ?? {};
+    const sha = String(f.sha ?? "").toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(sha)) return NextResponse.json({ error: "bad" }, { status: 400 });
+    const { TAC_ORIGINS } = await import("@/lib/tacfile");
+    await (await import("@/lib/db/tacfiles")).tacRecord(ev.id, s.id, { sha, name: clip(f.name, 200), size: Number(f.size) || 0, pilots: Number(f.pilots) || 0, dur: Number(f.dur) || 0,
+      origin: TAC_ORIGINS.includes(f.origin) ? f.origin : "post", byName: s.name });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+  }
   if (b.act === "save") {
     // The first Tacview: whoever uploads it (as for the official Tacview); then the editor and the admins.
     if (cur && !editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
