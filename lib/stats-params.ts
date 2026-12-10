@@ -6,7 +6,7 @@
 import { LANDING_STD, NOTE_EN, stdName } from "./landing-std.ts";
 import { CIRCUIT_STD, CIRCUIT_NAME, CIRCUIT_ITEMS, type Family } from "./circuit-std.ts";
 
-export type ParamGroup = "case1" | "case3" | "lso" | "land" | "landrw" | "circuit" | "landac" | "aar" | "top" | "rank";
+export type ParamGroup = "case1" | "case3" | "lso" | "land" | "landrw" | "circuit" | "landac" | "aar" | "top" | "rank" | "gulag";
 export type ParamDef = { id: string; group: ParamGroup; it: string; en: string; unit: string; std: number | [number, number]; src: string; tol?: string; min?: number; max?: number;
   /** How sure the standard is (landings by aircraft): g manual or Chuck, y forum or partial, r not found (category value). */ dot?: "g" | "y" | "r" };
 
@@ -21,6 +21,7 @@ export const PARAM_GROUPS: { id: ParamGroup; it: string; en: string }[] = [
   { id: "aar", it: "Rifornimenti in volo", en: "Air-to-air refuelling" },
   { id: "top", it: "Top Hook e Top Landing", en: "Top Hook and Top Landing" },
   { id: "rank", it: "Classifiche e record", en: "Rankings and records" },
+  { id: "gulag", it: "Gulag", en: "Gulag" },
 ];
 
 /** Sources and units in English (the table keeps the Italian text as written). */
@@ -28,7 +29,7 @@ const EN_TEXT: Record<string, string> = { "predefinito del sito": "site default"
   "misurato sui nostri Tacview e confrontato con DKS (8 cavi su 9 uguali)": "measured on our Tacviews and checked against DKS (8 wires out of 9 match)",
   "misurato sui nostri Tacview (classe Nimitz: circa 9°)": "measured on our Tacviews (Nimitz class: about 9°)", appontaggi: "traps",
   punti: "points", atterraggi: "landings", "come la Greenie Board": "as the Greenie Board", "come il Top Hook": "as the Top Hook", "Marina: a periodo (crociera / line period)": "Navy: by period (cruise / line period)", "manuale DCS / guida di Chuck": "DCS manual / Chuck's guide", "forum, da verificare": "forum, to be checked", "valore di categoria": "category value",
-  "ICAO Annesso 14 (metà pista se più corta di 1800 m)": "ICAO Annex 14 (half the runway if shorter than 1800 m)", "Tommy 9/12": "Tommy 9/12", "ILS: 1 dot = 0,35° glideslope, 1,25° localizer": "ILS: 1 dot = 0.35° glideslope, 1.25° localizer" };
+  "ICAO Annesso 14 (metà pista se più corta di 1800 m)": "ICAO Annex 14 (half the runway if shorter than 1800 m)", "Tommy 9/12": "Tommy 9/12", giorni: "days", "ILS: 1 dot = 0,35° glideslope, 1,25° localizer": "ILS: 1 dot = 0.35° glideslope, 1.25° localizer" };
 export const paramEn = (s: string) => EN_TEXT[s] ?? NOTE_EN[s] ?? s.replace(/(\d),(\d)/g, "$1.$2");
 
 export const PARAMS: ParamDef[] = [
@@ -100,6 +101,7 @@ export const PARAMS: ParamDef[] = [
   { id: "tlMin", group: "top", it: "Top Landing: atterraggi minimi", en: "Top Landing: fewest landings", unit: "", std: 5, src: "come il Top Hook" },
   { id: "gbLast", group: "rank", it: "Greenie Board: caselle mostrate", en: "Greenie Board: squares shown", unit: "appontaggi", std: 20, src: "Tommy 9/12" },
   { id: "gpaLast", group: "rank", it: "Media voti: ultimi", en: "Grade average: last", unit: "appontaggi", std: 10, src: "DKS / Marina" },
+  { id: "gulagDays", group: "gulag", it: "Durata del Gulag: il ruolo Discord si toglie da solo dopo", en: "Gulag sentence: the Discord role is taken away after", unit: "giorni", std: 30, src: "Tommy 9/12", min: 1 },
   { id: "accMin", group: "rank", it: "Precisione armi: lanci minimi", en: "Weapon accuracy: fewest shots", unit: "", std: 4, src: "predefinito del sito" },
 ];
 

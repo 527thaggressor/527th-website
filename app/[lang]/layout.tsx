@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { LANGS, isLang } from "@/lib/i18n";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { GulagCorner } from "@/components/Gulag";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "../globals.css";
@@ -61,6 +62,7 @@ export default async function LangLayout({ children, params }: { children: React
         <Header lang={lang} />
         <main>{children}</main>
         <Footer lang={lang} />
+        <GulagCorner lang={lang} />
         <Analytics />
         <SpeedInsights />
       </body>
