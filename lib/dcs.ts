@@ -5,7 +5,7 @@
 export type AircraftGroup = { id: string; it: string; en: string; list: string[] };
 export const AIRCRAFT_GROUPS: AircraftGroup[] = [
   { id: "jet", it: "Jet moderni", en: "Modern jets", list: ["F/A-18C", "F-16C", "F-15E", "F-15C", "F-14A", "F-14B", "F-4E", "AV-8B", "A-10A", "A-10C", "A-10C II", "M-2000C", "Mirage F1", "JF-17", "J-11A", "Su-27", "Su-33", "Su-25", "Su-25T", "MiG-29A", "MiG-29S", "MiG-29G", "C-130J"] },
-  { id: "cw", it: "Guerra fredda e addestratori", en: "Cold War and trainers", list: ["AJS-37 Viggen", "F-5E", "F-86F", "MiG-15bis", "MiG-19P", "MiG-21bis", "L-39 Albatros", "C-101", "MB-339", "Hawk T.1A", "Christen Eagle II", "Yak-52", "TF-51D"] },
+  { id: "cw", it: "Guerra fredda e addestratori", en: "Cold War and trainers", list: ["AJS-37 Viggen", "F-5E", "F-86F", "F-100D", "F-104G", "MiG-15bis", "MiG-19P", "MiG-21bis", "L-39 Albatros", "C-101", "MB-339", "Hawk T.1A", "Christen Eagle II", "Yak-52", "TF-51D"] },
   { id: "helo", it: "Elicotteri", en: "Helicopters", list: ["AH-64D", "UH-1H", "Ka-50", "Mi-24P", "Mi-8MTV2", "SA342 Gazelle", "OH-58D", "CH-47F"] },
   { id: "ww2", it: "Seconda guerra mondiale", en: "World War II", list: ["Bf 109 K-4", "Fw 190 A-8", "Fw 190 D-9", "I-16", "La-7", "Mosquito FB VI", "P-47D", "P-51D", "F4U-1D Corsair", "Spitfire LF Mk. IX"] },
   { id: "mod", it: "Mod", en: "Mods", list: ["A-4E-C (mod)", "F/A-18E (mod)", "F/A-18F (mod)", "EA-18G (mod)", "UH-60L (mod)", "AH-6J (mod)", "MH-6J (mod)", "Su-30 (mod)", "Su-35 (mod)"] },
