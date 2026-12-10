@@ -30,11 +30,19 @@ export function arrestsFrom(msgs: Msg[]): Record<string, string> {
   return out;
 }
 
+/** How old an announcement can be and still be the one of this arrest (the sync can run late). */
+export const FRESH_MS = 86400_000;
+
 /** Who has the role now, with the arrest time: kept from before if they were already in,
- *  else the last announcement (when it is not older than the previous release), else now. */
+ *  else MEE6's announcement if it is from the last day, else now. An older announcement is
+ *  from an earlier arrest: using it released on sight who had just been put back (10/12/2026). */
 export function nextState(prev: GulagState, jailed: string[], arrests: Record<string, string>, nowIso: string): GulagState {
   const out: GulagState = {};
-  for (const id of jailed) out[id] = prev[id] ?? { since: arrests[id] && arrests[id] <= nowIso ? arrests[id] : nowIso };
+  const now = Date.parse(nowIso);
+  for (const id of jailed) {
+    const a = arrests[id];
+    out[id] = prev[id] ?? { since: a && a <= nowIso && now - Date.parse(a) <= FRESH_MS ? a : nowIso };
+  }
   return out;
 }
 
