@@ -6,11 +6,11 @@
 import { isSuper } from "./role-policy.ts";
 
 export const PANEL = ["officer", "warrant"];
-export const SECTIONS = ["statistiche", "membri", "alleati", "file", "gestione", "permessi", "moduli", "presenze", "debrief", "tacview", "parametri", "dati", "media", "integrazioni", "sicurezza", "registro", "testing"] as const;
+export const SECTIONS = ["statistiche", "membri", "alleati", "file", "gestione", "permessi", "moduli", "presenze", "debrief", "tacview", "parametri", "dati", "media", "gulag", "integrazioni", "sicurezza", "registro", "testing"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 // Sections a warrant sees. "integrazioni" read only (check and report a fault).
-const WARRANT: Section[] = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "presenze", "debrief", "tacview", "parametri", "media", "integrazioni", "registro"];
+const WARRANT: Section[] = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "presenze", "debrief", "tacview", "parametri", "media", "gulag", "integrazioni", "registro"];
 
 export const canPanel = (level: string | undefined) => !!level && PANEL.includes(level);
 export function canSection(level: string | undefined, s: Section): boolean {

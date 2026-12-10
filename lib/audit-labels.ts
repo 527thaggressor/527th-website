@@ -8,10 +8,11 @@ export const SECTION_LABEL: Record<string, L> = {
   debrief: { it: "Debrief", en: "Debriefs" }, tacview: { it: "Tacview e statistiche", en: "Tacview and statistics" }, parametri: { it: "Standard e parametri", en: "Standards and parameters" },
   dati: { it: "Gestione dati", en: "Data management" }, media: { it: "Foto e livree", en: "Photos and liveries" }, integrazioni: { it: "Integrazioni", en: "Integrations" },
   sicurezza: { it: "Sicurezza", en: "Security" }, eventi: { it: "Eventi", en: "Events" }, profili: { it: "Profili", en: "Profiles" },
-  pubblicazioni: { it: "Pubblicazioni", en: "Publications" },
+  pubblicazioni: { it: "Pubblicazioni", en: "Publications" }, gulag: { it: "Gulag", en: "Gulag" },
 };
 
 export const ACTION_LABEL: Record<string, L> = {
+  "gulag-in": { it: "mandato nel Gulag", en: "sent to the Gulag" }, "gulag-out": { it: "liberato dal Gulag", en: "let out of the Gulag" }, "gulag-date": { it: "data d'ingresso corretta", en: "arrest date corrected" },
   level: { it: "cambiato livello", en: "level changed" }, block: { it: "bloccato", en: "blocked" }, unblock: { it: "sbloccato", en: "unblocked" },
   "let-in": { it: "fatto entrare come guest", en: "let in as guest" }, note: { it: "nota cambiata", en: "note changed" }, "reject-ignore": { it: "respinto ignorato", en: "turned-away ignored" },
   "request-approved": { it: "richiesta confermata", en: "request confirmed" }, "request-denied": { it: "richiesta rifiutata", en: "request refused" }, "request-cancelled": { it: "richiesta annullata", en: "request cancelled" }, "request-failed": { it: "richiesta confermata, non riuscita", en: "request confirmed, failed" },
