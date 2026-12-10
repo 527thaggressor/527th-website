@@ -49,11 +49,11 @@ export function AdminParams({ lang }: { lang: string }) {
               const v = vals[p.id] ?? p.std, changed = !same(v, p.std);
               return <tr key={p.id} className={changed ? "chg" : ""}>
                 <td>{p.dot && <b style={{ color: DOT[p.dot] }} title={DOT_T[lang === "en" ? "en" : "it"][p.dot]}>● </b>}{lang === "en" ? p.en : p.it}</td>
-                <td className="std">{fmtParam(p.std, lang)}</td>
-                <td className="meta">{lang === "en" ? paramEn(p.src) : p.src}</td>
-                <td>{staff ? <input size={9} value={draft[p.id] ?? fmtParam(v, lang)} onChange={(e) => setDraft({ ...draft, [p.id]: e.target.value })} /> : fmtParam(v, lang)}{changed && <span className="meta"> · {L.changed}</span>}</td>
-                <td className="meta">{lang === "en" ? paramEn(p.unit) : p.unit}</td>
-                <td className="meta">{lang === "en" ? paramEn(p.tol ?? "") : p.tol ?? ""}</td>
+                <td className="std" data-l={L.std}>{fmtParam(p.std, lang)}</td>
+                <td className="meta" data-l={L.src}>{lang === "en" ? paramEn(p.src) : p.src}</td>
+                <td data-l={L.use}>{staff ? <input size={9} value={draft[p.id] ?? fmtParam(v, lang)} onChange={(e) => setDraft({ ...draft, [p.id]: e.target.value })} /> : fmtParam(v, lang)}{changed && <span className="meta"> · {L.changed}</span>}</td>
+                <td className="meta" data-l={L.unit}>{lang === "en" ? paramEn(p.unit) : p.unit}</td>
+                <td className="meta" data-l={L.tol}>{lang === "en" ? paramEn(p.tol ?? "") : p.tol ?? ""}</td>
                 <td>{staff && changed && <button type="button" className="btn s o" disabled={busy} onClick={() => save({ [p.id]: null })}>{L.reset}</button>}</td>
               </tr>;
             })}</tbody>

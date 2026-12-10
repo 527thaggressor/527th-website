@@ -46,14 +46,14 @@ export function FilterBar({ log, f, setF, lang, ac = true }: { log: FlightLog; f
   const what = f.campaign ? `c:${f.campaign}` : f.kind ?? "";
   return (
     <div className="sfilt">
-      <span className="lab">{L.year}</span>
-      <Dropdown label={L.year} value={String(f.year ?? "")} onChange={(v) => setF({ ...f, year: v ? Number(v) : undefined, days: undefined })} items={[{ v: "", t: L.all }, ...years.map((y) => ({ v: String(y), t: String(y) }))]} />
-      <span className="lab">{L.period}</span>
-      <Dropdown label={L.period} value={String(f.days ?? "")} onChange={(v) => setF({ ...f, days: v ? Number(v) : undefined, year: undefined })} items={[{ v: "", t: L.any }, { v: "30", t: L.d30 }, { v: "90", t: L.d90 }, { v: "365", t: L.d365 }]} />
-      <span className="lab">{L.what}</span>
+      <span className="sf"><span className="lab">{L.year}</span>
+      <Dropdown label={L.year} value={String(f.year ?? "")} onChange={(v) => setF({ ...f, year: v ? Number(v) : undefined, days: undefined })} items={[{ v: "", t: L.all }, ...years.map((y) => ({ v: String(y), t: String(y) }))]} /></span>
+      <span className="sf"><span className="lab">{L.period}</span>
+      <Dropdown label={L.period} value={String(f.days ?? "")} onChange={(v) => setF({ ...f, days: v ? Number(v) : undefined, year: undefined })} items={[{ v: "", t: L.any }, { v: "30", t: L.d30 }, { v: "90", t: L.d90 }, { v: "365", t: L.d365 }]} /></span>
+      <span className="sf"><span className="lab">{L.what}</span>
       <Dropdown label={L.what} value={what} onChange={(v) => setF({ ...f, kind: v === "training" || v === "ops" ? v : undefined, campaign: v.startsWith("c:") ? v.slice(2) : undefined })}
-        items={[{ v: "", t: L.allM }, { v: "training", t: L.training }, { v: "ops", t: L.ops }, ...(camps.length ? [{ g: L.camp, items: camps.map((c) => ({ v: `c:${c}`, t: c })) }] : [])]} />
-      {ac && <><span className="lab">{L.ac}</span><Dropdown label={L.ac} value={f.ac ?? ""} onChange={(v) => setF({ ...f, ac: v || undefined })} items={[{ v: "", t: L.allAc }, ...acs.map((a) => ({ v: a, t: a }))]} /></>}
+        items={[{ v: "", t: L.allM }, { v: "training", t: L.training }, { v: "ops", t: L.ops }, ...(camps.length ? [{ g: L.camp, items: camps.map((c) => ({ v: `c:${c}`, t: c })) }] : [])]} /></span>
+      {ac && <><span className="sf"><span className="lab">{L.ac}</span><Dropdown label={L.ac} value={f.ac ?? ""} onChange={(v) => setF({ ...f, ac: v || undefined })} items={[{ v: "", t: L.allAc }, ...acs.map((a) => ({ v: a, t: a }))]} /></span></>}
     </div>
   );
 }

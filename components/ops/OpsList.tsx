@@ -209,6 +209,14 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
             );
           })}
         </div>
+        {/* phones: the grid only shows coloured marks, the month's events are listed under it (Tommy 9/12/2026) */}
+        <ul className="ocal-list">
+          {cells.filter((d) => d.getMonth() === first.getMonth()).flatMap((d) => byDay.get(keyOf(d)) ?? []).map((e) => {
+            const inner = <><em>{fmt(e.date, lang, { weekday: "short", day: "numeric" })} · {fmt(e.date, lang, { hour: "2-digit", minute: "2-digit" })}</em>{e.title}</>;
+            const cls = `k-${e.kind}${e.cancelled ? " off" : ""}`;
+            return <li key={e.id} className={cls}>{e.href ? <a href={e.href} {...(e.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{inner}</a> : <span>{inner}</span>}</li>;
+          })}
+        </ul>
         <div className="oleg">{(Object.keys(L.kinds) as ListKind[]).map((k) => <span key={k}><i className={`k-${k}`} />{L.kinds[k]}</span>)}</div>
       </section>
 
