@@ -14,8 +14,9 @@ test("arrests come from MEE6's announcements, latest one wins", () => {
 
 test("state keeps the old arrest time, uses the announcement for new ones, else now", () => {
   const now = "2026-12-10T12:00:00.000Z";
-  const s = nextState({ a: { since: "2026-12-01T00:00:00.000Z" }, gone: { since: "2026-11-01T00:00:00.000Z" } }, ["a", "b", "c"], { b: "2026-12-05T08:00:00.000Z", a: "2026-12-09T00:00:00.000Z" }, now);
-  assert.deepEqual(s, { a: { since: "2026-12-01T00:00:00.000Z" }, b: { since: "2026-12-05T08:00:00.000Z" }, c: { since: now } });
+  const s = nextState({ a: { since: "2026-12-01T00:00:00.000Z" }, gone: { since: "2026-11-01T00:00:00.000Z" } }, ["a", "b", "c", "d"], { b: "2026-12-10T08:00:00.000Z", a: "2026-12-09T00:00:00.000Z", d: "2026-10-05T08:00:00.000Z" }, now);
+  // d: an announcement from an earlier arrest does not count (else released on sight)
+  assert.deepEqual(s, { a: { since: "2026-12-01T00:00:00.000Z" }, b: { since: "2026-12-10T08:00:00.000Z" }, c: { since: now }, d: { since: now } });
 });
 
 test("release after the set days", () => {
