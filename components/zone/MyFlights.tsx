@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { ListItem } from "../ops/OpsList";
 import { When } from "../When";
 import { DebriefBar } from "../ops/DebriefBar";
+import { GulagBar } from "../Gulag";
 import { useMine, findPilot, cap, type Mine, type ZonePilot } from "./ZoneShell";
 import { useMe } from "../Zone";
 
@@ -111,6 +112,7 @@ export function Plancia({ items, lang, pilots, count, fcount, t }: { items: List
   return (
     <div className="plancia">
       <DebriefBar lang={lang} />
+      <GulagBar lang={lang} />
       {next && <div className="zcard znext"><span><b>{L.next}</b> · {next.title} · <When iso={next.date} lang={lang} />{seatName(next, mine.st[next.id]) && ` · ${seatName(next, mine.st[next.id]).toUpperCase()}`}</span><Link className="btn s" href={next.href ?? "#"}>{L.open}</Link></div>}
       <div className="ztiles">
         {tile("profilo", t.profile, mine.modules.length, L.tiles.profilo)}
