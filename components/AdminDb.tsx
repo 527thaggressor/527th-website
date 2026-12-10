@@ -1,4 +1,5 @@
 "use client";
+import { DropPick } from "@/components/DropPick";
 import { useEffect, useState } from "react";
 import type { Section } from "@/lib/module-matrix";
 import { ModulePicker } from "./ModulePicker";
@@ -271,7 +272,7 @@ export function MemberModules({ t, members, sections, lang, owned, officer }: { 
           <p><label className="chk"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t.driveAll}</label></p>
           <button type="button" className="btn s o" onClick={fromDrive}>{t.driveBtn}</button>
           <p className="meta">{t.importD}</p>
-          <label className="btn s o">{t.importBtn}<input type="file" accept=".json,application/json" hidden onChange={(e) => upload(e.target.files?.[0])} /></label>
+          <DropPick lang={lang} label={t.importBtn} accept=".json,application/json" onFiles={(fs) => upload(fs[0])} />
           {res && <p className="meta" aria-live="polite">{res}</p>}
         </details>
       )}

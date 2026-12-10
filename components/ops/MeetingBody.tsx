@@ -5,6 +5,7 @@
 // point and its timer, polls (secret or open), ideas voted 👍 / – / 👎, the queue to
 // speak, who's in the voice channel, decisions and actions, notes. What's written
 // live is the minutes: nothing to rewrite afterwards.
+import { DropPick } from "@/components/DropPick";
 import { useEffect, useState } from "react";
 import { useHdr } from "./useHdr";
 import type { SquadEvent } from "@/lib/data";
@@ -205,7 +206,7 @@ export function MeetingBody({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           <section className="mbox">
             <p className="wlab">{L.docs}</p>
             <div className="ftiles one">{docs.map((f) => <a key={f.id} className="ftile" href={`/api/events/${ev.id}/file?f=${encodeURIComponent(f.id)}`}><span className="fi">📄</span><span className="fn">{f.name}</span></a>)}</div>
-            {me && d.see && <label className="btn s o opick">{L.addDoc}<input type="file" multiple hidden onChange={(e) => addDoc(e.target.files)} /></label>}
+            {me && d.see && <DropPick lang={lang} label={L.addDoc} multiple onFiles={(fs) => addDoc(fs)} />}
           </section>
         </div>
       </div>

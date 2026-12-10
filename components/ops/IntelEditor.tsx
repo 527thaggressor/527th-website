@@ -4,6 +4,7 @@
 // place things, handles move points and vertices (the dot halfway along a side adds one), the
 // note box moves and keeps its line to the point. Right click: a menu with what fits there.
 // PvP: "Nuovi elementi per" Blu / Rossa / Tutte, and "Vedi come" to check what each side gets.
+import { DropPick } from "@/components/DropPick";
 import { useMemo, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Coal, OpFlight } from "@/lib/ops";
@@ -197,7 +198,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
           <Drop on={menu === "s"} open={() => setMenu(menu === "s" ? "" : "s")} label={`✈ ${L.asset}`} active={tool?.t === "asset"}>{Object.keys(L.ak).map((k) => <button type="button" key={k} onClick={() => pick("asset", k)}>{L.ak[k]}</button>)}</Drop>
           <button type="button" className={ac(tool?.t === "threat")} onClick={() => pick("threat")}>◇ {L.threat}</button>
           <button type="button" className={ac(tool?.t === "airway")} onClick={() => pick("airway")}>⇢ {L.airway}</button>
-          <label className="chip ie-imp">⤓ {L.imp}<input type="file" accept=".miz,.kmz,.kml" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) doImport(f); e.target.value = ""; }} /></label>
+          <DropPick lang={lang} inline className="ie-imp" label={L.imp} accept=".miz,.kmz,.kml" onFiles={(fs) => doImport(fs[0])} />
         </div>
         {(pvp || imp) && <div className="ie-bar" data-guide="wiz-intel/pvp">
           {pvp && <><span className="lbl">{L.newFor}</span><span className="seg">{(["blue", "red", "all"] as MVis[]).map((v) => <button type="button" key={v} className={`${ac(newVis === v)} c-${v}`} onClick={() => setNewVis(v)}>{V.side[v]}</button>)}</span>
