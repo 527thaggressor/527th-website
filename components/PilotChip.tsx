@@ -31,13 +31,16 @@ export function RibbonRack({ p, lang = "it" }: { p: PilotView; lang?: Lang }) {
   );
 }
 
-export function PilotChip({ p, lang }: { p: PilotView; lang: Lang }) {
+// jail: in the Gulag now (lib/gulag.ts). The tag row is always there, so the cards stay
+// level; it will also hold Top Hook, Top Landing and the like (Tommy 9/12/2026).
+export function PilotChip({ p, lang, jail }: { p: PilotView; lang: Lang; jail?: boolean }) {
   return (
     <Link className="pc" href={`/${lang}/roster/${p.slug}`}>
       {/* Top: modex, name and up to 3 aircraft, centred. Below: avatar and rack, half each. */}
       <div className="pt">
         <b><Modex value={p.modex} /><span className="cs">{p.callsign}</span></b>
         {p.combatReady.length > 0 && <span className="cr">{p.combatReady.slice(0, 3).join(" · ")}</span>}
+        <span className="ptags">{jail && <span className="gtag">⛓ Gulag</span>}</span>
       </div>
       <div className="pb">
         <Avatar src={p.avatar} name={p.callsign} />
