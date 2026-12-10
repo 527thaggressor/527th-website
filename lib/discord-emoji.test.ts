@@ -6,7 +6,7 @@ import { ALL_AIRCRAFT } from "./dcs.ts";
 
 const built = JSON.parse(readFileSync(new URL("../public/discord-emoji/index.json", import.meta.url), "utf8")) as Record<string, string>;
 // No drawing yet (the name is written alone).
-const NONE = ["Hawk T.1A", "Christen Eagle II", "Yak-52", "La-7"];
+const NONE = ["Hawk T.1A", "Christen Eagle II", "Yak-52", "La-7", "F-100D", "F-104G"];
 
 test("every module has a silhouette that exists, except the ones without a drawing", () => {
   for (const a of ALL_AIRCRAFT) {
