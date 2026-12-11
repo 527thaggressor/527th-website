@@ -212,6 +212,7 @@ export const medal = (id: string, lang: "it" | "en" = "it") => {
 
 export { ALL_AIRCRAFT as AIRCRAFT } from "./dcs.ts";
 import type { Controller } from "./dcs.ts";
+import { testerOnly } from "./dcs.ts";
 
 export type EventType = "training" | "operation" | "campaign" | "meeting" | "impromptu" | "free";
 export type Flight = { name: string; number: number; aircraft: string; task: string; size: number; pilots: string[] };
@@ -273,7 +274,7 @@ export const EVENTS: SquadEvent[] = [
 export const eventById = (id: string) => EVENTS.find((e) => e.id === id);
 /** Our events. An op on the DKS ATO reaches the site only as an event made from it ("Evento da DKS", Tommy 8/12). */
 export async function events(): Promise<SquadEvent[]> {
-  const site = await siteEvents();
+  const site = (await siteEvents()).filter((e) => !testerOnly(e));
   // The sample nights above only feed the static preview; the live site shows real events.
   return [...(process.env.PREVIEW_EXPORT === "1" ? EVENTS : []), ...site].sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -289,11 +290,12 @@ async function siteEvents(): Promise<SquadEvent[]> {
       // "Vede tutto" is only for the editor (Tommy 7/12): never in the pages, read apart by /api/zone/signup.
       // The Intel map too: each viewer gets only his coalition's part from /api/zone/intel-map (Tommy 8/12).
       const op = e.event.op ? { ...e.event.op, seeAll: undefined, map: e.event.op.map?.on ? { on: true, els: [] } : undefined } : undefined;
-      return { ...e.event, op, image: img ? `/api/events/${e.id}/image?v=${Date.parse(e.at)}` : e.event.image };
+      return { ...e.event, op, image: img ? `/api/events/${e.id}/image?v=${Date.parse(e.at)}` : e.event.image, ...(testerOnly(e.event) ? { test: true } : {}) };
     });
   } catch { return []; }   // database down: the other events still show
 }
-export const findEvent = async (id: string) => (await events()).find((e) => e.id === id);
+/** One event by id, the testers' ones included (their page opens with the link). */
+export const findEvent = async (id: string) => (await events()).find((e) => e.id === id) ?? (await siteEvents()).find((e) => e.id === id);
 /** Next event that hasn't started yet: none when everything is past (the hero box hides). */
 export const nextEvent = (evs: SquadEvent[], now = Date.now()): SquadEvent | undefined => evs.find((e) => !e.cancelled && isUpcoming(e, now));
 /** Still to come, or started less than 3 hours ago. */

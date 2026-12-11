@@ -6,7 +6,7 @@
 import { DropPick } from "@/components/DropPick";
 import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
-import { ALL_AIRCRAFT, MAPS, PARTICIPANT_ROLES, SQUAD_ONLY, AIRCRAFT_GROUPS, mapName } from "@/lib/dcs";
+import { ALL_AIRCRAFT, MAPS, PARTICIPANT_ROLES, SQUAD_ONLY, TESTERS, AIRCRAFT_GROUPS, mapName } from "@/lib/dcs";
 import { ZONES, localTime, offsetLabel, zonedIso, zulu } from "@/lib/time";
 import { opEmbed } from "@/lib/embed";
 import { dcsDefaults } from "@/lib/callsigns";
@@ -246,7 +246,9 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   );
   const roleChips: [string, string, string][] = allies.length
     ? [...PARTICIPANT_ROLES.slice(0, 2), ...allies.map((a): [string, string, string] => [a.role, a.name, a.generic ? "Allies" : a.name])]
-    : PARTICIPANT_ROLES;
+    : [...PARTICIPANT_ROLES];
+  // "Testers" (Tommy 11/12): a test event only testers see, never on Discord.
+  roleChips.push([TESTERS, "Testers (prova, solo loro)", "Testers (test, only them)"]);
   const invited = allies.filter((a) => d.access.includes(ALL) || d.access.includes(a.role));
   const accessChips = (
     <div className="gsec" data-guide="wiz-event/access">
