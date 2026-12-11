@@ -291,8 +291,8 @@ function demoHeli(r: () => number, at: number, crash: boolean): RunwayLanding {
   for (let t = 0; t <= hovS; t += 0.27) pts.push([Math.round(t * 10) / 10, Math.round((hovH + Math.sin(t * 1.3) * (0.8 + 2.5 * wob)) * 10) / 10, Math.round((Math.sin(t / 2) * (0.6 + 3 * wob)) * 10) / 10, Math.round((Math.cos(t / 3) * (0.5 + 2 * wob) - 0.3) * 10) / 10]);
   const sl: [number, number] = hover ? [Math.round((r() * 2 + (skill < 0.3 ? 3 * r() : 0)) * 10) / 10, Math.round(((r() - 0.5) * 2 + (skill < 0.4 ? (r() < 0.5 ? -1 : 1) * (2 + r() * 3) : 0)) * 10) / 10]
     : [Math.round((8 + r() * 10 + (skill < 0.2 ? 8 : 0)) * 10) / 10, Math.round(((r() - 0.5) * 2 * (1 + 3 * wob)) * 10) / 10];
-  const fpm = -Math.round(30 + r() * 80 + (skill < 0.35 ? 80 + r() * 200 : 0));
+  const fpm = -Math.round(30 + r() * 80 + (skill < 0.35 ? 80 + r() * 200 : 0)), siteR = r();
   return { at, fpm, g: Math.round((1.02 + r() * 0.15 + (skill < 0.2 ? 0.4 : 0)) * 100) / 100, gEst: true, carrier: false, pitch: Math.round((2 + (r() - 0.5) * 4 * (1 + wob)) * 10) / 10, drift: null, kt: Math.round(Math.hypot(sl[0], sl[1])),
-    bounce: skill < 0.1 ? { h: 1.1, s: 1.4 } : undefined, night: r() < 0.2, crash: crash || undefined, path, place: DEMO_PADS[Math.floor(r() * DEMO_PADS.length)],
-    hl: { kind: hover ? "hover" : "run", sl, roll: Math.round(((r() - 0.5) * 6 * (1 + wob)) * 10) / 10, ...(hover ? { hov: { s: hovS, pts, hdg: Math.round((2 + r() * 10 * wob) * 10) / 10 } } : { yaw: Math.round(((r() - 0.5) * 16 * (0.5 + wob)) * 10) / 10 }) } };
+    bounce: skill < 0.1 ? { h: 1.1, s: 1.4 } : undefined, night: r() < 0.2, crash: crash || undefined, path, place: siteR < 0.25 ? undefined : siteR > 0.9 ? "LHA-1 Tarawa" : DEMO_PADS[Math.floor(r() * DEMO_PADS.length)],
+    hl: { kind: hover ? "hover" : "run", sl, ...(siteR < 0.25 ? { site: "field" as const } : siteR > 0.9 ? { site: "ship" as const } : {}), roll: Math.round(((r() - 0.5) * 6 * (1 + wob)) * 10) / 10, ...(hover ? { hov: { s: hovS, pts, hdg: Math.round((2 + r() * 10 * wob) * 10) / 10 } } : { yaw: Math.round(((r() - 0.5) * 16 * (0.5 + wob)) * 10) / 10 }) } };
 }

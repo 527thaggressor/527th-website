@@ -15,6 +15,7 @@
 import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
 import { withDefaults, num, range, win, type Params } from "./stats-params.ts";
 import { readLanding, type RunwayLanding } from "./landing.ts";
+import { nearRunway } from "./runways.ts";
 
 export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
 export type Moment = {
@@ -104,17 +105,18 @@ function airborneAt(o: Obj, t: number) {
 }
 
 /** Everything the statistics need from one Tacview file. */
-export function analyze(text: string, fileName: string, params?: Params): MissionStats {
-  return analyzeAcmi(parseAcmi(text), fileName, params);
+export function analyze(text: string, fileName: string, params?: Params, known?: Set<string>): MissionStats {
+  return analyzeAcmi(parseAcmi(text), fileName, params, known);
 }
 
-export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionStats {
+export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set<string>): MissionStats {
   const P = withDefaults(pIn);
   const objs = [...a.objects.values()];
   const air = objs.filter((o) => (o.kind === "plane" || o.kind === "helo") && o.t.length > 1);
-  const humans = air.filter((o) => isHumanName(o.pilot));
+  const humans = air.filter((o) => isHumanName(o.pilot, o.name, known));
   const weapons = objs.filter((o) => o.kind === "weapon" && o.t.length);
   const ships = objs.filter((o) => o.kind === "ship" && o.t.length);
+  const pads = objs.filter((o) => /Aerodrome|Heliport|Helipad|FARP/i.test(`${o.type} ${o.name}`) && o.t.length && o.kind !== "plane" && o.kind !== "helo");
   const carriers = ships.filter((o) => CARRIER.test(o.type) || CARRIER.test(o.name));
   const chutes = objs.filter((o) => o.kind === "chute" && o.t.length);
   const tankers = air.filter((o) => TANKER.test(o.name) || TANKER.test(o.group) || TANKER.test(o.pilot));
@@ -173,13 +175,13 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
     const tgt = a.objects.get(tid)!;
     const shooters = [...new Map(ws.flatMap((w) => { const s = shooter.get(w.id); return s ? [[s.pilot || s.id, s] as [string, Obj]] : []; })).values()];
     if (!shooters.length) continue;
-    const names = shooters.map((s) => (isHumanName(s.pilot) ? s.pilot : label(s)));
+    const names = shooters.map((s) => (isHumanName(s.pilot, s.name, known) ? s.pilot : label(s)));
     for (const s of shooters) {
-      if (!isHumanName(s.pilot)) continue;
+      if (!isHumanName(s.pilot, s.name, known)) continue;
       const w = ws.find((x) => shooter.get(x.id) === s)!;
       const kind = tgt.kind === "plane" || tgt.kind === "helo" ? "aa" : tgt.kind === "ship" ? "ship" : "ag";
       const lp = posAt(s, w.t0), tp = posAt(tgt, w.t0);
-      moments.push({ id: mid(kind, tgt.t1, s.pilot, tgt.id), at: epoch(a, tgt.t1), kind, pilot: s.pilot, ac: label(s), coal: coalOf(s), target: label(tgt), targetPilot: isHumanName(tgt.pilot) ? tgt.pilot : undefined,
+      moments.push({ id: mid(kind, tgt.t1, s.pilot, tgt.id), at: epoch(a, tgt.t1), kind, pilot: s.pilot, ac: label(s), coal: coalOf(s), target: label(tgt), targetPilot: isHumanName(tgt.pilot, tgt.name, known) ? tgt.pilot : undefined,
         weapon: w.name, ...(shooters.length > 1 ? { with: names, share: r1(1 / shooters.length, 3) } : {}), helo: tgt.kind === "helo" || undefined,
         sead: kind === "ag" && SEAD.test(`${tgt.type} ${tgt.name}`) ? true : undefined, tk: !enemy(s, tgt) || undefined,
         dist: lp && tp ? Math.round(dist3(lp, tp)) : undefined, alt: lp ? Math.round(lp.z) : undefined, tAlt: tp ? Math.round(tp.z) : undefined });
@@ -189,7 +191,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
   // Launches (the A/A ones with the geometry asked by Tommy 8/12).
   for (const w of weapons) {
     const s = shooter.get(w.id);
-    if (!s || !isHumanName(s.pilot)) continue;
+    if (!s || !isHumanName(s.pilot, s.name, known)) continue;
     const tgt = hitOf.get(w.id);
     const aa = (tgt ? tgt.kind === "plane" || tgt.kind === "helo" : false) || AA_WPN.test(w.name);
     const l: Launch = { id: mid("l", w.t0, s.pilot, w.id), at: epoch(a, w.t0), pilot: s.pilot, ac: label(s), weapon: w.name || "?", aa, hit: !!tgt && enemy(s, tgt), target: tgt ? label(tgt) : undefined };
@@ -312,7 +314,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
       if (!sg.air) moments.push({ id: mid("takeoff", sg.t0, o.pilot), at: epoch(a, sg.t0), kind: "takeoff", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(offs, sg.t0) });
       if (sg.landed) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
       if (end === "lost" || end === "ejected" || end === "crash") {
-        moments.push({ id: mid("loss", o.t1, o.pilot), at: epoch(a, o.t1), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot) ? killedBy.pilot : undefined,
+        moments.push({ id: mid("loss", o.t1, o.pilot), at: epoch(a, o.t1), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot, killedBy.name, known) ? killedBy.pilot : undefined,
           weapon: hits.get(o.id)?.[0]?.name, tk: killedBy && !enemy(killedBy, o) ? true : undefined, text: end === "crash" ? "crash" : undefined });
         if (chute) moments.push({ id: mid("eject", chute.t0, o.pilot), at: epoch(a, chute.t0), kind: "eject", pilot: o.pilot, ac: label(o), coal: coalOf(o) });
       }
@@ -354,9 +356,23 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
     return out;
   }
 
+  /** Where a helicopter landed (Tommy 11/12): a ship (within 150 m of one), a FARP (within hFarp of
+   *  a heliport static, "Aerodrome" in the Tacview), an airport (within hBase of a runway of the
+   *  table), else a field. Undefined = runway, pad, FARP or airport. */
+  function siteOf(o: Obj, t: number, l: Landing): "field" | "ship" | undefined {
+    const p = posAt(o, t); if (!p) return undefined;
+    if (ships.some((s) => { const q = posAt(s, t); return !!q && t >= s.t0 && t <= s.t1 + 1 && dist2(p, q) < 150; })) return "ship";
+    if (pads.some((s) => { const q = posAt(s, t); return !!q && dist2(p, q) <= num(P, "hFarp"); })) return undefined;
+    if (l.u !== undefined && l.v !== undefined && nearRunway(l.u, l.v, num(P, "hBase"), undefined, l.ll)) return undefined;
+    return "field";
+  }
   function touchdown(o: Obj, tl: number): Landing | undefined {
     // Helicopters (Tommy 11/12): their own reading (hover, slide, attitude), on a runway, a pad or a field.
-    if (o.kind === "helo") return readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, helo: true }, false);
+    if (o.kind === "helo") {
+      const rl = readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, helo: true }, false);
+      if (rl?.hl) { const s = siteOf(o, (rl.at - epoch(a, 0)) / 1000, rl); if (s) rl.hl.site = s; }
+      return rl;
+    }
     const i0 = Math.max(1, idxAt(o, tl - 180)), i1 = Math.max(i0, idxAt(o, tl + 5));
     if (i1 - i0 < 3) return undefined;
     // Height while rolling after the "Landed" mark: the touchdown is not far from it.

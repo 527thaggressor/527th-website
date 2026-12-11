@@ -3,7 +3,7 @@
 // Zulu positive (public, with author) and negative (editor/staff and the pilot, who
 // never sees who gave it), Intel for the campaign, the official Tacview.
 import type { EvFile, Coal, OpData } from "./ops.ts";
-import { isHumanName } from "./acmi.ts";
+import { isHumanName, isSureAi } from "./acmi.ts";
 
 export type Outcome = "success" | "partial" | "fail";
 export type KeyPoint = { effect: string; cause: string; fix: string };
@@ -22,7 +22,7 @@ export type Post = { tacview?: EvFile; files: EvFile[]; links: { url: string; la
 // Tacview pilot → Discord id ("" = nobody, "__ai" = an AI, hidden from now on).
 // manual: signed up, not found in the Tacview, present all the same; flights: who
 // flew without signing up → the flight they were in (Tommy, 7/12/2026).
-export type TacMap = { pilots: { name: string; aircraft: string; coal?: string }[]; map: Record<string, string>; manual?: string[]; flights?: Record<string, string>;
+export type TacMap = { pilots: { name: string; aircraft: string; coal?: string; doubt?: boolean }[]; map: Record<string, string>; manual?: string[]; flights?: Record<string, string>;
   /** Multicrew (Tommy 11/12): Tacview pilot → Discord ids of the other seats (RIO, CPG, WSO…), by hand or from the hook script. */
   crew?: Record<string, string[]> };
 /** Everyone a TacMap says was in the air: pilots and crew. */
@@ -46,18 +46,33 @@ export function pendingFor(op: OpData, rows: { id: string; flight: string | null
   return mine.filter((f) => !done.includes(f));
 }
 
-/** Human pilots in a Tacview file (.acmi text, or zipped). AI shows up with group names like "Uzi11" or "Enfield-1-1": left out. */
-export function tacviewPilots(text: string) {
-  const out = new Map<string, { name: string; aircraft: string; coal?: string }>();
+/** Human pilots in a Tacview file (.acmi text, or zipped). The Tacview has no "client" flag: the name decides
+ *  (isHumanName). With doubts = true the names that only look like AI come too, marked doubt, so nobody
+ *  is dropped in silence: the matching hides them as AI unless they are a member (Tommy 11/12/2026). */
+export function tacviewPilots(text: string, doubts = false) {
+  const out = new Map<string, { name: string; aircraft: string; coal?: string; doubt?: boolean }>();
   for (const line of text.split(/\r?\n/)) {
     if (!/(?:^|,)Type=Air\+/.test(line) || !line.includes("Pilot=")) continue;   // aircraft only, not Ground+AntiAircraft
     const field = (k: string) => { const m = new RegExp(`(?:^|,)${k}=((?:\\\\,|[^,])*)`).exec(line); return m ? m[1].replace(/\\,/g, ",").trim() : ""; };
-    const name = field("Pilot");
-    if (!isHumanName(name)) continue;
-    if (!out.has(name)) out.set(name, { name, aircraft: field("Name"), coal: field("Coalition") || undefined });
+    const name = field("Pilot"), ac = field("Name");
+    if (!name || out.has(name)) continue;
+    const human = isHumanName(name, ac);
+    if (!human && (!doubts || isSureAi(name, ac))) continue;
+    out.set(name, { name, aircraft: ac, coal: field("Coalition") || undefined, ...(human ? {} : { doubt: true }) });
   }
-  return [...out.values()];
+  return [...out.values()].sort((a, b) => Number(!!a.doubt) - Number(!!b.doubt));   // players first
 }
+
+/** Who a Tacview name goes to: a name that only looks like AI (doubt) goes to a member only on a sure
+ *  match (remembered or the callsign in it, never just digits like a modex), otherwise it is hidden as AI. */
+export function pickFor(p: { name: string; doubt?: boolean }, g: { id: string; why: string }): string {
+  if (g.why === "ai") return AI;
+  if (p.doubt) return g.why === "db" || g.why === "name" ? g.id : AI;
+  return g.id;
+}
+
+/** Names matched to a member: the statistics count them as players whatever the name looks like. */
+export const knownNames = (tm: TacMap | null | undefined) => new Set(Object.entries(tm?.map ?? {}).filter(([, v]) => v && v !== AI).map(([k]) => k));
 
 /** Best guess of who a Tacview name is: same callsign, or the modex in it. */
 export function guessUser(tac: string, users: { id: string; name: string; modex?: string }[]): string {
