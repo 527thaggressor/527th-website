@@ -1,4 +1,5 @@
 import { canSection } from "@/lib/admin-rights";
+import { mediaName } from "@/lib/module-names";
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from "next/cache";
 import { randomBytes } from "node:crypto";
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
   const all = await (await import("@/lib/db/media-uploads")).listUploads().catch(() => null);
   if (!all) return NextResponse.json({ error: "source" }, { status: 502 });
   const m = event ? await mission(event) : null;
-  const list = all.filter((u) => u.event_id === event).reverse().map((u) => ({ id: u.id, src: fullUrl(`/api/media/${u.id}`), thumb: picUrl(`/api/media/${u.id}`, 384), module: u.module, map: u.map, author: u.author_name, mine: u.by_id === s.id }));
+  const list = all.filter((u) => u.event_id === event).reverse().map((u) => ({ id: u.id, src: fullUrl(`/api/media/${u.id}`), thumb: picUrl(`/api/media/${u.id}`, 384), module: mediaName(u.module), map: u.map, author: u.author_name, mine: u.by_id === s.id }));
   return NextResponse.json({ list, open: !!m?.open, drive: driveWriteReady(), map: m?.map ?? null }, { headers: NO_STORE });
 }
 
