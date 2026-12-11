@@ -18,7 +18,7 @@ export function Liveries({ aircraft, liveries, all, empty }: { aircraft: string[
       <div className="planes">
         <button className={pick === null ? "on" : ""} onClick={() => { setPick(null); setI(0); }}>{all}</button>
         {aircraft.map((a) => (
-          <button key={a} className={`${pick === a ? "on" : ""}${a.startsWith("Warbird") ? " ww" : ""}`} onClick={() => { setPick(a); setI(0); }}>{a}</button>
+          <button key={a} className={pick === a ? "on" : ""} onClick={() => { setPick(a); setI(0); }}>{a}</button>
         ))}
       </div>
       <div className="show">

@@ -14,6 +14,9 @@ import { live } from "@/lib/tacstats";
 import type { TacMap } from "@/lib/debrief";
 import type { Params } from "@/lib/stats-params";
 import { GSquare, PassDebrief } from "./Greenie";
+import { LRound, LandingDetail } from "./Landing";
+import { gradeLanding } from "@/lib/landing";
+import { withDefaults } from "@/lib/stats-params";
 import { acName, weaponName } from "@/lib/flight-log";
 
 type Data = { stats: MS | null; editor: boolean; staff: boolean; test: boolean; params: Params };
@@ -40,7 +43,7 @@ const T = {
     from: "da", shared: "condiviso", at: "a", del: "Elimina", restore: "Ripristina", edit: "Modifica", addM: "Aggiungi momento", fromTac: "Collega un evento del Tacview", byHand: "A mano", pick: "— scegli un lancio del Tacview —",
     time: "Ora (Z)", kind: "Tipo", target: "Bersaglio", weapon: "Arma", share: "Quota (0–1)", note: "Nota", save: "Salva", cancel: "Annulla", by: "Abbattuto da",
     launches: "Lanci aria-aria", launchesG: "Lanci aria-superficie", ltg: { tgt: "Bersaglio", dist: "Distanza", alt: "Quota di sgancio", spd: "Velocità", miss: "a {m} m dal bersaglio" }, lt: { time: "Ora", pilot: "Pilota", ac: "Velivolo", wpn: "Arma", tgt: "Bersaglio", dist: "Distanza", asp: "Aspetto", talt: "Quota bers.", tspd: "Vel. bers.", spd: "Propria vel.", alt: "Propria quota", res: "Esito", hit: "colpito", miss: "mancato" },
-    passes: "Appontaggi", open: "Apri il debrief dell'appontaggio", pilots: "Piloti", end: "Fine volo", ff: "Fuoco amico", ffD: "A parte: non conta come abbattimento né come bersaglio.", ffNone: "Nessun fuoco amico in questa missione.", ffShot: "colpito da", ffKill: "ha colpito",
+    passes: "Appontaggi", lands: "Atterraggi", openL: "Apri il debrief dell'atterraggio", scope: "Piloti", scAll: "Tutti", sc527: "527th", sc527D: "Solo aggressor e cadetti del 527th (con gli scontri in cui ci sono di mezzo)", open: "Apri il debrief dell'appontaggio", pilots: "Piloti", end: "Fine volo", ff: "Fuoco amico", ffD: "A parte: non conta come abbattimento né come bersaglio.", ffNone: "Nessun fuoco amico in questa missione.", ffShot: "colpito da", ffKill: "ha colpito",
     per: "Per pagina", prev: "‹ Prec.", next: "Succ. ›", page: "pag.",
     ends: { landed: "Rientrato", lost: "Abbattuto", crash: "Schianto", ejected: "Eiettato", disconnected: "Disconnesso", open: "Fine registrazione" } as Record<string, string>,
     clear: "Ricalcola da capo", clearSure: "Cancellare le statistiche di questa missione? Si rifanno ricaricando il Tacview.", edited: "modificato da {by}", manual: "aggiunto a mano", sortHidden: "Sortita eliminata" },
@@ -51,16 +54,19 @@ const T = {
     from: "from", shared: "shared", at: "at", del: "Delete", restore: "Restore", edit: "Edit", addM: "Add a moment", fromTac: "Link a Tacview event", byHand: "By hand", pick: "— pick a launch from the Tacview —",
     time: "Time (Z)", kind: "Kind", target: "Target", weapon: "Weapon", share: "Share (0–1)", note: "Note", save: "Save", cancel: "Cancel", by: "Shot down by",
     launches: "Air-to-air launches", launchesG: "Air-to-surface launches", ltg: { tgt: "Target", dist: "Range", alt: "Release altitude", spd: "Speed", miss: "{m} m from the target" }, lt: { time: "Time", pilot: "Pilot", ac: "Aircraft", wpn: "Weapon", tgt: "Target", dist: "Range", asp: "Aspect", talt: "Tgt alt", tspd: "Tgt speed", spd: "Own speed", alt: "Own alt", res: "Result", hit: "hit", miss: "missed" },
-    passes: "Carrier passes", open: "Open the landing debrief", pilots: "Pilots", end: "End of flight", ff: "Friendly fire", ffD: "Kept apart: never a kill or a target.", ffNone: "No friendly fire in this mission.", ffShot: "hit by", ffKill: "hit",
+    passes: "Carrier passes", lands: "Landings", openL: "Open the landing detail", scope: "Pilots", scAll: "All", sc527: "527th", sc527D: "Only the 527th aggressors and cadets (with the fights they are part of)", open: "Open the landing debrief", pilots: "Pilots", end: "End of flight", ff: "Friendly fire", ffD: "Kept apart: never a kill or a target.", ffNone: "No friendly fire in this mission.", ffShot: "hit by", ffKill: "hit",
     per: "Per page", prev: "‹ Prev", next: "Next ›", page: "p.",
     ends: { landed: "Back home", lost: "Shot down", crash: "Crash", ejected: "Ejected", disconnected: "Disconnected", open: "Recording ended" } as Record<string, string>,
     clear: "Work out again", clearSure: "Delete this mission's statistics? Upload the Tacview again to rebuild them.", edited: "edited by {by}", manual: "added by hand", sortHidden: "Sortie deleted" },
 };
 
-export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { event: string; lang: string; tm: TacMap | null; names: (id: string) => string; readAcmi: (f: File) => Promise<string>; onText?: (text: string) => Promise<void> }) {
+export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }: { event: string; lang: string; tm: TacMap | null; names: (id: string) => string; /** 527th members (aggressors and cadets) */ ours?: (id: string) => boolean; readAcmi: (f: File) => Promise<string>; onText?: (text: string) => Promise<void> }) {
   const L = T[lang === "en" ? "en" : "it"];
   const [d, setD] = useState<Data | null>(null);
   const [flt, setFlt] = useState("all");
+  // Piloti: Tutti | 527th (Tommy 11/12/2026): one choice for every section of the page.
+  const [only, setOnly] = useState(false);
+  const [land, setLand] = useState<{ s: MS["sorties"][number] } | null>(null);
   const [per, setPer] = useState(15);
   const [pg, setPg] = useState(0);
   const [msg, setMsg] = useState("");
@@ -72,6 +78,8 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
   const st = d?.stats;
   const member = (tac?: string) => { const id = tac ? tm?.map[tac] : undefined; return id && id !== "__ai" ? names(id) : null; };
   const who = (tac?: string) => member(tac) ?? tac ?? "—";
+  const isOurs = (tac?: string) => { const id = tac ? tm?.map[tac] : undefined; return !!id && id !== "__ai" && (ours ? ours(id) : true); };
+  const keep = (...tacs: (string | undefined)[]) => !only || tacs.some(isOurs);
   const rows = useMemo(() => {
     if (!st) return [];
     const ms = live(st.moments);
@@ -81,8 +89,8 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
       return { tac, ac: p.ac, sorties: ss.length, hours: ss.reduce((a, s) => a + s.dur, 0) / 3600, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), lost: ss.filter((s) => s.end === "lost" || s.end === "ejected" || s.end === "crash").length,
         ends: ss.map((s) => s.end),
         aar: ss.reduce((a, s) => a + s.refuels.length, 0), traps: live(st.passes).filter((x) => x.pilot === tac && x.result === "trap").length };
-    }).filter((r) => r.sorties || r.aa || r.ag).sort((a, b) => who(a.tac).localeCompare(who(b.tac)));
-  }, [st, tm]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).filter((r) => (r.sorties || r.aa || r.ag) && keep(r.tac)).sort((a, b) => who(a.tac).localeCompare(who(b.tac)));
+  }, [st, tm, only]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return null;
   const post = async (body: Record<string, unknown>) => { const r = await fetch("/api/zone/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, ...body }) }); if (r.ok) await load(); return r.ok; };
   const addTac = async (f?: File) => {
@@ -102,7 +110,9 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
     ["to", L.fTo, (m) => !m.hidden && m.kind === "takeoff"], ["land", L.fLand, (m) => !m.hidden && m.kind === "landing"], ["loss", L.fLoss, (m) => !m.hidden && (m.kind === "loss" || m.kind === "eject")], ["ff", L.fFF, (m) => !m.hidden && !!m.tk],
     ["aar", L.fAar, (m) => !m.hidden && m.kind === "refuel"], ["trap", L.fTrap, (m) => !m.hidden && m.kind === "trap"], ["del", L.fDel, (m) => !!m.hidden], ["ed", L.fEd, (m) => !!m.edited || !!m.manual],
   ];
-  const fn = FILTERS.find((x) => x[0] === flt)![2];
+  const inScope = (m: Moment) => keep(m.pilot, m.targetPilot, m.byPilot);
+  const fn0 = FILTERS.find((x) => x[0] === flt)![2];
+  const fn = (m: Moment) => inScope(m) && fn0(m);
   const text = (m: Moment) => {
     const p = <b>{who(m.pilot)}</b>;
     switch (m.kind) {
@@ -114,6 +124,12 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
     }
   };
   const unlinked = st ? st.launches.filter((l) => !l.hit) : [];
+  const aaL = st ? st.launches.filter((l) => l.aa && keep(l.pilot)) : [];
+  const agL = st ? st.launches.filter((l) => !l.aa && keep(l.pilot)) : [];
+  const passes = st ? st.passes.filter((p) => keep(p.pilot)) : [];
+  // Runway landings (Landing Board) of this mission: the round with the grade, then the detail.
+  const P = withDefaults(d.params);
+  const lands = st ? live(st.sorties).filter((x) => x.land && !x.land.carrier && x.land.path && keep(x.pilot)).sort((a, b) => a.land!.at - b.land!.at) : [];
   // Key moments a page at a time (Tommy 8/12: 15, 30, 60 or all).
   const list = st ? st.moments.filter(fn) : [];
   const pages = per ? Math.max(1, Math.ceil(list.length / per)) : 1;
@@ -126,6 +142,10 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
       <h3>{L.title}</h3>
       {!st && <p className="meta">{L.none}</p>}
       {st && <p className="sub">{L.files}: {st.files.map((f) => f.name).join(" · ")}</p>}
+      {st && <div className="sfilt sscope"><span className="lab">{L.scope}</span><div className="schips">
+        <button type="button" className={only ? "" : "on"} aria-pressed={!only} onClick={() => { setOnly(false); setPg(0); }}>{L.scAll}</button>
+        <button type="button" className={only ? "on" : ""} aria-pressed={only} title={L.sc527D} onClick={() => { setOnly(true); setPg(0); }}>{L.sc527}</button>
+      </div></div>}
       {d.editor && (
         <div className="sfilt">
           <TacDrop lang={lang} onPick={(f) => addTac(f)} />
@@ -142,8 +162,8 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
         </table></div>
         </Sec>
 
-        <Sec title={L.moments} n={st.moments.filter((m) => !m.hidden).length}>
-        <div className="schips">{FILTERS.map(([k, n, f]) => <button type="button" key={k} className={flt === k ? "on" : ""} onClick={() => { setFlt(k); setPg(0); }}>{n} <span className="meta">{st.moments.filter(f).length}</span></button>)}</div>
+        <Sec title={L.moments} n={st.moments.filter((m) => !m.hidden && inScope(m)).length}>
+        <div className="schips">{FILTERS.map(([k, n, f]) => <button type="button" key={k} className={flt === k ? "on" : ""} onClick={() => { setFlt(k); setPg(0); }}>{n} <span className="meta">{st.moments.filter((m) => inScope(m) && f(m)).length}</span></button>)}</div>
         {d.editor && !form && <div className="sfilt"><button type="button" className="btn s o" onClick={() => setForm({ kind: "aa", at: st.start })}>{L.addM}</button></div>}
         {form && <MomentForm L={L} form={form} setForm={setForm} pilots={Object.keys(st.pilots)} who={who} launches={unlinked} onSave={async (m) => { if (await post({ act: "moment", moment: m })) setForm(null); }} />}
         <div className="swrap"><table className="stbl">
@@ -168,10 +188,10 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
         </div>
         </Sec>
 
-        {st.launches.some((l) => l.aa) && <Sec title={L.launches} n={st.launches.filter((l) => l.aa).length}>
+        {aaL.length > 0 && <Sec title={L.launches} n={aaL.length}>
           <div className="swrap"><table className="stbl">
             <thead><tr><th>{L.lt.time}</th><th>{L.lt.pilot}</th><th>{L.lt.ac}</th><th>{L.lt.wpn}</th><th>{L.lt.tgt}</th><th className="r">{L.lt.dist}</th><th className="r">{L.lt.asp}</th><th className="r">{L.lt.talt}</th><th className="r">{L.lt.tspd}</th><th className="r">{L.lt.spd}</th><th className="r">{L.lt.alt}</th><th>{L.lt.res}</th></tr></thead>
-            <tbody>{st.launches.filter((l) => l.aa).map((l) => (
+            <tbody>{aaL.map((l) => (
               <tr key={l.id}><td className="meta">{hms(l.at)}</td><td>{who(l.pilot)}</td><td>{acName(l.ac)}</td><td>{weaponName(l.weapon)}</td><td>{l.target ?? "—"}</td>
                 <td className="r">{l.dist ? `${nm(l.dist)} nm` : "—"}</td><td className="r">{l.aspect !== undefined ? `${l.aspect}°` : "—"}</td>
                 <td className="r">{l.tAlt !== undefined ? `${Math.round(l.tAlt * FT).toLocaleString("it")} ft` : "—"}</td><td className="r">{l.tSpd !== undefined ? `${l.tSpd} kt` : "—"}</td>
@@ -180,10 +200,10 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
           </table></div>
         </Sec>}
 
-        {st.launches.some((l) => !l.aa) && <Sec title={L.launchesG} n={st.launches.filter((l) => !l.aa).length}>
+        {agL.length > 0 && <Sec title={L.launchesG} n={agL.length}>
           <div className="swrap"><table className="stbl">
             <thead><tr><th>{L.lt.time}</th><th>{L.lt.pilot}</th><th>{L.lt.ac}</th><th>{L.lt.wpn}</th><th>{L.ltg.tgt}</th><th className="r">{L.ltg.dist}</th><th className="r">{L.ltg.alt}</th><th className="r">{L.ltg.spd}</th><th>{L.lt.res}</th></tr></thead>
-            <tbody>{st.launches.filter((l) => !l.aa).map((l) => (
+            <tbody>{agL.map((l) => (
               <tr key={l.id}><td className="meta">{hms(l.at)}</td><td>{who(l.pilot)}</td><td>{acName(l.ac)}</td><td>{weaponName(l.weapon)}</td><td>{l.target ?? "—"}</td>
                 <td className="r">{l.dist ? `${nm(l.dist)} nm` : "—"}</td>
                 <td className="r">{l.alt !== undefined ? `${Math.round(l.alt * FT).toLocaleString("it")} ft` : "—"}</td><td className="r">{l.spd !== undefined ? `${l.spd} kt` : "—"}</td>
@@ -191,8 +211,8 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
           </table></div>
         </Sec>}
 
-        {st.passes.length > 0 && <Sec title={L.passes} n={live(st.passes).length}>
-          <div className="swrap"><table className="stbl"><tbody>{st.passes.map((p) => (
+        {passes.length > 0 && <Sec title={L.passes} n={live(passes).length}>
+          <div className="swrap"><table className="stbl"><tbody>{passes.map((p) => (
             <tr key={p.id} className={p.hidden ? "hid" : ""}>
               <td style={{ width: 44 }}><GSquare p={p} onClick={() => setPass(p)} title={L.open} /></td>
               <td><b>{who(p.pilot)}</b> · {acName(p.ac)} · {p.ship} · <span className="lso">{p.comment || p.grade}</span></td>
@@ -200,7 +220,17 @@ export function MissionStats({ event, lang, tm, names, readAcmi, onText }: { eve
               {d.editor && <td><div className="sacts"><button type="button" onClick={() => post({ act: "hide", what: "pass", id: p.id, hidden: !p.hidden })}>{p.hidden ? L.restore : L.del}</button></div></td>}
             </tr>))}</tbody></table></div>
         </Sec>}
+
+        {lands.length > 0 && <Sec title={L.lands} n={lands.length}>
+          <div className="swrap"><table className="stbl"><tbody>{lands.map((x) => { const l = x.land!, g = gradeLanding(l, acName(x.ac), P, x.end); return (
+            <tr key={x.id}>
+              <td style={{ width: 44 }}><LRound l={{ pts: g.pts, night: l.night, star: g.star, long: g.long, big: g.big, crash: g.crash }} onClick={() => setLand({ s: x })} title={L.openL} /></td>
+              <td><b>{who(x.pilot)}</b> · {acName(x.ac)}{l.rw ? ` · ${l.rw.ab} ${l.rw.name}` : l.place ? ` · ${l.place}` : ""} · {Math.abs(Math.round(l.fpm))} ft/min</td>
+              <td className="meta">{hms(l.at)}</td>
+            </tr>); })}</tbody></table></div>
+        </Sec>}
       </>}
+      {land && <LandingDetail o={{ land: land.s.land!, ac: acName(land.s.ac), pilot: who(land.s.pilot), event, sortie: land.s.id, end: land.s.end, params: d.params, editor: d.editor }} lang={lang === "en" ? "en" : "it"} onClose={() => { setLand(null); load(); }} />}
       {pass && <PassDebrief pass={{ ...pass, pilot: who(pass.pilot) }} params={d.params} lang={lang} canEdit={d.editor} onClose={() => setPass(null)} onSave={async (u) => { await post({ act: "pass", id: pass.id, ...u }); setPass(null); }} />}
     </div>
   );

@@ -15,10 +15,10 @@ import { setPendingTacview } from "./pending";
 import type { Kind } from "@/lib/ops";
 
 const TX = {
-  it: { lead: "Carica un Tacview di una missione passata: diventa una missione del sito, con debrief, abbinamento dei nomi, presenze e statistiche come tutte le altre. Non viene annunciata su Discord e nessuno riceve promemoria.", file: "Tacview (.acmi o .zip.acmi)", reading: "Leggo il file…", bad: "Non riesco a leggere questo file: dev'essere un Tacview.", title: "Titolo", date: "Data e ora (ora italiana)", kind: "Tipo", camp: "Campagna", day: "Day", theatre: "Mappa", hours: "Durata (ore)", test: "Evento di test (escluso da statistiche, presenze e medagliere)", go: "Crea la missione e continua", busy: "Creo la missione…", err: "Non riuscito: riprova.", next: "Dopo: nella pagina della missione abbini i nomi del Tacview ai membri, confermi le presenze e controlli le statistiche.", found: "Nel file", pilots: "piloti", dur: "durata", kinds: { training: "Training", operation: "Operazione", campaign: "Campagna" },
+  it: { lead: "Carica un Tacview di una missione passata: diventa una missione del sito, con debrief, abbinamento dei nomi, presenze e statistiche come tutte le altre. Non viene annunciata su Discord e nessuno riceve promemoria.", file: "Tacview (.acmi o .zip.acmi)", reading: "Leggo il file…", bad: "Non riesco a leggere questo file: dev'essere un Tacview.", title: "Titolo", date: "Data (ora italiana)", time: "Ora", kind: "Tipo", camp: "Campagna", day: "Day", theatre: "Mappa", hours: "Durata (ore)", test: "Evento di test (escluso da statistiche, presenze e medagliere)", go: "Crea la missione e continua", busy: "Creo la missione…", err: "Non riuscito: riprova.", next: "Dopo: nella pagina della missione abbini i nomi del Tacview ai membri, confermi le presenze e controlli le statistiche.", found: "Nel file", pilots: "piloti", dur: "durata", kinds: { training: "Training", operation: "Operazione", campaign: "Campagna" },
     reg: "Registro dei Tacview", regD: "Tutti i Tacview caricati sul sito. Lo stesso identico file (anche rinominato) non entra due volte senza conferma.", all: "Tutti", none: "Ancora nessun Tacview.", rFile: "File", rMission: "Missione", rPilots: "Piloti", rLoaded: "Caricato", get: "Scarica",
     origins: { panel: "Pannello", post: "Post missione", dks: "DKS", extra: "Tacview aggiunto" } as Record<TacOrigin, string>, originsF: { panel: "Importati dal pannello", post: "Post missione", dks: "Da DKS", extra: "Tacview aggiunti" } as Record<TacOrigin, string>, testTag: "Test", old: "prima del registro", more: "Mostra altri {n}" },
-  en: { lead: "Upload the Tacview of a past mission: it becomes a mission of the site, with debriefs, name matching, attendance and statistics like any other. It isn't announced on Discord and nobody gets reminders.", file: "Tacview (.acmi or .zip.acmi)", reading: "Reading the file…", bad: "Can't read this file: it must be a Tacview.", title: "Title", date: "Date and time (Italian time)", kind: "Type", camp: "Campaign", day: "Day", theatre: "Map", hours: "Length (hours)", test: "Test event (left out of statistics, attendance and medals)", go: "Create the mission and go on", busy: "Creating the mission…", err: "Failed: try again.", next: "Next: on the mission page you match the Tacview names to members, confirm attendance and check the statistics.", found: "In the file", pilots: "pilots", dur: "length", kinds: { training: "Training", operation: "Operation", campaign: "Campaign" },
+  en: { lead: "Upload the Tacview of a past mission: it becomes a mission of the site, with debriefs, name matching, attendance and statistics like any other. It isn't announced on Discord and nobody gets reminders.", file: "Tacview (.acmi or .zip.acmi)", reading: "Reading the file…", bad: "Can't read this file: it must be a Tacview.", title: "Title", date: "Date (Italian time)", time: "Time", kind: "Type", camp: "Campaign", day: "Day", theatre: "Map", hours: "Length (hours)", test: "Test event (left out of statistics, attendance and medals)", go: "Create the mission and go on", busy: "Creating the mission…", err: "Failed: try again.", next: "Next: on the mission page you match the Tacview names to members, confirm attendance and check the statistics.", found: "In the file", pilots: "pilots", dur: "length", kinds: { training: "Training", operation: "Operation", campaign: "Campaign" },
     reg: "Tacview register", regD: "Every Tacview loaded on the site. The very same file (even renamed) never goes in twice without asking.", all: "All", none: "No Tacview yet.", rFile: "File", rMission: "Mission", rPilots: "Pilots", rLoaded: "Loaded", get: "Download",
     origins: { panel: "Panel", post: "After the mission", dks: "DKS", extra: "Added Tacview" } as Record<TacOrigin, string>, originsF: { panel: "Imported from the panel", post: "After the mission", dks: "From DKS", extra: "Added Tacviews" } as Record<TacOrigin, string>, testTag: "Test", old: "before the register", more: "Show {n} more" },
 };
@@ -29,7 +29,13 @@ const CENTRES: Record<string, [number, number]> = { "Caucaso": [41, 43.5], "Golf
 function header(text: string) {
   const head = text.slice(0, 200_000);
   const get = (k: string) => new RegExp(`(?:^|\\n)0,${k}=([^\\n]*)`).exec(head)?.[1]?.trim() ?? "";
-  const lon = Number(get("ReferenceLongitude")) || 0, lat = Number(get("ReferenceLatitude")) || 0;
+  const rlon = Number(get("ReferenceLongitude")) || 0, rlat = Number(get("ReferenceLatitude")) || 0;
+  // The reference point is only a rounded corner of the map (Caucasus came out as Syria, Tommy
+  // 11/12/2026): where the objects really are says the map. Median of the first positions.
+  const xs: number[] = [], ys: number[] = [];
+  for (const m of head.matchAll(/\n[0-9a-f]+,T=(-?[\d.]+)\|(-?[\d.]+)\|/g)) { xs.push(rlon + Number(m[1])); ys.push(rlat + Number(m[2])); if (xs.length >= 400) break; }
+  const med = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
+  const lon = xs.length ? med(xs) : rlon, lat = ys.length ? med(ys) : rlat;
   let best = "", bd = Infinity;
   for (const [n, [x, y]] of Object.entries(CENTRES)) { const d = (x - lon) ** 2 + (y - lat) ** 2; if (d < bd) { bd = d; best = n; } }
   const times = [...text.slice(-300_000).matchAll(/\n#([\d.]+)/g)];
@@ -89,18 +95,20 @@ export function AdminTacImport({ lang }: { lang: string }) {
   return (
     <div className="stx">
       <p className="meta">{L.lead}</p>
-      <div className="sform">
+      <div className="sform timp">
         <TacDrop lang={lang} name={file?.name} onPick={pick} info={info && <>{L.found}: {info.pilots} {L.pilots} · {L.dur} {Math.floor(info.dur / 3600)} h {String(Math.round((info.dur % 3600) / 60)).padStart(2, "0")} min</>} />
         {file && <>
-          <label>{L.kind}<select value={f.kind} onChange={(e) => set("kind", e.target.value as typeof f.kind)}>{(["operation", "campaign", "training"] as const).map((k) => <option key={k} value={k}>{L.kinds[k]}</option>)}</select></label>
-          {f.kind === "campaign" ? <div className="wrow"><label>{L.camp}<input value={f.camp} onChange={(e) => set("camp", e.target.value)} /></label><label>{L.day}<input type="number" min={1} value={f.day} onChange={(e) => set("day", Math.max(1, Number(e.target.value) || 1))} style={{ width: 80 }} /></label></div>
-            : <label>{L.title}<input value={f.title} onChange={(e) => set("title", e.target.value)} /></label>}
-          <div className="wrow"><label>{L.date}<input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} /></label><label>&nbsp;<input type="time" value={f.time} onChange={(e) => set("time", e.target.value)} /></label>
-            <label>{L.hours}<input type="number" min={0.5} step={0.5} value={f.hours} onChange={(e) => set("hours", Number(e.target.value) || 2)} style={{ width: 80 }} /></label></div>
-          <label>{L.theatre}<select value={f.theatre} onChange={(e) => set("theatre", e.target.value)}>{MAPS.map((m) => <option key={m.name} value={m.name}>{mapName(m.name, lang === "en" ? "en" : "it")}</option>)}</select></label>
-          <label className="meta"><input type="checkbox" checked={f.test} onChange={(e) => set("test", e.target.checked)} /> {L.test}</label>
-          <p className="meta">{L.next}</p>
-          <p className="sacts"><button type="button" className="btn s" disabled={busy || !f.date || (f.kind === "campaign" ? !f.camp : !f.title)} onClick={create}>{busy ? L.busy : L.go}</button></p>
+          {/* Tommy 11/12/2026: fields on tidy rows, time next to the date, the test box with its text, the action button red. */}
+          <label className="c1">{L.kind}<select value={f.kind} onChange={(e) => set("kind", e.target.value as typeof f.kind)}>{(["operation", "campaign", "training"] as const).map((k) => <option key={k} value={k}>{L.kinds[k]}</option>)}</select></label>
+          {f.kind === "campaign" ? <><label className="c2">{L.camp}<input value={f.camp} onChange={(e) => set("camp", e.target.value)} /></label><label className="c1">{L.day}<input type="number" min={1} value={f.day} onChange={(e) => set("day", Math.max(1, Number(e.target.value) || 1))} /></label></>
+            : <label className="c3">{L.title}<input value={f.title} onChange={(e) => set("title", e.target.value)} /></label>}
+          <label className="c2">{L.theatre}<select value={f.theatre} onChange={(e) => set("theatre", e.target.value)}>{MAPS.map((m) => <option key={m.name} value={m.name}>{mapName(m.name, lang === "en" ? "en" : "it")}</option>)}</select></label>
+          <label className="c2">{L.date}<input type="date" value={f.date} onChange={(e) => set("date", e.target.value)} /></label>
+          <label className="c1">{L.time}<input type="time" value={f.time} onChange={(e) => set("time", e.target.value)} /></label>
+          <label className="c1">{L.hours}<input type="number" min={0.5} step={0.5} value={f.hours} onChange={(e) => set("hours", Number(e.target.value) || 2)} /></label>
+          <label className="c2 tchk"><input type="checkbox" checked={f.test} onChange={(e) => set("test", e.target.checked)} /><span>{L.test}</span></label>
+          <p className="meta c4 tnext">{L.next}</p>
+          <p className="c2 tgo"><button type="button" className="btn" disabled={busy || !f.date || (f.kind === "campaign" ? !f.camp : !f.title)} onClick={create}>{busy ? L.busy : L.go}</button></p>
         </>}
         {msg && <p className="meta">{msg}</p>}
       </div>
