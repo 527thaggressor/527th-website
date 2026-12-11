@@ -1680,3 +1680,24 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 .agul-sure{font-size:14px}
 @media(max-width:640px){.agul-list li{grid-template-columns:32px 1fr}.agul-rel,.agul-acts{grid-column:2}.agul-acts{justify-content:flex-start}.agul input[type=date],.agul-search .hsearch{font-size:16px}}
 @media(max-width:640px){.gtag.gt .qtip{left:auto;right:0}}
+
+/* Integrazioni riordinate (Tommy 11/12/2026, anteprime/integrazioni-ordine-v1): 3 colonne fisse,
+   pulsanti in fondo, categoria del canale su una riga sua, spunte che non si schiacciano,
+   "Aggiungi un canale" come card della griglia, pulsanti disabilitati grigi. */
+.integr .icards{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:1000px){.integr .icards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.integr .icards{grid-template-columns:1fr}}
+.integr .dkslink .icards{grid-template-columns:1fr}
+.integr .ikind{margin:28px 0 10px}
+.integr .icards li{gap:6px;padding:14px 16px}
+.integr .icards li>.wrow,.integr .icards li>small:last-child:has(.btn){margin-top:auto;padding-top:8px}
+.integr .wopt{font-size:13.5px!important;line-height:1.45;gap:8px}
+.integr .wopt input{flex:none;width:15px;height:15px;margin:2px 0 0}
+.integr .dchan .wlab{margin:0 0 8px}
+.integr .ichcat{display:block;font-size:12px;color:var(--mute);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.integr .iname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.integr li.iadd{border:1px dashed var(--line);border-left:1px dashed var(--line);background:transparent}
+.integr li.iadd .opmod{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:auto}
+.integr li.iadd .opmod input{max-width:none;flex:none}
+.integr li.iadd .opmod .btn{align-self:flex-start}
+.integr .btn.s:disabled:not(.o){background:var(--bg3);border-color:var(--line);color:var(--mute);opacity:1}
