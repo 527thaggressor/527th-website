@@ -79,7 +79,7 @@ type Ctx = { epoch: (t: number) => number; latLon: (x: number, y: number) => [nu
 /** The landing that ends at about tl (the "Landed" time or the stop): undefined if no contact is found. */
 export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): RunwayLanding | undefined {
   const agl = o.props.AGL;
-  const i0 = Math.max(1, idxAt(o, tl - 300)), i1 = Math.max(i0, idxAt(o, tl + (c.helo ? 60 : 30)));
+  const i0 = Math.max(1, idxAt(o, tl - 300)), i1 = Math.max(i0, idxAt(o, tl + (c.helo ? 180 : 30)));
   if (i1 - i0 < 5) return undefined;
   const aglAt = (t: number) => { if (!agl?.length) return NaN; let lo = 0, hi = agl.length - 1; if (t <= agl[0][0]) return agl[0][1]; if (t >= agl[hi][0]) return agl[hi][1];
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (agl[m][0] <= t) lo = m; else hi = m; } const f = (t - agl[lo][0]) / (agl[hi][0] - agl[lo][0] || 1); return agl[lo][1] + (agl[hi][1] - agl[lo][1]) * f; };
@@ -101,10 +101,20 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
   // sample well in the air): the AGL of the reference point changes a little with the pitch
   // on the wheels, so the contact is the stop of the descent, not a fixed height.
   let ti = -1;
-  // A helicopter: the first sample on the ground after the last one higher than 3 m (a hover
-  // a few feet up stops the descent too, but it isn't the contact).
-  if (c.helo) { let la = -1; for (let i = i0; i <= i1; i++) if (H(i) > ground + 3) la = i;
-    for (let i = Math.max(lastAir, la) + 1; i < i1 && ti < 0; i++) if (H(i) <= ground + 0.3) ti = i; }
+  // A helicopter (Tommy 11/12): one grade, on the final landing. The last stretch on the ground;
+  // a touch before it counts only as a bounce of the same landing (back down within hHop seconds,
+  // a few metres away): a touch on the runway, then a hover taxi to the apron, is graded on the apron.
+  if (c.helo) {
+    const runs: [number, number][] = [];
+    for (let i = i0; i <= i1; i++) if (H(i) <= ground + 0.3) { const r = runs[runs.length - 1]; if (r && r[1] === i - 1) r[1] = i; else runs.push([i, i]); }
+    let k = runs.length - 1;
+    while (k > 0 && o.t[runs[k][1]] - o.t[runs[k][0]] < 3 && runs[k][1] < i1) k--;
+    if (k >= 0) {
+      let st = runs[k][0];
+      while (k > 0 && o.t[st] - o.t[runs[k - 1][1]] <= num(c.P, "hHop") && Math.hypot(o.x[st] - o.x[runs[k - 1][1]], o.y[st] - o.y[runs[k - 1][1]]) < 5) { k--; st = runs[k][0]; }
+      ti = st;
+    }
+  }
   else for (let i = lastAir + 1; i < i1; i++) {
     if (H(i) > ground + 3) continue;
     if (H(i + 1) - H(i) > -0.03 * (o.t[i + 1] - o.t[i]) / 0.27 || onG(i)) { ti = i; break; }

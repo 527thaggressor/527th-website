@@ -294,3 +294,6 @@
 .hhov{display:grid;grid-template-columns:1fr 220px;gap:16px;align-items:center}
 @media (max-width:640px){.hhov{grid-template-columns:1fr}.hhov svg:last-child{max-width:220px;margin:0 auto}}
 @media (max-width:640px){.ldeb .lkp{grid-template-columns:repeat(3,1fr)}.ldeb .lkp b{font-size:16px}}
+/* Where a helicopter landed (Tommy 11/12, option C): dashed brown = field, full blue = ship. */
+.lrd .cb.sf{background:repeating-linear-gradient(90deg,#8a6a3c 0 4px,transparent 4px 7px)}
+.lrd .cb.ss{background:#2f7fd8}

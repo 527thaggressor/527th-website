@@ -15,6 +15,7 @@
 import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
 import { withDefaults, num, range, win, type Params } from "./stats-params.ts";
 import { readLanding, type RunwayLanding } from "./landing.ts";
+import { nearRunway } from "./runways.ts";
 
 export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
 export type Moment = {
@@ -115,6 +116,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
   const humans = air.filter((o) => isHumanName(o.pilot));
   const weapons = objs.filter((o) => o.kind === "weapon" && o.t.length);
   const ships = objs.filter((o) => o.kind === "ship" && o.t.length);
+  const pads = objs.filter((o) => /Aerodrome|Heliport|Helipad|FARP/i.test(`${o.type} ${o.name}`) && o.t.length && o.kind !== "plane" && o.kind !== "helo");
   const carriers = ships.filter((o) => CARRIER.test(o.type) || CARRIER.test(o.name));
   const chutes = objs.filter((o) => o.kind === "chute" && o.t.length);
   const tankers = air.filter((o) => TANKER.test(o.name) || TANKER.test(o.group) || TANKER.test(o.pilot));
@@ -354,9 +356,23 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
     return out;
   }
 
+  /** Where a helicopter landed (Tommy 11/12): a ship (within 150 m of one), a FARP (within hFarp of
+   *  a heliport static, "Aerodrome" in the Tacview), an airport (within hBase of a runway of the
+   *  table), else a field. Undefined = runway, pad, FARP or airport. */
+  function siteOf(o: Obj, t: number, l: Landing): "field" | "ship" | undefined {
+    const p = posAt(o, t); if (!p) return undefined;
+    if (ships.some((s) => { const q = posAt(s, t); return !!q && t >= s.t0 && t <= s.t1 + 1 && dist2(p, q) < 150; })) return "ship";
+    if (pads.some((s) => { const q = posAt(s, t); return !!q && dist2(p, q) <= num(P, "hFarp"); })) return undefined;
+    if (l.u !== undefined && l.v !== undefined && nearRunway(l.u, l.v, num(P, "hBase"), undefined, l.ll)) return undefined;
+    return "field";
+  }
   function touchdown(o: Obj, tl: number): Landing | undefined {
     // Helicopters (Tommy 11/12): their own reading (hover, slide, attitude), on a runway, a pad or a field.
-    if (o.kind === "helo") return readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, helo: true }, false);
+    if (o.kind === "helo") {
+      const rl = readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, helo: true }, false);
+      if (rl?.hl) { const s = siteOf(o, (rl.at - epoch(a, 0)) / 1000, rl); if (s) rl.hl.site = s; }
+      return rl;
+    }
     const i0 = Math.max(1, idxAt(o, tl - 180)), i1 = Math.max(i0, idxAt(o, tl + 5));
     if (i1 - i0 < 3) return undefined;
     // Height while rolling after the "Landed" mark: the touchdown is not far from it.
