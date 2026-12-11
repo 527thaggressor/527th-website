@@ -932,11 +932,6 @@ a.mdout{text-decoration:none}
 /* Abbinamento nomi Tacview (Tommy 11/12): one rule per level. Group = small caps bar; row = name (14px),
    below it aircraft and tag (12px, grey); on the right one column of menus, all the same width. */
 .tmmore{margin:14px 0 0;border-top:0;padding-top:0}
-.tmmore>summary{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);list-style:none}
-.tmmore>summary::-webkit-details-marker{display:none}
-.tmmore>summary::before{content:"▸";font-size:11px;width:10px}.tmmore[open]>summary::before{content:"▾"}
-.tmmore>summary .tmn{font-weight:400;letter-spacing:0;color:var(--mute)}
-.tmmore[open]>summary{color:var(--ink)}
 .tmmore>.meta{margin:8px 0 0;font-size:12px}
 .tmmore .tmrows{grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:0 32px;margin:0}
 .tmmore .tmrows label{display:grid;grid-template-columns:minmax(0,1fr) 270px;align-items:center;gap:6px 12px;padding:9px 0;border-bottom:1px solid var(--line)}
@@ -950,4 +945,3 @@ a.mdout{text-decoration:none}
 .tmmore .tmrows .isai>span{opacity:.6}
 @media (max-width:600px){.tmmore .tmrows{grid-template-columns:1fr}.tmmore .tmrows label{grid-template-columns:1fr}.tmmore .tmrows label>select,.tmmore .tmrows label>.btn,.tmmore .tmrows label>.tmcrew{grid-column:1}}
 .tmmore .tmrows label>.btn{justify-content:center;text-align:center}
-.tmmore>summary,.tmmore[open]>summary{color:#ff6b78}.tmmore>summary::before{color:var(--red)}
