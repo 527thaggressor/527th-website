@@ -149,9 +149,9 @@ export interface EventFlightsTable {
   objective: string | null;
 }
 
-/** Captions of the site's pictures (public/liveries, public/livree), by path. */
+/** Captions of the site's pictures (public/photos, public/livree), by path. */
 export interface MediaCaptionsTable {
-  file_id: string;        // e.g. "/liveries/F-16C/tramonto.png"
+  file_id: string;        // e.g. "/photos/F-16C/tramonto.png"
   caption: string | null;
   featured: number;       // 0 = not featured; 1, 2, 3… = place among the featured ones (shown first, then the rest)
   by_name: string | null;

@@ -32,7 +32,7 @@ const L = {
     pickModule: "Scegli il modulo", pickMap: "Nessuna", nobody: "Nessuno", noMission: "Nessuna", required: "Obbligatorio",
     fromName: "Dal nome del file", fromMission: "Dalla missione", featured: "In evidenza", cover: "Copertina della livrea",
     remove: "Togli dalla lista", empty: "Svuota", upload: (n: number) => `Carica ${n} ${n === 1 ? "immagine" : "immagini"}`,
-    ready: "Pronta", uploading: "Caricamento…", done: "Caricata ✓", failed: "Non caricata: riprova", converting: "Preparo l'immagine…", badImg: "Non riesco a leggere questa immagine (formato non supportato dal browser).",
+    ready: "Pronta", uploading: "Caricamento…", done: "Caricata ✓", failed: "Non caricata: riprova", converting: "Preparo l'immagine…", orig: "originale", badImg: "Non riesco a leggere questa immagine (formato non supportato dal browser).",
     driveOff: "Il Drive non è ancora collegato (DRIVE_SCRIPT_URL e DRIVE_SCRIPT_SECRET su Vercel): per ora le immagini non si possono caricare.",
     dbOff: "Il database non risponde: le modifiche non si possono salvare adesso.",
     all: "Tutti", noCap: "Senza didascalia", photos: "Foto", liveries: "Livree", save: "Salva", saved: "Salvato", err: "Non salvato: riprova.", up: "Più su", down: "Più giù",
@@ -51,7 +51,7 @@ const L = {
     pickModule: "Pick the module", pickMap: "None", nobody: "Nobody", noMission: "None", required: "Required",
     fromName: "From the file name", fromMission: "From the mission", featured: "Featured", cover: "Livery cover",
     remove: "Remove from the list", empty: "Clear", upload: (n: number) => `Upload ${n} ${n === 1 ? "picture" : "pictures"}`,
-    ready: "Ready", uploading: "Uploading…", done: "Uploaded ✓", failed: "Not uploaded: try again", converting: "Preparing the picture…", badImg: "Can't read this picture (format not supported by the browser).",
+    ready: "Ready", uploading: "Uploading…", done: "Uploaded ✓", failed: "Not uploaded: try again", converting: "Preparing the picture…", orig: "original", badImg: "Can't read this picture (format not supported by the browser).",
     driveOff: "Drive isn't linked yet (DRIVE_SCRIPT_URL and DRIVE_SCRIPT_SECRET on Vercel): pictures can't be uploaded for now.",
     dbOff: "The database isn't answering: changes can't be saved right now.",
     all: "All", noCap: "No caption", photos: "Photos", liveries: "Liveries", save: "Save", saved: "Saved", err: "Not saved: try again.", up: "Move up", down: "Move down",
@@ -138,7 +138,7 @@ function Uploader({ t, lang, d, members, evs, onDone }: { t: T; lang: string; d:
       if (!(x.state === "ready" || (x.state === "fail" && x.img)) || !ok(x)) continue;
       set(x.key, { state: "up" });
       const f = new FormData();
-      f.set("file", x.img!.blob, "pic.webp");
+      f.set("file", x.img!.blob, x.file.name);
       const m = members.find((y) => y.id === x.author);
       Object.entries({ kind, module: x.module, map: x.map, event: x.event, authorId: x.author, author: m?.name ?? "", caption: x.caption, livery: x.livery, featured: x.featured ? "1" : "", width: String(x.img!.width), height: String(x.img!.height) }).forEach(([k, v]) => f.set(k, v));
       const r = await fetch("/api/zone/media", { method: "POST", body: f }).catch(() => null);
@@ -179,7 +179,7 @@ function Uploader({ t, lang, d, members, evs, onDone }: { t: T; lang: string; d:
             </div>
             <div className="mqrow">
               {kind === "photo" && <label className="chk"><input type="checkbox" checked={x.featured} onChange={(e) => set(x.key, { featured: e.target.checked })} /> {t.featured} <span className="mhelp" title={t.starD}>?</span></label>}
-              <span className="meta">{x.file.name} · {(x.file.size / 1e6).toFixed(1)} MB{x.img ? ` → WebP ${Math.max(x.img.width, x.img.height)} px · ${Math.round(x.img.blob.size / 1e3)} KB` : ""}</span>
+              <span className="meta">{x.file.name} · {(x.file.size / 1e6).toFixed(1)} MB{x.img ? (x.img.kept ? ` · ${x.img.width}×${x.img.height} px, ${t.orig}` : ` → WebP ${x.img.width}×${x.img.height} px · ${(x.img.blob.size / 1e6).toFixed(1)} MB`) : ""}</span>
               {x.err && <span className="warn">{x.err}</span>}
               <span className="mqst">{x.state === "wait" ? t.converting : x.state === "up" ? t.uploading : x.state === "done" ? t.done : x.state === "fail" && x.img ? t.failed : x.state === "ready" ? t.ready : ""}</span>
               {x.state !== "up" && x.state !== "done" && <button type="button" className="mdel" onClick={() => setItems(items.filter((y) => y.key !== x.key))}>{t.remove}</button>}

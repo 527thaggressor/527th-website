@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   // The squadron's Open Mod Manager repositories keep their old address
   // (http://www.527th.it/, names "mods" and "mods_main", JATF manual 4.5.5):
   // the files stay on the Aruba hosting, reached as repo.527th.it (Tommy, 1/12/2026).
+  // public/liveries became public/photos (11/12/2026): old links keep working.
+  async redirects() {
+    return [{ source: "/liveries/:path*", destination: "/photos/:path*", permanent: true }];
+  },
   async rewrites() {
     const R = process.env.OMM_REPO_ORIGIN ?? "http://repo.527th.it";
     return {

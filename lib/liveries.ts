@@ -2,7 +2,9 @@
 // with all its pictures. Pictures go in public/livree/<folder>/<livery>/ (webp,
 // png, jpg), where <folder> is a module's id below (e.g. public/livree/fa-18c/
 // splinter/1.webp). The first picture is the card's cover.
-export type LiveryPack = { module: string; name: string; author?: string; note?: string; images: string[] };
+export type LiveryPack = { module: string; name: string; author?: string; note?: string; images: string[];
+  /** The cover, small, for the card (the pop-up shows the images at full size). */
+  thumb?: string };
 export type LiveryGroup = "jet" | "helo" | "support" | "warbird";
 export type LiveryModule = { id: string; name: string; full: { it: string; en: string }; group: LiveryGroup };
 
