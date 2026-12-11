@@ -109,6 +109,16 @@ export async function notifySeatToTake(user: string, ev: SquadEvent, link: strin
     : { title: `🎯 Posto da prendere · ${ev.title}`, text: `Hai detto che ci sei (${when(ev.date, lang)}${place(ev, lang)}), ma su DKS non hai ancora un posto. I voli si pianificano lì: scegli il tuo e il sito si aggiorna entro 10 minuti.`, url: link, color: YEL, button: "Prendi il posto su DKS" });
 }
 
+/** "Posto da scegliere" (Tommy 11/12): confirmed, still no seat; every 24 h until the deadline (lib/seat-nudge.ts). */
+export async function notifySeat(user: string, ev: SquadEvent, free: number, deadline: number) {
+  await dmMany([user], "seat", (lang) => {
+    const by = when(new Date(deadline).toISOString(), lang);
+    return lang === "en"
+      ? { title: `⚠️ Pick your flight · ${ev.title}`, text: `You confirmed you're coming but you have no seat yet. ${free === 1 ? "There is 1 free seat" : `There are ${free} free seats`}. Pick it by ${by} (Italian time).`, url: url(ev, lang, "#voli"), color: YEL, button: "Pick your flight" }
+      : { title: `⚠️ Scegli il tuo ruolo · ${ev.title}`, text: `Hai confermato la presenza ma non hai ancora un posto. ${free === 1 ? "C'è ancora 1 posto libero" : `Ci sono ancora ${free} posti liberi`}. Scegli entro ${by}.`, url: url(ev, lang, "#voli"), color: YEL, button: "Scegli il tuo ruolo" };
+  });
+}
+
 /** The early reminder, 3 hours before (suggested by Ludo, 7/12). */
 export async function notifyReminder3h(users: string[], ev: SquadEvent) {
   await dmMany(users, "remind3h", (lang) => ({ title: `🗓️ ${lang === "en" ? "In 3 hours" : "Tra 3 ore"} · ${ev.title}`, text: `${when(ev.date, lang)}${place(ev, lang)}`, url: url(ev, lang), color: YEL }));

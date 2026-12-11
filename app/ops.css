@@ -334,6 +334,7 @@
 .tmtag.db{color:#6fe08f;background:rgba(63,191,106,.14)}.tmtag.name,.tmtag.modex{color:#8fb8ff;background:rgba(80,140,255,.14)}
 .tmtag.none{color:var(--yel);background:rgba(243,178,35,.14)}.tmtag.hand{color:var(--ink)}
 .tmrows .isai{opacity:.55}.tmok{color:#6fe08f;font-weight:400}
+.tmrows label{flex-wrap:wrap}.tmrows label>.tmcrew{flex-basis:100%;justify-content:flex-end;align-items:center;gap:8px;padding-left:14px;border-left:2px solid var(--line)}.tmcrew small{text-transform:uppercase;letter-spacing:.04em;font-size:11px}
 .linkish{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline dotted;cursor:pointer}
 .tmsum{display:grid;gap:6px;margin:8px 0;font-size:14px}.tmsum p{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .abschip{background:rgba(236,27,48,.12);color:#ff8c96;border:1px dashed rgba(236,27,48,.6);border-radius:2px;padding:2px 8px;font:inherit;font-size:13px;cursor:pointer}
@@ -891,3 +892,40 @@ a.mdout{text-decoration:none}
 .iig-2 .iic-cv{height:230px}.iig-2 .iic-t h2{font-size:28px}
 @media (max-width:960px){.iig-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:720px){.iig-2,.iig-3{grid-template-columns:1fr}.iic.wide{flex-direction:column}.iic.wide .iic-cv{min-height:200px}}
+/* Volo improvvisato / Volo libero (Tommy 11/12): Tacviews of evenings not created as events */
+.otg.k-impromptu,.oce.k-impromptu{background:rgba(43,179,163,.2);color:#8fe3d8}
+.otg.k-free,.oce.k-free{background:rgba(138,141,150,.22);color:#c9cbd1}
+.oleg i.k-impromptu{background:rgba(43,179,163,.6)}.oleg i.k-free{background:rgba(138,141,150,.6)}
+@media(max-width:700px){.oce.k-impromptu{background:rgba(43,179,163,.8)}.oce.k-free{background:rgba(138,141,150,.8)}.ocal-list .k-impromptu{border-left-color:rgba(43,179,163,.8)}.ocal-list .k-free{border-left-color:rgba(138,141,150,.8)}}
+/* Caricamento del Tacview (Tommy 11/12) */
+.tacload ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tacload li{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px}
+.tacload li span{width:16px;display:inline-grid;place-items:center;flex:none}
+.tacload li.done{color:var(--grey)}.tacload li.done span{color:#7fd18b}
+.tacload li.now{color:var(--ink);font-weight:600}
+.tacload .spin{display:block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:tlspin .8s linear infinite}
+@keyframes tlspin{to{transform:rotate(360deg)}}
+.opmodal-box.tacload{width:min(620px,100%);display:flex;gap:24px;align-items:center}
+.tacload .tltxt{flex:1;display:grid;gap:12px}
+.tacload .tlart{width:150px;height:150px;flex:none;position:relative;display:grid;place-items:center}
+.tacload .tlart img{width:104px;height:auto}
+.tacload .tlart i{position:absolute;inset:8px;border-radius:50%;border:3px solid rgba(236,27,48,.18);border-top-color:var(--red);animation:tlspin 1.1s linear infinite}
+@media(max-width:560px){.opmodal-box.tacload{flex-direction:column-reverse;align-items:stretch}.tacload .tlart{align-self:center;width:120px;height:120px}.tacload .tlart img{width:84px}}
+@media(prefers-reduced-motion:reduce){.tacload .tlart i,.tacload .spin{animation:none}}
+
+/* "Posto da scegliere" (Tommy 11/12): the debrief tape in yellow, the popup with one button, the wizard field. */
+@keyframes seattape{to{background-position:39.6px 0}}
+.seatbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 4px;padding:10px 14px;color:#ffc02a;font-weight:600;
+  background:#2a220b repeating-linear-gradient(-45deg,rgba(255,192,42,.22) 0 14px,rgba(255,192,42,.08) 14px 28px);background-size:39.6px 100%;animation:seattape 1s linear infinite;
+  border-top:1px solid #ffc02a;border-bottom:2px solid #ffc02a;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.seatbar .btn{background:#ffc02a;border-color:#ffc02a;color:#141416;white-space:nowrap;flex:none}
+@media(prefers-reduced-motion:reduce){.seatbar{animation:none}}
+.seatask .seatgo{text-align:center;margin:6px 0}
+.seatask .seatgo .btn{font-size:16px;padding:12px 22px}
+.seatask .seatfoot{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.seatask .later{background:none;border:0;color:var(--grey);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:4px}
+.opseatby{display:grid;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.opseatrows{display:grid;gap:8px}
+.opseatrows label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.opseatrows label>span{min-width:240px}
+.opseatrows.off{opacity:.45}

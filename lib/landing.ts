@@ -24,6 +24,7 @@ import { num, range, type Params } from "./stats-params.ts";
 import { runwayFor, aimDist, onAxis, type Runway } from "./runways.ts";
 import { stdOf } from "./landing-std.ts";
 import { rwClass } from "./runway-marks.ts";
+import { readHeli, heliApproach, slideLevel, type HeliLanding } from "./heli.ts";
 export { LANDING_STD, stdOf, type LandingStd } from "./landing-std.ts";
 
 const FT = 3.28084, KT = 1.943844, NM = 1852;
@@ -55,6 +56,8 @@ export type RunwayLanding = {
   over?: { pts: number; by: string; at: string };
   /** Carrier practice (FCLP), ticked by hand: the circuit is graded on the Navy field break (Tommy 9/12). */
   fclp?: boolean;
+  /** Helicopters (Tommy 11/12): hover, slide and attitude at the contact (lib/heli.ts). */
+  hl?: HeliLanding;
 };
 
 // ---------------------------------------------------------------------------
@@ -71,12 +74,12 @@ export function sunElevation(lat: number, lon: number, ms: number) {
   return deg(Math.asin(Math.sin(rad(lat)) * Math.sin(dec) + Math.cos(rad(lat)) * Math.cos(dec) * Math.cos(ha)));
 }
 
-type Ctx = { epoch: (t: number) => number; latLon: (x: number, y: number) => [number, number]; P: Params };
+type Ctx = { epoch: (t: number) => number; latLon: (x: number, y: number) => [number, number]; P: Params; /** A helicopter: contact after the hover, not where the descent stops. */ helo?: boolean };
 
 /** The landing that ends at about tl (the "Landed" time or the stop): undefined if no contact is found. */
 export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): RunwayLanding | undefined {
   const agl = o.props.AGL;
-  const i0 = Math.max(1, idxAt(o, tl - 300)), i1 = Math.max(i0, idxAt(o, tl + 30));
+  const i0 = Math.max(1, idxAt(o, tl - 300)), i1 = Math.max(i0, idxAt(o, tl + (c.helo ? 60 : 30)));
   if (i1 - i0 < 5) return undefined;
   const aglAt = (t: number) => { if (!agl?.length) return NaN; let lo = 0, hi = agl.length - 1; if (t <= agl[0][0]) return agl[0][1]; if (t >= agl[hi][0]) return agl[hi][1];
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (agl[m][0] <= t) lo = m; else hi = m; } const f = (t - agl[lo][0]) / (agl[hi][0] - agl[lo][0] || 1); return agl[lo][1] + (agl[hi][1] - agl[lo][1]) * f; };
@@ -84,10 +87,11 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
   // Height of the wheels: AGL if the file has it, else the altitude.
   const H = (i: number) => (useAgl ? aglAt(o.t[i]) : o.z[i]);
   // Its value on the ground: the median while rolling (the last 25 s, at taxi speed or rolling out).
+  // A helicopter: the low fifth of the last 25 s before to 60 s after (a hover is longer than its rollout).
   const rolling: number[] = [];
   for (let i = i0; i <= i1; i++) if (velAt(o, o.t[i], 2).gs < 60 && o.t[i] >= tl - 25) rolling.push(H(i));
   if (rolling.length < 3) return undefined;
-  const ground = [...rolling].sort((a, b) => a - b)[Math.floor(rolling.length / 2)];
+  const ground = [...rolling].sort((a, b) => a - b)[Math.floor(rolling.length / (c.helo ? 5 : 2))];
   const onG = (i: number) => H(i) <= ground + 0.35;
   // Contact = the first sample on the ground after the last one well in the air (≥ 5 m).
   let lastAir = -1;
@@ -97,7 +101,11 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
   // sample well in the air): the AGL of the reference point changes a little with the pitch
   // on the wheels, so the contact is the stop of the descent, not a fixed height.
   let ti = -1;
-  for (let i = lastAir + 1; i < i1; i++) {
+  // A helicopter: the first sample on the ground after the last one higher than 3 m (a hover
+  // a few feet up stops the descent too, but it isn't the contact).
+  if (c.helo) { let la = -1; for (let i = i0; i <= i1; i++) if (H(i) > ground + 3) la = i;
+    for (let i = Math.max(lastAir, la) + 1; i < i1 && ti < 0; i++) if (H(i) <= ground + 0.3) ti = i; }
+  else for (let i = lastAir + 1; i < i1; i++) {
     if (H(i) > ground + 3) continue;
     if (H(i + 1) - H(i) > -0.03 * (o.t[i + 1] - o.t[i]) / 0.27 || onG(i)) { ti = i; break; }
   }
@@ -164,6 +172,7 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
   const gRec = !!o.props.VerticalGForce, gTd = Math.max(...[-0.4, -0.2, 0, 0.2, 0.4].map((dt) => gAt(o, t + dt, 0.5)).filter((x) => isFinite(x)), 1);
   const out: RunwayLanding = { at: c.epoch(t), fpm, g: Math.round(gTd * 100) / 100, gEst: !gRec, carrier, aoa: aoa === null ? null : r1(aoa), aoaRec: aRec !== undefined || undefined, pitch: pitch === null ? null : r1(pitch), drift: drift === null ? null : r1(drift),
     kt: Math.round(v.gs * KT), bounce, night: sunElevation(lat, lon, c.epoch(t)) < -6, axis: Math.round(axis * 10) / 10, path, ga: ga.length ? ga : undefined };
+  if (c.helo) out.hl = readHeli(o, ti, (i) => H(i) - ground, c.P);
   if (u !== undefined && isFinite(u) && vv !== undefined && isFinite(vv)) { out.u = Math.round(u); out.v = Math.round(vv); }
   if (isFinite(lat) && isFinite(lon)) out.ll = [Math.round(lat * 1e4) / 1e4, Math.round(lon * 1e4) / 1e4];
   const rw = locate(out);
@@ -197,7 +206,9 @@ export function windows(ac: string, P: Params) {
 /** End of the touchdown zone: measured, or ICAO (900 m, half the runway when shorter than 1800 m). */
 export const tdzOf = (r: OnRunway, P: Params) => r.tdz ?? Math.round(Math.min(num(P, "ldTdz"), r.len / 2));   // ICAO: 900 m from the threshold
 
-export type ItemKey = "rate" | "g" | "aoa" | "pitch" | "drift" | "point" | "cl" | "gs" | "loc" | "bounce";
+export type ItemKey = "rate" | "g" | "aoa" | "pitch" | "drift" | "point" | "cl" | "gs" | "loc" | "bounce"
+  /** Helicopters: slide, roll/pitch, heading vs track, hover height/drift/heading, approach angle, speed rising. */
+  | "slide" | "att" | "yaw" | "hov" | "hdrift" | "hhdg" | "ang" | "acc";
 export type Item = { k: ItemKey; level: 0 | 1 | 2; minus: number; v?: number };
 /** zone: where the touchdown point fell (Tommy 9/12): from the centre of the aiming point. */
 export type Zone = "off" | "short2" | "short1" | "ok" | "long1" | "long2" | "L";
@@ -263,6 +274,7 @@ export function gradeLanding(l: RunwayLanding, ac: string, P: Params, end?: stri
   const items: Item[] = [];
   const add = (k: ItemKey, level: 0 | 1 | 2, v?: number) => items.push({ k, level, minus: level === 0 ? 0 : level === 1 ? slight : far, v });
   const crash = end === "crash" || !!l.crash;
+  if (l.hl && W.std.key === "Elicotteri") return gradeHeli(l, l.hl, W.rate, P, add, items, crash);
   // Rate: softer than the window is only a little out (it floats, lands long); harder is worse.
   const fpm = Math.abs(l.fpm);
   const [rLo, rHi] = W.rate;
@@ -304,4 +316,32 @@ export function gradeLanding(l: RunwayLanding, ac: string, P: Params, end?: stri
   const star = !crash && !off && !big && !long && items.every((x) => x.level === 0);
   if (l.over) return { pts: l.over.pts, auto: false, items, off, long, big, star: star && l.over.pts === 5, crash: l.over.pts === 0, zone };
   return { pts, auto: true, items, off, long, big, star, crash, zone };
+}
+
+/** Helicopters (Tommy 11/12/2026): no touchdown point, centreline, dots or circuit; approach,
+ *  hover, slide and attitude instead. Softer than the window is never wrong (a hover landing is ~0 ft/min). */
+function gradeHeli(l: RunwayLanding, h: HeliLanding, rate: [number, number], P: Params, add: (k: ItemKey, level: 0 | 1 | 2, v?: number) => void, items: Item[], crash: boolean): LandingGrade {
+  const lv = (v: number, [a, b]: [number, number]) => (v <= a ? 0 : v <= b ? 1 : 2) as 0 | 1 | 2;
+  const fpm = Math.abs(l.fpm);
+  add("rate", fpm <= rate[1] ? 0 : fpm <= num(P, "hRate") ? 1 : 2, fpm);
+  if (l.g > 1.001 && !crash) add("g", lv(l.g, range(P, "ldG")), l.g);
+  add("slide", slideLevel(h, P), Math.hypot(h.sl[0], h.sl[1]));
+  const att = Math.max(Math.abs(h.roll ?? 0), Math.abs(l.pitch ?? 0));
+  if (h.roll !== null || (l.pitch !== null && l.pitch !== undefined)) add("att", lv(att, range(P, "hAtt")), att);
+  if (h.yaw !== undefined) add("yaw", lv(Math.abs(h.yaw), range(P, "hYaw")), h.yaw);
+  if (h.hov) {
+    const hs = h.hov.pts.map((p) => p[1]), mid = hs.reduce((a, x) => a + x, 0) / hs.length;
+    const dh = Math.max(...hs.map((x) => Math.abs(x - mid))), dd = Math.max(...h.hov.pts.map((p) => Math.hypot(p[2], p[3])));
+    add("hov", lv(dh, range(P, "hHovH")), r1(dh)); add("hdrift", lv(dd, range(P, "hHovD")), r1(dd)); add("hhdg", lv(h.hov.hdg, range(P, "hHovY")), h.hov.hdg);
+  }
+  const ap = l.path?.length ? heliApproach(l.path, P) : undefined;
+  if (ap?.dev !== undefined) add("ang", lv(ap.dev, range(P, "hAng")), ap.dev);
+  if (ap && ap.pts.length >= 4) { const [a, b] = range(P, "hAcc"); add("acc", ap.acc <= a ? 0 : ap.acc <= b ? 1 : 2, ap.acc); }
+  const big = !!l.bounce;
+  if (big) items.push({ k: "bounce", level: 2, minus: num(P, "ldBounce"), v: l.bounce!.h });
+  let pts = Math.max(1, Math.round(5 - items.reduce((a, x) => a + x.minus, 0)));
+  if (crash) pts = 0;
+  const star = !crash && !big && items.every((x) => x.level === 0);
+  if (l.over) return { pts: l.over.pts, auto: false, items, off: false, long: false, big, star: star && l.over.pts === 5, crash: l.over.pts === 0 };
+  return { pts, auto: true, items, off: false, long: false, big, star, crash };
 }

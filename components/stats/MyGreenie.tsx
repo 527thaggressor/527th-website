@@ -4,6 +4,7 @@
 // wires and grades, qualifications and milestones, recurring faults with the LSO's
 // advice (what to fix), the three grids glideslope / speed / lineup and the NATOPS-style sheet.
 import { useMemo, useState } from "react";
+import { StatsNote } from "./StatsNote";
 import { gpa, ord, GRADE_POINTS, type FlightLog, type LogPass } from "@/lib/flight-log";
 import { CARRIER_AC, GRADE_STYLE } from "@/lib/greenie";
 import { withDefaults, range, num, win, type Params } from "@/lib/stats-params";
@@ -101,6 +102,7 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
   const avgOf = (xs: LogPass[]) => fmt(gpa(xs, last), lang);
   return (
     <div className="stx mygr">
+      <StatsNote lang={lang} />
       <GreenieBoard log={log} lang={lang} params={params} only={me} />
       <div className="schips">
         {chip<"" | "d" | "n">("", dn, setDn, L.all)}{chip<"" | "d" | "n">("d", dn, setDn, L.day)}{chip<"" | "d" | "n">("n", dn, setDn, L.night)}

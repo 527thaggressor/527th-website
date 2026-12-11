@@ -4,7 +4,7 @@
 import type { Lang } from "./i18n.ts";
 
 export type Coal = "blue" | "red";
-export type Kind = "training" | "operation" | "campaign" | "meeting";
+export type Kind = "training" | "operation" | "campaign" | "meeting" | "impromptu" | "free";
 export type MissionKind = "PvE" | "PvP" | "PvPvE" | "Training";
 export type Era = "ww2" | "ecw" | "lcw" | "modern";
 export type Wx = "clear" | "cloudy" | "rain" | "snow" | "fog" | "dust";
@@ -62,6 +62,8 @@ export type OpData = {
   joint?: boolean;               // organised together with the invited allied groups (Tommy 8/12)
   /** "Evento da DKS" (Tommy 8/12): the op on the planner it comes from; flights, seats and answers follow it. */
   dks?: PlannerLink;
+  /** "Posto da scegliere" (Tommy 11/12): deadline and DM reminders for who says "Ci sono" without a seat (lib/seat-nudge.ts). */
+  seatBy?: import("./seat-nudge.ts").SeatBy;
 };
 /** An event made from a planner op (DKS). Date, duration, map, flights, seats and answers are the planner's,
  *  re-read every 10 minutes by the sync (lib/planner-events.ts); the rest is the site's. */
@@ -93,7 +95,7 @@ export const mayEdit = (op: Pick<OpData, "editor" | "collab"> | undefined, who: 
 export type SeeAll = { staff?: boolean; roles?: string[]; users?: string[] };
 
 export const SITUATION_ROOM = "996848559490089051";
-export const KIND_COLORS: Record<Kind | "jatf" | "allies", string> = { campaign: "#ec1b30", operation: "#f28a1c", training: "#f3b223", meeting: "#a77bf3", jatf: "#3a6fd8", allies: "#3fbf6a" };
+export const KIND_COLORS: Record<Kind | "jatf" | "allies", string> = { campaign: "#ec1b30", operation: "#f28a1c", training: "#f3b223", meeting: "#a77bf3", impromptu: "#2bb3a3", free: "#8a8d96", jatf: "#3a6fd8", allies: "#3fbf6a" };
 export const COAL_COLORS: Record<Coal, string> = { blue: "#4f8dff", red: "#ff5a64" };
 export const WX: Wx[] = ["clear", "cloudy", "rain", "snow", "fog", "dust"];
 

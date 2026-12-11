@@ -150,7 +150,7 @@ function Uploader({ t, lang, d, members, evs, onDone }: { t: T; lang: string; d:
   return (
     <>
       {!d.drive && <p className="warn">{t.driveOff}</p>}
-      <div className={`mdrop${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}>
+      <div className={`mdrop${over ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }} onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}>
         <p><b className="disp">{t.drop}</b> <span className="meta">{t.or}</span> <button type="button" className="btn s o" onClick={() => pick.current?.click()}>{t.choose}</button></p>
         <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
         <p className="meta">{t.dropD}</p>

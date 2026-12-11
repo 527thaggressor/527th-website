@@ -22,7 +22,11 @@ export type Post = { tacview?: EvFile; files: EvFile[]; links: { url: string; la
 // Tacview pilot → Discord id ("" = nobody, "__ai" = an AI, hidden from now on).
 // manual: signed up, not found in the Tacview, present all the same; flights: who
 // flew without signing up → the flight they were in (Tommy, 7/12/2026).
-export type TacMap = { pilots: { name: string; aircraft: string; coal?: string }[]; map: Record<string, string>; manual?: string[]; flights?: Record<string, string> };
+export type TacMap = { pilots: { name: string; aircraft: string; coal?: string }[]; map: Record<string, string>; manual?: string[]; flights?: Record<string, string>;
+  /** Multicrew (Tommy 11/12): Tacview pilot → Discord ids of the other seats (RIO, CPG, WSO…), by hand or from the hook script. */
+  crew?: Record<string, string[]> };
+/** Everyone a TacMap says was in the air: pilots and crew. */
+export const tacIds = (tm: TacMap) => [...new Set([...Object.values(tm.map), ...Object.values(tm.crew ?? {}).flat()].filter((v) => v && v !== AI))];
 export const AI = "__ai";
 
 export const isStaff = (level: string) => ["officer", "warrant"].includes(level);

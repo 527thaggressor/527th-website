@@ -6,6 +6,7 @@ import { SQUAD_ONLY } from "./dcs.ts";
 import { zonedIso } from "./time.ts";
 import { dcsDefaults } from "./callsigns.ts";
 import { cleanMap, type OpMap } from "./intel-map.ts";
+import { SEAT_BY_DEFAULT, type SeatBy } from "./seat-nudge.ts";
 import { SITUATION_ROOM, newId, type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Meeting, type SeeAll, type PlannerLink } from "./ops.ts";
 
 export const ALL = "all";   // "Tutti": anyone on the Discord with a role
@@ -31,6 +32,8 @@ export type Draft = {
   joint?: boolean;
   /** "Evento da DKS" (Tommy 8/12): the op it comes from. */
   dks?: PlannerLink;
+  /** "Posto da scegliere" (Tommy 11/12). */
+  seatBy: SeatBy;
 };
 export const flight = (coal: Coal, aircraft = "F/A-18C"): OpFlight => ({ id: newId("f"), coal, aircraft, name: dcsDefaults(aircraft)[0], number: 1, size: 4, task: "BARCAP" });
 export const EMPTY: Draft = {
@@ -39,6 +42,7 @@ export const EMPTY: Draft = {
   fixed: [flight("blue")], dynOn: { blue: false, red: false }, dyn: [], support: [], files: [], mods: [], holdMin: 120, debrief: false,
   publish: "now", publishAt: "", repeat: { mode: "no", every: 1, count: 4, dates: [] },
   meeting: { place: { kind: "discord", channel: SITUATION_ROOM }, presence: "free", agenda: [], proposals: true },
+  seatBy: SEAT_BY_DEFAULT,
 };
 
 /** The draft as the event the pages read: the v2 data in `op`, plus the old fields the calendar, iCal and Discord still use. */
@@ -58,6 +62,7 @@ export function toEventV2(d: Draft): SquadEvent {
     collab: d.collab?.length ? d.collab : undefined,
     joint: !meeting && d.joint ? true : undefined,
     dks: !meeting && d.dks ? d.dks : undefined,
+    seatBy: !meeting && !dyn.length && !d.dks ? (d.seatBy ?? SEAT_BY_DEFAULT) : undefined,
     seeAll: !meeting && d.coals.length > 1 && d.seeAll && (d.seeAll.staff || d.seeAll.roles?.length || d.seeAll.users?.length) ? d.seeAll : undefined,
   };
   const title = d.kind === "campaign" && d.campaign.name ? `${d.campaign.name} - Day ${d.campaign.day}${d.title ? ` · ${d.title}` : ""}` : d.title || "—";
@@ -81,6 +86,7 @@ export function fromEvent(e: SquadEvent): Partial<Draft> {
     date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
     fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
     holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, collab: op.collab, joint: op.joint, map: op.map, dks: op.dks, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
+    seatBy: op.seatBy ?? SEAT_BY_DEFAULT,
   };
 }
 

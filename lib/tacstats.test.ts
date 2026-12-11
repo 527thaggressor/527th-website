@@ -200,3 +200,24 @@ test("Landing grade: perfect, off the runway, a big bounce", async () => {
   const long = gradeLanding({ ...base, rw: { ...base.rw, along: 1400 } }, "F-16C", P);
   assert.ok(long.long); assert.equal(long.pts, 4);
 });
+
+test("Helicopter landing grade: hover, slide and its arrow (Tommy 11/12)", async () => {
+  const { gradeLanding } = await import("./landing.ts");
+  const { slideDir, slideLevel } = await import("./heli.ts");
+  const { withDefaults } = await import("./stats-params.ts");
+  const P = withDefaults({});
+  const hov = { s: 6, hdg: 3, pts: Array.from({ length: 20 }, (_, i): [number, number, number, number] => [i * 0.3, 4 + Math.sin(i) * 1, Math.sin(i / 3) * 1, 0.5]) };
+  const base = { at: 0, fpm: -60, g: 1.05, gEst: true, carrier: false, pitch: 2, hl: { kind: "hover" as const, sl: [0.5, 0.3] as [number, number], roll: 1, hov } };
+  const ok = gradeLanding(base, "UH-1H", P);
+  assert.equal(ok.pts, 5); assert.ok(ok.star);
+  assert.ok(ok.items.every((x) => !["point", "cl", "gs", "loc", "aoa", "drift"].includes(x.k)));
+  const left = { ...base.hl, sl: [0.5, -3] as [number, number] };
+  const g = gradeLanding({ ...base, hl: left }, "UH-1H", P);
+  assert.equal(g.pts, 5); assert.equal(slideLevel(left, P), 1); assert.equal(slideDir(left.sl), 6);
+  assert.equal(slideDir([-2, 0]), 4); assert.equal(slideDir([2, 2]), 1);
+  // Forward 12 kt is fine without a hover (running landing), well out from a hover.
+  assert.equal(slideLevel({ kind: "run", sl: [12, 0], roll: 0 }, P), 0);
+  assert.equal(slideLevel({ kind: "hover", sl: [12, 0], roll: 0 }, P), 2);
+  // Hard: 400 ft/min is well out of the 100 ft/min window.
+  assert.equal(gradeLanding({ ...base, fpm: -400 }, "UH-1H", P).items.find((x) => x.k === "rate")?.level, 2);
+});

@@ -7,7 +7,9 @@ import { topRule, eventsIn, lastOf, type TopRule } from "./top-rule.ts";
 import { LANDING_STD } from "./landing-std.ts";
 import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
+import { seatOf } from "./crew.ts";
 import { gradeLanding, runwayOf } from "./landing.ts";
+import { slideDir, slideLevel } from "./heli.ts";
 import { readCircuit } from "./circuit.ts";
 import { withDefaults, type Params } from "./stats-params.ts";
 
@@ -16,8 +18,9 @@ export type LogPilot = { id: string; name: string; modex?: string; slug?: string
 /** One sortie: indexes into events and pilots; kills already added up for this sortie. */
 export type LogSortie = { e: number; p: number; ac: string; task: string; t0: number; dur: number; end: Sortie["end"];
   aa: number; ff: number; ag: number; ship: number; helo: number; sead: number; maxAlt: number; maxMach: number; maxG: number; gEst: boolean;
-  aar: number; aarMax: number; land?: { fpm: number; g: number; carrier: boolean } };
-export type LogKill = { e: number; p: number; at: number; kind: "aa" | "ag" | "ship"; share: number; target: string; victim?: string; victimId?: string; weapon?: string; dist?: number; tAlt?: number; helo?: boolean; sead?: boolean };
+  aar: number; aarMax: number; land?: { fpm: number; g: number; carrier: boolean };
+  /** Multicrew: this person's seat (RIO, CPG…) and the pilot at the controls (index into pilots). */ seat?: string; with?: number };
+export type LogKill = { /** credited as crew of the aircraft: not added again to squadron totals */ crew?: boolean; e: number; p: number; at: number; kind: "aa" | "ag" | "ship"; share: number; target: string; victim?: string; victimId?: string; weapon?: string; dist?: number; tAlt?: number; helo?: boolean; sead?: boolean };
 export type LogLoss = { e: number; p: number; at: number; by?: string; byId?: string; weapon?: string; ff?: boolean; crash?: boolean };
 /** Friendly fire (Tommy 8/12): kept apart, never a kill. victim = the Tacview name of a friendly human, when it was one. */
 export type LogFF = { e: number; p: number; at: number; target: string; victim?: string; victimId?: string; weapon?: string };
@@ -28,11 +31,13 @@ export type LogPass = { e: number; p: number; id: string; at: number; ac: string
  *  GA = go-around (doesn't count). id = the sortie's (a go-around: "<sortie>#ga<n>"). */
 export type LogLanding = { e: number; p: number; id: string; at: number; ac: string; pts: number | null; ga?: boolean; auto: boolean;
   night?: boolean; star?: boolean; long?: boolean; big?: boolean; off?: boolean; crash?: boolean; fpm?: number; place?: string;
-  /** Grade of the visual circuit before it (Tommy 9/12: a bar under the round); none without a circuit. */ cg?: number };
+  /** Grade of the visual circuit before it (Tommy 9/12: a bar under the round); none without a circuit. */ cg?: number;
+  /** A helicopter landing (Tommy 11/12: a hexagon, its own tab); sl = the slide's direction (0 forward … 7, clockwise) when out of its window. */
+  heli?: boolean; sl?: number };
 export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[]; landings: LogLanding[] };
 
 /** What one mission brings: its stats, who is who, the mission type of each pilot. */
-export type MissionInput = { event: LogEvent; stats: MissionStats; map: Record<string, string>; task: (id: string) => string };
+export type MissionInput = { event: LogEvent; stats: MissionStats; map: Record<string, string>; task: (id: string) => string; crew?: Record<string, string[]> };
 
 /** DCS type names as people say them ("FA-18C_hornet" → "F/A-18C"). */
 const AC_NAMES: Record<string, string> = { "FA-18C_hornet": "F/A-18C", "F-16C_50": "F-16C", "F-14BU": "F-14B Upgrade", "F-14A-135-GR": "F-14A", "AV8BNA": "AV-8B", "A-10C_2": "A-10C II", "M-2000C": "Mirage 2000C", "JF-17": "JF-17", "F-15ESE": "F-15E", "AH-64D_BLK_II": "AH-64D", "Ka-50_3": "Ka-50", "Mi-24P": "Mi-24P", "SA342M": "Gazelle", "MiG-29A": "MiG-29A", "Su-27": "Su-27", "Su-33": "Su-33", "F-5E-3": "F-5E", "F-4E-45MC": "F-4E", "MirageF1EE": "Mirage F1", "AJS37": "Viggen", "UH-1H": "UH-1H", "Mi-8MT": "Mi-8", "OH58D": "OH-58D", "CH-47Fbl1": "CH-47F" };
@@ -54,6 +59,12 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
     const e = log.events.push(m.event) - 1;
     const who = (tac?: string) => (tac && m.map[tac] && m.map[tac] !== "__ai" ? m.map[tac] : "");
     const moments = live(m.stats.moments);
+    // Multicrew (Tommy 11/12): the other seats of a Tacview pilot's aircraft.
+    const crewOf = (tac?: string, ac?: string) => {
+      const seat = ac ? seatOf(ac) : null; if (!tac || !seat) return [];
+      return (m.crew?.[tac] ?? []).filter((id) => id && id !== "__ai" && id !== who(tac)).slice(0, seat.max).flatMap((id) => { const q = pilot(id); return q < 0 ? [] : [{ q, seat: seat.en }]; });
+    };
+    const acOf = (tac?: string) => (tac ? m.stats.pilots[tac]?.ac ?? m.stats.sorties.find((x) => x.pilot === tac)?.ac : undefined);
     for (const s of live(m.stats.sorties)) {
       const id = who(s.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
@@ -64,20 +75,28 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       log.sorties.push({ e, p, ac: acName(s.ac), task: m.task(id), t0: s.t0, dur: s.dur, end: s.end, ff, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), helo: sum("aa", (x) => !!x.helo), sead: sum("ag", (x) => !!x.sead),
         maxAlt: s.maxAlt, maxMach: s.maxMach, maxG: s.maxG, gEst: s.gEst, aar: s.refuels.length, aarMax: Math.max(0, ...s.refuels.map((r) => r.contact)),
         ...(s.land ? { land: { fpm: s.land.fpm, g: s.land.g, carrier: s.land.carrier } } : {}) });
+      const me = log.sorties[log.sorties.length - 1];
+      for (const c of crewOf(s.pilot, s.ac)) log.sorties.push({ ...me, p: c.q, seat: c.seat, with: p, land: undefined });
       // Landing Board · Atterraggi: runway landings with their grade, and the go-arounds before them.
       if (s.land && !s.land.carrier && s.land.path) {
         const l = s.land, g = gradeLanding(l, acName(s.ac), P, s.end);
         (l.ga ?? []).forEach((at, k) => log.landings.push({ e, p, id: `${s.id}#ga${k}`, at, ac: acName(s.ac), pts: null, ga: true, auto: true, night: l.night }));
-        const cg = readCircuit(l, P, runwayOf(l))?.grade;
-        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place });
+        const heli = !!l.hl && HELO_AC.test(acName(s.ac));
+        const cg = heli ? undefined : readCircuit(l, P, runwayOf(l))?.grade;
+        const sl = heli && slideLevel(l.hl!, P) > 0 ? slideDir(l.hl!.sl) : undefined;
+        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place, ...(heli ? { heli, sl } : {}) });
       }
     }
     for (const x of moments) {
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && !x.tk) log.kills.push({ e, p, at: x.at, kind: x.kind, share: x.share ?? 1, target: x.target ?? "", victim: x.targetPilot, victimId: who(x.targetPilot) || undefined, weapon: x.weapon && weaponName(x.weapon), dist: x.dist, tAlt: x.tAlt, helo: x.helo, sead: x.sead });
+      const crew = crewOf(x.pilot, acOf(x.pilot));
+      if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && !x.tk) {
+        const k: LogKill = { e, p, at: x.at, kind: x.kind, share: x.share ?? 1, target: x.target ?? "", victim: x.targetPilot, victimId: who(x.targetPilot) || undefined, weapon: x.weapon && weaponName(x.weapon), dist: x.dist, tAlt: x.tAlt, helo: x.helo, sead: x.sead };
+        log.kills.push(k, ...crew.map((c) => ({ ...k, p: c.q, crew: true })));
+      }
       if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && x.tk) log.ff.push({ e, p, at: x.at, target: x.target ?? "", victim: x.targetPilot, victimId: who(x.targetPilot) || undefined, weapon: x.weapon && weaponName(x.weapon) });
-      if (x.kind === "loss") log.losses.push({ e, p, at: x.at, by: x.byPilot ?? x.by, byId: who(x.byPilot) || undefined, weapon: x.weapon, ff: x.tk || undefined, crash: x.text === "crash" || undefined });
+      if (x.kind === "loss") for (const q of [p, ...crew.map((c) => c.q)]) log.losses.push({ e, p: q, at: x.at, by: x.byPilot ?? x.by, byId: who(x.byPilot) || undefined, weapon: x.weapon, ff: x.tk || undefined, crash: x.text === "crash" || undefined });
     }
     const shots = new Map<string, LogShots>();
     for (const l of m.stats.launches) {
@@ -100,15 +119,15 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
 // ---------------------------------------------------------------------------
 // Filters (pages): year, last N days, a campaign, training, single operations, aircraft, mission type.
 
-export type Filter = { year?: number; days?: number; campaign?: string; kind?: "training" | "ops"; ac?: string; task?: string };
+export type Filter = { year?: number; days?: number; campaign?: string; kind?: "training" | "ops" | "impromptu" | "free"; ac?: string; task?: string };
 export function filterLog(log: FlightLog, f: Filter, now = Date.now()): FlightLog {
   const okE = log.events.map((e) => {
     const t = Date.parse(e.date);
     if (f.year && new Date(t).getUTCFullYear() !== f.year) return false;
     if (f.days && now - t > f.days * 864e5) return false;
     if (f.campaign && e.campaign !== f.campaign) return false;
-    if (f.kind === "training" && e.kind !== "training") return false;
-    if (f.kind === "ops" && (e.kind === "training" || e.campaign)) return false;
+    if ((f.kind === "training" || f.kind === "impromptu" || f.kind === "free") && e.kind !== f.kind) return false;
+    if (f.kind === "ops" && (e.kind === "training" || e.kind === "impromptu" || e.kind === "free" || e.campaign)) return false;
     return true;
   });
   const okS = (x: { e: number; ac?: string; task?: string }) => okE[x.e] && (!f.ac || x.ac === f.ac);
