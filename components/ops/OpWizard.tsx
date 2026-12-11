@@ -16,6 +16,7 @@ import {
   type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Slot, type Vis, type Meeting, type AgendaItem,
 } from "@/lib/ops";
 import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, draftFromPlanner, type Draft } from "@/lib/op-draft";
+import { SEAT_BY_DEFAULT, SEAT_BY_HOURS, type SeatBy } from "@/lib/seat-nudge";
 import type { PlannerOp } from "@/lib/planners/types";
 import { DKS_TX } from "./dks-text";
 export { toEventV2, fromEvent, EMPTY, type Draft };
@@ -439,6 +440,25 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
       <label>{w.hold}<span className="oprow"><input type="number" min={15} max={1440} step={15} value={d.holdMin} onChange={(e) => set({ holdMin: Math.max(15, +e.target.value || 120) })} /> {w.holdMin}</span><small className="meta">{w.holdD}</small></label>
       <label className="wopt"><input type="checkbox" checked={d.debrief} onChange={(e) => set({ debrief: e.target.checked })} /> <span><b>{w.debrief}</b> {w.debriefD}</span></label>
     </div>
+    {!d.dks && !d.coals.some((c) => d.dynOn[c]) && (() => {
+      // "Posto da scegliere" (Tommy 11/12): only with prepared seats (no dynamic flights).
+      const sb = d.seatBy ?? SEAT_BY_DEFAULT, setSb = (p: Partial<SeatBy>) => set({ seatBy: { ...sb, ...p } });
+      const hrs = (n: number) => (n === 72 ? w.seat3d : w.seatH.replace("{n}", String(n)));
+      const pick = (v: number | null, on: (n: number | null) => void, tpl: string) => (
+        <select value={v == null ? "" : String(v)} disabled={sb.off} onChange={(e) => on(e.target.value ? +e.target.value : null)}>
+          {SEAT_BY_HOURS.map((n) => <option key={n} value={n}>{tpl.replace("{n}", hrs(n))}</option>)}
+          <option value="">{w.seatNone}</option>
+        </select>);
+      return <div className="opseatby" data-guide="wiz-flights/seat">
+        <b>{w.seatBy}</b>
+        <label className="wopt"><input type="checkbox" checked={!!sb.off} onChange={(e) => setSb({ off: e.target.checked || undefined })} /> <span>{w.seatOff}</span></label>
+        <div className={`opseatrows${sb.off ? " off" : ""}`}>
+          <label><span>{w.seatAfter}</span>{pick(sb.after, (n) => setSb({ after: n }), w.seatIn)}</label>
+          <label><span>{w.seatBefore}</span>{pick(sb.before, (n) => setSb({ before: n }), w.seatPre)}</label>
+        </div>
+        <small className="meta">{w.seatD}</small>
+      </div>;
+    })()}
   </>;
 
   const fileRow = (f: EvFile) => (
