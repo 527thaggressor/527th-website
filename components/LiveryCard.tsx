@@ -9,7 +9,7 @@ export function LiveryCard({ l, close }: { l: LiveryPack; close: string }) {
     <>
       <button className="livcard" data-dlg onClick={() => dlg.current?.showModal()}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={l.images[0]} alt={`${l.module}, ${l.name}`} loading="lazy" />
+        <img src={l.thumb ?? l.images[0]} alt={`${l.module}, ${l.name}`} loading="lazy" />
         <span><b>{l.name}</b>{l.author && <small> · {l.author}</small>}<em>{l.images.length}</em></span>
       </button>
       <dialog ref={dlg} className="livdlg" onClick={(e) => { if (e.target === dlg.current) dlg.current?.close(); }}>
