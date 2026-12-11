@@ -19,7 +19,12 @@ export default async function Roster({ params }: { params: Promise<{ lang: strin
   const d = t(lang);
   // Main aircraft: the ones chosen in the profile, else the sheet's Combat Ready (Tommy, 6/12/2026).
   const [list, prof] = await Promise.all([pilots(), profiles().catch(() => ({} as Awaited<ReturnType<typeof profiles>>))]);
-  const ps = list.map((p) => { const top = prof[p.discordId]?.top; return Array.isArray(top) && top.length ? { ...p, combatReady: top } : p; });
+  // The quote: the profile's wins over the sheet's, as on the pilot page.
+  const ps = list.map((p) => {
+    const pr = prof[p.discordId], top = pr?.top;
+    const motto = (pr?.motto !== undefined ? pr.motto : p.motto) || undefined;
+    return { ...p, motto, ...(Array.isArray(top) && top.length ? { combatReady: top } : {}) };
+  });
   return (
     <section className="band">
       <div className="in">

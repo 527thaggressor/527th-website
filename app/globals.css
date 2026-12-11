@@ -380,6 +380,16 @@ h2.disp{margin-bottom:26px}
 .pc .pb .av{width:64px;height:64px;font-size:24px;justify-self:center}
 .pc .pr{display:flex;justify-content:center}
 .pc .rack{margin:0}
+/* Roster card quote: dark box from under the aircraft to the card edges, on hover
+   (computer) or with the red quote button (phone). Tommy 11/12/2026. */
+.pc{position:relative}.pc .pb{position:relative}
+.pc .mt{position:absolute;inset:-5px -12px -14px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 14px;background:rgba(24,25,28,.94);border-radius:0 0 2px 2px;opacity:0;transition:opacity .2s;pointer-events:none}
+.pc .mt>span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:italic 500 15px/1.4 var(--text);color:var(--ink);max-width:24ch;padding-right:2px}
+.pc.open .mt{opacity:1}.pc.open{border-color:var(--red)}
+@media(hover:hover){.pc:hover .mt{opacity:1}}
+.pc .mtq{position:absolute;top:0;right:0;z-index:1;display:flex;align-items:flex-start;justify-content:flex-end;padding:8px 10px;font:700 18px/1 var(--text);color:var(--red);opacity:.85;cursor:pointer;border-radius:0 2px 0 2px}
+.pc.open .mtq{opacity:1}
+@media(hover:none),(max-width:760px){.pc .mtq{width:44px;height:44px;padding:0;align-items:center;justify-content:center;font-size:22px}.pc.open .mtq{background:rgba(236,27,48,.12);border-left:1px solid var(--red);border-bottom:1px solid var(--red)}}
 .kpi{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:520px){.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Modules owned by the squadron */
 .mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:8px 28px;margin-top:12px}
