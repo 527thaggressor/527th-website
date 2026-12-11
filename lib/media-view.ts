@@ -13,6 +13,7 @@ import { featuredFirst } from "./featured.ts";
 import { picUrl, fullUrl } from "./pic.ts";
 export { picUrl, fullUrl };
 export { featuredFirst };
+import { mediaName } from "./module-names.ts";
 import { LIVERY_MODULES, LIVERY_PACKS, liveryModule, type LiveryPack } from "./liveries.ts";
 
 export type MediaFiles = { photos: { module: string; src: string }[]; liveries: { module: string; name: string; images: string[] }[] };
@@ -46,20 +47,20 @@ export function shotMeta(u: Up) {
 /** Every photo in the repository: the old hand-written list, then the module folders. */
 export const repoPhotos = (): { src: string; module: string }[] => [
   ...LIVERIES.map((l) => ({ src: l.src, module: l.aircraft })),
-  ...FILES.photos.filter((p) => !LIVERIES.some((l) => l.src === p.src)),
+  ...FILES.photos.filter((p) => !LIVERIES.some((l) => l.src === p.src)).map((p) => ({ ...p, module: mediaName(p.module) })),
 ];
 /** Every photo: the repository's, then the uploaded ones. */
 export const allPhotos = async (): Promise<{ src: string; module: string }[]> => [
   ...repoPhotos(),
-  ...upPhotos(await ups()).map((u) => ({ src: upSrc(u.id), module: u.module })),
+  ...upPhotos(await ups()).map((u) => ({ src: upSrc(u.id), module: mediaName(u.module) })),
 ];
 /** Known modules first, in the site's order, then any new folder by name. */
 const order = (known: string[], found: string[]) => [...known.filter((k) => found.includes(k)), ...[...new Set(found)].filter((f) => !known.includes(f)).sort()];
 
 export async function shotsView(): Promise<Shot[]> {
   const [c, u] = await Promise.all([caps(), ups()]);
-  const extra = FILES.photos.filter((p) => !SHOTS.some((s) => s.src === p.src)).map((p) => ({ src: p.src, aircraft: p.module }));
-  const mine = upPhotos(u).map((x) => ({ src: upSrc(x.id), aircraft: x.module, ...shotMeta(x) }));
+  const extra = FILES.photos.filter((p) => !SHOTS.some((s) => s.src === p.src)).map((p) => ({ src: p.src, aircraft: mediaName(p.module) }));
+  const mine = upPhotos(u).map((x) => ({ src: upSrc(x.id), aircraft: mediaName(x.module), ...shotMeta(x) }));
   const all: Shot[] = [...SHOTS, ...extra, ...mine];
   return featuredFirst(all, (s) => s.src, c).map((s) => ({ ...s, src: fullUrl(s.src), desc: c[s.src]?.caption ?? undefined }));
 }
@@ -90,9 +91,10 @@ export const repoPacks = (): { module: string; name: string; images: string[] }[
 export async function allPacks(): Promise<{ module: string; name: string; images: string[]; uploaded?: boolean }[]> {
   const out: { module: string; name: string; images: string[]; uploaded?: boolean }[] = repoPacks();
   for (const u of [...(await ups())].reverse().filter((x) => x.kind === "livery")) {
-    const name = u.livery || u.module;
-    let p = out.find((x) => x.module === u.module && x.name.toLowerCase() === name.toLowerCase());
-    if (!p) out.push((p = { module: u.module, name, images: [], uploaded: true }));
+    const mod = mediaName(u.module);
+    const name = u.livery || mod;
+    let p = out.find((x) => x.module === mod && x.name.toLowerCase() === name.toLowerCase());
+    if (!p) out.push((p = { module: mod, name, images: [], uploaded: true }));
     p.images.push(upSrc(u.id));
   }
   return out;
