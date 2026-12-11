@@ -36,7 +36,7 @@ const L = {
     driveOff: "Il Drive non è ancora collegato (DRIVE_SCRIPT_URL e DRIVE_SCRIPT_SECRET su Vercel): per ora le immagini non si possono caricare.",
     dbOff: "Il database non risponde: le modifiche non si possono salvare adesso.",
     all: "Tutti", noCap: "Senza didascalia", photos: "Foto", liveries: "Livree", save: "Salva", saved: "Salvato", err: "Non salvato: riprova.", up: "Più su", down: "Più giù",
-    old: "dal repository", by: "caricata da", shotBy: "da", del: "Elimina", delSure: "Eliminare questa immagine? Sparisce da Media e va nel cestino del Drive.", seen: "Vista", seenBy: "Vista da", isNew: "NUOVA",
+    old: "dal repository", by: "caricata da", shotBy: "da", del: "Elimina", replace: "Sostituisci file", replaced: "Sostituita ✓", delSure: "Eliminare questa immagine? Sparisce da Media e va nel cestino del Drive.", seen: "Vista", seenBy: "Vista da", isNew: "NUOVA",
     membersLead: "Gli scatti che i membri caricano dal debrief. Sono già visibili in Media: qui puoi correggere modulo, mappa e didascalia, metterli in evidenza o eliminarli. Le nuove restano in giallo finché qualcuno non preme \"Vista\" (anche una correzione vale come vista).",
     toSee: "Da vedere", allUp: "Tutte", fromDebrief: "dal debrief di", noneToSee: "Nessuno scatto nuovo da guardare.", none: "Nessuna immagine.",
   },
@@ -55,7 +55,7 @@ const L = {
     driveOff: "Drive isn't linked yet (DRIVE_SCRIPT_URL and DRIVE_SCRIPT_SECRET on Vercel): pictures can't be uploaded for now.",
     dbOff: "The database isn't answering: changes can't be saved right now.",
     all: "All", noCap: "No caption", photos: "Photos", liveries: "Liveries", save: "Save", saved: "Saved", err: "Not saved: try again.", up: "Move up", down: "Move down",
-    old: "from the repository", by: "uploaded by", shotBy: "by", del: "Delete", delSure: "Delete this picture? It leaves Media and goes to the Drive bin.", seen: "Seen", seenBy: "Seen by", isNew: "NEW",
+    old: "from the repository", by: "uploaded by", shotBy: "by", del: "Delete", replace: "Replace file", replaced: "Replaced ✓", delSure: "Delete this picture? It leaves Media and goes to the Drive bin.", seen: "Seen", seenBy: "Seen by", isNew: "NEW",
     membersLead: "Screenshots members upload from the debrief. They're already in Media: here you can fix module, map and caption, feature them or delete them. New ones stay yellow until someone presses \"Seen\" (a fix counts as seen too).",
     toSee: "To check", allUp: "All", fromDebrief: "from the debrief of", noneToSee: "No new screenshots to check.", none: "No pictures.",
   },
@@ -230,6 +230,19 @@ function Card({ t, lang, p, photos, top, members, move, reload, review }: { t: T
     if (ok) reload(); else setMsg(t.err);
   };
   const seen = async () => { setMsg("…"); if (await post({ upload: p.up!.id, seen: true })) reload(); else setMsg(t.err); };
+  // A sharper file for the same picture: caption, featured and place stay.
+  const pick = useRef<HTMLInputElement>(null);
+  const replace = async (file?: File) => {
+    if (!file || !p.up) return;
+    setMsg("…");
+    try {
+      const img = await toWebp(file);
+      const f = new FormData();
+      f.set("id", p.up.id); f.set("file", img.blob, file.name); f.set("width", String(img.width)); f.set("height", String(img.height));
+      const ok = await fetch("/api/zone/media/replace", { method: "POST", body: f }).then((r) => r.ok).catch(() => false);
+      if (ok) { setMsg(t.replaced); reload(); } else setMsg(t.err);
+    } catch { setMsg(t.badImg); }
+  };
   const fresh = review && !p.up?.seenBy;
   return (
     <li className={`${p.featured ? "on" : ""}${fresh ? " new" : ""}`}>
@@ -254,6 +267,8 @@ function Card({ t, lang, p, photos, top, members, move, reload, review }: { t: T
         <div className="medrow">
           <button className="btn s">{t.save}</button>
           {fresh && <button type="button" className="btn s o" onClick={seen}>{t.seen}</button>}
+          {p.up && <button type="button" className="btn s o" onClick={() => pick.current?.click()}>{t.replace}</button>}
+          {p.up && <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => replace(e.currentTarget.files?.[0])} />}
           {p.up && <button type="button" className="mdel" onClick={del}>{t.del}</button>}
           {msg && <small className="meta">{msg}</small>}
         </div>
