@@ -33,7 +33,7 @@ export type LogLanding = { e: number; p: number; id: string; at: number; ac: str
   night?: boolean; star?: boolean; long?: boolean; big?: boolean; off?: boolean; crash?: boolean; fpm?: number; place?: string;
   /** Grade of the visual circuit before it (Tommy 9/12: a bar under the round); none without a circuit. */ cg?: number;
   /** A helicopter landing (Tommy 11/12: a hexagon, its own tab); sl = the slide's direction (0 forward … 7, clockwise) when out of its window. */
-  heli?: boolean; sl?: number };
+  heli?: boolean; sl?: number; /** Where a helicopter landed: field or ship (none = runway, pad, FARP, airport). */ site?: "field" | "ship" };
 export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[]; landings: LogLanding[] };
 
 /** What one mission brings: its stats, who is who, the mission type of each pilot. */
@@ -84,7 +84,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
         const heli = !!l.hl && HELO_AC.test(acName(s.ac));
         const cg = heli ? undefined : readCircuit(l, P, runwayOf(l))?.grade;
         const sl = heli && slideLevel(l.hl!, P) > 0 ? slideDir(l.hl!.sl) : undefined;
-        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place, ...(heli ? { heli, sl } : {}) });
+        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place, ...(heli ? { heli, sl, site: l.hl!.site } : {}) });
       }
     }
     for (const x of moments) {

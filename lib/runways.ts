@@ -50,3 +50,12 @@ export function runwayFor(u: number, v: number, axis: number, list: Runway[] = R
   }
   return best;
 }
+
+/** Whether (u, v) is within `m` metres of a runway of the table (an airport: runway, taxiways, aprons), whatever the course. */
+export function nearRunway(u: number, v: number, m: number, list: Runway[] = RUNWAYS, ll?: [number, number]): boolean {
+  return list.some((r) => {
+    if (ll && r.lat !== undefined && r.lon !== undefined && (Math.abs(ll[0] - r.lat) > 0.3 || Math.abs(ll[1] - r.lon) > 0.3)) return false;
+    const { along, cross } = onAxis(r, u, v);
+    return Math.hypot(Math.max(0, -along, along - r.len), Math.max(0, Math.abs(cross) - r.wid / 2)) <= m;
+  });
+}

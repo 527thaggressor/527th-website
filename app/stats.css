@@ -288,9 +288,12 @@
 .lrd.lhx,.lrd.lhx.e{background:none;border-radius:0;box-shadow:none}
 .lrd.lhx .hx{position:absolute;inset:0;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
 .lrd.lhx.e .hx{background:#2a2b30}
-.lrd.lhx.d .hx{box-shadow:inset 0 0 0 3px #5e1d25}
+.lrd.lhx.d .hx{background:#5e1d25!important}.lrd.lhx.d .hx::after{content:"";position:absolute;inset:3px;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);background:#1b1c20}.gleg .lrd.lhx.d .hx::after{inset:2px}
 .lrd.lhx .n{position:relative}
 .lrd.lhx .bL{padding:1px}
 .hhov{display:grid;grid-template-columns:1fr 220px;gap:16px;align-items:center}
 @media (max-width:640px){.hhov{grid-template-columns:1fr}.hhov svg:last-child{max-width:220px;margin:0 auto}}
 @media (max-width:640px){.ldeb .lkp{grid-template-columns:repeat(3,1fr)}.ldeb .lkp b{font-size:16px}}
+/* Where a helicopter landed (Tommy 11/12, option C): dashed brown = field, full blue = ship. */
+.lrd .cb.sf{background:repeating-linear-gradient(90deg,#8a6a3c 0 4px,transparent 4px 7px)}
+.lrd .cb.ss{background:#2f7fd8}
