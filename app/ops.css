@@ -891,3 +891,8 @@ a.mdout{text-decoration:none}
 .iig-2 .iic-cv{height:230px}.iig-2 .iic-t h2{font-size:28px}
 @media (max-width:960px){.iig-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:720px){.iig-2,.iig-3{grid-template-columns:1fr}.iic.wide{flex-direction:column}.iic.wide .iic-cv{min-height:200px}}
+/* Volo improvvisato / Volo libero (Tommy 11/12): Tacviews of evenings not created as events */
+.otg.k-impromptu,.oce.k-impromptu{background:rgba(43,179,163,.2);color:#8fe3d8}
+.otg.k-free,.oce.k-free{background:rgba(138,141,150,.22);color:#c9cbd1}
+.oleg i.k-impromptu{background:rgba(43,179,163,.6)}.oleg i.k-free{background:rgba(138,141,150,.6)}
+@media(max-width:700px){.oce.k-impromptu{background:rgba(43,179,163,.8)}.oce.k-free{background:rgba(138,141,150,.8)}.ocal-list .k-impromptu{border-left-color:rgba(43,179,163,.8)}.ocal-list .k-free{border-left-color:rgba(138,141,150,.8)}}

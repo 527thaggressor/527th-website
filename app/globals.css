@@ -1626,6 +1626,8 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 .tdrop .tok{color:#7fd18b;font-size:20px;flex:none}
 .tdrop .tname{flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
 .tdrop .tname small{font-size:13px}
+.tdrop .tacts{display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:600px){.tdrop.done{flex-wrap:wrap}.tdrop.done .tname{flex:1 1 calc(100% - 40px)}.tdrop.done .tacts{width:100%;justify-content:flex-start;padding-left:34px}}
 .sform .tdrop{grid-column:1/-1;margin:0}
 /* Drop zone on every file upload (components/DropPick.tsx, Tommy 10/12/2026) */
 .dpick{padding:12px 14px;color:var(--grey)}

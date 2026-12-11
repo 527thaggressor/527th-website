@@ -272,7 +272,7 @@
 .timp .tnext{margin:0;align-self:center}
 .timp .tgo{margin:0;display:flex;justify-content:flex-end;align-items:center}
 .timp .tgo .btn{white-space:nowrap}
-@media(max-width:800px){.sform.timp{grid-template-columns:1fr 1fr}.timp .c2,.timp .c3,.timp .c4,.timp .tchk,.timp .tnext,.timp .tgo{grid-column:1/-1}.timp .c1{grid-column:span 1}.timp .tgo{justify-content:stretch}.timp .tgo .btn{width:100%;justify-content:center}}
+@media(max-width:800px){.sform.timp{grid-template-columns:1fr 1fr}.timp .c2,.timp .c3,.timp .c4,.timp .tchk,.timp .tnext,.timp .tgo{grid-column:1/-1}.timp .c1{grid-column:span 1}.timp .tkind{grid-column:1/-1}.timp .tgo{justify-content:stretch}.timp .tgo .btn{width:100%;justify-content:center}}
 /* Boards (Tommy 11/12/2026): the newest pass/landing is on the left, said in the header; when the
    rounds scroll, the end keeps the same gap as the start (padding of a scroll box is lost at its end). */
 .gboard th .recent{text-transform:none;letter-spacing:0}

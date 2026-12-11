@@ -2,7 +2,7 @@
 import type { Lang } from "./i18n.ts";
 
 const IT = {
-  kinds: { training: "Training", operation: "Operazione", campaign: "Campagna", meeting: "Riunione" },
+  kinds: { training: "Training", operation: "Operazione", campaign: "Campagna", meeting: "Riunione", impromptu: "Volo improvvisato", free: "Volo libero" },
   coal: { blue: "Blu", red: "Rossa" },
   coalLong: { blue: "Coalizione blu", red: "Coalizione rossa" },
   wx: { clear: "Sereno", cloudy: "Nuvoloso", rain: "Pioggia", snow: "Neve", fog: "Nebbia", dust: "Sabbia" },
@@ -42,7 +42,7 @@ const IT = {
 };
 type Tx = typeof IT;
 const EN: Tx = {
-  kinds: { training: "Training", operation: "Operation", campaign: "Campaign", meeting: "Meeting" },
+  kinds: { training: "Training", operation: "Operation", campaign: "Campaign", meeting: "Meeting", impromptu: "Impromptu flight", free: "Free flight" },
   coal: { blue: "Blue", red: "Red" },
   coalLong: { blue: "Blue coalition", red: "Red coalition" },
   wx: { clear: "Clear", cloudy: "Cloudy", rain: "Rain", snow: "Snow", fog: "Fog", dust: "Dust" },

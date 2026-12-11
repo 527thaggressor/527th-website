@@ -4,7 +4,7 @@
 import type { Lang } from "./i18n.ts";
 
 export type Coal = "blue" | "red";
-export type Kind = "training" | "operation" | "campaign" | "meeting";
+export type Kind = "training" | "operation" | "campaign" | "meeting" | "impromptu" | "free";
 export type MissionKind = "PvE" | "PvP" | "PvPvE" | "Training";
 export type Era = "ww2" | "ecw" | "lcw" | "modern";
 export type Wx = "clear" | "cloudy" | "rain" | "snow" | "fog" | "dust";
@@ -93,7 +93,7 @@ export const mayEdit = (op: Pick<OpData, "editor" | "collab"> | undefined, who: 
 export type SeeAll = { staff?: boolean; roles?: string[]; users?: string[] };
 
 export const SITUATION_ROOM = "996848559490089051";
-export const KIND_COLORS: Record<Kind | "jatf" | "allies", string> = { campaign: "#ec1b30", operation: "#f28a1c", training: "#f3b223", meeting: "#a77bf3", jatf: "#3a6fd8", allies: "#3fbf6a" };
+export const KIND_COLORS: Record<Kind | "jatf" | "allies", string> = { campaign: "#ec1b30", operation: "#f28a1c", training: "#f3b223", meeting: "#a77bf3", impromptu: "#2bb3a3", free: "#8a8d96", jatf: "#3a6fd8", allies: "#3fbf6a" };
 export const COAL_COLORS: Record<Coal, string> = { blue: "#4f8dff", red: "#ff5a64" };
 export const WX: Wx[] = ["clear", "cloudy", "rain", "snow", "fog", "dust"];
 

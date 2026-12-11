@@ -100,15 +100,15 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
 // ---------------------------------------------------------------------------
 // Filters (pages): year, last N days, a campaign, training, single operations, aircraft, mission type.
 
-export type Filter = { year?: number; days?: number; campaign?: string; kind?: "training" | "ops"; ac?: string; task?: string };
+export type Filter = { year?: number; days?: number; campaign?: string; kind?: "training" | "ops" | "impromptu" | "free"; ac?: string; task?: string };
 export function filterLog(log: FlightLog, f: Filter, now = Date.now()): FlightLog {
   const okE = log.events.map((e) => {
     const t = Date.parse(e.date);
     if (f.year && new Date(t).getUTCFullYear() !== f.year) return false;
     if (f.days && now - t > f.days * 864e5) return false;
     if (f.campaign && e.campaign !== f.campaign) return false;
-    if (f.kind === "training" && e.kind !== "training") return false;
-    if (f.kind === "ops" && (e.kind === "training" || e.campaign)) return false;
+    if ((f.kind === "training" || f.kind === "impromptu" || f.kind === "free") && e.kind !== f.kind) return false;
+    if (f.kind === "ops" && (e.kind === "training" || e.kind === "impromptu" || e.kind === "free" || e.campaign)) return false;
     return true;
   });
   const okS = (x: { e: number; ac?: string; task?: string }) => okE[x.e] && (!f.ac || x.ac === f.ac);
