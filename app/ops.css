@@ -329,11 +329,11 @@
 .tmrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 16px;margin:10px 0}
 .tmrows label{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tmrows select{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:4px 6px;font:inherit;font-size:13px}
-.tmgrp{margin:12px 0 0;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .tmmore{margin:8px 0;border-top:1px solid var(--line);padding-top:8px}
 .tmmore>summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .tmmore[open]>summary{color:var(--ink)}
 .tmmore .meta{margin:6px 0 0}
+.tmmore.first{border-top:0;padding-top:0;margin-top:12px}
 .tmrows label>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px}
 .tmtag{font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding:1px 5px;border-radius:2px;background:var(--bg2);color:var(--mute)}
 .tmtag.db{color:#6fe08f;background:rgba(63,191,106,.14)}.tmtag.name,.tmtag.modex{color:#8fb8ff;background:rgba(80,140,255,.14)}

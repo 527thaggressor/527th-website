@@ -281,8 +281,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           // Players, names that only look like AI (the filter), names marked AI by hand (Tommy 11/12).
           const players = tm.pilots.filter((p) => tm.map[p.name] !== AI), maybe = tm.pilots.filter((p) => p.doubt && tm.map[p.name] === AI), marked = tm.pilots.filter((p) => !p.doubt && tm.map[p.name] === AI);
           return <>
-            <p className="tmgrp">{L.grpPlayers} ({players.length})</p>
-            <div className="tmrows">{players.map(row)}</div>
+            <details className="tmmore first" open><summary>{L.grpPlayers} ({players.length})</summary><div className="tmrows">{players.map(row)}</div></details>
             {maybe.length > 0 && <details className="tmmore"><summary>{L.grpMaybe} ({maybe.length})</summary><p className="meta">{L.grpMaybeD}</p><div className="tmrows">{maybe.map(row)}</div></details>}
             {marked.length > 0 && <details className="tmmore"><summary>{L.grpMarked} ({marked.length})</summary><div className="tmrows">{marked.map(row)}</div></details>}
           </>;
