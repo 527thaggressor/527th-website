@@ -16,7 +16,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const stored = await (await import("@/lib/db/events")).getEvent(id).catch(() => null);
   const op = stored?.published ? stored.event.op : undefined;
   const fid = req.nextUrl.searchParams.get("f") ?? "";
-  const extra = op ? (await (await import("@/lib/db/items")).items<{ files?: import("@/lib/ops").EvFile[] }>(id, ["post", "debrief", "intel"])).flatMap((i) => i.data.files ?? []) : [];
+  const extra = op ? (await (await import("@/lib/db/items")).items<{ files?: import("@/lib/ops").EvFile[]; tacview?: import("@/lib/ops").EvFile }>(id, ["post", "debrief", "intel"])).flatMap((i) => [...(i.data.files ?? []), ...(i.data.tacview ? [i.data.tacview] : [])]) : [];
   const f = op && [...op.files, ...extra].find((x) => x.id === fid);
   if (!op || !stored || !f) return NextResponse.json({ error: "not-found" }, { status: 404 });
   const { canOpen, isOver } = await import("@/lib/ops");
