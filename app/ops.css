@@ -896,3 +896,11 @@ a.mdout{text-decoration:none}
 .otg.k-free,.oce.k-free{background:rgba(138,141,150,.22);color:#c9cbd1}
 .oleg i.k-impromptu{background:rgba(43,179,163,.6)}.oleg i.k-free{background:rgba(138,141,150,.6)}
 @media(max-width:700px){.oce.k-impromptu{background:rgba(43,179,163,.8)}.oce.k-free{background:rgba(138,141,150,.8)}.ocal-list .k-impromptu{border-left-color:rgba(43,179,163,.8)}.ocal-list .k-free{border-left-color:rgba(138,141,150,.8)}}
+/* Caricamento del Tacview (Tommy 11/12) */
+.tacload ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tacload li{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px}
+.tacload li span{width:16px;display:inline-grid;place-items:center;flex:none}
+.tacload li.done{color:var(--grey)}.tacload li.done span{color:#7fd18b}
+.tacload li.now{color:var(--ink);font-weight:600}
+.tacload .spin{display:block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:tlspin .8s linear infinite}
+@keyframes tlspin{to{transform:rotate(360deg)}}

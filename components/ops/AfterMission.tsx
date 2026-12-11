@@ -42,7 +42,7 @@ const TX = {
     s4: "5 · Feedback per il mission editor", vote: "Voto alla missione", comment: "Commento", commentNeed: "Con un voto fino a 7 serve due righe di commento: cosa non ha funzionato?",
     s5: "6 · Bravo Zulu", pos: "Positivo", neg: "Negativo", who: "A chi", reason: "Motivo (facoltativo)", addBz: "Aggiungi",
     s6: "7 · Intel", intelD: "Solo l'essenziale: posizioni SAM, schermate del TGP… Finisce nell'Intel della campagna.", type: "Tipo", what: "Cosa", desc: "Breve descrizione", coords: "Coordinate", alt: "Quota (ft)", photos: "Foto", addIntel: "Aggiungi voce", side: "Fazione", enemy: "Nemico", friendly: "Alleato", color: "Colore", otherColor: "Altro colore", onMap: "Non ho le coordinate: indica sulla mappa", mapHint: "Clicca dove si trova, più o meno: il segnalino sarà tratteggiato (posizione approssimata).", useHere: "Usa questo punto", approxPos: "Posizione approssimata dalla mappa", moveMap: "Sposta sulla mappa", state: { active: "Attivo", unconfirmed: "Non confermato", destroyed: "Distrutto" },
-    s7: "8 · File", send: "Invia il debrief", sending: "Invio…", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", reconMissing: "Scrivi la ricostruzione.", voteMissing: "Dai un voto da 1 a 10.", tacUp: "Caricamento del Tacview…", tacBad: "Non riesco a leggere questo file Tacview.",
+    s7: "8 · File", send: "Invia il debrief", sending: "Invio…", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", reconMissing: "Scrivi la ricostruzione.", voteMissing: "Dai un voto da 1 a 10.", tacUp: "Caricamento del Tacview…", tacSteps: ["Lettura del file", "Copia nell'Hangar", "Abbinamento dei nomi", "Calcolo delle statistiche"], tacWait: "Può volerci qualche minuto con i file grandi: non chiudere la pagina.", tacBad: "Non riesco a leggere questo file Tacview.",
     matchD2: "Nome Tacview a sinistra, membro a destra. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente, ma puoi cliccarlo e segnarlo presente.",
     signed: "Iscritti", others: "Altri membri", isAi: "È un'IA: non mostrarlo più",
     why: { db: "dal database", name: "dal nome", modex: "dal modex", none: "da assegnare", hand: "scelto a mano" },
@@ -65,7 +65,7 @@ const TX = {
     s4: "5 · Feedback for the mission editor", vote: "Rating", comment: "Comment", commentNeed: "With a rating of 7 or less, give two lines: what didn't work?",
     s5: "6 · Bravo Zulu", pos: "Positive", neg: "Negative", who: "To", reason: "Why (optional)", addBz: "Add",
     s6: "7 · Intel", intelD: "Just the essentials: SAM positions, TGP shots… It goes to the campaign Intel.", type: "Type", what: "What", desc: "Short description", coords: "Coordinates", alt: "Altitude (ft)", photos: "Photos", addIntel: "Add entry", side: "Side", enemy: "Enemy", friendly: "Friendly", color: "Colour", otherColor: "Other colour", onMap: "No coordinates: show it on the map", mapHint: "Click roughly where it is: the marker will be dashed (approximate position).", useHere: "Use this point", approxPos: "Approximate position from the map", moveMap: "Move on the map", state: { active: "Active", unconfirmed: "Unconfirmed", destroyed: "Destroyed" },
-    s7: "8 · Files", send: "Send the debrief", sending: "Sending…", cancel: "Close", err: "Couldn't save: try again.", reconMissing: "Write the reconstruction.", voteMissing: "Give a rating from 1 to 10.", tacUp: "Uploading the Tacview…", tacBad: "Can't read this Tacview file.",
+    s7: "8 · Files", send: "Send the debrief", sending: "Sending…", cancel: "Close", err: "Couldn't save: try again.", reconMissing: "Write the reconstruction.", voteMissing: "Give a rating from 1 to 10.", tacUp: "Uploading the Tacview…", tacSteps: ["Reading the file", "Copy to the Hangar", "Matching the names", "Working out the statistics"], tacWait: "It can take a few minutes with big files: don't close the page.", tacBad: "Can't read this Tacview file.",
     matchD2: "Tacview name on the left, member on the right. Attendance comes from here: signed up but not in the Tacview counts as absent, but you can click them and mark them present.",
     signed: "Signed up", others: "Other members", isAi: "It's an AI: don't show it again",
     why: { db: "from the database", name: "from the name", modex: "from the modex", none: "to assign", hand: "picked by hand" },
@@ -106,6 +106,8 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [post, setPost] = useState<Post | null>(null);
   const [tm, setTm] = useState<TacMap | null>(null);
   const dup = useTacDup(lang);
+  // Tommy 11/12: while a Tacview is being loaded a popup says so, step by step (it can take a while).
+  const [tacStep, setTacStep] = useState<number | null>(null);
   const [view, setView] = useState<EvFile | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [fmtV] = useCoordFormat();
@@ -175,24 +177,26 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       const text = await readAcmi(f);
       setMsg(dup.checking);
       const a = checked ? { go: true, sha: await tacSha(f) } : await dup.check(f, ev.id);
-      if (!a.go) { setMsg(""); return false; }
-      setMsg(L.tacUp);
+      if (!a.go) { setMsg(""); setTacStep(null); return false; }
+      setMsg(L.tacUp); setTacStep(1);
       const pilots = tacviewPilots(text);
       // The file in the Hangar: if the FTP is down the rest goes on all the same.
       const path = await uploadFile(folder, f).catch(() => "");
       if (path) await savePost({ ...(post ?? { files: [], links: [] }), tacview: { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" } });
       // A Tacview loaded again (overwrite): the names already matched by hand stay.
+      setTacStep(2);
       const map = Object.fromEntries(pilots.map((p) => { const was = tm?.map[p.name]; if (was) return [p.name, was]; const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; }));
       const t: TacMap = tm ? { ...tm, pilots, map } : { pilots, map };
       setTm(t);
       await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t }) });
       // Statistics from the same file (Tommy 8/12): worked out here, only the summary is saved.
+      setTacStep(3);
       await tacviewStats(ev.id, text, f.name, false).catch(() => false);
       await recordTac(ev.id, { sha: a.sha, name: f.name, size: f.size, ...tacFacts(text), origin });
       setStatsKey((k) => k + 1);
-      setMsg("");
+      setMsg(""); setTacStep(null);
       return true;
-    } catch { setMsg(L.tacBad); return false; }
+    } catch { setMsg(L.tacBad); setTacStep(null); return false; }
   };
   // Arrived from "Importa Tacview" (Pannello admin): the file chosen there is read now.
   const DX = DKS_TX[lang];
@@ -325,6 +329,13 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       </div>
       {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={st.rows.filter((r) => r.flight && r.id !== me.id)} tac={!!post?.tacview} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}
       {dup.dialog}
+      {tacStep !== null && <div className="opmodal" role="dialog" aria-modal aria-label={L.tacUp}>
+        <div className="opmodal-box tacload">
+          <h3 className="disp">{L.tacUp}</h3>
+          <ol>{L.tacSteps.map((t, i) => <li key={i} className={i < tacStep ? "done" : i === tacStep ? "now" : ""}><span aria-hidden>{i < tacStep ? "✓" : i === tacStep ? <i className="spin" /> : "·"}</span>{t}</li>)}</ol>
+          <p className="meta">{L.tacWait}</p>
+        </div>
+      </div>}
       {readOne && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setReadOne(null)}>
         <div className="opmodal-box wide debread">
           <h3>{L.form} · {readOne.label}</h3>

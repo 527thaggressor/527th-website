@@ -17,7 +17,8 @@ export function TacDrop({ lang, name, info, disabled, onPick, onDiscard }: { lan
   const input = <input ref={inp} type="file" hidden accept=".acmi,.zip" disabled={disabled} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />;
   const drag = {
     onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (!disabled) setOver(true); },
-    onDragLeave: () => setOver(false),
+    // Leaving for a child of the box is not leaving the box (Tommy 11/12: it flickered).
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); },
     onDrop: (e: React.DragEvent) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); },
   };
   if (name && !over) return (
