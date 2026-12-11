@@ -1755,3 +1755,9 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .fold[open]>summary::before{content:"▾"}
 .fold>summary:hover{border-color:#55585f}
 .fold-n{font:600 11px var(--text);letter-spacing:0;padding:1px 7px;border-radius:2px;background:rgba(236,27,48,.12);border:1px solid var(--red);color:#fff}
+/* Titolo di sezione apribile (livello sopra .fold): font dei titoli, freccina rossa, numero .fold-n. */
+.foldh>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font:600 20px/1.2 var(--display);color:var(--ink);user-select:none}
+.foldh>summary::-webkit-details-marker{display:none}
+.foldh>summary::before{content:"▸";color:var(--red);font-size:15px;width:12px}
+.foldh[open]>summary::before{content:"▾"}
+.foldh>summary .fold-n{font-size:12px}
