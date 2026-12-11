@@ -342,9 +342,13 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       {dup.dialog}
       {tacStep !== null && <div className="opmodal" role="dialog" aria-modal aria-label={L.tacUp}>
         <div className="opmodal-box tacload">
+          <div className="tltxt">
           <h3 className="disp">{L.tacUp}</h3>
           <ol>{L.tacSteps.map((t, i) => <li key={i} className={i < tacStep ? "done" : i === tacStep ? "now" : ""}><span aria-hidden>{i < tacStep ? "✓" : i === tacStep ? <i className="spin" /> : "·"}</span>{t}</li>)}</ol>
           <p className="meta">{L.tacWait}</p>
+          </div>
+          {/* Tommy 11/12 (option D): the 527th patch with a red loading ring around it */}
+          <div className="tlart" aria-hidden><img src="/img/patch_emb-s.webp" alt="" /><i /></div>
         </div>
       </div>}
       {readOne && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setReadOne(null)}>
