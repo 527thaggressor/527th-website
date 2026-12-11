@@ -29,7 +29,13 @@ const CENTRES: Record<string, [number, number]> = { "Caucaso": [41, 43.5], "Golf
 function header(text: string) {
   const head = text.slice(0, 200_000);
   const get = (k: string) => new RegExp(`(?:^|\\n)0,${k}=([^\\n]*)`).exec(head)?.[1]?.trim() ?? "";
-  const lon = Number(get("ReferenceLongitude")) || 0, lat = Number(get("ReferenceLatitude")) || 0;
+  const rlon = Number(get("ReferenceLongitude")) || 0, rlat = Number(get("ReferenceLatitude")) || 0;
+  // The reference point is only a rounded corner of the map (Caucasus came out as Syria, Tommy
+  // 11/12/2026): where the objects really are says the map. Median of the first positions.
+  const xs: number[] = [], ys: number[] = [];
+  for (const m of head.matchAll(/\n[0-9a-f]+,T=(-?[\d.]+)\|(-?[\d.]+)\|/g)) { xs.push(rlon + Number(m[1])); ys.push(rlat + Number(m[2])); if (xs.length >= 400) break; }
+  const med = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
+  const lon = xs.length ? med(xs) : rlon, lat = ys.length ? med(ys) : rlat;
   let best = "", bd = Infinity;
   for (const [n, [x, y]] of Object.entries(CENTRES)) { const d = (x - lon) ** 2 + (y - lat) ** 2; if (d < bd) { bd = d; best = n; } }
   const times = [...text.slice(-300_000).matchAll(/\n#([\d.]+)/g)];
