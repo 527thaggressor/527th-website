@@ -324,8 +324,8 @@
 .aftbox{display:grid;gap:8px;align-content:start;background:var(--bg3);border-radius:3px;padding:12px}
 .aftbox .ftile{text-decoration:none;background:var(--bg2)}
 .aftlink{flex:1;min-width:200px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:6px 8px;font:inherit;font-size:14px}
-.tacmatch{background:var(--bg3);border-radius:3px;padding:10px 12px}
-.tacmatch summary{cursor:pointer;font-weight:600}
+.tacmatch{background:var(--bg3);border-radius:2px;border-top:2px solid var(--red);padding:14px 16px}
+.tacmatch>summary .tmok{font:500 13px var(--text)}
 .tmrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 16px;margin:10px 0}
 .tmrows label{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tmrows select{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:4px 6px;font:inherit;font-size:13px}
