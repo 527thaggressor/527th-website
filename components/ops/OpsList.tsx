@@ -11,7 +11,7 @@ import { KIND_COLORS, ownsAircraft, type Coal } from "@/lib/ops";
 import { useMe } from "../Zone";
 import { CoverZoom } from "./CoverZoom";
 
-export type ListKind = "campaign" | "operation" | "training" | "meeting" | "jatf" | "allies";
+export type ListKind = "campaign" | "operation" | "training" | "meeting" | "impromptu" | "free" | "jatf" | "allies";
 export type SeatLine = { coal: Coal; text: string; pct: number | null };
 export type ListItem = {
   id: string; kind: ListKind; title: string; date: string; end: number; href?: string; external?: boolean; image?: string; theatre?: string; mission?: string;
@@ -24,14 +24,14 @@ const TX = {
   it: {
     next: "Prossima operazione del 527th", days: "giorni", hours: "ore", mins: "min", live: "In corso", open: "Apri l'evento", upcoming: "In programma", done: "Completate", none: "Nessun evento con questi filtri.",
     show: "Mostra", all: "Tutti", mission: "Missione", mine: "Solo dove sono iscritto", in: "ISCRITTO", reserve: "IN RISERVA", maybe: "FORSE", notIn: "NON ISCRITTO", cancelled: "ANNULLATO", updated: "Aggiornato", more: "Mostra altre",
-    kinds: { campaign: "Campagna", operation: "Operazione", training: "Training", meeting: "Riunione", jatf: "JATF", allies: "Alleati" }, kindsPl: { campaign: "Campagne", operation: "Operazioni", training: "Training", meeting: "Riunioni", jatf: "JATF", allies: "Alleati" },
+    kinds: { campaign: "Campagna", operation: "Operazione", training: "Training", meeting: "Riunione", impromptu: "Volo improvvisato", free: "Volo libero", jatf: "JATF", allies: "Alleati" }, kindsPl: { campaign: "Campagne", operation: "Operazioni", training: "Training", meeting: "Riunioni", impromptu: "Voli improvvisati", free: "Voli liberi", jatf: "JATF", allies: "Alleati" },
     calHint: "Orari nel tuo fuso · clic su un evento per aprirlo", dayHint: "Clic su una giornata per aprirla.", today: "Oggi", ext: "Sito esterno", extSeats: "Iscrizioni sul loro sito",
     blue: "BLU", red: "ROSSA", vs: "vs", noDur: "durata non specificata", completed: "COMPLETATA", present: "presenti", files: "file", debrief: "debrief", hangar: "{n} voli in hangar per te", hangar1: "1 volo in hangar per te",
   },
   en: {
     next: "Next 527th operation", days: "days", hours: "hours", mins: "min", live: "Live", open: "Open the event", upcoming: "Coming up", done: "Completed", none: "No events with these filters.",
     show: "Show", all: "All", mission: "Mission", mine: "Only where I'm signed up", in: "SIGNED UP", reserve: "IN RESERVE", maybe: "MAYBE", notIn: "NOT SIGNED UP", cancelled: "CANCELLED", updated: "Updated", more: "Show more",
-    kinds: { campaign: "Campaign", operation: "Operation", training: "Training", meeting: "Meeting", jatf: "JATF", allies: "Allies" }, kindsPl: { campaign: "Campaigns", operation: "Operations", training: "Training", meeting: "Meetings", jatf: "JATF", allies: "Allies" },
+    kinds: { campaign: "Campaign", operation: "Operation", training: "Training", meeting: "Meeting", impromptu: "Impromptu flight", free: "Free flight", jatf: "JATF", allies: "Allies" }, kindsPl: { campaign: "Campaigns", operation: "Operations", training: "Training", meeting: "Meetings", impromptu: "Impromptu flights", free: "Free flights", jatf: "JATF", allies: "Allies" },
     calHint: "Times in your time zone · click an event to open it", dayHint: "Click a day to open it.", today: "Today", ext: "External site", extSeats: "Sign-ups on their site",
     blue: "BLUE", red: "RED", vs: "vs", noDur: "duration not given", completed: "COMPLETED", present: "flew", files: "files", debrief: "debrief", hangar: "{n} flights in your hangar", hangar1: "1 flight in your hangar",
   },
@@ -223,7 +223,7 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
       <div className="ofilt" data-guide="ops/filters">
         <span className="lbl">{L.show}</span>
         <button type="button" className={kinds.length ? "chip" : "chip on"} onClick={() => setKinds([])}>{L.all}</button>
-        {(["training", "operation", "campaign", "meeting", "jatf", "allies"] as ListKind[]).map((k) => <button type="button" key={k} className={kinds.includes(k) ? "chip on" : "chip"} onClick={() => toggle(setKinds, k)}>{L.kindsPl[k]}</button>)}
+        {(["training", "operation", "campaign", "meeting", "impromptu", "free", "jatf", "allies"] as ListKind[]).map((k) => <button type="button" key={k} className={kinds.includes(k) ? "chip on" : "chip"} onClick={() => toggle(setKinds, k)}>{L.kindsPl[k]}</button>)}
         <span className="lbl sep">{L.mission}</span>
         {["PvE", "PvP", "PvPvE"].map((m) => <button type="button" key={m} className={missions.includes(m) ? "chip on" : "chip"} onClick={() => toggle(setMissions, m)}>{m}</button>)}
         {me && <button type="button" className={`chip sep${onlyMine ? " on" : ""}`} onClick={() => setOnlyMine(!onlyMine)}>{L.mine}</button>}

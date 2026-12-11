@@ -15,7 +15,7 @@ const TX = {
   it: {
     lead: "Tutti i debrief delle missioni finite. «Modifica» corregge il testo di qualunque debrief (resta chi l'ha scritto, si segna chi l'ha corretto) e riscrive la copia su Drive.",
     any: "Tutte", anyM: "Tutti", mission: "Missione", pilot: "Pilota", editor: "Editor", aircraft: "Aereo", outcome: "Esito", period: "Periodo",
-    groups: { campaign: "Campagne", operation: "Operazioni singole", training: "Training" } as Record<string, string>,
+    groups: { campaign: "Campagne", operation: "Operazioni singole", training: "Training", impromptu: "Voli improvvisati", free: "Voli liberi" } as Record<string, string>,
     periods: { all: "Sempre", "30": "Ultimi 30 giorni", "90": "Ultimi 90 giorni", "365": "Ultimo anno" } as Record<string, string>,
     out: { success: "Raggiunto", partial: "Parziale", fail: "Non raggiunto", missing: "Mancante" } as Record<string, string>,
     nRows: "voli", nDone: "debrief scritti", nMiss: "mancanti", nAvg: "voto medio all'editor",
@@ -28,7 +28,7 @@ const TX = {
   en: {
     lead: "Every debrief of the missions that are over. «Edit» corrects the text of any debrief (who wrote it stays, who corrected it is noted) and writes the Drive copy again.",
     any: "All", anyM: "All", mission: "Mission", pilot: "Pilot", editor: "Editor", aircraft: "Aircraft", outcome: "Outcome", period: "Period",
-    groups: { campaign: "Campaigns", operation: "Single operations", training: "Training" } as Record<string, string>,
+    groups: { campaign: "Campaigns", operation: "Single operations", training: "Training", impromptu: "Impromptu flights", free: "Free flights" } as Record<string, string>,
     periods: { all: "Ever", "30": "Last 30 days", "90": "Last 90 days", "365": "Last year" } as Record<string, string>,
     out: { success: "Achieved", partial: "Partial", fail: "Not achieved", missing: "Missing" } as Record<string, string>,
     nRows: "flights", nDone: "debriefs written", nMiss: "missing", nAvg: "average vote to the editor",
@@ -119,7 +119,7 @@ export function AdminDebriefs({ lang }: { lang: string }) {
       <div className="mdfilt">
         <label>{L.mission}<select value={f.mission} onChange={set("mission")}><option value="">{L.any}</option>
           {opts.camps.map((c) => <optgroup key={c} label={c}><option value={`c:${c}`}>{c} · {L.any.toLowerCase()}</option>{opts.campDays(c).map((r) => <option key={r.event} value={`e:${r.event}`}>Day {r.campaign!.day} · {r.title}</option>)}</optgroup>)}
-          {(["training", "operation"] as const).map((k) => opts.single(k).length > 0 && <optgroup key={k} label={L.groups[k]}><option value={`k:${k}`}>{L.groups[k]} · {L.any.toLowerCase()}</option>{opts.single(k).map((r) => <option key={r.event} value={`e:${r.event}`}>{day(r.date)} · {r.title}</option>)}</optgroup>)}
+          {(["training", "operation", "impromptu", "free"] as const).map((k) => opts.single(k).length > 0 && <optgroup key={k} label={L.groups[k]}><option value={`k:${k}`}>{L.groups[k]} · {L.any.toLowerCase()}</option>{opts.single(k).map((r) => <option key={r.event} value={`e:${r.event}`}>{day(r.date)} · {r.title}</option>)}</optgroup>)}
         </select></label>
         <label>{L.pilot}<select value={f.pilot} onChange={set("pilot")}><option value="">{L.anyM}</option>{opts.pilots.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
         <label>{L.editor}<select value={f.editor} onChange={set("editor")}><option value="">{L.anyM}</option>{opts.editors.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>

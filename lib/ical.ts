@@ -30,7 +30,7 @@ export type IcsItem = {
   alarm?: number;   // minutes before the start for a reminder; none when absent
 };
 
-const TYPE: Record<string, [string, string]> = { training: ["Training", "Training"], operation: ["Operazione", "Operation"], campaign: ["Campagna", "Campaign"], meeting: ["Riunione", "Meeting"] };
+const TYPE: Record<string, [string, string]> = { training: ["Training", "Training"], operation: ["Operazione", "Operation"], campaign: ["Campagna", "Campaign"], meeting: ["Riunione", "Meeting"], impromptu: ["Volo improvvisato", "Impromptu flight"], free: ["Volo libero", "Free flight"] };
 
 export function fromSquadEvent(e: SquadEvent, site: string, lang: "it" | "en" = "it"): IcsItem {
   const url = `${site}/${lang}/operazioni/${e.id}`;
