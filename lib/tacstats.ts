@@ -104,15 +104,15 @@ function airborneAt(o: Obj, t: number) {
 }
 
 /** Everything the statistics need from one Tacview file. */
-export function analyze(text: string, fileName: string, params?: Params): MissionStats {
-  return analyzeAcmi(parseAcmi(text), fileName, params);
+export function analyze(text: string, fileName: string, params?: Params, known?: Set<string>): MissionStats {
+  return analyzeAcmi(parseAcmi(text), fileName, params, known);
 }
 
-export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionStats {
+export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set<string>): MissionStats {
   const P = withDefaults(pIn);
   const objs = [...a.objects.values()];
   const air = objs.filter((o) => (o.kind === "plane" || o.kind === "helo") && o.t.length > 1);
-  const humans = air.filter((o) => isHumanName(o.pilot, o.name));
+  const humans = air.filter((o) => isHumanName(o.pilot, o.name, known));
   const weapons = objs.filter((o) => o.kind === "weapon" && o.t.length);
   const ships = objs.filter((o) => o.kind === "ship" && o.t.length);
   const carriers = ships.filter((o) => CARRIER.test(o.type) || CARRIER.test(o.name));
@@ -173,13 +173,13 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
     const tgt = a.objects.get(tid)!;
     const shooters = [...new Map(ws.flatMap((w) => { const s = shooter.get(w.id); return s ? [[s.pilot || s.id, s] as [string, Obj]] : []; })).values()];
     if (!shooters.length) continue;
-    const names = shooters.map((s) => (isHumanName(s.pilot, s.name) ? s.pilot : label(s)));
+    const names = shooters.map((s) => (isHumanName(s.pilot, s.name, known) ? s.pilot : label(s)));
     for (const s of shooters) {
-      if (!isHumanName(s.pilot, s.name)) continue;
+      if (!isHumanName(s.pilot, s.name, known)) continue;
       const w = ws.find((x) => shooter.get(x.id) === s)!;
       const kind = tgt.kind === "plane" || tgt.kind === "helo" ? "aa" : tgt.kind === "ship" ? "ship" : "ag";
       const lp = posAt(s, w.t0), tp = posAt(tgt, w.t0);
-      moments.push({ id: mid(kind, tgt.t1, s.pilot, tgt.id), at: epoch(a, tgt.t1), kind, pilot: s.pilot, ac: label(s), coal: coalOf(s), target: label(tgt), targetPilot: isHumanName(tgt.pilot, tgt.name) ? tgt.pilot : undefined,
+      moments.push({ id: mid(kind, tgt.t1, s.pilot, tgt.id), at: epoch(a, tgt.t1), kind, pilot: s.pilot, ac: label(s), coal: coalOf(s), target: label(tgt), targetPilot: isHumanName(tgt.pilot, tgt.name, known) ? tgt.pilot : undefined,
         weapon: w.name, ...(shooters.length > 1 ? { with: names, share: r1(1 / shooters.length, 3) } : {}), helo: tgt.kind === "helo" || undefined,
         sead: kind === "ag" && SEAD.test(`${tgt.type} ${tgt.name}`) ? true : undefined, tk: !enemy(s, tgt) || undefined,
         dist: lp && tp ? Math.round(dist3(lp, tp)) : undefined, alt: lp ? Math.round(lp.z) : undefined, tAlt: tp ? Math.round(tp.z) : undefined });
@@ -189,7 +189,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
   // Launches (the A/A ones with the geometry asked by Tommy 8/12).
   for (const w of weapons) {
     const s = shooter.get(w.id);
-    if (!s || !isHumanName(s.pilot, s.name)) continue;
+    if (!s || !isHumanName(s.pilot, s.name, known)) continue;
     const tgt = hitOf.get(w.id);
     const aa = (tgt ? tgt.kind === "plane" || tgt.kind === "helo" : false) || AA_WPN.test(w.name);
     const l: Launch = { id: mid("l", w.t0, s.pilot, w.id), at: epoch(a, w.t0), pilot: s.pilot, ac: label(s), weapon: w.name || "?", aa, hit: !!tgt && enemy(s, tgt), target: tgt ? label(tgt) : undefined };
@@ -312,7 +312,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
       if (!sg.air) moments.push({ id: mid("takeoff", sg.t0, o.pilot), at: epoch(a, sg.t0), kind: "takeoff", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(offs, sg.t0) });
       if (sg.landed) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
       if (end === "lost" || end === "ejected" || end === "crash") {
-        moments.push({ id: mid("loss", o.t1, o.pilot), at: epoch(a, o.t1), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot, killedBy.name) ? killedBy.pilot : undefined,
+        moments.push({ id: mid("loss", o.t1, o.pilot), at: epoch(a, o.t1), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot, killedBy.name, known) ? killedBy.pilot : undefined,
           weapon: hits.get(o.id)?.[0]?.name, tk: killedBy && !enemy(killedBy, o) ? true : undefined, text: end === "crash" ? "crash" : undefined });
         if (chute) moments.push({ id: mid("eject", chute.t0, o.pilot), at: epoch(a, chute.t0), kind: "eject", pilot: o.pilot, ac: label(o), coal: coalOf(o) });
       }

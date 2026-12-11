@@ -11,7 +11,7 @@ import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { endsAt, eventFolder, flightName, SUBFOLDER, newId, taskText, type EvFile } from "@/lib/ops";
 import { seatOf } from "@/lib/crew";
-import { tacviewPilots, tacIds, AI, INTEL_TYPES, INTEL_TYPES_EN, type Debrief, type Feedback, type BravoZulu, type Intel, type Post, type TacMap, type KeyPoint, type Outcome } from "@/lib/debrief";
+import { tacviewPilots, tacIds, AI, pickFor, knownNames, INTEL_TYPES, INTEL_TYPES_EN, type Debrief, type Feedback, type BravoZulu, type Intel, type Post, type TacMap, type KeyPoint, type Outcome } from "@/lib/debrief";
 import type { OpState } from "@/lib/op-signup";
 import { suggest } from "@/lib/attendance";
 import type { LatLon } from "@/lib/coords";
@@ -128,11 +128,13 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [dksTac, setDksTac] = useState<"" | "busy" | "err">("");
   // A second Tacview (merged in the statistics): its pilots join the name matching.
   const morePilots = async (text: string) => {
-    if (!tm || !d) return;
-    const add = tacviewPilots(text).filter((p) => !tm.pilots.some((x) => x.name === p.name));
-    if (!add.length) return;
-    const map = { ...tm.map, ...Object.fromEntries(add.map((p) => { const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; })) };
-    await postTm({ ...tm, pilots: [...tm.pilots, ...add], map });
+    if (!tm || !d) return tm;
+    const add = tacviewPilots(text, true).filter((p) => !tm.pilots.some((x) => x.name === p.name));
+    if (!add.length) return tm;
+    const map = { ...tm.map, ...Object.fromEntries(add.map((p) => [p.name, pickFor(p, suggest(p.name, users(), d.tacnames ?? []))])) };
+    const t = { ...tm, pilots: [...tm.pilots, ...add], map };
+    await postTm(t);
+    return t;
   };
   // A mission made from "Importa Tacview" is over by definition, even if the file is from tonight (Tommy 11/12).
   const over = op.imported === "tacview" || Date.now() >= endsAt(ev.date, op.hours);
@@ -180,19 +182,19 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       const a = checked ? { go: true, sha: await tacSha(f) } : await dup.check(f, ev.id);
       if (!a.go) { setMsg(""); setTacStep(null); return false; }
       setMsg(L.tacUp); setTacStep(1);
-      const pilots = tacviewPilots(text);
+      const pilots = tacviewPilots(text, true);
       // The file in the Hangar: if the FTP is down the rest goes on all the same.
       const path = await uploadFile(folder, f).catch(() => "");
       if (path) await savePost({ ...(post ?? { files: [], links: [] }), tacview: { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" } });
       // A Tacview loaded again (overwrite): the names already matched by hand stay.
       setTacStep(2);
-      const map = Object.fromEntries(pilots.map((p) => { const was = tm?.map[p.name]; if (was) return [p.name, was]; const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; }));
+      const map = Object.fromEntries(pilots.map((p) => { const was = tm?.map[p.name]; if (was) return [p.name, was]; return [p.name, pickFor(p, suggest(p.name, users(), d.tacnames ?? []))]; }));
       const t: TacMap = tm ? { ...tm, pilots, map } : { pilots, map };
       setTm(t);
       await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t }) });
       // Statistics from the same file (Tommy 8/12): worked out here, only the summary is saved.
       setTacStep(3);
-      await tacviewStats(ev.id, text, f.name, false).catch(() => false);
+      await tacviewStats(ev.id, text, f.name, false, knownNames(t)).catch(() => false);
       await recordTac(ev.id, { sha: a.sha, name: f.name, size: f.size, ...tacFacts(text), origin });
       setStatsKey((k) => k + 1);
       setMsg(""); setTacStep(null);
