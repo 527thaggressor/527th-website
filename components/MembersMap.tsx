@@ -30,7 +30,7 @@ export function MembersMap({ pilots, lang, t }: { pilots: PilotView[]; lang: str
   const overview: (Pin & { at?: [number, number] })[] = [...pins.filter((p) => !inItaly(p)),
     ...(ita.length ? [{ name: lang === "en" ? "Italy" : "Italia", lon: 12.4, lat: 42.6, pilots: ita.flatMap((p) => p.pilots), count: ita.reduce((n, p) => n + p.count, 0), at: [ix, iy] as [number, number] }] : [])];
   // Detail window: north-west Alps to Apulia, in the same projected coordinates.
-  const [x0, y0] = xy(6.4, 47.3), [x1, y1] = xy(19.2, 39.6);
+  const [x0, y0] = xy(6.4, 47.3), [x1, y1] = xy(18.73, 36.48);
   const box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   const view = (b: { x: number; y: number; w: number; h: number }, list: Pin[], cls: string, labels: boolean) => (
     <div className={`mm ${cls}`} style={{ aspectRatio: `${b.w} / ${b.h}` }}>
