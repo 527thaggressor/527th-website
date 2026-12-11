@@ -47,7 +47,7 @@ const TX = {
     matchD2: "Nome Tacview a sinistra, membro a destra. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente, ma puoi cliccarlo e segnarlo presente.",
     signed: "Iscritti", others: "Altri membri", isAi: "È un'IA: non mostrarlo più",
     why: { db: "dal database", name: "dal nome", modex: "dal modex", none: "da assegnare", hand: "scelto a mano" },
-    hidden: "{n} nomi nascosti perché segnati come IA", showHidden: "Mostra",
+    grpPlayers: "Probabili giocatori", grpMaybe: "Probabili IA", grpMaybeD: "Nomi che sembrano unità del Mission Editor. Se uno è un giocatore, sceglilo dal menu e passa sopra.", grpMarked: "Segnati come IA",
     nPresent: "{n} presenti", absentSigned: "Iscritti assenti (clicca per abbinarli):", byHand: "Presenti senza Tacview:", notSigned: "non iscritto",
     pickD: "{p} era iscritto ma non risulta nel Tacview. A quale nome Tacview corrisponde?", pickName: "— scegli un nome Tacview —", wasThere: "Era presente senza Tacview", free: "libero", now: "ora:",
     countAs: "Conta come", colSq: "Presenza 527th", colJatf: "Presenza JATF",
@@ -70,7 +70,7 @@ const TX = {
     matchD2: "Tacview name on the left, member on the right. Attendance comes from here: signed up but not in the Tacview counts as absent, but you can click them and mark them present.",
     signed: "Signed up", others: "Other members", isAi: "It's an AI: don't show it again",
     why: { db: "from the database", name: "from the name", modex: "from the modex", none: "to assign", hand: "picked by hand" },
-    hidden: "{n} names hidden as AI", showHidden: "Show",
+    grpPlayers: "Likely players", grpMaybe: "Likely AI", grpMaybeD: "Names that look like Mission Editor units. If one is a player, pick them from the menu and they move up.", grpMarked: "Marked as AI",
     nPresent: "{n} present", absentSigned: "Signed up but absent (click to match):", byHand: "Present without Tacview:", notSigned: "not signed up",
     pickD: "{p} signed up but isn't in the Tacview. Which Tacview name is them?", pickName: "— pick a Tacview name —", wasThere: "Was there without Tacview", free: "free", now: "now:",
     countAs: "Counts as", colSq: "527th attendance", colJatf: "JATF attendance",
@@ -118,7 +118,6 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [pick, setPick] = useState<string | null>(null);
   const [col, setCol] = useState<"squadron" | "jatf" | null>(null);
   const [amsg, setAmsg] = useState("");
-  const [showAi, setShowAi] = useState(false);
   const [delAsk, setDelAsk] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
   const [statsKey, setStatsKey] = useState(0);
@@ -257,10 +256,11 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       {d.editor && tm && tm.pilots.length > 0 && <details className="tacmatch" data-guide="after/tacview" open={!conf}>
         <summary>{L.match} ({tm.pilots.filter((p) => tm.map[p.name] !== AI).length}){conf && <span className="tmok"> · ✓ {L.confirmed.replace("{n}", String(conf.count))}</span>}</summary>
         <p className="meta">{L.matchD2}</p>
-        <div className="tmrows">{tm.pilots.filter((p) => tm.map[p.name] !== AI || showAi).map((p) => {
+        {(() => {
+          const row = (p: TacMap["pilots"][number]) => {
           const v = tm.map[p.name] ?? "", tag = v === AI ? null : tagOf(p.name);
-          return <label key={p.name} className={v === AI ? "isai" : ""}><span><b>{p.name}</b> <small className="meta">{p.aircraft}</small>{tag && <small className={`tmtag ${tag}`}>{L.why[tag]}</small>}</span>
-            {v === AI ? <button type="button" className="btn s o" onClick={() => postTm({ ...tm, map: { ...tm.map, [p.name]: "" } })}>{L.forget}</button>
+          return <label key={p.name} className={v === AI && !p.doubt ? "isai" : ""}><span><b>{p.name}</b> <small className="meta">{p.aircraft}</small>{tag && <small className={`tmtag ${tag}`}>{L.why[tag]}</small>}</span>
+            {v === AI && !p.doubt ? <button type="button" className="btn s o" onClick={() => postTm({ ...tm, map: { ...tm.map, [p.name]: "" } })}>{L.forget}</button>
               : <select value={v} onChange={(e) => setTm({ ...tm, map: { ...tm.map, [p.name]: e.target.value } })}>
                 <option value="">{L.nobody}</option>
                 <optgroup label={L.signed}>{st.rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>
@@ -277,8 +277,16 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
                   {(d.squad ?? []).some((u) => !st.rows.some((r) => r.id === u.id)) && <optgroup label={L.others}>{(d.squad ?? []).filter((u) => u.id !== v && !st.rows.some((r) => r.id === u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}{u.modex ? ` (${u.modex})` : ""}</option>)}</optgroup>}
                 </select></span>);
             })()}</label>;
-        })}</div>
-        {tm.pilots.some((p) => tm.map[p.name] === AI) && <p className="meta">{L.hidden.replace("{n}", String(tm.pilots.filter((p) => tm.map[p.name] === AI).length))} · <button type="button" className="linkish" onClick={() => setShowAi(!showAi)}>{showAi ? L.cancel : L.showHidden}</button></p>}
+          };
+          // Players, names that only look like AI (the filter), names marked AI by hand (Tommy 11/12).
+          const players = tm.pilots.filter((p) => tm.map[p.name] !== AI), maybe = tm.pilots.filter((p) => p.doubt && tm.map[p.name] === AI), marked = tm.pilots.filter((p) => !p.doubt && tm.map[p.name] === AI);
+          return <>
+            <p className="tmgrp">{L.grpPlayers} ({players.length})</p>
+            <div className="tmrows">{players.map(row)}</div>
+            {maybe.length > 0 && <details className="tmmore"><summary>{L.grpMaybe} ({maybe.length})</summary><p className="meta">{L.grpMaybeD}</p><div className="tmrows">{maybe.map(row)}</div></details>}
+            {marked.length > 0 && <details className="tmmore"><summary>{L.grpMarked} ({marked.length})</summary><div className="tmrows">{marked.map(row)}</div></details>}
+          </>;
+        })()}
         <div className="tmsum">
           <b>{L.nPresent.replace("{n}", String(presentIds.size))}</b>
           {absent.length > 0 && <p>{L.absentSigned} {absent.map((r) => <button type="button" key={r.id} className="abschip" onClick={() => setPick(r.id)}>{r.name}</button>)}</p>}
