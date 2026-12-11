@@ -9,6 +9,7 @@ import { DebriefBar } from "../ops/DebriefBar";
 import { GulagBar } from "../Gulag";
 import { useMine, findPilot, cap, type Mine, type ZonePilot } from "./ZoneShell";
 import { useMe } from "../Zone";
+import { MyLocation } from "./MyLocation";
 
 const TX = {
   it: {
@@ -137,6 +138,7 @@ export function Plancia({ items, lang, pilots, count, fcount, t }: { items: List
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <div className="zrack">{p.ribbons.map((r) => <img key={r.id} src={r.src} alt={r.name} title={r.name} />)}</div>
           <p><Link className="zlink" href={`/${lang}/roster/${p.slug}`}>{L.pilotPage} →</Link></p></section>}
+        {me.level !== "guest" && <MyLocation lang={lang} />}
       </div>
     </div>
   );

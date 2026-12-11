@@ -19,6 +19,8 @@ export const ACTION_LABEL: Record<string, L> = {
   "let-in": { it: "fatto entrare come guest", en: "let in as guest" }, note: { it: "nota cambiata", en: "note changed" }, "reject-ignore": { it: "respinto ignorato", en: "turned-away ignored" },
   "request-approved": { it: "richiesta confermata", en: "request confirmed" }, "request-denied": { it: "richiesta rifiutata", en: "request refused" }, "request-cancelled": { it: "richiesta annullata", en: "request cancelled" }, "request-failed": { it: "richiesta confermata, non riuscita", en: "request confirmed, failed" },
   "allies-save": { it: "gruppi alleati salvati", en: "allied groups saved" },
+  "loc-set": { it: "posizione sulla mappa", en: "map position" }, "loc-ask": { it: "posizione chiesta", en: "position asked" }, "loc-cancel": { it: "richiesta posizione annullata", en: "position request cancelled" },
+  "loc-remove": { it: "tolto dalla mappa", en: "removed from the map" }, "loc-ok": { it: "posizione confermata", en: "position confirmed" }, "loc-no": { it: "posizione rifiutata", en: "position refused" },
   "file-upload": { it: "file caricato", en: "file uploaded" }, "file-replace": { it: "file sostituito", en: "file replaced" }, "file-rename": { it: "file rinominato", en: "file renamed" },
   "file-delete": { it: "file eliminato", en: "file deleted" }, "file-mkdir": { it: "cartella creata", en: "folder created" }, "file-request": { it: "cancellazione chiesta", en: "deletion asked" },
   "file-approve": { it: "cancellazione approvata", en: "deletion approved" }, "file-deny": { it: "cancellazione negata", en: "deletion denied" },

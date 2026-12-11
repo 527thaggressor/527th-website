@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { PermForm } from "./AdminDb";
 import { groupName } from "@/lib/access-groups";
 import { canActOn } from "@/lib/admin-rights";
+import { AdminLocations } from "./AdminLocations";
 
 // Pannello admin > Membri e accessi (Tommy, 8/12/2026): squadron and guests who use
 // the site, the blocked ones and who was turned away for lack of a role.
@@ -70,6 +71,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
     <p className="meta">{c.lead}</p>
     <p className="dsync"><button type="button" className="btn s o" disabled={dsync.busy} title={c.dsD} onClick={refresh}>{dsync.busy ? c.dsBusy : `⟳ ${c.ds}`}</button>{dsync.text ? <small className={dsync.bad ? "warn" : "meta"} aria-live="polite">{dsync.text}</small> : <small className="meta">{c.dsD}</small>}</p>
     {!data.bot && <p className="meta">{t.st.noBot}</p>}
+    <AdminLocations lang={lang} names={Object.fromEntries([...all, ...guests].map((m) => [m.id, "modex" in m && m.modex ? `${m.modex} ${m.name}` : m.name]))} />
     {data.counts && <div className="akpis">
       <div><b>{data.counts.used}</b><span>{c.used}</span></div>
       <div><b>{data.counts.active}</b><span>{c.active}</span></div>
