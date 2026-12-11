@@ -950,3 +950,4 @@ a.mdout{text-decoration:none}
 .tmmore .tmrows .isai>span{opacity:.6}
 @media (max-width:600px){.tmmore .tmrows{grid-template-columns:1fr}.tmmore .tmrows label{grid-template-columns:1fr}.tmmore .tmrows label>select,.tmmore .tmrows label>.btn,.tmmore .tmrows label>.tmcrew{grid-column:1}}
 .tmmore .tmrows label>.btn{justify-content:center;text-align:center}
+.tmmore>summary,.tmmore[open]>summary{color:#ff6b78}.tmmore>summary::before{color:var(--red)}
