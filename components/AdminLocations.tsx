@@ -47,8 +47,8 @@ export function AdminLocations({ lang, names }: { lang: string; names: Record<st
         </div>
       ))}
     </div>}
-    {placed.length > 0 && <details className="locall">
-      <summary>{L.all} · {placed.length}</summary>
+    {placed.length > 0 && <details className="locall fold">
+      <summary>{L.all} <span className="fold-n">{placed.length}</span></summary>
       {placed.map(([id, e]) => (
         <div key={id} className="locr">
           {edit === id ? <span className="zloc"><b>{nm(id)}</b><LocationPicker lang={lang} busy={busy === id} onSave={(p) => act(id, "set", p)} onCancel={() => setEdit(null)} /></span> : <>
