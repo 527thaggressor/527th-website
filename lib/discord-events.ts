@@ -10,6 +10,7 @@
 // bot: DISCORD_BOT_TOKEN.
 import type { SquadEvent } from "./data.ts";
 import type { SignupState } from "./db/signups.ts";
+import { testerOnly } from "./dcs.ts";
 import type { EventMeta } from "./db/events.ts";
 import { compose } from "./signup-view.ts";
 import { eventEmbed, opEmbed, type Embed, type SeatGroups } from "./embed.ts";
@@ -158,6 +159,8 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   const { meta } = stored;
   // Missions imported from an old Tacview (Pannello admin) are never announced.
   if (meta.imported) return { posted: false };
+  // Testers' events (Tommy 11/12): never on Discord.
+  if (testerOnly(stored.event)) { if (Object.keys(postsOf(meta)).length) await withdraw(id, meta); return { posted: false }; }
   const ev = { ...stored.event, image: imageFor(stored) };
   // Unpublished (back to draft): the posts and the server event go away.
   if (!stored.published) { await withdraw(id, meta); return { posted: false }; }
