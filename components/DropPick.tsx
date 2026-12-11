@@ -18,7 +18,8 @@ export function DropPick({ lang, label, accept, multiple, disabled, onFiles, inl
   const take = (fs: FileList | null) => { if (fs?.length && !disabled) onFiles(fs); };
   const drag = {
     onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (!disabled) setOver(true); },
-    onDragLeave: () => setOver(false),
+    // Leaving for a child of the box is not leaving the box (Tommy 11/12: it flickered).
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); },
     onDrop: (e: React.DragEvent) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); },
   };
   const input = <input ref={inp} type="file" hidden accept={accept} multiple={multiple} disabled={disabled} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />;
