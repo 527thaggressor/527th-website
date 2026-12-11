@@ -4,6 +4,7 @@
 // landings, losses, deleted, modified…), the A/A launches with the geometry, the
 // carrier passes. Editor and admins correct everything: delete a duplicate, edit,
 // add a moment by hand or from the Tacview, add a second Tacview (merged by time).
+import { seatOf } from "@/lib/crew";
 import { TacDrop } from "@/components/TacDrop";
 import { StatsNote } from "./StatsNote";
 import { Dropdown } from "./Dropdown";
@@ -79,6 +80,8 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
   const st = d?.stats;
   const member = (tac?: string) => { const id = tac ? tm?.map[tac] : undefined; return id && id !== "__ai" ? names(id) : null; };
   const who = (tac?: string) => member(tac) ?? tac ?? "—";
+  // Multicrew (Tommy 11/12): the other seats, under the pilot.
+  const crewLine = (tac: string, ac: string) => { const seat = seatOf(ac), ids = tm?.crew?.[tac] ?? []; return seat && ids.length ? <small className="meta crewl"> · {lang === "en" ? seat.en : seat.it} {ids.map(names).join(", ")}</small> : null; };
   const isOurs = (tac?: string) => { const id = tac ? tm?.map[tac] : undefined; return !!id && id !== "__ai" && (ours ? ours(id) : true); };
   const keep = (...tacs: (string | undefined)[]) => !only || tacs.some(isOurs);
   const rows = useMemo(() => {
@@ -160,7 +163,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
         <Sec title={L.pilots} n={rows.length}>
         <div className="swrap"><table className="stbl">
           <thead><tr><th>{L.pilot}</th><th>{L.ac}</th><th className="r">{L.sorties}</th><th className="r">{L.hours}</th><th className="r">{L.aa}</th><th className="r">{L.ag}</th><th className="r">{L.ships}</th><th className="r">{L.lost}</th><th className="r">{L.aar}</th><th className="r">{L.traps}</th><th>{L.end}</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.tac}><td>{member(r.tac) ?? <>{r.tac} <span className="meta">({L.notMatched})</span></>}</td><td>{acName(r.ac)}</td><td className="r">{r.sorties}</td><td className="r">{r.hours.toFixed(1).replace(".", ",")}</td><td className="r">{r2(r.aa)}</td><td className="r">{r2(r.ag)}</td><td className="r">{r2(r.ship)}</td><td className="r">{r.lost}</td><td className="r">{r.aar}</td><td className="r">{r.traps}</td><td className="meta">{endsText(r.ends)}</td></tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={r.tac}><td>{member(r.tac) ?? <>{r.tac} <span className="meta">({L.notMatched})</span></>}{crewLine(r.tac, r.ac)}</td><td>{acName(r.ac)}</td><td className="r">{r.sorties}</td><td className="r">{r.hours.toFixed(1).replace(".", ",")}</td><td className="r">{r2(r.aa)}</td><td className="r">{r2(r.ag)}</td><td className="r">{r2(r.ship)}</td><td className="r">{r.lost}</td><td className="r">{r.aar}</td><td className="r">{r.traps}</td><td className="meta">{endsText(r.ends)}</td></tr>)}</tbody>
         </table></div>
         </Sec>
 

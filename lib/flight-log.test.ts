@@ -97,3 +97,20 @@ test("Landing Board: runway landings graded 5 → 1, go-arounds apart (Tommy 8/1
     else assert.ok(x.pts !== null && x.pts >= 0 && x.pts <= 5, JSON.stringify(x));
   }
 });
+
+test("multicrew: the RIO gets sortie, kills and loss, never the carrier passes; squadron totals don't count the kill twice", () => {
+  const base = { coal: "blue", air: false, maxAlt: 1000, maxMach: 0.8, maxG: 4, gEst: true, refuels: [] as never[] };
+  const st = { v: 1 as const, files: [], start: 0, pilots: { A: { ac: "F-14BU", coal: "blue" } },
+    sorties: [{ ...base, id: "s1", pilot: "A", ac: "F-14BU", t0: 0, t1: 3600_000, dur: 3600, end: "lost" as const }],
+    moments: [{ id: "k", at: 1800_000, kind: "aa" as const, pilot: "A", target: "MiG-29A", weapon: "AIM_54C_Mk47" }, { id: "l", at: 3000_000, kind: "loss" as const, pilot: "A", by: "SA-11" }],
+    launches: [], passes: [] };
+  const l = buildLog([{ event: { id: "e", title: "X", date: "2026-12-02T20:00:00Z", kind: "training" }, stats: st, map: { A: "1" }, crew: { A: ["2", "1"] }, task: () => "CAP" }], members);
+  const a = l.pilots.findIndex((x) => x.id === "1"), b = l.pilots.findIndex((x) => x.id === "2");
+  assert.equal(totals(l, a).sorties, 1);          // the pilot isn't added again as his own RIO
+  assert.equal(totals(l, b).sorties, 1);
+  assert.equal(totals(l, b).aa, 1);
+  assert.equal(totals(l, b).lost, 1);
+  const rio = l.sorties.find((s) => s.p === b)!;
+  assert.equal(rio.seat, "RIO"); assert.equal(rio.with, a);
+  assert.equal(l.kills.filter((k) => !k.crew).length, 1);
+});
