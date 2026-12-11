@@ -1,4 +1,6 @@
 import { MembersMap } from "@/components/MembersMap";
+import { mapPlaces } from "@/lib/locations";
+import { mapCity } from "@/lib/locations-core";
 import { pageMeta, langOf, navTitle } from "@/lib/page-meta";
 import type { Metadata } from "next";
 import { pilots, LEVELS } from "@/lib/data";
@@ -18,8 +20,10 @@ export default async function Roster({ params }: { params: Promise<{ lang: strin
   const lang = (isLang(l) ? l : "it") as Lang;
   const d = t(lang);
   // Main aircraft: the ones chosen in the profile, else the sheet's Combat Ready (Tommy, 6/12/2026).
-  const [list, prof] = await Promise.all([pilots(), profiles().catch(() => ({} as Awaited<ReturnType<typeof profiles>>))]);
+  const [list, prof, places] = await Promise.all([pilots(), profiles().catch(() => ({} as Awaited<ReturnType<typeof profiles>>)), mapPlaces()]);
   const ps = list.map((p) => { const top = prof[p.discordId]?.top; return Array.isArray(top) && top.length ? { ...p, combatReady: top } : p; });
+  // Map position written in the Ops desk wins over the sheet/env city (Tommy 11/12/2026).
+  const mapped = ps.map((p) => (places[p.discordId] ? { ...p, city: mapCity(places[p.discordId]) } : p));
   return (
     <section className="band">
       <div className="in">
@@ -30,7 +34,7 @@ export default async function Roster({ params }: { params: Promise<{ lang: strin
             <div className="pilots">{ps.filter((p) => p.level === lv).map((p) => <PilotChip key={p.discordId} p={p} lang={lang} />)}</div>
           </div>
         ))}
-        <MembersMap pilots={ps} lang={lang} t={d.map} />
+        <MembersMap pilots={mapped} lang={lang} t={d.map} />
       </div>
     </section>
   );
