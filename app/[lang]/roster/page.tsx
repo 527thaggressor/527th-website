@@ -5,7 +5,6 @@ import { pilots, LEVELS } from "@/lib/data";
 import { t, isLang, type Lang } from "@/lib/i18n";
 import { PilotChip } from "@/components/PilotChip";
 import { profiles } from "@/lib/profiles";
-import { gulag } from "@/lib/gulag";
 
 export const revalidate = 600;
 
@@ -19,7 +18,7 @@ export default async function Roster({ params }: { params: Promise<{ lang: strin
   const lang = (isLang(l) ? l : "it") as Lang;
   const d = t(lang);
   // Main aircraft: the ones chosen in the profile, else the sheet's Combat Ready (Tommy, 6/12/2026).
-  const [list, prof, jail] = await Promise.all([pilots(), profiles().catch(() => ({} as Awaited<ReturnType<typeof profiles>>)), gulag()]);
+  const [list, prof] = await Promise.all([pilots(), profiles().catch(() => ({} as Awaited<ReturnType<typeof profiles>>))]);
   const ps = list.map((p) => { const top = prof[p.discordId]?.top; return Array.isArray(top) && top.length ? { ...p, combatReady: top } : p; });
   return (
     <section className="band">
@@ -28,7 +27,7 @@ export default async function Roster({ params }: { params: Promise<{ lang: strin
         {LEVELS.filter((lv) => ps.some((p) => p.level === lv)).map((lv) => (
           <div className="lvl" key={lv}>
             <h3>{d.levels[lv]}</h3>
-            <div className="pilots">{ps.filter((p) => p.level === lv).map((p) => <PilotChip key={p.discordId} p={p} lang={lang} jail={!!jail[p.discordId]} />)}</div>
+            <div className="pilots">{ps.filter((p) => p.level === lv).map((p) => <PilotChip key={p.discordId} p={p} lang={lang} />)}</div>
           </div>
         ))}
         <MembersMap pilots={ps} lang={lang} t={d.map} />
