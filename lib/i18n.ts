@@ -26,7 +26,7 @@ const it = {
     faq: [
       ["Devo saper già volare su DCS?", "No. Molti di noi sono partiti da zero: la Tactical School serve proprio a questo."],
       ["C'è un'età minima?", "Sì: per entrare devi avere almeno 18 anni."],
-      ["Posso entrare se faccio già parte di un altro gruppo di volo?", "No: quando fai domanda non devi far parte di un altro gruppo. Se ci sei, prima esci da lì e poi fai domanda da noi. Non è rivalità: con molti gruppi, italiani e non, abbiamo ottimi rapporti e amicizie, e ci teniamo."],
+      ["Posso entrare se faccio già parte di un altro gruppo di volo?", "No: quando fai domanda non devi far parte di un altro gruppo. Se ci sei, prima esci da lì e poi fai domanda da noi. Non è rivalità: con molti gruppi, italiani e non, abbiamo ottimi rapporti e amicizie, e ci teniamo a essere trasparenti e onesti con tutti."],
       ["Devo sapere l'inglese?", "Nella squadriglia no, si parla italiano. Serve per le comunicazioni radio nelle missioni JATF, ma fa parte dell'addestramento: lo impari con noi."],
       ["Che attrezzatura mi serve?", "Un PC che faccia girare DCS, joystick e manetta (essenziali) e un microfono per Discord. Pedaliera e tracciamento della testa (TrackIR o simili) aiutano molto, ma non servono per iniziare."],
       ["Devo comprare dei moduli?", "Non è obbligatorio: per iniziare bastano quelli gratuiti di DCS, ma comprarne almeno uno è caldamente consigliato. Nel questionario ci dici quali hai, così sappiamo con chi farti volare."],
@@ -116,7 +116,7 @@ const en: typeof it = {
     faq: [
       ["Do I need to know how to fly DCS already?", "No. Plenty of us started from zero, and that's exactly what the Tactical School is for."],
       ["Is there a minimum age?", "Yes: you must be at least 18 to join."],
-      ["Can I join if I'm already in another flying group?", "No: you can't be in another group when you apply. If you are, leave it first and then apply to us. It's not rivalry: we have great relationships and friends in many groups, Italian and international, and we value them."],
+      ["Can I join if I'm already in another flying group?", "No: you can't be in another group when you apply. If you are, leave it first and then apply to us. It's not rivalry: we have great relationships and friends in many groups, Italian and international, and we care about being open and honest with everyone."],
       ["Do I need to speak English?", "Not in the squadron, where we speak Italian. You'll need it for radio calls in JATF missions, but that's part of the training: you'll learn it with us."],
       ["What gear do I need?", "A PC that runs DCS, a joystick and throttle (essential) and a microphone for Discord. Rudder pedals and head tracking (TrackIR or similar) help a lot, but you don't need them to start."],
       ["Do I have to buy modules?", "It's not required: the free DCS modules are enough to start, but buying at least one is strongly recommended. The questionnaire asks which ones you own, so we know who to pair you with."],
