@@ -27,6 +27,15 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
   useEffect(() => setPerms(data.perms), [data.perms]);
   const [showIgn, setShowIgn] = useState(false);
   const [msg, setMsg] = useState<Record<string, string>>({});
+  // "Aggiorna da Discord" (Tommy 11/12/2026): roles copied now, not at the next sync.
+  const [dsync, setDsync] = useState<{ busy?: boolean; text?: string; bad?: boolean }>({});
+  const refresh = async () => {
+    setDsync({ busy: true });
+    const r = await fetch("/api/zone/admin/discord-refresh", { method: "POST" }).then((x) => x.json()).catch(() => null);
+    const time = new Date().toLocaleTimeString(lang === "en" ? "en-GB" : "it-IT", { hour: "2-digit", minute: "2-digit" });
+    if (r?.ok) { setDsync({ text: c.dsOk.replace("{t}", time).replace("{n}", String(r.members)) }); onChanged(); }
+    else setDsync({ text: c.dsErr, bad: true });
+  };
   const loc = lang === "en" ? "en-GB" : "it-IT";
   const day = (d: string | null) => (d ? new Date(d).toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" }) : "—");
   const match = (s: string) => !q || s.toLowerCase().includes(q.toLowerCase());
@@ -59,6 +68,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
 
   return <>
     <p className="meta">{c.lead}</p>
+    <p className="dsync"><button type="button" className="btn s o" disabled={dsync.busy} title={c.dsD} onClick={refresh}>{dsync.busy ? c.dsBusy : `⟳ ${c.ds}`}</button>{dsync.text ? <small className={dsync.bad ? "warn" : "meta"} aria-live="polite">{dsync.text}</small> : <small className="meta">{c.dsD}</small>}</p>
     {!data.bot && <p className="meta">{t.st.noBot}</p>}
     {data.counts && <div className="akpis">
       <div><b>{data.counts.used}</b><span>{c.used}</span></div>

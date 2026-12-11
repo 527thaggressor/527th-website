@@ -1711,6 +1711,11 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 .integr li.iadd .opmod input{max-width:none;flex:none}
 .integr li.iadd .opmod .btn{align-self:flex-start}
 .integr .btn.s:disabled:not(.o){background:var(--bg3);border-color:var(--line);color:var(--mute);opacity:1}
+/* Membri e accessi › "Aggiorna da Discord" (Tommy 11/12/2026): at the right end of the tools row. */
+p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14px}
+.dsync small{font-size:12.5px}
+.integr .ihead .dsync{margin-left:16px;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:640px){.integr .ihead{flex-wrap:wrap}.integr .ihead .dsync{margin-left:0}}
 .dks-kinds{display:grid;gap:7px;border-top:1px solid var(--line);padding-top:12px;font-size:14px;color:var(--grey)}
 .dks-kinds>b{font:600 13px var(--font-display);text-transform:uppercase;letter-spacing:.06em;color:#fff}
 .dks-kinds p{margin:0;display:flex;gap:9px;align-items:flex-start;line-height:1.45}

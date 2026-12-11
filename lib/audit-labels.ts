@@ -13,6 +13,8 @@ export const SECTION_LABEL: Record<string, L> = {
 
 export const ACTION_LABEL: Record<string, L> = {
   "gulag-in": { it: "mandato nel Gulag", en: "sent to the Gulag" }, "gulag-out": { it: "liberato dal Gulag", en: "let out of the Gulag" }, "gulag-date": { it: "data d'ingresso corretta", en: "arrest date corrected" },
+  "sync-all": { it: "tutti i dati aggiornati", en: "all data refreshed" },
+  "discord-refresh": { it: "ruoli aggiornati da Discord", en: "roles refreshed from Discord" },
   level: { it: "cambiato livello", en: "level changed" }, block: { it: "bloccato", en: "blocked" }, unblock: { it: "sbloccato", en: "unblocked" },
   "let-in": { it: "fatto entrare come guest", en: "let in as guest" }, note: { it: "nota cambiata", en: "note changed" }, "reject-ignore": { it: "respinto ignorato", en: "turned-away ignored" },
   "request-approved": { it: "richiesta confermata", en: "request confirmed" }, "request-denied": { it: "richiesta rifiutata", en: "request refused" }, "request-cancelled": { it: "richiesta annullata", en: "request cancelled" }, "request-failed": { it: "richiesta confermata, non riuscita", en: "request confirmed, failed" },
