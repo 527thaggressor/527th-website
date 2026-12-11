@@ -120,7 +120,7 @@ export function Plancia({ items, lang, pilots, count, fcount, t }: { items: List
         {tile("moduli", t.modules, count, L.tiles.moduli)}
         {tile("eventi", t.events, g.todo.length, L.tiles.eventi)}
         {tile("hangar", t.hangar, fresh || (files ? files.length : null), fresh ? L.tiles.hangar : L.tiles.hangarAll)}
-        {tile("greenie", lang === "en" ? "My Greenie" : "La mia Greenie", fcount ? (fcount[me.id]?.[1] ?? 0) : null, lang === "en" ? "traps" : "appontaggi")}
+        {tile("greenie", lang === "en" ? "My Landing Board" : "La mia Landing Board", fcount ? (fcount[me.id]?.[1] ?? 0) : null, lang === "en" ? "traps" : "appontaggi")}
         {/* Statistiche di volo dai Tacview (Tommy 8/12/2026): sulla pagina pilota. */}
         {p && <Link className="ztile" href={`/${lang}/roster/${p.slug}#statistiche-volo`}><b>{lang === "en" ? "Flight statistics" : "Statistiche di volo"}</b><i>{lang === "en" ? "Sorties, kills, records from the Tacviews" : "Sortite, abbattimenti e record dai Tacview"}</i>{fcount && <span className="n">{fcount[me.id]?.[0] ?? 0}<small>{lang === "en" ? "sorties" : "sortite"}</small></span>}</Link>}
       </div>

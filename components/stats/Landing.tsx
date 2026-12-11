@@ -296,13 +296,13 @@ function ApproachTable({ land, ac, P, lang }: { land: RunwayLanding; ac: string;
 }
 
 /** Landing Board page: the two tabs (Tommy 8/12: "Greenie Board · appontaggi" and "Atterraggi"). */
-export function LandingTabs({ lang, greenie, landings, helis, start }: { lang: L; greenie: React.ReactNode; landings: React.ReactNode; helis?: React.ReactNode; start?: "g" | "l" | "h" }) {
+export function LandingTabs({ lang, greenie, landings, helis, start, names }: { lang: L; greenie: React.ReactNode; landings: React.ReactNode; helis?: React.ReactNode; start?: "g" | "l" | "h"; /** Tab names (the Zona page uses its own) */ names?: [string, string] }) {
   const [tab, setTab] = useState<"g" | "l" | "h">(start ?? "g");
   return (
     <div>
       <div className="htabs ltabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "g"} className={tab === "g" ? "on" : ""} onClick={() => { setTab("g"); history.replaceState(null, "", "?t=greenie"); }}>Greenie Board</button>
-        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); history.replaceState(null, "", "?t=atterraggi"); }}>Landing Board</button>
+        <button type="button" role="tab" aria-selected={tab === "g"} className={tab === "g" ? "on" : ""} onClick={() => { setTab("g"); history.replaceState(null, "", "?t=greenie"); }}>{names?.[0] ?? "Greenie Board"}</button>
+        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); history.replaceState(null, "", "?t=atterraggi"); }}>{names?.[1] ?? "Landing Board"}</button>
         {helis && <button type="button" role="tab" aria-selected={tab === "h"} className={tab === "h" ? "on" : ""} onClick={() => { setTab("h"); history.replaceState(null, "", "?t=elicotteri"); }}>{lang === "en" ? "Helicopters" : "Elicotteri"}</button>}
       </div>
       <div hidden={tab !== "g"}>{greenie}</div>
