@@ -904,9 +904,9 @@ button.livcard{padding:0;font:inherit;text-align:left;cursor:pointer}
 
 /* Hangar: OMM guides, file manager, delete requests (1/12/2026) */
 .omm{display:grid;gap:10px;margin:8px 0 22px}
-.omm details,.hmanage{border:1px solid var(--line);border-radius:3px;background:var(--bg2);padding:0 16px}
-.omm summary,.hmanage summary{cursor:pointer;padding:14px 0;font:700 16px var(--display);text-transform:uppercase;letter-spacing:.04em}
-.omm details[open],.hmanage[open]{padding-bottom:16px}
+.omm details{border:1px solid var(--line);border-radius:3px;background:var(--bg2);padding:0 16px}
+.omm summary{cursor:pointer;padding:14px 0;font:700 16px var(--display);text-transform:uppercase;letter-spacing:.04em}
+.omm details[open]{padding-bottom:16px}
 .omm ol{margin:0 0 14px;padding-left:22px;display:grid;gap:6px}
 .omm code{font-size:13px;background:var(--bg);padding:2px 6px;border-radius:3px}
 .ommt td{vertical-align:middle}
@@ -959,8 +959,7 @@ dialog.login .lnote a{color:var(--ink)}
 .perms .medit{grid-template-columns:repeat(auto-fit,minmax(200px,max-content));align-items:end;justify-items:stretch}
 .perms .medit input[name=note]{margin-left:8px;background:var(--bg3);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:5px 8px}
 .perms .qs .warn{color:#ff6b6b}
-.admimport{margin-top:24px;padding:12px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:3px}
-.admimport summary{cursor:pointer;font-weight:600}
+.admimport{margin-top:24px}
 .siteev{margin:18px 0 26px}
 .siteev ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
 .siteev li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:3px}
@@ -1744,7 +1743,6 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .locr .acts{display:flex;gap:6px}
 .locr .zloc{display:grid;gap:4px;width:100%}
 .locall{margin:0 0 16px;font-size:14px}
-.locall summary{cursor:pointer;color:var(--grey);font:600 13px var(--display);text-transform:uppercase;letter-spacing:.05em;padding:4px 0}
 @media(max-width:640px){.locpick input{width:100%}.locpick .pick{flex:1 1 100%}}
 
 /* Blocchi apribili (Tommy 11/12/2026, opzione 2): banda scura incorniciata, titolo in maiuscoletto bianco,
@@ -1754,10 +1752,12 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .fold>summary::before{content:"▸";color:var(--red);font-size:12px;width:10px}
 .fold[open]>summary::before{content:"▾"}
 .fold>summary:hover{border-color:#55585f}
+.fold[open]>summary{margin-bottom:12px}
 .fold-n{font:600 11px var(--text);letter-spacing:0;padding:1px 7px;border-radius:2px;background:rgba(236,27,48,.12);border:1px solid var(--red);color:#fff}
 /* Titolo di sezione apribile (livello sopra .fold): font dei titoli, freccina rossa, numero .fold-n. */
 .foldh>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;font:600 20px/1.2 var(--display);color:var(--ink);user-select:none}
 .foldh>summary::-webkit-details-marker{display:none}
 .foldh>summary::before{content:"▸";color:var(--red);font-size:15px;width:12px}
 .foldh[open]>summary::before{content:"▾"}
-.foldh>summary .fold-n{font-size:12px}
+.foldh>summary .fold[open]>summary{margin-bottom:12px}
+.fold-n{font-size:12px}

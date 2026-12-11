@@ -578,8 +578,7 @@ section:has(.opmodal){position:relative;z-index:300}
 
 .mcol{min-width:0}.opmod{flex-wrap:wrap}
 @media(max-width:700px){.kp{table-layout:fixed}.kp td,.kp th{overflow-wrap:anywhere;padding:5px 6px}.kp th:last-child,.kp td:last-child{width:40px}}
-.opmanage{margin:6px 0 14px;background:var(--bg2,#23272d);border:1px solid #3a4048;border-radius:2px;padding:8px 12px}
-.opmanage summary{cursor:pointer;font-weight:700}
+.opmanage{margin:6px 0 14px}
 .opmanage ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
 .opmanage li{display:grid;grid-template-columns:minmax(120px,180px) 1fr auto;gap:8px;align-items:center;background:var(--bg3);padding:6px 10px;border-radius:2px}
 .opmanage select{max-width:240px}

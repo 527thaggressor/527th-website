@@ -342,7 +342,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         {canRepost && (!dks || dks.announce) && <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>}
         <span className="meta">{dksMsg === "err" ? DX.resyncErr : repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>}
       {staff && <p className="opedit"><label className="meta" title={lang === "en" ? "Stays on the site but does not count for statistics, attendance, medals or medal announcements" : "Resta sul sito ma non conta per statistiche, presenze, medagliere e annunci medaglie"}><input type="checkbox" checked={isTest} disabled={busy} onChange={(e) => { const v = e.target.checked; setIsTest(v); fetch("/api/zone/stats", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ act: "test", event: ev.id, on: v }) }).then((r) => { if (!r.ok) setIsTest(!v); }).catch(() => setIsTest(!v)); }} /> {lang === "en" ? "Test event (excluded from statistics, attendance and medals)" : "Evento di test (escluso da statistiche, presenze e medagliere)"}</label></p>}
-      {canEdit && !over && st.see?.lab && <details className="opmanage" data-guide="event-edit/manage"><summary>⤓ {L.apollo}</summary><p className="meta">{L.apolloD}</p>
+      {canEdit && !over && st.see?.lab && <details className="opmanage fold" data-guide="event-edit/manage"><summary>{L.apollo}</summary><p className="meta">{L.apolloD}</p>
         <div className="opmod"><input value={apUrl} placeholder="https://discord.com/channels/…" onChange={(e) => setApUrl(e.target.value)} /><button type="button" className="btn s" disabled={busy || !apUrl.trim()} onClick={importApollo}>{busy ? "…" : L.apolloGo}</button></div>
         {apRep === "err" && <p className="warn">{L.apolloErr}</p>}
         {apRep && apRep !== "err" && <ul className="meta">{([["done", L.apolloDone], ["already", L.apolloAlready], ["denied", L.apolloDenied], ["unmatched", L.apolloNone]] as const).map(([k, t]) => apRep[k].length > 0 && <li key={k}><b>{t} ({apRep[k].length}):</b> {apRep[k].join(", ")}</li>)}</ul>}
@@ -350,7 +350,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       {canEdit && !over && dks && (() => {
         const people = st.rows.filter((r) => r.flight || r.rsvp === "yes" || r.rsvp === "maybe");
         const seatName = (r: { flight: string | null; slot: number | null }) => { const x = seatsOf(op, st).find((y) => y.key === r.flight); return x ? (x.size > 1 ? `${x.label}-${(r.slot ?? 0) + 1}` : x.label) : L.noSeat; };
-        return people.length > 0 && <details className="opmanage" data-guide="event-edit/manage"><summary>⇄ {DX.manageRo} ({people.length})</summary><p className="meta">{DX.manageRoD}</p>
+        return people.length > 0 && <details className="opmanage fold" data-guide="event-edit/manage"><summary>{DX.manageRo} <span className="fold-n">{people.length}</span></summary><p className="meta">{DX.manageRoD}</p>
           <ul>{people.map((r) => <li key={r.id}><b>{r.name}</b> <span className="meta">{seatName(r)}{r.rsvp === "maybe" ? ` · ${L.rsvp[1]}` : ""}</span></li>)}</ul></details>;
       })()}
       {canEdit && !over && !dks && (() => {
@@ -359,7 +359,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         const label = (key: string | null, slot: number | null) => { const x = seats.find((y) => y.key === key); return x ? (x.size > 1 ? `${x.label}-${(slot ?? 0) + 1}` : x.label) : L.noSeat; };
         const free = seats.flatMap((x) => Array.from({ length: x.size }, (_, i) => i).filter((i) => !st.rows.some((r) => r.flight === x.key && r.slot === i)).map((i) => ({ v: `${x.key}|${i}`, t: `${pvp ? `${T.coal[x.coal]} · ` : ""}${x.size > 1 ? `${x.label}-${i + 1}` : x.label}` })));
         const people = st.rows.filter((r) => r.flight || r.rsvp === "yes" || r.rsvp === "maybe");
-        return people.length > 0 && <details className="opmanage" data-guide="event-edit/manage"><summary>⇄ {L.manage} ({people.length})</summary><p className="meta">{L.manageD}</p>
+        return people.length > 0 && <details className="opmanage fold" data-guide="event-edit/manage"><summary>{L.manage} <span className="fold-n">{people.length}</span></summary><p className="meta">{L.manageD}</p>
           {pvp && st.see?.editor && st.see.list && (st.see.list.staff || !!st.see.list.roles?.length) && <p className="meta">👁 {L.seeAllAlso}: {[st.see.list.staff ? "officer + warrant" : "", ...(st.see.list.roles ?? []).map((id) => PARTICIPANT_ROLES.find((x) => x[0] === id)?.[lang === "en" ? 2 : 1] ?? id)].filter(Boolean).join(", ")}</p>}
           <ul>{people.map((r) => <li key={r.id} className={omni.has(r.id) ? "omni-n" : undefined}><b>{r.name}{eye(r.id)}</b> <span className="meta">{r.coal && pvp ? `${T.coal[r.coal as Coal]} · ` : ""}{label(r.flight, r.slot)}</span>
             <span className="wrow"><select value={moveTo[r.id] ?? ""} onChange={(e) => setMoveTo({ ...moveTo, [r.id]: e.target.value })}><option value="">{L.moveTo}</option>{free.map((f) => <option key={f.v} value={f.v}>{f.t}</option>)}</select>

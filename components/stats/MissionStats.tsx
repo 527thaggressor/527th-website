@@ -272,8 +272,8 @@ function MomentForm({ L, form, setForm, pilots, who, launches, onSave }: { L: (t
 /** A section that folds and unfolds (Tommy 8/12: every section of the mission's statistics). */
 function Sec({ title, n, children, open = true }: { title: string; n?: number; children: ReactNode; open?: boolean }) {
   return (
-    <details className="ssec" open={open}>
-      <summary><h3>{title}{n !== undefined && <span className="meta"> · {n}</span>}</h3></summary>
+    <details className="ssec foldh" open={open}>
+      <summary><span>{title}</span>{n !== undefined && <span className="fold-n">{n}</span>}</summary>
       {children}
     </details>
   );

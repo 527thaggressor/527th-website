@@ -265,7 +265,7 @@ export function MemberModules({ t, members, sections, lang, owned, officer }: { 
       </select></label>
       {m && <ModulePicker key={m.id} sections={sections} lang={lang} t={t} owned={owned} who={{ id: m.id, name: m.name }} />}
       {(
-        <details className="admimport">
+        <details className="admimport fold">
           <summary>{t.importT}</summary>
           <p className="warn">{t.importWarn}</p>
           <p className="meta">{t.driveD}</p>
