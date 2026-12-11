@@ -1746,3 +1746,12 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .locall{margin:0 0 16px;font-size:14px}
 .locall summary{cursor:pointer;color:var(--grey);font:600 13px var(--display);text-transform:uppercase;letter-spacing:.05em;padding:4px 0}
 @media(max-width:640px){.locpick input{width:100%}.locpick .pick{flex:1 1 100%}}
+
+/* Blocchi apribili (Tommy 11/12/2026, opzione 2): banda scura incorniciata, titolo in maiuscoletto bianco,
+   freccina rossa, numero nello stile delle scelte attive, a spigolo. Usare <details className="fold"> ovunque. */
+.fold>summary{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#1b1c20;border:1px solid var(--line);border-radius:2px;font:600 13px var(--text);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);cursor:pointer;list-style:none;user-select:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"▸";color:var(--red);font-size:12px;width:10px}
+.fold[open]>summary::before{content:"▾"}
+.fold>summary:hover{border-color:#55585f}
+.fold-n{font:600 11px var(--text);letter-spacing:0;padding:1px 7px;border-radius:2px;background:rgba(236,27,48,.12);border:1px solid var(--red);color:#fff}
