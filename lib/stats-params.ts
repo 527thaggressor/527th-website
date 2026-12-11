@@ -6,7 +6,7 @@
 import { LANDING_STD, NOTE_EN, stdName } from "./landing-std.ts";
 import { CIRCUIT_STD, CIRCUIT_NAME, CIRCUIT_ITEMS, type Family } from "./circuit-std.ts";
 
-export type ParamGroup = "case1" | "case3" | "lso" | "land" | "landrw" | "circuit" | "landac" | "aar" | "top" | "rank" | "gulag";
+export type ParamGroup = "case1" | "case3" | "lso" | "land" | "landrw" | "heli" | "circuit" | "landac" | "aar" | "top" | "rank" | "gulag";
 export type ParamDef = { id: string; group: ParamGroup; it: string; en: string; unit: string; std: number | [number, number]; src: string; tol?: string; min?: number; max?: number;
   /** How sure the standard is (landings by aircraft): g manual or Chuck, y forum or partial, r not found (category value). */ dot?: "g" | "y" | "r" };
 
@@ -16,6 +16,7 @@ export const PARAM_GROUPS: { id: ParamGroup; it: string; en: string }[] = [
   { id: "lso", it: "LSO e appontaggi", en: "LSO and traps" },
   { id: "land", it: "Atterraggi · voto a punti", en: "Landings · points" },
   { id: "landrw", it: "Atterraggi · punto di contatto", en: "Landings · touchdown point" },
+  { id: "heli", it: "Atterraggi in elicottero", en: "Helicopter landings" },
   { id: "circuit", it: "Circuito a vista (overhead)", en: "Visual circuit (overhead)" },
   { id: "landac", it: "Atterraggi per velivolo", en: "Landings by aircraft" },
   { id: "aar", it: "Rifornimenti in volo", en: "Air-to-air refuelling" },
@@ -29,7 +30,9 @@ const EN_TEXT: Record<string, string> = { "predefinito del sito": "site default"
   "misurato sui nostri Tacview e confrontato con DKS (8 cavi su 9 uguali)": "measured on our Tacviews and checked against DKS (8 wires out of 9 match)",
   "misurato sui nostri Tacview (classe Nimitz: circa 9°)": "measured on our Tacviews (Nimitz class: about 9°)", appontaggi: "traps",
   punti: "points", atterraggi: "landings", "come la Greenie Board": "as the Greenie Board", "come il Top Hook": "as the Top Hook", "Marina: a periodo (crociera / line period)": "Navy: by period (cruise / line period)", "manuale DCS / guida di Chuck": "DCS manual / Chuck's guide", "forum, da verificare": "forum, to be checked", "valore di categoria": "category value",
-  "ICAO Annesso 14 (metà pista se più corta di 1800 m)": "ICAO Annex 14 (half the runway if shorter than 1800 m)", "Tommy 9/12": "Tommy 9/12", giorni: "days", "ILS: 1 dot = 0,35° glideslope, 1,25° localizer": "ILS: 1 dot = 0.35° glideslope, 1.25° localizer" };
+  "ICAO Annesso 14 (metà pista se più corta di 1800 m)": "ICAO Annex 14 (half the runway if shorter than 1800 m)", "Tommy 9/12": "Tommy 9/12", giorni: "days", "ILS: 1 dot = 0,35° glideslope, 1,25° localizer": "ILS: 1 dot = 0.35° glideslope, 1.25° localizer",
+  "14 CFR 27.725 (limite del carrello ~500 ft/min)": "14 CFR 27.725 (landing gear limit ~500 ft/min)", "predefinito del sito, da tarare per velivolo": "site default, to be tuned by aircraft",
+  "FAA Helicopter Flying Handbook (radente ~5°, normale 8–12°, ripido ~15°)": "FAA Helicopter Flying Handbook (shallow ~5°, normal 8–12°, steep ~15°)" };
 export const paramEn = (s: string) => EN_TEXT[s] ?? NOTE_EN[s] ?? s.replace(/(\d),(\d)/g, "$1.$2");
 
 export const PARAMS: ParamDef[] = [
@@ -76,6 +79,22 @@ export const PARAMS: ParamDef[] = [
   ]),
   ...(["usaf", "navy"] as Family[]).flatMap((f) => CIRCUIT_ITEMS.filter((x) => CIRCUIT_STD[f][x.k]).map((x): ParamDef => (
     { id: `cu.${f}.${x.k}`, group: "circuit", it: `${CIRCUIT_NAME[f].it} · ${x.it}`, en: `${CIRCUIT_NAME[f].en} · ${x.en}`, unit: x.unit, std: CIRCUIT_STD[f][x.k]!, src: CIRCUIT_NAME[f].src }))),
+  // Helicopters (Tommy 11/12/2026): in window / a little (beyond = a lot).
+  { id: "hRate", group: "heli", it: "Rateo al contatto: \"un po'\" oltre la finestra fino a (finestra in Atterraggi per velivolo)", en: "Sink rate: \"a little\" over the window up to (window in Landings by aircraft)", unit: "ft/min", std: 250, src: "14 CFR 27.725 (limite del carrello ~500 ft/min)" },
+  { id: "hSlLat", group: "heli", it: "Scivolata di lato al contatto (media dell'ultimo secondo)", en: "Sideways slide at the contact (last second's average)", unit: "kt", std: [2, 4], src: "US Army ATM (TC 3-04.42)" },
+  { id: "hSlBack", group: "heli", it: "Scivolata all'indietro al contatto", en: "Backward slide at the contact", unit: "kt", std: [1, 2], src: "US Army ATM (TC 3-04.42)" },
+  { id: "hSlFwd", group: "heli", it: "Avanti al contatto, da hover", en: "Forward at the contact, from a hover", unit: "kt", std: [3, 6], src: "US Army ATM (TC 3-04.42)" },
+  { id: "hRun", group: "heli", it: "Avanti al contatto, senza hover (running landing)", en: "Forward at the contact, without a hover (running landing)", unit: "kt", std: [17, 25], src: "FAA Helicopter Flying Handbook" },
+  { id: "hYaw", group: "heli", it: "Prua rispetto alla traiettoria al contatto (senza hover)", en: "Heading against the track at the contact (without a hover)", unit: "°", std: [10, 20], src: "US Army ATM (TC 3-04.42)" },
+  { id: "hAtt", group: "heli", it: "Rollio e beccheggio al contatto", en: "Roll and pitch at the contact", unit: "°", std: [5, 10], src: "predefinito del sito, da tarare per velivolo" },
+  { id: "hHovS", group: "heli", it: "Hover: durata minima per contarlo", en: "Hover: shortest that counts", unit: "s", std: 2, src: "predefinito del sito" },
+  { id: "hHovH", group: "heli", it: "Hover: quota ± dalla media", en: "Hover: height ± from its mean", unit: "ft", std: [2, 4], src: "US Army ATM (TC 3-04.42)" },
+  { id: "hHovD", group: "heli", it: "Hover: deriva dalla posizione media", en: "Hover: drift from its mean position", unit: "ft", std: [3, 6], src: "US Army ATM (TC 3-04.42)" },
+  { id: "hHovY", group: "heli", it: "Hover: prua ± dalla media", en: "Hover: heading ± from its mean", unit: "°", std: [10, 20], src: "US Army ATM (TC 3-04.42)" },
+  { id: "hApp", group: "heli", it: "Avvicinamento: tratto giudicato (ultimi)", en: "Approach: part judged (the last)", unit: "nm", std: 0.6, src: "predefinito del sito" },
+  { id: "hKind", group: "heli", it: "Avvicinamento: radente sotto / ripido sopra (normale in mezzo)", en: "Approach: shallow below / steep above (normal between)", unit: "°", std: [7, 13], src: "FAA Helicopter Flying Handbook (radente ~5°, normale 8–12°, ripido ~15°)" },
+  { id: "hAng", group: "heli", it: "Avvicinamento: angolo costante ± dalla media", en: "Approach: angle kept within ± of its mean", unit: "°", std: [2, 4], src: "FAA Helicopter Flying Handbook" },
+  { id: "hAcc", group: "heli", it: "Avvicinamento: velocità che risale (finestra = fino a)", en: "Approach: speed going up again (window = up to)", unit: "kt", std: [5, 10], src: "FAA Helicopter Flying Handbook" },
   { id: "ldLast", group: "land", it: "Media atterraggi: ultimi", en: "Landing average: last", unit: "atterraggi", std: 20, src: "come la Greenie Board" },
   ...LANDING_STD.flatMap((a): ParamDef[] => {
     const src = a.src === "g" ? "manuale DCS / guida di Chuck" : a.src === "y" ? "forum, da verificare" : "valore di categoria";

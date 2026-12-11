@@ -95,7 +95,7 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
   );
   return (
     <>
-    <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, greenie: t.greenie, hangar: t.hangar, pubs: t.pubs, admin: t.admin }} />
+    <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, greenie: "Landing Board", hangar: t.hangar, pubs: t.pubs, admin: t.admin }} />
     <section className="band zonep">
       <div className="in">
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi" || page === "gruppo"}>

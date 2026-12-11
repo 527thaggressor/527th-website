@@ -3,6 +3,7 @@
 // aircraft menu on every item, records top 3) and the Greenie Board (public; each pilot
 // also sees their own in the Zona Aggressors with the trend).
 import { useMemo, useState } from "react";
+import { StatsNote } from "./StatsNote";
 import { TOP_HOOK_AC, topHooks, filterLog, totals, byKey, gpa, RECORDS, recordTable, ord, posLabel, GRADE_POINTS, type FlightLog, type Filter, type LogPass } from "@/lib/flight-log";
 import { CARRIER_AC, GRADE_STYLE } from "@/lib/greenie";
 import { HELO } from "@/lib/op-draft";
@@ -78,12 +79,13 @@ export function SquadYear({ log, lang, params }: { log: FlightLog; lang: L; para
   const [f, setF] = useState<Filter>({ year: new Date().getFullYear() });
   const fl = useMemo(() => filterLog(log, f), [log, f]);
   const ps = [...new Set(fl.sorties.map((s) => s.p))];
-  const sum = ps.map((p) => totals(fl, p)).reduce((a, t) => ({ sorties: a.sorties + t.sorties, hours: a.hours + t.hours, aa: a.aa + t.aa, ag: a.ag + t.ag, ship: a.ship + t.ship, landed: a.landed + t.landed, ended: a.ended + t.landed + t.lost + t.ejected + t.crash, aar: a.aar + t.aar }), { sorties: 0, hours: 0, aa: 0, ag: 0, ship: 0, landed: 0, ended: 0, aar: 0 });
+  const sum = ps.map((p) => totals({ ...fl, kills: fl.kills.filter((k) => !k.crew) }, p)).reduce((a, t) => ({ sorties: a.sorties + t.sorties, hours: a.hours + t.hours, aa: a.aa + t.aa, ag: a.ag + t.ag, ship: a.ship + t.ship, landed: a.landed + t.landed, ended: a.ended + t.landed + t.lost + t.ejected + t.crash, aar: a.aar + t.aar }), { sorties: 0, hours: 0, aa: 0, ag: 0, ship: 0, landed: 0, ended: 0, aar: 0 });
   const missions = new Set(fl.sorties.map((s) => s.e)).size;
   const tables = useMemo(() => RECORDS.map((d) => ({ d, rows: recordTable(fl, d.id).slice(0, 3) })), [fl]);
   return (
     <div className="stx">
       <p className="sub">{L.lead}</p>
+      <StatsNote lang={lang} />
       <FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="skp">
         <div><b>{missions}</b><span>{F.missions}</span></div>
@@ -145,7 +147,7 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
   const th = topHooks(log, thr);
   return (
     <div className="stx">
-      {!only && <p className="sub">{L.lead}</p>}
+      {!only && <><p className="sub">{L.lead}</p><StatsNote lang={lang} /></>}
       <FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="sfilt"><span className="sf"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.passes}` }))} /></span>
         <span className="sf"><span className="lab">{L.src}</span><Dropdown label={L.src} value={src} onChange={(v) => setSrc(v as "" | "lso" | "auto")} items={[{ v: "", t: L.srcAll }, { v: "lso", t: L.srcLso }, { v: "auto", t: L.srcAuto }]} /></span>

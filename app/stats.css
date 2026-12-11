@@ -272,7 +272,7 @@
 .timp .tnext{margin:0;align-self:center}
 .timp .tgo{margin:0;display:flex;justify-content:flex-end;align-items:center}
 .timp .tgo .btn{white-space:nowrap}
-@media(max-width:800px){.sform.timp{grid-template-columns:1fr 1fr}.timp .c2,.timp .c3,.timp .c4,.timp .tchk,.timp .tnext,.timp .tgo{grid-column:1/-1}.timp .c1{grid-column:span 1}.timp .tgo{justify-content:stretch}.timp .tgo .btn{width:100%;justify-content:center}}
+@media(max-width:800px){.sform.timp{grid-template-columns:1fr 1fr}.timp .c2,.timp .c3,.timp .c4,.timp .tchk,.timp .tnext,.timp .tgo{grid-column:1/-1}.timp .c1{grid-column:span 1}.timp .tkind{grid-column:1/-1}.timp .tgo{justify-content:stretch}.timp .tgo .btn{width:100%;justify-content:center}}
 /* Boards (Tommy 11/12/2026): the newest pass/landing is on the left, said in the header; when the
    rounds scroll, the end keeps the same gap as the start (padding of a scroll box is lost at its end). */
 .gboard th .recent{text-transform:none;letter-spacing:0}
@@ -282,3 +282,15 @@
 .gboard th:nth-child(2),.gboard td.num{box-shadow:none}
 .gboard th:nth-child(2)::after,.gboard td.num::after{content:"";position:absolute;top:0;bottom:0;right:-8px;width:8px;background:linear-gradient(to right,rgba(0,0,0,.5),transparent);pointer-events:none}
 .gboard td:nth-child(3),.gboard th:nth-child(3){padding-left:12px}
+/* "Statistiche registrate da dicembre 2026" (Tommy 11/12/2026). */
+.snote{margin:2px 0 12px;font-size:12px;color:var(--mute)}
+/* Helicopters (Tommy 11/12): the hexagon, marks in the corners of its square as on the round. */
+.lrd.lhx,.lrd.lhx.e{background:none;border-radius:0;box-shadow:none}
+.lrd.lhx .hx{position:absolute;inset:0;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+.lrd.lhx.e .hx{background:#2a2b30}
+.lrd.lhx.d .hx{box-shadow:inset 0 0 0 3px #5e1d25}
+.lrd.lhx .n{position:relative}
+.lrd.lhx .bL{padding:1px}
+.hhov{display:grid;grid-template-columns:1fr 220px;gap:16px;align-items:center}
+@media (max-width:640px){.hhov{grid-template-columns:1fr}.hhov svg:last-child{max-width:220px;margin:0 auto}}
+@media (max-width:640px){.ldeb .lkp{grid-template-columns:repeat(3,1fr)}.ldeb .lkp b{font-size:16px}}

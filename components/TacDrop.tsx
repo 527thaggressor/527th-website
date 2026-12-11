@@ -5,11 +5,11 @@
 import { useRef, useState, type ReactNode } from "react";
 
 const TX = {
-  it: { drop: "Trascina qui il Tacview", or: "o", choose: "Scegli dal computer", hint: ".acmi o .zip.acmi, così come lo salva Tacview", release: "Rilascia per caricarlo", change: "Cambia" },
-  en: { drop: "Drop the Tacview here", or: "or", choose: "Choose from the computer", hint: ".acmi or .zip.acmi, as Tacview saves it", release: "Drop to upload", change: "Change" },
+  it: { drop: "Trascina qui il Tacview", or: "o", choose: "Scegli dal computer", hint: ".acmi o .zip.acmi, così come lo salva Tacview", release: "Rilascia per caricarlo", change: "Cambia", discard: "Scarta", other: "o trascina qui un altro file" },
+  en: { drop: "Drop the Tacview here", or: "or", choose: "Choose from the computer", hint: ".acmi or .zip.acmi, as Tacview saves it", release: "Drop to upload", change: "Change", discard: "Discard", other: "or drop another file here" },
 };
 
-export function TacDrop({ lang, name, info, disabled, onPick }: { lang: string; name?: string | null; info?: ReactNode; disabled?: boolean; onPick: (f: File) => void }) {
+export function TacDrop({ lang, name, info, disabled, onPick, onDiscard }: { lang: string; name?: string | null; info?: ReactNode; disabled?: boolean; onPick: (f: File) => void; /** "Scarta" (Tommy 11/12): drop the file read and start again */ onDiscard?: () => void }) {
   const L = TX[lang === "en" ? "en" : "it"];
   const [over, setOver] = useState(false);
   const inp = useRef<HTMLInputElement>(null);
@@ -17,14 +17,18 @@ export function TacDrop({ lang, name, info, disabled, onPick }: { lang: string; 
   const input = <input ref={inp} type="file" hidden accept=".acmi,.zip" disabled={disabled} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />;
   const drag = {
     onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (!disabled) setOver(true); },
-    onDragLeave: () => setOver(false),
+    // Leaving for a child of the box is not leaving the box (Tommy 11/12: it flickered).
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); },
     onDrop: (e: React.DragEvent) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files); },
   };
   if (name && !over) return (
     <div className="mdrop tdrop done" {...drag}>
       <span className="tok" aria-hidden>✓</span>
-      <span className="tname"><b>{name}</b>{info && <small className="meta">{info}</small>}</span>
-      <button type="button" className="btn s o" disabled={disabled} onClick={() => inp.current?.click()}>{L.change}</button>
+      <span className="tname"><b>{name}</b>{info && <small className="meta">{info}</small>}{onDiscard && <small className="meta">{L.other}</small>}</span>
+      <span className="tacts">
+        <button type="button" className="btn s o" disabled={disabled} onClick={() => inp.current?.click()}>{L.change}</button>
+        {onDiscard && <button type="button" className="btn s o" disabled={disabled} onClick={onDiscard}>{L.discard}</button>}
+      </span>
       {input}
     </div>
   );

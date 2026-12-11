@@ -213,7 +213,7 @@ export const medal = (id: string, lang: "it" | "en" = "it") => {
 export { ALL_AIRCRAFT as AIRCRAFT } from "./dcs.ts";
 import type { Controller } from "./dcs.ts";
 
-export type EventType = "training" | "operation" | "campaign" | "meeting";
+export type EventType = "training" | "operation" | "campaign" | "meeting" | "impromptu" | "free";
 export type Flight = { name: string; number: number; aircraft: string; task: string; size: number; pilots: string[] };
 export type SquadEvent = {
   id: string; title: string; type: EventType; date: string; theatre: string;

@@ -25,7 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <section className="band">
       <div className="in">
         <h1 className="disp page">{TITLE[lang]}</h1>
-        {log ? <LandingTabs lang={lang} start={t === "atterraggi" ? "l" : "g"} greenie={<GreenieBoard log={log} lang={lang} params={withDefaults(prm)} />} landings={<LandingBoard log={log} lang={lang} params={withDefaults(prm)} />} /> : <p className="meta">{lang === "en" ? "Statistics need the database." : "Le statistiche hanno bisogno del database."}</p>}
+        {log ? <LandingTabs lang={lang} start={t === "atterraggi" ? "l" : t === "elicotteri" ? "h" : "g"} greenie={<GreenieBoard log={log} lang={lang} params={withDefaults(prm)} />} landings={<LandingBoard log={log} lang={lang} params={withDefaults(prm)} />} helis={<LandingBoard heli log={log} lang={lang} params={withDefaults(prm)} />} /> : <p className="meta">{lang === "en" ? "Statistics need the database." : "Le statistiche hanno bisogno del database."}</p>}
       </div>
     </section>
   );

@@ -5,6 +5,7 @@
 // dots, the lateral alignment with ILS/VOR/TACAN dots coming out of the station, drift,
 // pitch and AoA, the approach point by point. Lines only, a white dot on the aircraft.
 import { useMemo, useState } from "react";
+import { StatsNote } from "./StatsNote";
 import { filterLog, landingAvg, ord, topLandings, type FlightLog, type Filter, type LogLanding } from "@/lib/flight-log";
 import { gradeLanding, windows, approachRef, dotsAt, finalLeg, finalAoa, runwayOf, tdzOf, type RunwayLanding, type Item, type ItemKey } from "@/lib/landing";
 import { ProfileView, LateralView, DriftView, AoaTrace, PitchView, RunwayView } from "./LandingViews";
@@ -15,6 +16,8 @@ import { Who, withCadets } from "./BoardWho";
 import { topRule, topRuleText } from "@/lib/top-rule";
 import { CircuitView } from "./Circuit";
 import { readCircuit } from "@/lib/circuit";
+import { heliApproach, slideDir, slideLevel, type HeliLanding } from "@/lib/heli";
+import { HeliApproach, HeliSpeed, HeliHover, HeliSlide, HeliAttitude, HT } from "./HeliViews";
 
 type L = "it" | "en";
 const FT = 3.28084, NM = 1852;
@@ -26,6 +29,7 @@ export const ROUND_COLOR: Record<number, [string, string]> = { 5: ["#0f6b37", "#
 const T = {
   it: {
     board: "Atterraggi", lead: "Gli atterraggi su pista dei piloti del 527th, con il voto da 5 a 1 calcolato dal Tacview. Clicca un tondo per il dettaglio.", pilot: "Pilota", avg: "Media", last: "Ultimi", n: "atterraggi", none: "Nessun atterraggio con questi filtri.", login: "Accedi per vedere il dettaglio dell'atterraggio.", legend: "Legenda",
+    leadH: "Gli atterraggi in elicottero dei piloti del 527th, su pista, piazzola o campo, con il voto da 5 a 1 calcolato dal Tacview. Clicca un esagono per il dettaglio.", slideL: "scivolata al contatto fuori finestra: la freccia dice da che parte",
     pts: "punti", ga: "riattaccata (GA): non conta nella media", d: "distrutto (0)", star: "perfetto: tutto in finestra", night: "notte", long: "lungo, oltre la touchdown zone", bounce: "rimbalzone (più di 1 m o di 1 s in aria)", cbar: "barretta = voto del circuito a vista, nel colore dei punti (niente barretta = niente circuito)",
     title: "Dettaglio dell'atterraggio", auto: "Automatico dal Tacview", byHand: "Corretto da", rate: "ft/min", aoa: "AoA al contatto", aoaF: "AoA nel finale (il peggiore)", gTd: "G al contatto", aimC: "dal centro dell'aiming point a", zones: { off: "fuori pista", short2: "molto corto", short1: "un po' corto", ok: "ottimale", long1: "un po' lungo", long2: "molto lungo", L: "oltre la TDZ" } as Record<string, string>, pitch: "assetto", drift: "deriva", speed: "velocità al suolo", thr: "dalla soglia", cl: "dall'asse pista", bounces: "rimbalzi",
     win: "finestra", under: "sotto", within: "entro", none2: "nessuno", left: "a sx", right: "a dx", calc: "calcolato", rec: "registrato nel Tacview",
@@ -34,11 +38,13 @@ const T = {
     drift2: "Deriva al contatto", nose: "muso", track: "traiettoria", pa: "Assetto e angolo d'attacco", horizon: "orizzonte", desc: "discesa", ideal: "AoA ideale", idealNose: "muso ideale", speedTd: "velocità al contatto", rateTd: "rateo al contatto", x4: "angolo ingrandito ×4", x2: "angoli ingranditi ×2",
     table: "L'avvicinamento punto per punto", point: "Punto", gsC: "Glideslope (dot)", locC: "Allineamento (dot)", spd: "Velocità", rateC: "Rateo di discesa (ft/min)", thrP: "Soglia", tdP: "Contatto",
     grade: "Voto", minus: "per", fix: "Correggi il voto", save: "Salva", cancel: "Annulla", close: "Chiudi", restore: "Torna al voto automatico",
-    items: { rate: "rateo di discesa", g: "G al contatto", aoa: "AoA nel finale", pitch: "assetto", drift: "deriva", point: "punto di contatto", cl: "asse pista", gs: "glideslope nell'ultimo miglio", loc: "allineamento nell'ultimo miglio", bounce: "rimbalzone" } as Record<ItemKey, string>,
+    items: { rate: "rateo di discesa", g: "G al contatto", aoa: "AoA nel finale", pitch: "assetto", drift: "deriva", point: "punto di contatto", cl: "asse pista", gs: "glideslope nell'ultimo miglio", loc: "allineamento nell'ultimo miglio", bounce: "rimbalzone", slide: "scivolata", att: "rollio e beccheggio", yaw: "prua rispetto alla traiettoria", hov: "quota in hover", hdrift: "deriva in hover", hhdg: "prua in hover", ang: "angolo d'avvicinamento", acc: "velocità che risale" } as Record<ItemKey, string>,
+    noHeli: "Per gli elicotteri non si votano punto di contatto, asse pista, dot ILS e circuito.", fromHov: "da hover", noHovK: "senza hover", hovT: "hover", sideT: "scivolata", winUp: "finestra fino a", sideW: "di lato entro", fwdW: "da hover entro", runW: "senza hover entro", hdgT: "prua / traiettoria", hdgH: "prua in hover", rollT: "rollio · beccheggio", appT: "avvicinamento", keep: "costanza ±", maxT: "max", noneT: "nessuno",
     perfect: "Tutto in finestra: voto 5.", perfectH: "Atterraggio perfetto", offH: "Fuori pista", crashH: "Velivolo distrutto", okH: "In finestra", dotW: "dot", onGlide: "3° on glide", centre: "centro", sxS: "sx", dxS: "dx", rwS: "pista", offRw: "Fuori pista: voto 1.", crash: "Velivolo distrutto all'atterraggio.",
   },
   en: {
     board: "Landings", lead: "The 527th pilots' runway landings, graded 5 to 1 from the Tacview. Click a round for the detail.", pilot: "Pilot", avg: "Average", last: "Last", n: "landings", none: "No landings with these filters.", login: "Sign in to see the landing detail.", legend: "Legend",
+    leadH: "The 527th pilots' helicopter landings, on a runway, a pad or a field, graded 5 to 1 from the Tacview. Click a hexagon for the detail.", slideL: "slide at the contact out of its window: the arrow shows which way",
     pts: "points", ga: "go-around: doesn't count in the average", d: "destroyed (0)", star: "perfect: everything in its window", night: "night", long: "long, past the touchdown zone", bounce: "big bounce (over 1 m or 1 s in the air)", cbar: "bar = visual circuit grade, in the points' colour (no bar = no circuit)",
     title: "Landing detail", auto: "Automatic from the Tacview", byHand: "Corrected by", rate: "ft/min", aoa: "AoA at the contact", aoaF: "AoA on final (the worst)", gTd: "G at the contact", aimC: "aiming point centre at", zones: { off: "off the runway", short2: "well short", short1: "a little short", ok: "optimal", long1: "a little long", long2: "well long", L: "past the TDZ" } as Record<string, string>, pitch: "pitch", drift: "drift", speed: "ground speed", thr: "from the threshold", cl: "from the centreline", bounces: "bounces",
     win: "window", under: "under", within: "within", none2: "none", left: "left", right: "right", calc: "calculated", rec: "recorded in the Tacview",
@@ -47,12 +53,14 @@ const T = {
     drift2: "Drift at the contact", nose: "nose", track: "track", pa: "Pitch and angle of attack", horizon: "horizon", desc: "descent", ideal: "ideal AoA", idealNose: "ideal nose", speedTd: "speed at touchdown", rateTd: "sink rate at touchdown", x4: "angle magnified ×4", x2: "angles magnified ×2",
     table: "The approach point by point", point: "Point", gsC: "Glideslope (dot)", locC: "Lineup (dot)", spd: "Speed", rateC: "Rate ft/min", thrP: "Threshold", tdP: "Contact",
     grade: "Grade", minus: "for", fix: "Correct the grade", save: "Save", cancel: "Cancel", close: "Close", restore: "Back to the automatic grade",
-    items: { rate: "rate", g: "G at the contact", aoa: "AoA on final", pitch: "pitch", drift: "drift", point: "touchdown point", cl: "centreline", gs: "glideslope in the last mile", loc: "lineup in the last mile", bounce: "big bounce" } as Record<ItemKey, string>,
+    items: { rate: "rate", g: "G at the contact", aoa: "AoA on final", pitch: "pitch", drift: "drift", point: "touchdown point", cl: "centreline", gs: "glideslope in the last mile", loc: "lineup in the last mile", bounce: "big bounce", slide: "slide", att: "roll and pitch", yaw: "heading against the track", hov: "hover height", hdrift: "hover drift", hhdg: "hover heading", ang: "approach angle", acc: "speed going up" } as Record<ItemKey, string>,
+    noHeli: "Helicopters are not graded on touchdown point, centreline, ILS dots and circuit.", fromHov: "from a hover", noHovK: "without a hover", hovT: "hover", sideT: "slide", winUp: "window up to", sideW: "sideways within", fwdW: "from a hover within", runW: "without a hover within", hdgT: "heading / track", hdgH: "heading in the hover", rollT: "roll · pitch", appT: "approach", keep: "kept ±", maxT: "max", noneT: "none",
     perfect: "Everything in its window: grade 5.", perfectH: "A perfect landing", offH: "Off the runway", crashH: "Aircraft destroyed", okH: "In its window", dotW: "dot", onGlide: "3° on glide", centre: "centre", sxS: "L", dxS: "R", rwS: "runway", offRw: "Off the runway: grade 1.", crash: "Aircraft destroyed on landing.",
   },
 };
 
-type Rd = { pts: number | null; ga?: boolean; crash?: boolean; night?: boolean; star?: boolean; long?: boolean; big?: boolean; /** Circuit grade: the bar under the round (none = no circuit flown). */ cg?: number };
+type Rd = { pts: number | null; ga?: boolean; crash?: boolean; night?: boolean; star?: boolean; long?: boolean; big?: boolean; /** Circuit grade: the bar under the round (none = no circuit flown). */ cg?: number;
+  /** A helicopter landing: a hexagon; sl = the slide's direction (0 forward … 7, clockwise) when out of its window. */ heli?: boolean; sl?: number };
 /** The round: filled with the colour of its points; ★ perfect, ● night, L long, R big bounce. */
 export function LRound({ l, onClick, big, title }: { l: Rd | null; onClick?: () => void; big?: boolean; title?: string }) {
   if (!l) return <span className="lrd e" aria-hidden />;
@@ -67,6 +75,45 @@ export function LRound({ l, onClick, big, title }: { l: Rd | null; onClick?: () 
       {l.big && !l.ga && <span className="m bR">R</span>}
       {l.cg !== undefined && <span className="cb" style={{ background: ROUND_COLOR[Math.max(1, Math.min(5, Math.round(l.cg)))][0] }} />}
     </button>
+  );
+}
+
+/** Helicopters (Tommy 11/12): a hexagon; the marks in the corners of the square around it, as on
+ *  the round: ★ perfect, ● night, R big bounce, and bottom left the slide's direction. */
+export function LHex({ l, onClick, big, title }: { l: Rd | null; onClick?: () => void; big?: boolean; title?: string }) {
+  if (!l) return <span className="lrd lhx e" aria-hidden><span className="hx" /></span>;
+  const crash = l.crash || l.pts === 0;
+  const [bg, fg] = l.ga ? ["#5b6170", "#fff"] : crash ? ["#1b1c20", "#ff6b78"] : ROUND_COLOR[Math.max(1, Math.min(5, l.pts ?? 1))];
+  return (
+    <button type="button" className={`lrd lhx${big ? " big" : ""}${crash ? " d" : ""}`} style={{ color: fg }} onClick={onClick} disabled={!onClick} title={title}>
+      <span className="hx" style={{ background: bg }} /><span className="n">{l.ga ? "GA" : crash ? "✕" : l.pts}</span>
+      {l.star && !l.ga && <span className="m st">★</span>}
+      {l.night && <span className="m nd" />}
+      {l.sl !== undefined && !l.ga && <span className="m bL"><SlideArrow d={l.sl} /></span>}
+      {l.big && !l.ga && <span className="m bR">R</span>}
+    </button>
+  );
+}
+/** The slide's arrow: white with a black edge, turned 45° per step (0 = up, forward). */
+export function SlideArrow({ d }: { d: number }) {
+  const p = "M5 9V1.6M1.8 4.6 5 1.4l3.2 3.2";
+  return <svg viewBox="0 0 10 10" width="100%" height="100%" style={{ transform: `rotate(${d * 45}deg)`, overflow: "visible" }} aria-hidden><path d={p} fill="none" stroke="#000" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" /><path d={p} fill="none" stroke="#fff" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+/** The round, or the hexagon for a helicopter. */
+export const LMark = (p: { l: Rd | null; onClick?: () => void; big?: boolean; title?: string; hex?: boolean }) => (p.hex || p.l?.heli ? <LHex {...p} /> : <LRound {...p} />);
+
+export function LHLegend({ lang }: { lang: L }) {
+  const L = T[lang];
+  return (
+    <div className="gleg">
+      {[5, 4, 3, 2, 1].map((p) => <span key={p}><LHex l={{ pts: p }} />{p} {L.pts}</span>)}
+      <span><LHex l={{ pts: null, ga: true }} />{L.ga}</span>
+      <span><LHex l={{ pts: 0, crash: true }} />{L.d}</span>
+      <span><LHex l={{ pts: 5, star: true }} />{L.star}</span>
+      <span><LHex l={{ pts: 4, night: true }} />{L.night}</span>
+      <span><LHex l={{ pts: 3, sl: 6 }} />{L.slideL}</span>
+      <span><LHex l={{ pts: 3, big: true }} />{L.bounce}</span>
+    </div>
   );
 }
 
@@ -104,13 +151,13 @@ export function useLandingDetail(log: FlightLog) {
 }
 
 /** The squadron's landings (public): one row per pilot, average of the last N and the rounds. */
-export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang: L; params: Params; only?: string }) {
+export function LandingBoard({ log, lang, params, only, heli }: { log: FlightLog; lang: L; params: Params; only?: string; /** Helicopters only (their own tab); else everything but them. */ heli?: boolean }) {
   const L = T[lang];
   const [f, setF] = useState<Filter>({});
   const [n, setN] = useState(Number(params.ldLast ?? 20));
   const fl = useMemo(() => filterLog(log, f), [log, f]);
   const d = useLandingDetail(log);
-  const ls = fl.landings ?? [];
+  const ls = (fl.landings ?? []).filter((x) => !!x.heli === !!heli);
   const ps = [...new Set(ls.map((x) => x.p))].filter((p) => !only || fl.pilots[p]?.id === only);
   const rows = ps.map((p) => { const mine = ls.filter((x) => x.p === p).sort((a, b) => ord(b) - ord(a)); return { p, mine, avg: landingAvg(mine, n), count: mine.filter((x) => !x.ga).length }; })
     .sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
@@ -118,15 +165,15 @@ export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang
   const tl = useMemo(() => topLandings(log, tlr), [log, tlr.mode, tlr.n, tlr.from, tlr.to, tlr.min]);
   return (
     <div className="stx">
-      {!only && <p className="sub">{L.lead}</p>}
+      {!only && <><p className="sub">{heli ? L.leadH : L.lead}</p><StatsNote lang={lang} /></>}
       <FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="sfilt"><span className="sf"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.n}` }))} /></span></div>
-      {!only && <details style={{ margin: "4px 0 10px" }}><summary className="meta">{L.legend}</summary><div style={{ marginTop: 10 }}><LLegend lang={lang} /></div></details>}
+      {!only && <details style={{ margin: "4px 0 10px" }}><summary className="meta">{L.legend}</summary><div style={{ marginTop: 10 }}>{heli ? <LHLegend lang={lang} /> : <LLegend lang={lang} />}</div></details>}
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th>{L.avg}</th><th>{L.last} {n} <span className="recent">· {lang === "en" ? "most recent on the left" : "il più recente a sinistra"}</span></th></tr></thead><tbody>
         {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
-          <Who p={fl.pilots[r.p]} lang={lang}>{(tl[fl.pilots[r.p]?.id ?? ""] ?? []).map((k) => <span key={k} className="tophook">TOP LANDING · {k}</span>)}<small>{r.count} {r.count === 1 ? (lang === "en" ? "landing" : "atterraggio") : L.n}</small></Who>
+          <Who p={fl.pilots[r.p]} lang={lang}>{(tl[fl.pilots[r.p]?.id ?? ""] ?? []).filter((k) => (k === "Elicotteri") === !!heli).map((k) => <span key={k} className="tophook">TOP LANDING · {k}</span>)}<small>{r.count} {r.count === 1 ? (lang === "en" ? "landing" : "atterraggio") : L.n}</small></Who>
           <td className="num">{r.avg === null ? "–" : nf(r.avg, lang, 2)}</td>
-          <td><div className="row lrow">{Array.from({ length: n }, (_, k) => r.mine[k] ?? null).map((x, k) => <LRound key={k} l={x} onClick={x ? () => d.show(x) : undefined} title={x ? `${fl.events[x.e]?.title ?? ""} · ${x.ac}${x.place ? ` · ${x.place}` : ""}${x.fpm !== undefined && !x.ga ? ` · ${Math.abs(x.fpm)} ft/min` : ""}` : undefined} />)}</div></td>
+          <td><div className="row lrow">{Array.from({ length: n }, (_, k) => r.mine[k] ?? null).map((x, k) => <LMark key={k} hex={heli} l={x} onClick={x ? () => d.show(x) : undefined} title={x ? `${fl.events[x.e]?.title ?? ""} · ${x.ac}${x.place ? ` · ${x.place}` : ""}${x.fpm !== undefined && !x.ga ? ` · ${Math.abs(x.fpm)} ft/min` : ""}` : undefined} />)}</div></td>
         </tr>)}
       </tbody></table></div> : <p className="meta">{L.none}</p>}
       {!only && <p className="meta tlrule">Top Landing: {topRuleText(tlr, lang, log, "tl")} · {lang === "en" ? `min. ${tlr.min} landings` : `minimo ${tlr.min} atterraggi`}</p>}
@@ -164,15 +211,17 @@ export function LandingDetail({ o, lang, onClose }: { o: Open; lang: L; onClose:
   const summary = g.crash ? L.crash : g.off ? L.offRw : g.star ? L.perfect
     : `${L.grade} ${g.pts}: ${out.map((x) => `−${f1(x.minus, lang)} ${L.minus} ${L.items[x.k]}`).join(", ") || "—"}.`;
   const rate = Math.abs(land.fpm);
+  // Helicopters (Tommy 11/12): their own tiles and views.
+  const hl = land.hl && W.std.key === "Elicotteri" ? land.hl : undefined;
   return (
     <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="opmodal-box wide pdeb ldeb">
-        <div className="phead"><LRound big l={{ pts: g.pts, crash: g.crash, night: land.night, star: g.star, long: g.long, big: g.big, cg: readCircuit(land, P, rw)?.grade }} />
+        <div className="phead">{hl ? <LHex big l={{ pts: g.pts, crash: g.crash, night: land.night, star: g.star, big: g.big, sl: slideLevel(hl, P) > 0 ? slideDir(hl.sl) : undefined }} /> : <LRound big l={{ pts: g.pts, crash: g.crash, night: land.night, star: g.star, long: g.long, big: g.big, cg: readCircuit(land, P, rw)?.grade }} />}
           <div style={{ flex: 1, textAlign: "left" }}><h2 className="disp" style={{ margin: 0 }}>{L.title}{o.pilot ? ` · ${o.pilot}` : ""}<span className={`gsrc${g.auto ? "" : " lso"}`}>{g.auto ? L.auto : `${L.byHand} ${land.over?.by ?? ""}`}</span></h2>
-            <div className="meta">{o.ac}{rw ? ` · ${rw.ab}, ${lang === "en" ? "runway" : "pista"} ${rw.name}` : land.place ? ` · ${land.place}` : ""} · {land.night ? (lang === "en" ? "night" : "notte") : (lang === "en" ? "day" : "giorno")} · {date}</div></div></div>
+            <div className="meta">{o.ac}{hl && !rw && land.place ? ` · ${land.place}` : ""}{hl ? ` · ${hl.kind === "hover" ? L.fromHov : L.noHovK}` : ""}{hl ? "" : rw ? ` · ${rw.ab}, ${lang === "en" ? "runway" : "pista"} ${rw.name}` : land.place ? ` · ${land.place}` : ""} · {land.night ? (lang === "en" ? "night" : "notte") : (lang === "en" ? "day" : "giorno")} · {date}</div></div></div>
         <h3 className="lhead">{g.crash ? L.crashH : g.off ? L.offH : g.star ? L.perfectH : out.map((x) => L.items[x.k]).join(" · ").replace(/^./, (c) => c.toUpperCase()) || L.okH}</h3>
         <p className="meta" style={{ margin: "2px 0 0" }}>{summary}</p>
-        <div className="skp lkp">
+        {hl ? <HeliTiles land={land} hl={hl} items={g.items} rate={W.rate} P={P} lang={lang} /> : <div className="skp lkp">
           <div><b className={cls(lev(g.items, "rate"))}>{rate}</b><span>{L.rate}</span><small>{L.win} {W.rate[0]}–{W.rate[1]}</small></div>
           <div><b className={cls(lev(g.items, "g"))}>{land.g > 1.001 ? f1(land.g, lang, 2) : "—"}</b><span>{L.gTd}</span><small>{L.within} {f1(range(P, "ldG")[0], lang)} G · {land.gEst ? L.calc : L.rec}</small></div>
           <div><b className={cls(lev(g.items, "aoa"))}>{fa ? `${f1(fa.worst, lang)}°` : land.aoa !== null && land.aoa !== undefined ? `${f1(land.aoa, lang)}°` : "—"}</b><span>{fa ? L.aoaF : L.aoa}</span><small>{W.aoa ? `${L.win} ${f1(W.aoa[0], lang)}–${f1(W.aoa[1], lang)} · ` : ""}{land.aoaRec ? L.rec : L.calc}</small></div>
@@ -182,8 +231,8 @@ export function LandingDetail({ o, lang, onClose }: { o: Open; lang: L; onClose:
           <div><b className={cls(lev(g.items, "point"))}>{rw ? `${rw.along.toLocaleString(lang === "en" ? "en-GB" : "it-IT")} m` : "—"}</b><span>{L.thr}</span><small>{rw ? `${L.aimC} ${rw.aim} m · ${g.zone ? L.zones[g.zone] : ""}` : "—"}</small></div>
           <div><b className={cls(lev(g.items, "cl"))}>{rw ? `${Math.round(Math.abs(rw.cross) * FT)} ft ${rw.cross < 0 ? L.left : L.right}` : "—"}</b><span>{L.cl}</span><small>{rw ? `${Math.round((Math.abs(rw.cross) / (rw.wid / 2)) * 100)}%` : "—"}</small></div>
           <div><b className={land.bounce ? "bad" : "ok"}>{land.bounce ? 1 : 0}</b><span>{L.bounces}</span><small>{land.bounce ? `${f1(land.bounce.h, lang)} m · ${f1(land.bounce.s, lang)} s` : L.none2}</small></div>
-        </div>
-        <div className="ldd">
+        </div>}
+        {hl ? <><div className="ldd"><HeliApproach land={land} P={P} lang={lang} /><HeliSpeed land={land} P={P} lang={lang} /><HeliHover h={hl} P={P} lang={lang} /><HeliSlide h={hl} P={P} lang={lang} /><HeliAttitude h={hl} pitch={land.pitch} P={P} lang={lang} /></div><p className="meta">{L.noHeli}</p></> : <div className="ldd">
           <div className="pn full"><span className="t">{rw ? L.runwayN.replace("{n}", rw.name) : L.runway}</span>{rw ? <RunwayView land={land} rw={rw} P={P} lang={lang} /> : <p className="meta" style={{ margin: "6px 2px" }}>{L.noRw}</p>}</div>
           <ProfileView land={land} win={W.aoa} lang={lang} />
           <LateralView land={land} lang={lang} />
@@ -192,12 +241,37 @@ export function LandingDetail({ o, lang, onClose }: { o: Open; lang: L; onClose:
           <CircuitView land={land} rw={rw} P={P} editor={o.editor} event={o.event} sortie={o.sortie} onFclp={(v) => setLand({ ...land, fclp: v || undefined })} lang={lang} />
           <div className="pn full"><span className="t">{L.aoaT}</span><AoaTrace land={land} win={W.aoa} lang={lang} /></div>
           <div className="pn full"><span className="t">{L.table}</span><ApproachTable land={land} ac={o.ac} P={P} lang={lang} /></div>
-        </div>
+        </div>}
         {o.editor && (edit === null
           ? <div className="sacts"><button type="button" className="btn s o" onClick={() => setEdit(g.pts)}>{L.fix}</button>{land.over && <button type="button" className="btn s o" disabled={busy} onClick={() => save(null)}>{L.restore}</button>}<button type="button" className="btn s o" onClick={onClose}>{L.close}</button></div>
           : <div className="sacts"><span className="schips">{[5, 4, 3, 2, 1, 0].map((p) => <button key={p} type="button" className={edit === p ? "on" : ""} onClick={() => setEdit(p)}>{p === 0 ? "D" : p}</button>)}</span><button type="button" className="btn s" disabled={busy} onClick={() => save(edit)}>{L.save}</button><button type="button" className="btn s o" onClick={() => setEdit(null)}>{L.cancel}</button></div>)}
         {!o.editor && <div className="sacts"><button type="button" className="btn s o" onClick={onClose}>{L.close}</button></div>}
       </div>
+    </div>
+  );
+}
+
+/** The numbers of a helicopter landing (preview elicotteri-v1/5-dettaglio). */
+function HeliTiles({ land, hl, items, rate, P, lang }: { land: RunwayLanding; hl: HeliLanding; items: Item[]; rate: [number, number]; P: Params; lang: L }) {
+  const L = T[lang], K = HT[lang];
+  const lv = (v: number, id: string) => { const [a, b] = range(P, id); return v <= a ? 0 : v <= b ? 1 : 2; };
+  const [f, r] = hl.sl, run = hl.kind === "run";
+  const fwdId = f < 0 ? "hSlBack" : run ? "hRun" : "hSlFwd";
+  const ap = heliApproach(land.path ?? [], P);
+  const hv = hl.hov, hs = hv?.pts.map((p) => p[1]) ?? [], dd = hv ? Math.max(...hv.pts.map((p) => Math.hypot(p[2], p[3]))) : 0;
+  const hovLv = Math.max(lev(items, "hov") ?? 0, lev(items, "hdrift") ?? 0, lev(items, "hhdg") ?? 0);
+  return (
+    <div className="skp lkp">
+      <div><b className={cls(lev(items, "rate"))}>{Math.abs(land.fpm)}</b><span>{L.rate}</span><small>{L.winUp} {rate[1]}</small></div>
+      <div><b className={cls(lev(items, "g"))}>{land.g > 1.001 ? f1(land.g, lang, 2) : "—"}</b><span>{L.gTd}</span><small>{L.within} {f1(range(P, "ldG")[0], lang)} G · {land.gEst ? L.calc : L.rec}</small></div>
+      <div><b className={cls(lv(Math.abs(r), "hSlLat"))}>{f1(Math.abs(r), lang)} kt {r < 0 ? K.left : K.right}</b><span>{L.sideT}</span><small>{L.sideW} {f1(range(P, "hSlLat")[0], lang)} kt</small></div>
+      <div><b className={cls(lv(Math.abs(f), fwdId))}>{f1(Math.abs(f), lang)} kt</b><span>{f < 0 ? K.back : K.fwd}</span><small>{f < 0 ? `${L.within} ${f1(range(P, "hSlBack")[0], lang)} kt` : `${run ? L.runW : L.fwdW} ${f1(range(P, fwdId)[0], lang)} kt`}</small></div>
+      {hl.yaw !== undefined ? <div><b className={cls(lev(items, "yaw"))}>{f1(Math.abs(hl.yaw), lang)}°</b><span>{L.hdgT}</span><small>{L.within} ±{range(P, "hYaw")[0]}°</small></div>
+        : hv ? <div><b className={cls(lev(items, "hhdg"))}>±{f1(hv.hdg, lang)}°</b><span>{L.hdgH}</span><small>{L.within} ±{range(P, "hHovY")[0]}°</small></div> : null}
+      <div><b className={cls(lev(items, "att"))}>{hl.roll !== null ? `${f1(hl.roll, lang)}°` : "—"} · {land.pitch !== null && land.pitch !== undefined ? `${f1(land.pitch, lang)}°` : "—"}</b><span>{L.rollT}</span><small>{L.within} ±{range(P, "hAtt")[0]}°</small></div>
+      <div><b className={cls(lev(items, "ang"))}>{ap.ang !== undefined ? `${f1(ap.ang, lang)}°` : "—"}</b><span>{L.appT}{ap.kind ? ` ${K.kinds[ap.kind]}` : ""}</span><small>{ap.dev !== undefined ? `${L.keep}${range(P, "hAng")[0]}° · ${L.maxT} ${f1(ap.dev, lang)}°` : "—"}</small></div>
+      <div><b className={hv ? cls(hovLv) : ""}>{hv ? `${f1(hv.s, lang)} s` : "—"}</b><span>{L.hovT}</span><small>{hv ? `${f1(Math.min(...hs), lang)}–${f1(Math.max(...hs), lang)} ft · ${L.drift} ${f1(dd, lang)} ft` : L.noneT}</small></div>
+      <div><b className={land.bounce ? "bad" : "ok"}>{land.bounce ? 1 : 0}</b><span>{L.bounces}</span><small>{land.bounce ? `${f1(land.bounce.h, lang)} m · ${f1(land.bounce.s, lang)} s` : L.none2}</small></div>
     </div>
   );
 }
@@ -222,16 +296,18 @@ function ApproachTable({ land, ac, P, lang }: { land: RunwayLanding; ac: string;
 }
 
 /** Landing Board page: the two tabs (Tommy 8/12: "Greenie Board · appontaggi" and "Atterraggi"). */
-export function LandingTabs({ lang, greenie, landings, start }: { lang: L; greenie: React.ReactNode; landings: React.ReactNode; start?: "g" | "l" }) {
-  const [tab, setTab] = useState<"g" | "l">(start ?? "g");
+export function LandingTabs({ lang, greenie, landings, helis, start, names }: { lang: L; greenie: React.ReactNode; landings: React.ReactNode; helis?: React.ReactNode; start?: "g" | "l" | "h"; /** Tab names (the Zona page uses its own) */ names?: [string, string] }) {
+  const [tab, setTab] = useState<"g" | "l" | "h">(start ?? "g");
   return (
     <div>
       <div className="htabs ltabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "g"} className={tab === "g" ? "on" : ""} onClick={() => { setTab("g"); history.replaceState(null, "", "?t=greenie"); }}>Greenie Board</button>
-        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); history.replaceState(null, "", "?t=atterraggi"); }}>Landing Board</button>
+        <button type="button" role="tab" aria-selected={tab === "g"} className={tab === "g" ? "on" : ""} onClick={() => { setTab("g"); history.replaceState(null, "", "?t=greenie"); }}>{names?.[0] ?? "Greenie Board"}</button>
+        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); history.replaceState(null, "", "?t=atterraggi"); }}>{names?.[1] ?? "Landing Board"}</button>
+        {helis && <button type="button" role="tab" aria-selected={tab === "h"} className={tab === "h" ? "on" : ""} onClick={() => { setTab("h"); history.replaceState(null, "", "?t=elicotteri"); }}>{lang === "en" ? "Helicopters" : "Elicotteri"}</button>}
       </div>
       <div hidden={tab !== "g"}>{greenie}</div>
       <div hidden={tab !== "l"}>{landings}</div>
+      {helis && <div hidden={tab !== "h"}>{helis}</div>}
     </div>
   );
 }

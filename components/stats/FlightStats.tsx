@@ -3,7 +3,9 @@
 // record-personali v1–v3): filters, the pilot's page section, the squadron's "Il nostro anno
 // in volo" with rankings, and the record tiles with their popup ("I tuoi migliori 3" +
 // "Classifica 527th": the 1st on top, then who's ahead of you, you, who's behind).
+import { seatName } from "@/lib/crew";
 import { Dropdown } from "./Dropdown";
+import { StatsNote } from "./StatsNote";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, recordInfo, nemesis, victims, type FlightLog, type Filter, type RecEntry, type RecordDef, posLabel, recUnit } from "@/lib/flight-log";
@@ -11,7 +13,7 @@ import { taskText, taskCode } from "@/lib/ops";
 
 type L = "it" | "en";
 const T = {
-  it: { year: "Anno", all: "Tutto", period: "Periodo", any: "Sempre", d30: "Ultimi 30 giorni", d90: "Ultimi 90 giorni", d365: "Ultimi 12 mesi", what: "Missioni", allM: "Tutte", training: "Solo training", ops: "Solo operazioni e campagne", camp: "Campagna", ac: "Velivolo", allAc: "Tutti i velivoli",
+  it: { year: "Anno", all: "Tutto", period: "Periodo", any: "Sempre", d30: "Ultimi 30 giorni", d90: "Ultimi 90 giorni", d365: "Ultimi 12 mesi", what: "Missioni", allM: "Tutte", training: "Solo training", ops: "Solo operazioni e campagne", impromptu: "Solo voli improvvisati", free: "Solo voli liberi", camp: "Campagna", ac: "Velivolo", allAc: "Tutti i velivoli",
     sorties: "Sortite", hours: "Ore di volo", aa: "Velivoli abbattuti", ag: "Bersagli a terra", ship: "Navi affondate", helo: "Elicotteri abbattuti", surv: "Survivability", survD: "sortite rientrate alla base", aar: "Rifornimenti in volo", missions: "Missioni",
     byTask: "Per tipo di missione", noTask: "Non indicato", byTaskD: "Le statistiche per ruolo: cosa fai di più e dove rendi di più.", most: "Ruolo più svolto", byAc: "Sortite per velivolo", task: "Tipo", ac1: "Velivolo", acTop: "Velivolo più usato",
     weapons: "Armi e precisione", weaponsD: "Lanci e colpi a segno, senza il cannone.", weapon: "Arma", shots: "Lanci", hits: "A segno", pct: "Precisione",
@@ -23,7 +25,7 @@ const T = {
     empty: "Nessuna sortita nei Tacview con questi filtri. Le statistiche arrivano dai Tacview caricati nel dopo missione.", src: "Dai Tacview delle missioni.",
     groups: { aa: "Aria-aria", ag: "Aria-superficie", volo: "Volo", surv: "Sopravvivenza", app: "Carrier Ops" }, shared: "condiviso",
     ri: { sortie: "Sortita", kill: "Colpo", op: "Operazione", streak: "Serie", ac: "Aereo", acs: "Aerei", arm: "Armamento", tgt: "Abbattuti", tgtG: "Bersagli", tgt1: "Bersaglio", rel: "Lancio", relG: "Sgancio", s1: "sortita", sN: "sortite", hint: "Passa sopra un valore (o toccalo) per vedere aereo e armamento." } },
-  en: { year: "Year", all: "All", period: "Period", any: "All time", d30: "Last 30 days", d90: "Last 90 days", d365: "Last 12 months", what: "Missions", allM: "All", training: "Training only", ops: "Operations and campaigns only", camp: "Campaign", ac: "Aircraft", allAc: "All aircraft",
+  en: { year: "Year", all: "All", period: "Period", any: "All time", d30: "Last 30 days", d90: "Last 90 days", d365: "Last 12 months", what: "Missions", allM: "All", training: "Training only", ops: "Operations and campaigns only", impromptu: "Impromptu flights only", free: "Free flights only", camp: "Campaign", ac: "Aircraft", allAc: "All aircraft",
     sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", helo: "Helicopters shot down", surv: "Survivability", survD: "sorties back to base", aar: "Air-to-air refuelling", missions: "Missions",
     byTask: "By mission type", noTask: "Not set", byTaskD: "Statistics by role: what you do most and where you do best.", most: "Most flown role", byAc: "Sorties by aircraft", task: "Type", ac1: "Aircraft", acTop: "Most used aircraft",
     weapons: "Weapons and accuracy", weaponsD: "Launches and hits, without the gun.", weapon: "Weapon", shots: "Launches", hits: "Hits", pct: "Accuracy",
@@ -54,8 +56,8 @@ export function FilterBar({ log, f, setF, lang, ac = true }: { log: FlightLog; f
       <span className="sf"><span className="lab">{L.period}</span>
       <Dropdown label={L.period} value={String(f.days ?? "")} onChange={(v) => setF({ ...f, days: v ? Number(v) : undefined, year: undefined })} items={[{ v: "", t: L.any }, { v: "30", t: L.d30 }, { v: "90", t: L.d90 }, { v: "365", t: L.d365 }]} /></span>
       <span className="sf"><span className="lab">{L.what}</span>
-      <Dropdown label={L.what} value={what} onChange={(v) => setF({ ...f, kind: v === "training" || v === "ops" ? v : undefined, campaign: v.startsWith("c:") ? v.slice(2) : undefined })}
-        items={[{ v: "", t: L.allM }, { v: "training", t: L.training }, { v: "ops", t: L.ops }, ...(camps.length ? [{ g: L.camp, items: camps.map((c) => ({ v: `c:${c}`, t: c })) }] : [])]} /></span>
+      <Dropdown label={L.what} value={what} onChange={(v) => setF({ ...f, kind: v === "training" || v === "ops" || v === "impromptu" || v === "free" ? v : undefined, campaign: v.startsWith("c:") ? v.slice(2) : undefined })}
+        items={[{ v: "", t: L.allM }, { v: "training", t: L.training }, { v: "ops", t: L.ops }, { v: "impromptu", t: L.impromptu }, { v: "free", t: L.free }, ...(camps.length ? [{ g: L.camp, items: camps.map((c) => ({ v: `c:${c}`, t: c })) }] : [])]} /></span>
       {ac && <><span className="sf"><span className="lab">{L.ac}</span><Dropdown label={L.ac} value={f.ac ?? ""} onChange={(v) => setF({ ...f, ac: v || undefined })} items={[{ v: "", t: L.allAc }, ...acs.map((a) => ({ v: a, t: a }))]} /></span></>}
     </div>
   );
@@ -199,6 +201,7 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
       <div className="in stx">
         <h2 className="disp">{lang === "en" ? "Flight statistics" : "Statistiche di volo"}</h2>
         <p className="sub">{L.src}</p>
+        <StatsNote lang={lang} />
         <FilterBar log={log} f={f} setF={setF} lang={lang} />
         {p < 0 || !fl.sorties.some((s) => s.p === p) ? <p className="meta">{L.empty}</p> : <>
           <Kpis log={fl} p={p} lang={lang} />
@@ -224,7 +227,7 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
           {/* Tommy 8/12: last sorties across the whole width, "Chi ti ha abbattuto" underneath with its friendly-fire box. */}
           <h3 style={{ marginTop: 26 }}>{L.last}</h3>
           <div className="swrap"><table className="stbl"><thead><tr><th>{L.date}</th><th>{L.mission}</th><th>{L.ac1}</th><th className="r">{L.dur}</th><th className="r">A/A</th><th className="r">A/G</th><th>{L.end}</th></tr></thead>
-            <tbody>{mySorties.map((s, k) => <tr key={k}><td>{fmtDate(fl.events[s.e].date, lang)}</td><td>{fl.events[s.e].title}{s.task ? <small className="meta" title={taskText(s.task, lang) || undefined}> · {taskCode(s.task)}</small> : null}</td><td>{s.ac}</td><td className="r">{Math.floor(s.dur / 3600)}:{String(Math.round((s.dur % 3600) / 60)).padStart(2, "0")}</td><td className="r">{nf(s.aa, lang, 2)}</td><td className="r">{nf(s.ag + s.ship, lang, 2)}</td><td>{L.ends[s.end]}{s.ff ? <span className="ffw" title={L.ff}> ⚠</span> : null}</td></tr>)}</tbody></table></div>
+            <tbody>{mySorties.map((s, k) => <tr key={k}><td>{fmtDate(fl.events[s.e].date, lang)}</td><td>{fl.events[s.e].title}{s.task ? <small className="meta" title={taskText(s.task, lang) || undefined}> · {taskCode(s.task)}</small> : null}</td><td>{s.ac}{s.seat ? <small className="meta"> · {seatName(s.seat, lang)}{s.with !== undefined ? ` ${lang === "en" ? "with" : "con"} ${fl.pilots[s.with]?.name}` : ""}</small> : null}</td><td className="r">{Math.floor(s.dur / 3600)}:{String(Math.round((s.dur % 3600) / 60)).padStart(2, "0")}</td><td className="r">{nf(s.aa, lang, 2)}</td><td className="r">{nf(s.ag + s.ship, lang, 2)}</td><td>{L.ends[s.end]}{s.ff ? <span className="ffw" title={L.ff}> ⚠</span> : null}</td></tr>)}</tbody></table></div>
           <div className="grid2" style={{ marginTop: 26 }}>
             <div>
               <h3>{L.nemesis}</h3><p className="sub">{L.nemesisD}</p>

@@ -2,7 +2,7 @@
 // and the flights members open in dynamic-slot events.
 import { db, now } from "./index.ts";
 
-export type SignupRow = { id: string; name: string; rsvp: string; reserve: boolean; flight: string | null; slot: number | null; aircraft: string | null; coal?: string | null; /** Squadron level from the Discord roles, only in the Discord announcement. */ lvl?: string };
+export type SignupRow = { id: string; name: string; rsvp: string; reserve: boolean; flight: string | null; slot: number | null; aircraft: string | null; coal?: string | null; /** Squadron level from the Discord roles, only in the Discord announcement. */ lvl?: string; /** Last change of the row (the "Ci sono" for who has no seat). */ at?: string };
 export type ExtraFlight = { key: string; name: string; number: number; aircraft: string; task: string; size: number; by: string; coal?: string; objective?: string };
 export type SignupState = { rows: SignupRow[]; flights: ExtraFlight[] };
 
@@ -13,7 +13,7 @@ export async function readSignups(event: string): Promise<SignupState> {
     k.selectFrom("event_flights").selectAll().where("event_id", "=", event).orderBy("at").execute(),
   ]);
   return {
-    rows: rows.map((r) => ({ id: r.discord_id, name: r.name, rsvp: r.rsvp, reserve: Number(r.reserve) === 1, flight: r.flight, slot: r.slot == null ? null : Number(r.slot), aircraft: r.aircraft, coal: r.coal ?? null })),
+    rows: rows.map((r) => ({ id: r.discord_id, name: r.name, rsvp: r.rsvp, reserve: Number(r.reserve) === 1, flight: r.flight, slot: r.slot == null ? null : Number(r.slot), aircraft: r.aircraft, coal: r.coal ?? null, at: new Date(r.updated_at as string).toISOString() })),
     flights: flights.map((f) => ({ key: f.fkey, name: f.name, number: Number(f.number), aircraft: f.aircraft, task: f.task, size: Number(f.size), by: f.by_id, coal: f.coal ?? undefined, objective: f.objective ?? undefined })),
   };
 }

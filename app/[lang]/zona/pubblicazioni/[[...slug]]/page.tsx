@@ -27,7 +27,7 @@ export default async function Pubs({ params }: { params: Promise<{ lang: string;
   const [book, sid] = slug;
   return (
     <>
-      <ZoneShell lang={lang} page="pubblicazioni" title={t.pubs} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, greenie: t.greenie, hangar: t.hangar, pubs: t.pubs, admin: t.admin }} />
+      <ZoneShell lang={lang} page="pubblicazioni" title={t.pubs} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, greenie: "Landing Board", hangar: t.hangar, pubs: t.pubs, admin: t.admin }} />
       <section className="band zonep">
         <div className="in">
           <MembersOnly t={t} next={`/${lang}/zona/pubblicazioni${book ? `/${book}${sid ? `/${sid}` : ""}` : ""}`}>

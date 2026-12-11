@@ -29,7 +29,7 @@ export const LANDING_STD: (LandingStd & { re: RegExp })[] = [
   { key: "Addestratori", it: "L-39, C-101, MB-339, Hawk, Yak-52", re: /L-39|C-101|MB-339|Hawk|Yak-52/, rate: [120, 360], src: "r", note: "Si giudicano rateo, punto di contatto e allineamento" },
   { key: "C-130J", it: "C-130J", re: /C-130/, rate: [120, 360], src: "r", note: "" },
   { key: "Warbird", it: "Warbird (ruotino di coda)", en: "Warbird (tailwheel)", re: /P-51|P-47|Spitfire|Bf.?109|Fw.?190|Mosquito|I-16|TF-51|Yak-?52/, rate: [60, 300], src: "y", note: "Assetto atteso: a 3 punti" },
-  { key: "Elicotteri", it: "Elicotteri", en: "Helicopters", re: /AH-64|UH-1|UH-60|AH-6|MH-6|Ka-50|Mi-24|Mi-8|Gazelle|SA342|OH-?58|CH-47/, rate: [60, 240], src: "g", note: "Niente AoA; rateo e velocità al contatto" },
+  { key: "Elicotteri", it: "Elicotteri", en: "Helicopters", re: /AH-64|UH-1|UH-60|AH-6|MH-6|Ka-50|Mi-24|Mi-8|Gazelle|SA342|OH-?58|CH-47/, rate: [0, 100], src: "g", note: "FAA / ATM: contatto morbido; limite del carrello ~500 ft/min (14 CFR 27.725)" },
 ];
 const JET_DEFAULT: LandingStd = { key: "Altri", it: "Altri velivoli", en: "Other aircraft", rate: [120, 400], src: "r", note: "Valori di categoria" };
 /** The aircraft (or group) name as the reader sees it. */
@@ -57,6 +57,7 @@ export const NOTE_EN: Record<string, string> = {
   "Si giudicano rateo, punto di contatto e allineamento": "Rate, touchdown point and lineup are judged",
   "Assetto atteso: a 3 punti": "Expected attitude: three-point",
   "Niente AoA; rateo e velocità al contatto": "No AoA; rate and speed at the contact",
+  "FAA / ATM: contatto morbido; limite del carrello ~500 ft/min (14 CFR 27.725)": "FAA / ATM: soft contact; landing gear limit ~500 ft/min (14 CFR 27.725)",
   "Valori di categoria": "Category values",
 };
 export const stdOf = (ac: string): LandingStd => LANDING_STD.find((s) => s.re.test(ac)) ?? JET_DEFAULT;

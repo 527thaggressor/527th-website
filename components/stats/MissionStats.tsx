@@ -4,7 +4,9 @@
 // landings, losses, deleted, modified…), the A/A launches with the geometry, the
 // carrier passes. Editor and admins correct everything: delete a duplicate, edit,
 // add a moment by hand or from the Tacview, add a second Tacview (merged by time).
+import { seatOf } from "@/lib/crew";
 import { TacDrop } from "@/components/TacDrop";
+import { StatsNote } from "./StatsNote";
 import { Dropdown } from "./Dropdown";
 import { useTacDup, recordTac } from "./TacDup";
 import { tacFacts } from "@/lib/tacfile";
@@ -14,7 +16,8 @@ import { live } from "@/lib/tacstats";
 import type { TacMap } from "@/lib/debrief";
 import type { Params } from "@/lib/stats-params";
 import { GSquare, PassDebrief } from "./Greenie";
-import { LRound, LandingDetail } from "./Landing";
+import { LMark, LandingDetail } from "./Landing";
+import { slideDir, slideLevel } from "@/lib/heli";
 import { gradeLanding } from "@/lib/landing";
 import { withDefaults } from "@/lib/stats-params";
 import { acName, weaponName } from "@/lib/flight-log";
@@ -78,6 +81,8 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
   const st = d?.stats;
   const member = (tac?: string) => { const id = tac ? tm?.map[tac] : undefined; return id && id !== "__ai" ? names(id) : null; };
   const who = (tac?: string) => member(tac) ?? tac ?? "—";
+  // Multicrew (Tommy 11/12): the other seats, under the pilot.
+  const crewLine = (tac: string, ac: string) => { const seat = seatOf(ac), ids = tm?.crew?.[tac] ?? []; return seat && ids.length ? <small className="meta crewl"> · {lang === "en" ? seat.en : seat.it} {ids.map(names).join(", ")}</small> : null; };
   const isOurs = (tac?: string) => { const id = tac ? tm?.map[tac] : undefined; return !!id && id !== "__ai" && (ours ? ours(id) : true); };
   const keep = (...tacs: (string | undefined)[]) => !only || tacs.some(isOurs);
   const rows = useMemo(() => {
@@ -140,6 +145,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
     <div className="stx" id="statistiche">
       {dup.dialog}
       <h3>{L.title}</h3>
+      <StatsNote lang={lang} />
       {!st && <p className="meta">{L.none}</p>}
       {st && <p className="sub">{L.files}: {st.files.map((f) => f.name).join(" · ")}</p>}
       {st && <div className="sfilt sscope"><span className="lab">{L.scope}</span><div className="schips">
@@ -158,7 +164,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
         <Sec title={L.pilots} n={rows.length}>
         <div className="swrap"><table className="stbl">
           <thead><tr><th>{L.pilot}</th><th>{L.ac}</th><th className="r">{L.sorties}</th><th className="r">{L.hours}</th><th className="r">{L.aa}</th><th className="r">{L.ag}</th><th className="r">{L.ships}</th><th className="r">{L.lost}</th><th className="r">{L.aar}</th><th className="r">{L.traps}</th><th>{L.end}</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.tac}><td>{member(r.tac) ?? <>{r.tac} <span className="meta">({L.notMatched})</span></>}</td><td>{acName(r.ac)}</td><td className="r">{r.sorties}</td><td className="r">{r.hours.toFixed(1).replace(".", ",")}</td><td className="r">{r2(r.aa)}</td><td className="r">{r2(r.ag)}</td><td className="r">{r2(r.ship)}</td><td className="r">{r.lost}</td><td className="r">{r.aar}</td><td className="r">{r.traps}</td><td className="meta">{endsText(r.ends)}</td></tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={r.tac}><td>{member(r.tac) ?? <>{r.tac} <span className="meta">({L.notMatched})</span></>}{crewLine(r.tac, r.ac)}</td><td>{acName(r.ac)}</td><td className="r">{r.sorties}</td><td className="r">{r.hours.toFixed(1).replace(".", ",")}</td><td className="r">{r2(r.aa)}</td><td className="r">{r2(r.ag)}</td><td className="r">{r2(r.ship)}</td><td className="r">{r.lost}</td><td className="r">{r.aar}</td><td className="r">{r.traps}</td><td className="meta">{endsText(r.ends)}</td></tr>)}</tbody>
         </table></div>
         </Sec>
 
@@ -224,7 +230,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
         {lands.length > 0 && <Sec title={L.lands} n={lands.length}>
           <div className="swrap"><table className="stbl"><tbody>{lands.map((x) => { const l = x.land!, g = gradeLanding(l, acName(x.ac), P, x.end); return (
             <tr key={x.id}>
-              <td style={{ width: 44 }}><LRound l={{ pts: g.pts, night: l.night, star: g.star, long: g.long, big: g.big, crash: g.crash }} onClick={() => setLand({ s: x })} title={L.openL} /></td>
+              <td style={{ width: 44 }}><LMark l={{ pts: g.pts, night: l.night, star: g.star, long: g.long, big: g.big, crash: g.crash, heli: !!l.hl, sl: l.hl && slideLevel(l.hl, P) > 0 ? slideDir(l.hl.sl) : undefined }} onClick={() => setLand({ s: x })} title={L.openL} /></td>
               <td><b>{who(x.pilot)}</b> · {acName(x.ac)}{l.rw ? ` · ${l.rw.ab} ${l.rw.name}` : l.place ? ` · ${l.place}` : ""} · {Math.abs(Math.round(l.fpm))} ft/min</td>
               <td className="meta">{hms(l.at)}</td>
             </tr>); })}</tbody></table></div>

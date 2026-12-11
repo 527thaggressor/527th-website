@@ -15,7 +15,9 @@ export type EventMeta = { channel?: string; message?: string; guildEvent?: strin
   /** Test event (Tommy 8/12): stays on the site, never counts for statistics, attendance, medals. Kept here so an edit never loses it. */
   test?: boolean;
   /** Made from an old Tacview in the admin panel ("Importa Tacview"): never announced. */
-  imported?: boolean };
+  imported?: boolean;
+  /** "Posto da scegliere" (Tommy 11/12): DM reminders sent, per pilot. */
+  seatDm?: Record<string, import("../seat-nudge.ts").NudgeState> };
 export type StoredEvent = { id: string; published: boolean; draft: Record<string, unknown>; event: SquadEvent; meta: EventMeta; by: string | null; at: string };
 type Data = { published?: boolean; draft?: Record<string, unknown>; event?: SquadEvent; meta?: EventMeta };
 

@@ -72,7 +72,7 @@ async function readLog(): Promise<FlightLog> {
     if (!st?.sorties) continue;
     const tm = all.find((i) => i.event === e.id && i.kind === "tacmap")?.data as TacMap | undefined;
     const op = e.event.op!;
-    inputs.push({ event: { id: e.id, title: e.event.title, date: e.event.date, kind: op.kind, campaign: op.campaign?.name, day: op.campaign?.day }, stats: st, map: tm?.map ?? {}, task: await tasksOf(e.id, op, tm) });
+    inputs.push({ event: { id: e.id, title: e.event.title, date: e.event.date, kind: op.kind, campaign: op.campaign?.name, day: op.campaign?.day }, stats: st, map: tm?.map ?? {}, crew: tm?.crew, task: await tasksOf(e.id, op, tm) });
   }
   if (mode.on) inputs.push(...(await import("../demo-stats.ts")).demoMissions(members));
   inputs.sort((a, b) => Date.parse(a.event.date) - Date.parse(b.event.date));
