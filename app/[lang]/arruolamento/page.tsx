@@ -31,17 +31,23 @@ export default async function Recruit({ params }: { params: Promise<{ lang: stri
         <h2 className="disp">{j.stepsT}</h2>
         <ol className="steps">{j.steps.map(([h, p], i) => <li key={h}><b>{String(i + 1).padStart(2, "0")}</b><h3>{h}</h3><p>{p}</p></li>)}</ol>
       </div></section>
-      <section className="band"><div className="in grid2">
-        <div>
-          <h2 className="disp">{j.needT}</h2>
-          <ul className="ticks">{j.need.map((x) => <li key={x}>{x}</li>)}</ul>
-          <p className="meta">{j.noNeed}</p>
-          <h2 className="disp" style={{ marginTop: 40 }}>{j.afterT}</h2>
-          <ul className="ticks">{j.after.map((x) => <li key={x}>{x}</li>)}</ul>
+      <section className="band"><div className="in">
+        <div className="grid2">
+          <div>
+            <h2 className="disp">{j.needT}</h2>
+            <ul className="ticks">{j.need.map((x) => <li key={x}>{x}</li>)}</ul>
+            <p className="meta">{j.noNeed}</p>
+          </div>
+          <div>
+            <h2 className="disp">{j.afterT}</h2>
+            <ul className="ticks">{j.after.map((x) => <li key={x}>{x}</li>)}</ul>
+          </div>
         </div>
-        <div>
-          <h2 className="disp">{j.faqT}</h2>
-          {j.faq.map(([q, a]) => <details key={q} className="faq fold"><summary>{q}</summary><p>{a}</p></details>)}
+        <h2 className="disp" style={{ marginTop: 48 }}>{j.faqT}</h2>
+        <div className="grid2 faqcols">
+          {[0, 1].map((c) => { const h = Math.ceil(j.faq.length / 2); return (
+            <div key={c}>{j.faq.slice(c ? h : 0, c ? undefined : h).map(([q, a]) => <details key={q} className="faq fold"><summary>{q}</summary><p>{a}</p></details>)}</div>
+          ); })}
         </div>
       </div></section>
       <section className="band alt"><div className="in">
