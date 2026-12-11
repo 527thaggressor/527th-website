@@ -4,6 +4,7 @@
 // from the file, all changeable); then the event page opens and the usual after-mission
 // flow matches the names, confirms attendance and works out the statistics.
 import { TacDrop } from "@/components/TacDrop";
+import { tacviewPilots } from "@/lib/debrief";
 import { useEffect, useState } from "react";
 import { useTacDup } from "./TacDup";
 import type { TacRow, TacOrigin } from "@/lib/tacfile";
@@ -40,7 +41,7 @@ function header(text: string) {
   for (const [n, [x, y]] of Object.entries(CENTRES)) { const d = (x - lon) ** 2 + (y - lat) ** 2; if (d < bd) { bd = d; best = n; } }
   const times = [...text.slice(-300_000).matchAll(/\n#([\d.]+)/g)];
   const dur = times.length ? Number(times[times.length - 1][1]) : 0;
-  const pilots = new Set([...text.matchAll(/Type=[^,\n]*Air[^\n]*?Pilot=([^,\n]+)/g)].map((m) => m[1].trim())).size;
+  const pilots = tacviewPilots(text).length;   // players only, AI left out
   return { title: get("Title").replace(/_S\d+$/, "").replace(/_/g, " "), rec: get("RecordingTime"), theatre: lon || lat ? best : "", dur, pilots };
 }
 

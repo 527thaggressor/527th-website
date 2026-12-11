@@ -37,7 +37,7 @@ export function DksLink({ t, lang }: { t: T; lang: string }) {
         {m?.source === "db" && !m.ok && m.error && <small className="warn">{m.error}</small>}
         {m?.source === "env" && <small className="meta">{t.env}</small>}
         <small className="meta">{t.lead}</small>
-        <details>
+        <details className="fold">
           <summary>{t.how}</summary>
           <ol>{t.steps.map((s) => <li key={s}>{s}</li>)}</ol>
         </details>

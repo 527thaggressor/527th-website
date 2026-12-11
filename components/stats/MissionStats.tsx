@@ -13,7 +13,7 @@ import { tacFacts } from "@/lib/tacfile";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MissionStats as MS, Moment, Pass } from "@/lib/tacstats";
 import { live } from "@/lib/tacstats";
-import type { TacMap } from "@/lib/debrief";
+import { knownNames, type TacMap } from "@/lib/debrief";
 import type { Params } from "@/lib/stats-params";
 import { GSquare, PassDebrief } from "./Greenie";
 import { LMark, LandingDetail } from "./Landing";
@@ -29,10 +29,10 @@ const nm = (m?: number) => (m === undefined ? "—" : (m / 1852).toFixed(1).repl
 const r2 = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 /** Reads a Tacview in the browser, works out the statistics and saves them (merged with what's there if asked). */
-export async function tacviewStats(event: string, text: string, fileName: string, add: boolean): Promise<boolean> {
+export async function tacviewStats(event: string, text: string, fileName: string, add: boolean, known?: Set<string>): Promise<boolean> {
   const { analyze, merge } = await import("@/lib/tacstats");
   const cur = await fetch(`/api/zone/stats?event=${encodeURIComponent(event)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Data | null;
-  const st = analyze(text, fileName, cur?.params);
+  const st = analyze(text, fileName, cur?.params, known);
   const next = add && cur?.stats ? merge(cur.stats, st) : st;
   const r = await fetch("/api/zone/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, act: "save", stats: next }) }).catch(() => null);
   return !!r?.ok;
@@ -63,7 +63,7 @@ const T = {
     clear: "Work out again", clearSure: "Delete this mission's statistics? Upload the Tacview again to rebuild them.", edited: "edited by {by}", manual: "added by hand", sortHidden: "Sortie deleted" },
 };
 
-export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }: { event: string; lang: string; tm: TacMap | null; names: (id: string) => string; /** 527th members (aggressors and cadets) */ ours?: (id: string) => boolean; readAcmi: (f: File) => Promise<string>; onText?: (text: string) => Promise<void> }) {
+export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }: { event: string; lang: string; tm: TacMap | null; names: (id: string) => string; /** 527th members (aggressors and cadets) */ ours?: (id: string) => boolean; readAcmi: (f: File) => Promise<string>; onText?: (text: string) => Promise<TacMap | null | void> }) {
   const L = T[lang === "en" ? "en" : "it"];
   const [d, setD] = useState<Data | null>(null);
   const [flt, setFlt] = useState("all");
@@ -105,8 +105,10 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
       const text = await readAcmi(f);
       const a = await dup.check(f, event);
       if (!a.go) { setMsg(""); return; }
-      const ok = await tacviewStats(event, text, f.name, true);
-      if (ok) { await recordTac(event, { sha: a.sha, name: f.name, size: f.size, ...tacFacts(text), origin: "extra" }); await onText?.(text); }
+      // Names first: who is matched to a member counts as a player in the statistics.
+      const t2 = (await onText?.(text)) || tm;
+      const ok = await tacviewStats(event, text, f.name, true, knownNames(t2));
+      if (ok) await recordTac(event, { sha: a.sha, name: f.name, size: f.size, ...tacFacts(text), origin: "extra" });
       setMsg(ok ? "" : L.bad); load();
     } catch { setMsg(L.bad); }
   };
@@ -230,7 +232,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
         {lands.length > 0 && <Sec title={L.lands} n={lands.length}>
           <div className="swrap"><table className="stbl"><tbody>{lands.map((x) => { const l = x.land!, g = gradeLanding(l, acName(x.ac), P, x.end); return (
             <tr key={x.id}>
-              <td style={{ width: 44 }}><LMark l={{ pts: g.pts, night: l.night, star: g.star, long: g.long, big: g.big, crash: g.crash, heli: !!l.hl, sl: l.hl && slideLevel(l.hl, P) > 0 ? slideDir(l.hl.sl) : undefined }} onClick={() => setLand({ s: x })} title={L.openL} /></td>
+              <td style={{ width: 44 }}><LMark l={{ pts: g.pts, night: l.night, star: g.star, long: g.long, big: g.big, crash: g.crash, heli: !!l.hl, sl: l.hl && slideLevel(l.hl, P) > 0 ? slideDir(l.hl.sl) : undefined, site: l.hl?.site }} onClick={() => setLand({ s: x })} title={L.openL} /></td>
               <td><b>{who(x.pilot)}</b> · {acName(x.ac)}{l.rw ? ` · ${l.rw.ab} ${l.rw.name}` : l.place ? ` · ${l.place}` : ""} · {Math.abs(Math.round(l.fpm))} ft/min</td>
               <td className="meta">{hms(l.at)}</td>
             </tr>); })}</tbody></table></div>
@@ -270,8 +272,8 @@ function MomentForm({ L, form, setForm, pilots, who, launches, onSave }: { L: (t
 /** A section that folds and unfolds (Tommy 8/12: every section of the mission's statistics). */
 function Sec({ title, n, children, open = true }: { title: string; n?: number; children: ReactNode; open?: boolean }) {
   return (
-    <details className="ssec" open={open}>
-      <summary><h3>{title}{n !== undefined && <span className="meta"> · {n}</span>}</h3></summary>
+    <details className="ssec foldh" open={open}>
+      <summary><span>{title}</span>{n !== undefined && <span className="fold-n">{n}</span>}</summary>
       {children}
     </details>
   );

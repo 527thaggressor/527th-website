@@ -61,3 +61,7 @@ export const PARTICIPANT_ROLES: [id: string, it: string, en: string][] = [
   ["1067424482890891344", "Flying Donkeys", "Flying Donkeys"], ["1245443080304463935", "10° Stormo Phoenix", "10° Stormo Phoenix"],
 ];
 export const SQUAD_ONLY = PARTICIPANT_ROLES.slice(0, 2).map((r) => r[0]);
+/** Discord role "Testers" (Tommy 11/12): an event open to it is a test seen only by testers. It's left out of
+ *  the lists, calendars and feeds, never announced on Discord, never counted; its page opens with the link. */
+export const TESTERS = "1581057114250547290";
+export const testerOnly = (e: { access?: string[] }) => !!e.access?.includes(TESTERS);
