@@ -263,3 +263,13 @@
 @media(max-width:700px){.tacregt th:nth-child(3),.tacregt td:nth-child(3){display:none}}
 /* No line under the last row: the box's own border closes the board (Tommy 11/12/2026, it was a double line). */
 .gboard tbody tr:last-child td{border-bottom:0}
+/* Importa Tacview (Tommy 11/12/2026): six columns, fields on rows, red action button. */
+.sform.timp{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 14px;padding:16px}
+.timp .c1{grid-column:span 1}.timp .c2{grid-column:span 2}.timp .c3{grid-column:span 3}.timp .c4{grid-column:span 4}
+.timp input:not([type=checkbox]),.timp select{height:32px;padding:0 8px;width:100%;min-width:0}
+.timp label.tchk{flex-direction:row;align-items:center;gap:8px;align-self:end;min-height:32px;color:var(--grey);font-size:13px;cursor:pointer}
+.timp .tchk input{flex:none;width:15px;height:15px;margin:0}
+.timp .tnext{margin:0;align-self:center}
+.timp .tgo{margin:0;display:flex;justify-content:flex-end;align-items:center}
+.timp .tgo .btn{white-space:nowrap}
+@media(max-width:800px){.sform.timp{grid-template-columns:1fr 1fr}.timp .c2,.timp .c3,.timp .c4,.timp .tchk,.timp .tnext,.timp .tgo{grid-column:1/-1}.timp .c1{grid-column:span 1}.timp .tgo{justify-content:stretch}.timp .tgo .btn{width:100%;justify-content:center}}
