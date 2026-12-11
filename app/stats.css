@@ -277,3 +277,8 @@
    rounds scroll, the end keeps the same gap as the start (padding of a scroll box is lost at its end). */
 .gboard th .recent{text-transform:none;letter-spacing:0}
 .gboard td:last-child>.row{padding-right:8px}
+/* Boards (Tommy 11/12/2026): one continuous shadow down the sticky columns, not one per row. The
+   box-shadow with negative spread shrank at each cell's top and bottom: a full-height strip instead. */
+.gboard th:nth-child(2),.gboard td.num{box-shadow:none}
+.gboard th:nth-child(2)::after,.gboard td.num::after{content:"";position:absolute;top:0;bottom:0;right:-8px;width:8px;background:linear-gradient(to right,rgba(0,0,0,.5),transparent);pointer-events:none}
+.gboard td:nth-child(3),.gboard th:nth-child(3){padding-left:12px}
