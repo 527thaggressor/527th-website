@@ -32,7 +32,7 @@ async function publicKey(): Promise<string | null> {
 }
 
 type Interaction = {
-  type: number; data?: { custom_id?: string; values?: string[] }; locale?: string; guild_id?: string;
+  type: number; data?: { custom_id?: string; values?: string[] }; locale?: string; guild_id?: string; application_id?: string; token?: string;
   member?: { user: { id: string; username: string; global_name?: string | null }; nick?: string | null; roles?: string[] };
 };
 
@@ -111,6 +111,24 @@ export async function POST(req: Request) {
   after(() => revalidatePath("/", "layout"));   // event page and calendar show the new names
   // The same announcement in the other channels follows (the clicked one is redrawn by the answer below).
   after(async () => { try { await (await import("@/lib/discord-events")).refreshAnnouncement(id); } catch { /* Discord down */ } });
+  // "Posto da scegliere" (Tommy 11/12): "Ci sono" without a seat in an event with only prepared seats → a reply only they see.
+  if (ev.op && act.act === "rsvp" && act.rsvp === "yes" && i.application_id && i.token) {
+    const op = ev.op, appId = i.application_id, itoken = i.token, uid = m.user.id, it = !!i.locale?.startsWith("it");
+    after(async () => {
+      try {
+        const sn = await import("@/lib/seat-nudge");
+        if (!sn.seatExpected(op)) return;
+        const st = await readSignups(id), me = st.rows.find((r) => r.id === uid);
+        if (!me || !sn.seatless(me)) return;
+        const free = sn.freeSeats(op, st, me.coal);
+        const content = it
+          ? `✅ Hai confermato la presenza a **${ev.title}**.\nOra scegli il tuo posto: i voli sono già preparati e ${free === 1 ? "c'è ancora 1 posto libero" : `ci sono ancora ${free} posti liberi`}.`
+          : `✅ You confirmed you're coming to **${ev.title}**.\nNow pick your seat: the flights are already prepared and ${free === 1 ? "there is 1 free seat" : `there are ${free} free seats`}.`;
+        await fetch(`https://discord.com/api/v10/webhooks/${appId}/${itoken}`, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(5_000),
+          body: JSON.stringify({ content, flags: 64, components: [{ type: 1, components: [{ type: 2, style: 5, label: it ? "Scegli il tuo ruolo" : "Pick your flight", url: `${link}#voli` }] }] }) });
+      } catch { /* Discord down: the site and the DMs still ask */ }
+    });
+  }
   // Answer by redrawing the announcement with the new sign-up.
   const img = typeof stored.draft.image === "string" && stored.draft.image.startsWith("data:") ? `/api/events/${stored.id}/image?v=${Date.parse(stored.at)}` : ev.image;
   return NextResponse.json({ type: 7, data: announcement({ ...ev, image: img }, ev.op ? await withDiscordNames(await readSignups(id)) : await readSignups(id), "it", Date.now(), ev.op ? await quickEmoji() : {}, ev.op ? await (await import("@/lib/discord-events")).seatGroups() : []) });
