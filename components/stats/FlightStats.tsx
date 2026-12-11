@@ -3,6 +3,7 @@
 // record-personali v1–v3): filters, the pilot's page section, the squadron's "Il nostro anno
 // in volo" with rankings, and the record tiles with their popup ("I tuoi migliori 3" +
 // "Classifica 527th": the 1st on top, then who's ahead of you, you, who's behind).
+import { seatName } from "@/lib/crew";
 import { Dropdown } from "./Dropdown";
 import { StatsNote } from "./StatsNote";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -226,7 +227,7 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
           {/* Tommy 8/12: last sorties across the whole width, "Chi ti ha abbattuto" underneath with its friendly-fire box. */}
           <h3 style={{ marginTop: 26 }}>{L.last}</h3>
           <div className="swrap"><table className="stbl"><thead><tr><th>{L.date}</th><th>{L.mission}</th><th>{L.ac1}</th><th className="r">{L.dur}</th><th className="r">A/A</th><th className="r">A/G</th><th>{L.end}</th></tr></thead>
-            <tbody>{mySorties.map((s, k) => <tr key={k}><td>{fmtDate(fl.events[s.e].date, lang)}</td><td>{fl.events[s.e].title}{s.task ? <small className="meta" title={taskText(s.task, lang) || undefined}> · {taskCode(s.task)}</small> : null}</td><td>{s.ac}</td><td className="r">{Math.floor(s.dur / 3600)}:{String(Math.round((s.dur % 3600) / 60)).padStart(2, "0")}</td><td className="r">{nf(s.aa, lang, 2)}</td><td className="r">{nf(s.ag + s.ship, lang, 2)}</td><td>{L.ends[s.end]}{s.ff ? <span className="ffw" title={L.ff}> ⚠</span> : null}</td></tr>)}</tbody></table></div>
+            <tbody>{mySorties.map((s, k) => <tr key={k}><td>{fmtDate(fl.events[s.e].date, lang)}</td><td>{fl.events[s.e].title}{s.task ? <small className="meta" title={taskText(s.task, lang) || undefined}> · {taskCode(s.task)}</small> : null}</td><td>{s.ac}{s.seat ? <small className="meta"> · {seatName(s.seat, lang)}{s.with !== undefined ? ` ${lang === "en" ? "with" : "con"} ${fl.pilots[s.with]?.name}` : ""}</small> : null}</td><td className="r">{Math.floor(s.dur / 3600)}:{String(Math.round((s.dur % 3600) / 60)).padStart(2, "0")}</td><td className="r">{nf(s.aa, lang, 2)}</td><td className="r">{nf(s.ag + s.ship, lang, 2)}</td><td>{L.ends[s.end]}{s.ff ? <span className="ffw" title={L.ff}> ⚠</span> : null}</td></tr>)}</tbody></table></div>
           <div className="grid2" style={{ marginTop: 26 }}>
             <div>
               <h3>{L.nemesis}</h3><p className="sub">{L.nemesisD}</p>

@@ -10,7 +10,8 @@ import { peekPendingTacview, clearPendingTacview } from "@/components/stats/pend
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { endsAt, eventFolder, flightName, SUBFOLDER, newId, taskText, type EvFile } from "@/lib/ops";
-import { tacviewPilots, AI, INTEL_TYPES, INTEL_TYPES_EN, type Debrief, type Feedback, type BravoZulu, type Intel, type Post, type TacMap, type KeyPoint, type Outcome } from "@/lib/debrief";
+import { seatOf } from "@/lib/crew";
+import { tacviewPilots, tacIds, AI, INTEL_TYPES, INTEL_TYPES_EN, type Debrief, type Feedback, type BravoZulu, type Intel, type Post, type TacMap, type KeyPoint, type Outcome } from "@/lib/debrief";
 import type { OpState } from "@/lib/op-signup";
 import { suggest } from "@/lib/attendance";
 import type { LatLon } from "@/lib/coords";
@@ -35,7 +36,7 @@ type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string 
 const TX = {
   it: {
     title: "Post missione e debrief", must: "Devi ancora completare il debrief di {f}", mustD: "Basta che lo faccia uno del volo: clicca qui per compilarlo.", tacview: "Tacview ufficiale", noTac: "Nessun Tacview ancora.", upTac: "Carica il Tacview", files: "File e video dopo la missione", addFiles: "Aggiungi file", addLink: "Aggiungi link (video, foto…)", save: "Salva",
-    match: "Abbinamento nomi Tacview", matchD: "Solo i velivoli con pilota umano. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente.", nobody: "— nessuno —", flew: "Chi ha volato", present: "presente", absent: "assente", done: "Debrief completato ✓", missing: "Debrief mancante ✕", read: "Leggi", by: "di", bz: "Bravo Zulu", bzNeg: "Da migliorare", votes: "Voti all'editor", from: "da", intel: "Intel della giornata", intelAll: "Tutto l'Intel della campagna", noIntel: "Nessuna voce Intel per questa giornata.", debFiles: "File del debrief", newTab: "Apri in una nuova scheda", download: "Scarica", close: "Chiudi", del: "Elimina debrief", delSure: "Eliminare il debrief di {f}?", delD: "Si cancellano anche il voto all'editor e i Bravo Zulu dati in questo debrief; l'Intel resta. Il volo potrà rifare il debrief da capo. Non si può annullare.", delYes: "Sì, elimina", deleting: "Elimino…",
+    match: "Abbinamento nomi Tacview", matchD: "Solo i velivoli con pilota umano. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente.", nobody: "— nessuno —", noCrew: "— nessuno (solo pilota) —", flew: "Chi ha volato", present: "presente", absent: "assente", done: "Debrief completato ✓", missing: "Debrief mancante ✕", read: "Leggi", by: "di", bz: "Bravo Zulu", bzNeg: "Da migliorare", votes: "Voti all'editor", from: "da", intel: "Intel della giornata", intelAll: "Tutto l'Intel della campagna", noIntel: "Nessuna voce Intel per questa giornata.", debFiles: "File del debrief", newTab: "Apri in una nuova scheda", download: "Scarica", close: "Chiudi", del: "Elimina debrief", delSure: "Eliminare il debrief di {f}?", delD: "Si cancellano anche il voto all'editor e i Bravo Zulu dati in questo debrief; l'Intel resta. Il volo potrà rifare il debrief da capo. Non si può annullare.", delYes: "Sì, elimina", deleting: "Elimino…",
     outcomes: { success: "Successo", partial: "Parziale", fail: "Fallita" } as Record<Outcome, string>,
     form: "Debrief", s0: "1 · Tipo di missione", taskNeed: "obbligatorio", taskHint: "Chi ha creato il volo non l'ha indicato: scegli tu cosa avete fatto. Serve alle statistiche per ruolo.", taskFrom: "Dall'evento. Cambialo se avete fatto altro.", taskChanged: "Cambiato: nell'evento era {t}.", taskReset: "Ripristina", taskMissing: "Scegli il tipo di missione.", taskEv: "evento", s1: "2 · Esito", s2: "3 · Statistiche", s2tac: "Statistiche dal Tacview ufficiale: si possono correggere.", s2man: "Nessun Tacview ufficiale: inseriscile a mano o carica il tuo Tacview (diventa quello di tutti).", aa: "Abbattimenti A/A", ag: "Bersagli a terra", losses: "Perdite", ej: "Eiezioni",
     s3: "4 · Debrief del volo", recon: "Ricostruzione (obbligatoria)", reconHint: "Cosa è successo dal decollo all'atterraggio: ingresso, attacco, minacce, uscita.", points: "Punti chiave (facoltativi)", effect: "Esito", cause: "Causa", fix: "Correzione", addPoint: "Aggiungi punto", objective: "Obiettivo",
@@ -58,7 +59,7 @@ const TX = {
   },
   en: {
     title: "After the mission and debrief", must: "You still have to complete the debrief of {f}", mustD: "One pilot of the flight is enough: click here to fill it in.", tacview: "Official Tacview", noTac: "No Tacview yet.", upTac: "Upload the Tacview", files: "Files and videos after the mission", addFiles: "Add files", addLink: "Add a link (video, photos…)", save: "Save",
-    match: "Tacview name matching", matchD: "Only aircraft with a human pilot. Attendance comes from here: signed up but not in the Tacview counts as absent.", nobody: "— nobody —", flew: "Who flew", present: "present", absent: "absent", done: "Debrief done ✓", missing: "Debrief missing ✕", read: "Read", by: "by", bz: "Bravo Zulu", bzNeg: "To improve", votes: "Ratings for the editor", from: "from", intel: "Intel of the day", intelAll: "All the campaign Intel", noIntel: "No Intel entries for this day.", debFiles: "Debrief files", newTab: "Open in a new tab", download: "Download", close: "Close", del: "Delete debrief", delSure: "Delete the {f} debrief?", delD: "The rating for the editor and the Bravo Zulus given in this debrief go too; the Intel stays. The flight can debrief again from scratch. This can't be undone.", delYes: "Yes, delete", deleting: "Deleting…",
+    match: "Tacview name matching", matchD: "Only aircraft with a human pilot. Attendance comes from here: signed up but not in the Tacview counts as absent.", nobody: "— nobody —", noCrew: "— nobody (pilot only) —", flew: "Who flew", present: "present", absent: "absent", done: "Debrief done ✓", missing: "Debrief missing ✕", read: "Read", by: "by", bz: "Bravo Zulu", bzNeg: "To improve", votes: "Ratings for the editor", from: "from", intel: "Intel of the day", intelAll: "All the campaign Intel", noIntel: "No Intel entries for this day.", debFiles: "Debrief files", newTab: "Open in a new tab", download: "Download", close: "Close", del: "Delete debrief", delSure: "Delete the {f} debrief?", delD: "The rating for the editor and the Bravo Zulus given in this debrief go too; the Intel stays. The flight can debrief again from scratch. This can't be undone.", delYes: "Yes, delete", deleting: "Deleting…",
     outcomes: { success: "Success", partial: "Partial", fail: "Failed" } as Record<Outcome, string>,
     form: "Debrief", s0: "1 · Mission type", taskNeed: "required", taskHint: "Whoever created the flight didn't set it: pick what you actually flew. It feeds the per-role statistics.", taskFrom: "From the event. Change it if you flew something else.", taskChanged: "Changed: the event said {t}.", taskReset: "Reset", taskMissing: "Pick the mission type.", taskEv: "event", s1: "2 · Outcome", s2: "3 · Numbers", s2tac: "Numbers from the official Tacview: you can correct them.", s2man: "No official Tacview: type them in or upload your Tacview (it becomes everyone's).", aa: "A/A kills", ag: "Ground targets", losses: "Losses", ej: "Ejections",
     s3: "4 · Flight debrief", recon: "Reconstruction (required)", reconHint: "What happened from take-off to landing: ingress, attack, threats, egress.", points: "Key points (optional)", effect: "Outcome", cause: "Cause", fix: "Correction", addPoint: "Add point", objective: "Objective",
@@ -146,7 +147,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const deb = (key: string) => d.debriefs.find((x) => x.flight === key);
   const mine = op.debrief ? st.rows.filter((r) => r.id === me.id && r.flight && !r.flight.startsWith("s:") && !deb(r.flight)).map((r) => r.flight!) : [];
   // Who counts as there: Tacview names matched to a member + signed up marked present by hand.
-  const presentIds = new Set([...(tm ? Object.values(tm.map).filter((v) => v && v !== AI) : []), ...(tm?.manual ?? [])]);
+  const presentIds = new Set([...(tm ? tacIds(tm) : []), ...(tm?.manual ?? [])]);
   const present = (id: string) => !tm || presentIds.has(id);
   const users = () => { const seen = new Set(st.rows.map((r) => r.id)); return [...st.rows.map((r) => ({ id: r.id, name: r.name, modex: null as string | null })), ...(d.squad ?? []).filter((u) => !seen.has(u.id))]; };
   const nameOf = (id: string) => st.rows.find((r) => r.id === id)?.name ?? d.squad?.find((u) => u.id === id)?.name ?? id;
@@ -263,7 +264,17 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
                 <optgroup label={L.signed}>{st.rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>
                 {(d.squad ?? []).some((u) => !st.rows.some((r) => r.id === u.id)) && <optgroup label={L.others}>{(d.squad ?? []).filter((u) => !st.rows.some((r) => r.id === u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}{u.modex ? ` (${u.modex})` : ""}</option>)}</optgroup>}
                 <option value={AI}>🤖 {L.isAi}</option>
-              </select>}</label>;
+              </select>}
+            {v !== AI && seatOf(p.aircraft) && (() => {
+              const seat = seatOf(p.aircraft)!, cur = tm.crew?.[p.name] ?? [];
+              const set = (i: number, id: string) => { const c = [...cur]; c[i] = id; setTm({ ...tm, crew: { ...tm.crew, [p.name]: c.filter(Boolean) } }); };
+              return Array.from({ length: Math.min(seat.max, cur.length + 1) }, (_, i) => <span key={i} className="tmcrew"><small className="meta">{lang === "en" ? seat.en : seat.it}{seat.max > 1 ? ` ${i + 1}` : ""}</small>
+                <select value={cur[i] ?? ""} onChange={(e) => set(i, e.target.value)}>
+                  <option value="">{L.noCrew}</option>
+                  <optgroup label={L.signed}>{st.rows.filter((r) => r.id !== v).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>
+                  {(d.squad ?? []).some((u) => !st.rows.some((r) => r.id === u.id)) && <optgroup label={L.others}>{(d.squad ?? []).filter((u) => u.id !== v && !st.rows.some((r) => r.id === u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}{u.modex ? ` (${u.modex})` : ""}</option>)}</optgroup>}
+                </select></span>);
+            })()}</label>;
         })}</div>
         {tm.pilots.some((p) => tm.map[p.name] === AI) && <p className="meta">{L.hidden.replace("{n}", String(tm.pilots.filter((p) => tm.map[p.name] === AI).length))} · <button type="button" className="linkish" onClick={() => setShowAi(!showAi)}>{showAi ? L.cancel : L.showHidden}</button></p>}
         <div className="tmsum">

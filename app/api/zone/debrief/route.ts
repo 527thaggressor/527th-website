@@ -3,6 +3,8 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
 import type { Debrief, Feedback, BravoZulu, Intel, Post, TacMap, Outcome } from "@/lib/debrief";
+import { tacIds, AI as AI_ID } from "@/lib/debrief";
+import { seatOf } from "@/lib/crew";
 import type { EvFile } from "@/lib/ops";
 
 export const dynamic = "force-dynamic";
@@ -196,6 +198,8 @@ export async function POST(req: NextRequest) {
     const tm: TacMap = { pilots: (Array.isArray(t.pilots) ? t.pilots : []).slice(0, 200).map((p: Record<string, unknown>) => ({ name: clip(p.name, 80), aircraft: clip(p.aircraft, 60), coal: clip(p.coal, 20) || undefined })), map: {} };
     for (const p of tm.pilots) tm.map[p.name] = clip(t.map?.[p.name], 32);
     tm.manual = (Array.isArray(t.manual) ? t.manual : []).slice(0, 100).map((x: unknown) => clip(x, 32)).filter(Boolean);
+    // Multicrew seats (Tommy 11/12): only on aircraft with a second seat, at most 3 people.
+    tm.crew = Object.fromEntries(tm.pilots.filter((p) => seatOf(p.aircraft)).map((p) => [p.name, (Array.isArray(t.crew?.[p.name]) ? t.crew[p.name] : []).slice(0, seatOf(p.aircraft)!.max).map((x: unknown) => clip(x, 32)).filter((x: string) => x && x !== AI_ID)]).filter(([, v]) => (v as string[]).length));
     tm.flights = Object.fromEntries(Object.entries(t.flights ?? {}).slice(0, 100).map(([k, v]) => [clip(k, 32), clip(v, 64)]).filter(([k, v]) => k && v));
     await it.deleteItems(ev.id, ["tacmap"]);
     await it.addItem(ev.id, "tacmap", s.id, tm);
@@ -242,8 +246,9 @@ export async function POST(req: NextRequest) {
       const n = m ? parseNickname(m.nick || m.user.global_name || m.user.username) : null;
       return { name: n?.callsign ?? r?.name ?? id, modex: n?.modex ?? null, joined: m?.joined_at ?? null };
     };
-    const fromTac = [...new Set(Object.values(tm.map).filter((v) => v && v !== AI))];
-    const present = [...fromTac.map((id) => ({ id, ...info(id), how: "" })), ...(tm.manual ?? []).filter((id) => !fromTac.includes(id)).map((id) => ({ id, ...info(id), how: "iscritto non trovato nel Tacview, segnato presente a mano" }))];
+    const fromTac = tacIds(tm);
+    const crewIds = new Set(Object.values(tm.crew ?? {}).flat());
+    const present = [...fromTac.map((id) => ({ id, ...info(id), how: crewIds.has(id) && !Object.values(tm.map).includes(id) ? "equipaggio multicrew (posto dietro: RIO, CPG, WSO…)" : "" })), ...(tm.manual ?? []).filter((id) => !fromTac.includes(id)).map((id) => ({ id, ...info(id), how: "iscritto non trovato nel Tacview, segnato presente a mano" }))];
     const names = Object.entries(tm.map).filter(([, v]) => v && v !== AI).map(([tac, id]) => ({ tac, id, member: info(id).name }));
     const ai = Object.entries(tm.map).filter(([, v]) => v === AI).map(([t]) => t);
     const all = [...op.fixed.map((f) => ({ key: f.id, name: flightName(f) })), ...st.flights.map((f) => ({ key: f.key, name: flightName(f) }))];

@@ -79,7 +79,7 @@ export function SquadYear({ log, lang, params }: { log: FlightLog; lang: L; para
   const [f, setF] = useState<Filter>({ year: new Date().getFullYear() });
   const fl = useMemo(() => filterLog(log, f), [log, f]);
   const ps = [...new Set(fl.sorties.map((s) => s.p))];
-  const sum = ps.map((p) => totals(fl, p)).reduce((a, t) => ({ sorties: a.sorties + t.sorties, hours: a.hours + t.hours, aa: a.aa + t.aa, ag: a.ag + t.ag, ship: a.ship + t.ship, landed: a.landed + t.landed, ended: a.ended + t.landed + t.lost + t.ejected + t.crash, aar: a.aar + t.aar }), { sorties: 0, hours: 0, aa: 0, ag: 0, ship: 0, landed: 0, ended: 0, aar: 0 });
+  const sum = ps.map((p) => totals({ ...fl, kills: fl.kills.filter((k) => !k.crew) }, p)).reduce((a, t) => ({ sorties: a.sorties + t.sorties, hours: a.hours + t.hours, aa: a.aa + t.aa, ag: a.ag + t.ag, ship: a.ship + t.ship, landed: a.landed + t.landed, ended: a.ended + t.landed + t.lost + t.ejected + t.crash, aar: a.aar + t.aar }), { sorties: 0, hours: 0, aa: 0, ag: 0, ship: 0, landed: 0, ended: 0, aar: 0 });
   const missions = new Set(fl.sorties.map((s) => s.e)).size;
   const tables = useMemo(() => RECORDS.map((d) => ({ d, rows: recordTable(fl, d.id).slice(0, 3) })), [fl]);
   return (

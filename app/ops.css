@@ -334,6 +334,7 @@
 .tmtag.db{color:#6fe08f;background:rgba(63,191,106,.14)}.tmtag.name,.tmtag.modex{color:#8fb8ff;background:rgba(80,140,255,.14)}
 .tmtag.none{color:var(--yel);background:rgba(243,178,35,.14)}.tmtag.hand{color:var(--ink)}
 .tmrows .isai{opacity:.55}.tmok{color:#6fe08f;font-weight:400}
+.tmrows label{flex-wrap:wrap}.tmrows label>.tmcrew{flex-basis:100%;justify-content:flex-end;align-items:center;gap:8px;padding-left:14px;border-left:2px solid var(--line)}.tmcrew small{text-transform:uppercase;letter-spacing:.04em;font-size:11px}
 .linkish{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline dotted;cursor:pointer}
 .tmsum{display:grid;gap:6px;margin:8px 0;font-size:14px}.tmsum p{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .abschip{background:rgba(236,27,48,.12);color:#ff8c96;border:1px dashed rgba(236,27,48,.6);border-radius:2px;padding:2px 8px;font:inherit;font-size:13px;cursor:pointer}

@@ -101,7 +101,11 @@ export function demoMissions(members: LogPilot[], now = Date.now()): MissionInpu
     // A friendly-fire kill now and then, so that part of the pages shows too.
     const flyers = Object.keys(map);
     if (k % 5 === 3 && flyers.length > 1) st.moments.push({ id: `ff:${k}`, at: start + 3_600_000, kind: "aa", pilot: flyers[0], ac: st.pilots[flyers[0]].ac, coal: "blue", target: st.pilots[flyers[1]].ac, targetPilot: flyers[1], weapon: "AIM_120C", tk: true });
-    out.push({ event: { id, title, date: date.toISOString(), kind: camp ? "campaign" : "training", campaign: camp ? "Operation Silent Strait 2026" : undefined, day: camp ? day : undefined }, stats: st, map, task: (mid) => tasks[mid] ?? "" });
+    // Multicrew (Tommy 11/12): who didn't fly sits in the back of an F-14 or an Apache.
+    const crew: Record<string, string[]> = {};
+    const idle = members.filter((m) => !Object.values(map).includes(m.id));
+    for (const [tac, p] of Object.entries(st.pilots)) if (/^F-14|^AH-64/.test(p.ac) && idle.length && (hash(tac) + k) % 3 !== 0) crew[tac] = [idle.shift()!.id];
+    out.push({ event: { id, title, date: date.toISOString(), kind: camp ? "campaign" : "training", campaign: camp ? "Operation Silent Strait 2026" : undefined, day: camp ? day : undefined }, stats: st, map, crew, task: (mid) => tasks[mid] ?? "" });
   }
   return out;
 }
