@@ -1701,3 +1701,9 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
 .integr li.iadd .opmod input{max-width:none;flex:none}
 .integr li.iadd .opmod .btn{align-self:flex-start}
 .integr .btn.s:disabled:not(.o){background:var(--bg3);border-color:var(--line);color:var(--mute);opacity:1}
+.dks-kinds{display:grid;gap:7px;border-top:1px solid var(--line);padding-top:12px;font-size:14px;color:var(--grey)}
+.dks-kinds>b{font:600 13px var(--font-display);text-transform:uppercase;letter-spacing:.06em;color:#fff}
+.dks-kinds p{margin:0;display:flex;gap:9px;align-items:flex-start;line-height:1.45}
+.dks-kinds p strong{color:#fff}
+.dks-kinds .kdot{flex:none;width:9px;height:9px;border-radius:2px;margin-top:6px}
+.dks-kinds p.meet{border-top:1px dashed var(--line);padding-top:8px;margin-top:2px}
