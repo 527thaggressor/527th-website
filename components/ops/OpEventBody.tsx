@@ -10,6 +10,7 @@ import type { Lang } from "@/lib/i18n";
 import { opsT } from "@/lib/ops-text";
 import { endsAt, canOpen, ownsAircraft, seats, taskText, flightName, roleName, type Coal, type EvFile, type OpFlight, type Vis, type SeeAll } from "@/lib/ops";
 import { liveHolds, supportKey, seatsOf, mayJoin, type OpState } from "@/lib/op-signup";
+import { seatExpected, seatless, seatDeadline } from "@/lib/seat-nudge";
 import { GuideButton } from "../guide/Guide";
 import { dcsDefaults } from "@/lib/callsigns";
 import { PARTICIPANT_ROLES } from "@/lib/dcs";
@@ -25,6 +26,7 @@ const TX = {
     files: "File della missione", forAll: "Per tutti", only: "Solo coalizione {c}", classified: "CLASSIFIED", soloBand: "CLASSIFIED // SOLO COALIZIONE {C}", opensIn: "Declassificato tra", open: "Apri", download: "Scarica", newTab: "Apri in una nuova scheda", close: "Chiudi", noFiles: "Nessun file.",
     flights: "Voli e ruoli", seats: "posti", support: "Ruoli di supporto", free: "Libero", take: "Prendi", leave: "Lascia", lead: "capo volo", reserve: "Riserva", inReserve: "In riserva ✓", reserveD: "Se si libera un posto, il primo in riserva ha {h} per confermarlo.",
     held: "Tenuto per {n} fino alle {t}", heldMine: "Tenuto per te fino alle {t}", confirmSeat: "Conferma il posto", owned: "✓ IN HANGAR", notOwned: "✕ NON POSSEDUTO", onlyOwned: "Solo aerei che possiedo", allRoles: "Tutti i ruoli",
+    seatT: "Hai confermato la presenza! Ora scegli il tuo posto", seatP: "Questa missione ha solo voli già preparati: scegli un posto libero, così l'editor sa con cosa voli.", seatGo: "Scegli il tuo ruolo", seatLater: "Più tardi", seatKept: "La presenza resta comunque segnata.", seatBar: "Hai confermato la presenza, ma non hai ancora un posto.", seatBy: "Sceglilo entro {d}.",
     rsvp: ["Ci sono", "Forse", "Non ci sono"], answered: "Chi ha risposto", login: "Accedi con Discord per iscriverti",
     coalT: "Conferma la coalizione", coalQ: "Stai scegliendo il ruolo {r} per la coalizione {c}. Confermi?", coalNote: "Una volta scelta la coalizione non potrai più passare all'altra.", yes: "Confermo", no: "Annulla",
     leaveT: "Lasci il posto?", leaveQ: "C'è qualcuno in riserva su {f}: il posto passa a lui e perderai la priorità.", leaveOk: "Lascia il posto",
@@ -39,6 +41,7 @@ const TX = {
     files: "Mission files", forAll: "For everyone", only: "{c} coalition only", classified: "CLASSIFIED", soloBand: "CLASSIFIED // {C} COALITION ONLY", opensIn: "Declassified in", open: "Open", download: "Download", newTab: "Open in a new tab", close: "Close", noFiles: "No files.",
     flights: "Flights and roles", seats: "seats", support: "Support roles", free: "Open", take: "Take", leave: "Leave", lead: "flight lead", reserve: "Reserve", inReserve: "In reserve ✓", reserveD: "When a seat frees up, the first reserve has {h} to confirm it.",
     held: "Held for {n} until {t}", heldMine: "Held for you until {t}", confirmSeat: "Confirm the seat", owned: "✓ IN HANGAR", notOwned: "✕ NOT OWNED", onlyOwned: "Only aircraft I own", allRoles: "All roles",
+    seatT: "You confirmed you're coming! Now pick your seat", seatP: "This mission has only prepared flights: pick a free seat, so the editor knows what you fly.", seatGo: "Pick your flight", seatLater: "Later", seatKept: "Your attendance stays recorded anyway.", seatBar: "You confirmed you're coming, but you have no seat yet.", seatBy: "Pick it by {d}.",
     rsvp: ["Attending", "Maybe", "Not attending"], answered: "Who answered", login: "Sign in with Discord to sign up",
     coalT: "Confirm the coalition", coalQ: "You're picking {r} for the {c} coalition. Confirm?", coalNote: "Once you pick a coalition you can't move to the other one.", yes: "Confirm", no: "Cancel",
     leaveT: "Leave the seat?", leaveQ: "Someone is in reserve on {f}: the seat goes to them and you lose your priority.", leaveOk: "Leave the seat",
@@ -132,9 +135,18 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       const j = await r.json().catch(() => null);
       if (j?.rows) setSt((s) => ({ ...s, ...j }));
       if (!r.ok) setErr(L.err[j?.error] ?? L.err.source);
+      // "Posto da scegliere" (Tommy 11/12): "Ci sono" without a seat where only prepared seats exist → the popup.
+      if (r.ok && body.act === "rsvp" && body.rsvp === "yes" && seatExpected(op)) {
+        const m = (j?.rows as typeof st.rows | undefined)?.find((x) => x.id === me.id);
+        if (m && seatless(m)) setSeatAsk(true);
+      }
     } catch { setErr(L.err.source); }
     setBusy(false);
   };
+  const [seatAsk, setSeatAsk] = useState(false);
+  const goSeats = () => { setSeatAsk(false); document.getElementById("voli-posti")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const fmtWhen = (t: number) => new Date(t).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  const seatDl = mine && seatless(mine) && seatExpected(op) ? seatDeadline(op, ev.date, mine.at ?? Date.now()) : null;
   // PvP: the first seat picks the coalition for good, after a confirmation.
   const guard = (coal: Coal, roleName: string, go: () => void) => {
     if (pvp && !myCoal) setAsk({ kind: "coal", text: L.coalQ.replace("{r}", roleName).replace("{c}", T.coal[coal].toLowerCase()), go });
@@ -380,6 +392,10 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
           {rsvp.map((x) => <button type="button" key={x.k} className={`${x.k}${mine?.rsvp === x.k ? " on" : ""}`} disabled={!open || busy} onClick={() => send({ act: "rsvp", rsvp: x.k })}>{x.label} <b>{x.names.length}</b></button>)}
           {me === null && !ev.cancelled && !over && <button type="button" className="btn s" onClick={() => login(`/${lang}/operazioni/${ev.id}`)}>{L.login}</button>}
         </div>
+        {open && mine && seatless(mine) && seatExpected(op) && <div className="seatbar" data-guide="event/seatbar">
+          <span>⚠ {L.seatBar}{seatDl ? ` ${L.seatBy.replace("{d}", fmtWhen(seatDl))}` : ""}</span>
+          <button type="button" className="btn s" onClick={goSeats}>{L.seatGo}</button>
+        </div>}
         <div className="filt">
           <span className="lbl">{L.filter}</span>
           {me && <button type="button" className={`chip${onlyOwned ? " on" : ""}`} onClick={() => setOnlyOwned(!onlyOwned)}>{onlyOwned ? "✓ " : ""}{L.onlyOwned}</button>}
@@ -390,7 +406,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
           {me && <span className="meta fr">{L.modsFrom}</span>}
         </div>
         {err && <p className="warn">{err}</p>}
-        <div className={`sides${pvp ? "" : " one"}`} data-guide="event/seats">{op.coals.map(coalCol)}</div>
+        <div id="voli-posti" className={`sides${pvp ? "" : " one"}`} data-guide="event/seats">{op.coals.map(coalCol)}</div>
         <h2 className="disp sub">{L.answered}</h2>
         <div className="opwho" data-guide="event/answers">
           {rsvp.map((x) => <div key={x.k} className={x.k}><b>{x.label} · {x.names.length}</b>{x.k === "yes" && dks ? (() => {
@@ -402,6 +418,16 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         </div>
       </section>
 
+      {seatAsk && (
+        <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setSeatAsk(false)}>
+          <div className="opmodal-box seatask">
+            <h3>{L.seatT}</h3>
+            <p className="meta">{L.seatP}</p>
+            <div className="seatgo"><button type="button" className="btn" onClick={goSeats}>{L.seatGo}</button></div>
+            <div className="seatfoot"><span className="meta">{L.seatKept}</span><button type="button" className="later" onClick={() => setSeatAsk(false)}>{L.seatLater}</button></div>
+          </div>
+        </div>
+      )}
       {form && formRule && (
         <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setForm(null)}>
           <div className="opmodal-box opopen">

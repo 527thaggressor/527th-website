@@ -277,6 +277,26 @@ export async function sendReminders(now = Date.now()): Promise<number> {
       const st = await readSignups(e.id);
       try { await (await import("./notify.ts")).notifyReminder(st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id), e.event); } catch { /* bot down */ }
     }
+    // "Posto da scegliere" (Tommy 11/12): confirmed without a seat, every 24 h (8:00–24:00) until the deadline.
+    if (e.published && !e.event.cancelled && e.event.op?.seatBy && !e.event.op.seatBy.off && left > 0) {
+      try {
+        const sn = await import("./seat-nudge.ts");
+        if (sn.seatExpected(e.event.op)) {
+          const st = await readSignups(e.id);
+          const sent = { ...(e.meta.seatDm ?? {}) };
+          let changed = false;
+          for (const r of st.rows.filter((x) => sn.seatless(x) && /^\d{15,21}$/.test(x.id))) {
+            const yes = Date.parse(r.at ?? "") || now, dl = sn.seatDeadline(e.event.op, e.event.date, yes);
+            const due = sn.nudgeDue(now, yes, dl, sent[r.id]);
+            if (!due || dl == null) continue;
+            await (await import("./notify.ts")).notifySeat(r.id, e.event, sn.freeSeats(e.event.op, st, r.coal), dl);
+            sent[r.id] = { last: new Date(now).toISOString(), final: due === "final" || sent[r.id]?.final };
+            changed = true;
+          }
+          if (changed) await setEventMeta(e.id, { seatDm: sent });
+        }
+      } catch { /* bot down: next round */ }
+    }
     // Its turn to be announced (published long in advance, or part of a series).
     if (e.published && !e.event.cancelled && pendingPost(e.meta, targetsOf(e.event.op?.channels, channels)) && left > 0 && left < ANNOUNCE_DAYS * 1440) {
       await refreshAnnouncement(e.id);
