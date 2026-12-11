@@ -513,6 +513,18 @@ export const MIGRATIONS: Record<string, Migration> = {
       await k.schema.dropTable("admin_log").ifExists().execute();
     },
   },
+  // public/liveries held squadron photos, not liveries: renamed public/photos (Tommy, 11/12/2026).
+  // Captions and "featured" are keyed by the picture's path: they follow the files.
+  "2026-12-11-01-photos-path": {
+    async up(k: Kysely<any>) {
+      const rows = await k.selectFrom("media_captions").select("file_id").where("file_id", "like", "/liveries/%").execute();
+      for (const r of rows) await k.updateTable("media_captions").set({ file_id: `/photos/${String(r.file_id).slice("/liveries/".length)}` }).where("file_id", "=", r.file_id).execute();
+    },
+    async down(k: Kysely<any>) {
+      const rows = await k.selectFrom("media_captions").select("file_id").where("file_id", "like", "/photos/%").execute();
+      for (const r of rows) await k.updateTable("media_captions").set({ file_id: `/liveries/${String(r.file_id).slice("/photos/".length)}` }).where("file_id", "=", r.file_id).execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

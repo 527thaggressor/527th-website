@@ -27,7 +27,7 @@ export default async function Media({ params }: { params: Promise<{ lang: string
       </MediaCover>
       <div className="soc big">{SOCIAL.map((s) => <a key={s.id} className={`sb s-${s.id}`} href={s.href} target="_blank" rel="noopener noreferrer">{s.name}</a>)}</div>
       <Link className="livbanner" href={`/${l}/media/livree`}>
-        <span className="lbimgs">{LIVERIES.filter((x, i, a) => a.findIndex((y) => y.aircraft === x.aircraft) === i).slice(0, 4).map((x) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={x.src} src={x.src} alt={x.aircraft} loading="lazy" />)}</span>
+        <span className="lbimgs">{LIVERIES.filter((x, i, a) => a.findIndex((y) => y.aircraft === x.aircraft) === i).slice(0, 4).map((x) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={x.src} src={x.thumb ?? x.src} alt={x.aircraft} loading="lazy" />)}</span>
         <span className="lbtxt"><b className="disp">{d.media.liveries}</b><span>{d.media.livLead}</span><em>{d.media.toLiv}</em></span>
       </Link>
       <h2 className="disp shots-h">{PROMO_VIDEO.title}</h2>

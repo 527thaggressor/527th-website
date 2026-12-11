@@ -32,11 +32,11 @@ const L = {
     pickModule: "Scegli il modulo", pickMap: "Nessuna", nobody: "Nessuno", noMission: "Nessuna", required: "Obbligatorio",
     fromName: "Dal nome del file", fromMission: "Dalla missione", featured: "In evidenza", cover: "Copertina della livrea",
     remove: "Togli dalla lista", empty: "Svuota", upload: (n: number) => `Carica ${n} ${n === 1 ? "immagine" : "immagini"}`,
-    ready: "Pronta", uploading: "Caricamento…", done: "Caricata ✓", failed: "Non caricata: riprova", converting: "Preparo l'immagine…", badImg: "Non riesco a leggere questa immagine (formato non supportato dal browser).",
+    ready: "Pronta", uploading: "Caricamento…", done: "Caricata ✓", failed: "Non caricata: riprova", converting: "Preparo l'immagine…", orig: "originale", badImg: "Non riesco a leggere questa immagine (formato non supportato dal browser).",
     driveOff: "Il Drive non è ancora collegato (DRIVE_SCRIPT_URL e DRIVE_SCRIPT_SECRET su Vercel): per ora le immagini non si possono caricare.",
     dbOff: "Il database non risponde: le modifiche non si possono salvare adesso.",
     all: "Tutti", noCap: "Senza didascalia", photos: "Foto", liveries: "Livree", save: "Salva", saved: "Salvato", err: "Non salvato: riprova.", up: "Più su", down: "Più giù",
-    old: "dal repository", by: "caricata da", shotBy: "da", del: "Elimina", delSure: "Eliminare questa immagine? Sparisce da Media e va nel cestino del Drive.", seen: "Vista", seenBy: "Vista da", isNew: "NUOVA",
+    old: "dal repository", by: "caricata da", shotBy: "da", del: "Elimina", replace: "Sostituisci file", replaced: "Sostituita ✓", delSure: "Eliminare questa immagine? Sparisce da Media e va nel cestino del Drive.", seen: "Vista", seenBy: "Vista da", isNew: "NUOVA",
     membersLead: "Gli scatti che i membri caricano dal debrief. Sono già visibili in Media: qui puoi correggere modulo, mappa e didascalia, metterli in evidenza o eliminarli. Le nuove restano in giallo finché qualcuno non preme \"Vista\" (anche una correzione vale come vista).",
     toSee: "Da vedere", allUp: "Tutte", fromDebrief: "dal debrief di", noneToSee: "Nessuno scatto nuovo da guardare.", none: "Nessuna immagine.",
   },
@@ -51,11 +51,11 @@ const L = {
     pickModule: "Pick the module", pickMap: "None", nobody: "Nobody", noMission: "None", required: "Required",
     fromName: "From the file name", fromMission: "From the mission", featured: "Featured", cover: "Livery cover",
     remove: "Remove from the list", empty: "Clear", upload: (n: number) => `Upload ${n} ${n === 1 ? "picture" : "pictures"}`,
-    ready: "Ready", uploading: "Uploading…", done: "Uploaded ✓", failed: "Not uploaded: try again", converting: "Preparing the picture…", badImg: "Can't read this picture (format not supported by the browser).",
+    ready: "Ready", uploading: "Uploading…", done: "Uploaded ✓", failed: "Not uploaded: try again", converting: "Preparing the picture…", orig: "original", badImg: "Can't read this picture (format not supported by the browser).",
     driveOff: "Drive isn't linked yet (DRIVE_SCRIPT_URL and DRIVE_SCRIPT_SECRET on Vercel): pictures can't be uploaded for now.",
     dbOff: "The database isn't answering: changes can't be saved right now.",
     all: "All", noCap: "No caption", photos: "Photos", liveries: "Liveries", save: "Save", saved: "Saved", err: "Not saved: try again.", up: "Move up", down: "Move down",
-    old: "from the repository", by: "uploaded by", shotBy: "by", del: "Delete", delSure: "Delete this picture? It leaves Media and goes to the Drive bin.", seen: "Seen", seenBy: "Seen by", isNew: "NEW",
+    old: "from the repository", by: "uploaded by", shotBy: "by", del: "Delete", replace: "Replace file", replaced: "Replaced ✓", delSure: "Delete this picture? It leaves Media and goes to the Drive bin.", seen: "Seen", seenBy: "Seen by", isNew: "NEW",
     membersLead: "Screenshots members upload from the debrief. They're already in Media: here you can fix module, map and caption, feature them or delete them. New ones stay yellow until someone presses \"Seen\" (a fix counts as seen too).",
     toSee: "To check", allUp: "All", fromDebrief: "from the debrief of", noneToSee: "No new screenshots to check.", none: "No pictures.",
   },
@@ -138,7 +138,7 @@ function Uploader({ t, lang, d, members, evs, onDone }: { t: T; lang: string; d:
       if (!(x.state === "ready" || (x.state === "fail" && x.img)) || !ok(x)) continue;
       set(x.key, { state: "up" });
       const f = new FormData();
-      f.set("file", x.img!.blob, "pic.webp");
+      f.set("file", x.img!.blob, x.file.name);
       const m = members.find((y) => y.id === x.author);
       Object.entries({ kind, module: x.module, map: x.map, event: x.event, authorId: x.author, author: m?.name ?? "", caption: x.caption, livery: x.livery, featured: x.featured ? "1" : "", width: String(x.img!.width), height: String(x.img!.height) }).forEach(([k, v]) => f.set(k, v));
       const r = await fetch("/api/zone/media", { method: "POST", body: f }).catch(() => null);
@@ -179,7 +179,7 @@ function Uploader({ t, lang, d, members, evs, onDone }: { t: T; lang: string; d:
             </div>
             <div className="mqrow">
               {kind === "photo" && <label className="chk"><input type="checkbox" checked={x.featured} onChange={(e) => set(x.key, { featured: e.target.checked })} /> {t.featured} <span className="mhelp" title={t.starD}>?</span></label>}
-              <span className="meta">{x.file.name} · {(x.file.size / 1e6).toFixed(1)} MB{x.img ? ` → WebP ${Math.max(x.img.width, x.img.height)} px · ${Math.round(x.img.blob.size / 1e3)} KB` : ""}</span>
+              <span className="meta">{x.file.name} · {(x.file.size / 1e6).toFixed(1)} MB{x.img ? (x.img.kept ? ` · ${x.img.width}×${x.img.height} px, ${t.orig}` : ` → WebP ${x.img.width}×${x.img.height} px · ${(x.img.blob.size / 1e6).toFixed(1)} MB`) : ""}</span>
               {x.err && <span className="warn">{x.err}</span>}
               <span className="mqst">{x.state === "wait" ? t.converting : x.state === "up" ? t.uploading : x.state === "done" ? t.done : x.state === "fail" && x.img ? t.failed : x.state === "ready" ? t.ready : ""}</span>
               {x.state !== "up" && x.state !== "done" && <button type="button" className="mdel" onClick={() => setItems(items.filter((y) => y.key !== x.key))}>{t.remove}</button>}
@@ -230,6 +230,19 @@ function Card({ t, lang, p, photos, top, members, move, reload, review }: { t: T
     if (ok) reload(); else setMsg(t.err);
   };
   const seen = async () => { setMsg("…"); if (await post({ upload: p.up!.id, seen: true })) reload(); else setMsg(t.err); };
+  // A sharper file for the same picture: caption, featured and place stay.
+  const pick = useRef<HTMLInputElement>(null);
+  const replace = async (file?: File) => {
+    if (!file || !p.up) return;
+    setMsg("…");
+    try {
+      const img = await toWebp(file);
+      const f = new FormData();
+      f.set("id", p.up.id); f.set("file", img.blob, file.name); f.set("width", String(img.width)); f.set("height", String(img.height));
+      const ok = await fetch("/api/zone/media/replace", { method: "POST", body: f }).then((r) => r.ok).catch(() => false);
+      if (ok) { setMsg(t.replaced); reload(); } else setMsg(t.err);
+    } catch { setMsg(t.badImg); }
+  };
   const fresh = review && !p.up?.seenBy;
   return (
     <li className={`${p.featured ? "on" : ""}${fresh ? " new" : ""}`}>
@@ -254,6 +267,8 @@ function Card({ t, lang, p, photos, top, members, move, reload, review }: { t: T
         <div className="medrow">
           <button className="btn s">{t.save}</button>
           {fresh && <button type="button" className="btn s o" onClick={seen}>{t.seen}</button>}
+          {p.up && <button type="button" className="btn s o" onClick={() => pick.current?.click()}>{t.replace}</button>}
+          {p.up && <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => replace(e.currentTarget.files?.[0])} />}
           {p.up && <button type="button" className="mdel" onClick={del}>{t.del}</button>}
           {msg && <small className="meta">{msg}</small>}
         </div>

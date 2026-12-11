@@ -50,7 +50,7 @@ export function MissionShots({ ev, lang, aircraft, inForm, num }: { ev: SquadEve
     for (const x of ready) {
       set(x.key, { state: "up" });
       const f = new FormData();
-      f.set("file", x.img!.blob, "shot.webp");
+      f.set("file", x.img!.blob, x.file.name);
       Object.entries({ source: "debrief", event: ev.id, module: x.module, map: x.map, caption: x.caption, width: String(x.img!.width), height: String(x.img!.height) }).forEach(([k, v]) => f.set(k, v));
       const r = await fetch("/api/zone/media", { method: "POST", body: f }).catch(() => null);
       set(x.key, { state: r?.ok ? "done" : "fail" });

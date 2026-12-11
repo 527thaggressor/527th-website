@@ -41,3 +41,13 @@ export async function removeUpload(id: string) {
     await t.deleteFrom("media_uploads").where("id", "=", id).execute();
   });
 }
+
+/** A new file for the same picture (11/12/2026): it gets a new id, so no browser or CDN keeps
+ *  showing the old one (the address is cached for a year); caption and "featured" follow it. */
+export async function replaceUpload(id: string, newId: string, f: Pick<Upload, "drive_id" | "width" | "height" | "bytes">) {
+  const k = await db();
+  await k.transaction().execute(async (t) => {
+    await t.updateTable("media_uploads").set({ id: newId, ...f }).where("id", "=", id).execute();
+    await t.updateTable("media_captions").set({ file_id: uploadSrc(newId) }).where("file_id", "=", uploadSrc(id)).execute();
+  });
+}
