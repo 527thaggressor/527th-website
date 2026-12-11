@@ -6,7 +6,7 @@
 import { DropPick } from "@/components/DropPick";
 import { TacDrop } from "@/components/TacDrop";
 import { useEffect, useRef, useState } from "react";
-import { takePendingTacview } from "@/components/stats/pending";
+import { peekPendingTacview, clearPendingTacview } from "@/components/stats/pending";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { endsAt, eventFolder, flightName, SUBFOLDER, newId, taskText, type EvFile } from "@/lib/ops";
@@ -131,7 +131,8 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     const map = { ...tm.map, ...Object.fromEntries(add.map((p) => { const g = suggest(p.name, users(), d.tacnames ?? []); return [p.name, g.why === "ai" ? AI : g.id]; })) };
     await postTm({ ...tm, pilots: [...tm.pilots, ...add], map });
   };
-  const over = Date.now() >= endsAt(ev.date, op.hours);
+  // A mission made from "Importa Tacview" is over by definition, even if the file is from tonight (Tommy 11/12).
+  const over = op.imported === "tacview" || Date.now() >= endsAt(ev.date, op.hours);
   const folder = eventFolder(ev.title.replace(/ - Day \d+.*$/, ""), op.campaign);
   const load = () => {
     fetch(`/api/zone/debrief?event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j: Data | null) => { if (j) { setD(j); setPost(j.post); setTm(j.tacmap); } }).catch(() => {});
@@ -168,13 +169,13 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const savePost = async (p: Post) => { setPost(p); await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "post", post: p }) }); };
   // origin: for the Registro dei Tacview. checked: the "already on the site?" question was
   // already asked (Importa Tacview, before coming here).
-  const upTac = async (f?: File, origin: TacOrigin = "post", checked = false) => {
-    if (!f) return;
+  const upTac = async (f?: File, origin: TacOrigin = "post", checked = false): Promise<boolean> => {
+    if (!f) return false;
     try {
       const text = await readAcmi(f);
       setMsg(dup.checking);
       const a = checked ? { go: true, sha: await tacSha(f) } : await dup.check(f, ev.id);
-      if (!a.go) { setMsg(""); return; }
+      if (!a.go) { setMsg(""); return false; }
       setMsg(L.tacUp);
       const pilots = tacviewPilots(text);
       // The file in the Hangar: if the FTP is down the rest goes on all the same.
@@ -190,7 +191,8 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       await recordTac(ev.id, { sha: a.sha, name: f.name, size: f.size, ...tacFacts(text), origin });
       setStatsKey((k) => k + 1);
       setMsg("");
-    } catch { setMsg(L.tacBad); }
+      return true;
+    } catch { setMsg(L.tacBad); return false; }
   };
   // Arrived from "Importa Tacview" (Pannello admin): the file chosen there is read now.
   const DX = DKS_TX[lang];
@@ -206,7 +208,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   };
   // The editor (or an admin) opening the page after the mission: taken by itself, once.
   if (!dksRan.current && op.dks?.tacview && !post?.tacview && d.editor) { dksRan.current = true; setTimeout(() => { void fromDks(); }, 0); }
-  if (!pendingRan.current) { pendingRan.current = true; const pf = takePendingTacview(ev.id); if (pf) setTimeout(() => { void upTac(pf, "panel", true); }, 0); }
+  if (!pendingRan.current) { pendingRan.current = true; const pf = peekPendingTacview(ev.id); if (pf) setTimeout(() => { void upTac(pf, "panel", true).then((ok) => { if (ok) clearPendingTacview(ev.id, pf); }); }, 0); }
   const upFiles = async (list: FileList | null) => {
     if (!list) return;
     const added: EvFile[] = [];
