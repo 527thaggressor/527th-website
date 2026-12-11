@@ -5,6 +5,7 @@
 // carrier passes. Editor and admins correct everything: delete a duplicate, edit,
 // add a moment by hand or from the Tacview, add a second Tacview (merged by time).
 import { TacDrop } from "@/components/TacDrop";
+import { StatsNote } from "./StatsNote";
 import { Dropdown } from "./Dropdown";
 import { useTacDup, recordTac } from "./TacDup";
 import { tacFacts } from "@/lib/tacfile";
@@ -140,6 +141,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
     <div className="stx" id="statistiche">
       {dup.dialog}
       <h3>{L.title}</h3>
+      <StatsNote lang={lang} />
       {!st && <p className="meta">{L.none}</p>}
       {st && <p className="sub">{L.files}: {st.files.map((f) => f.name).join(" · ")}</p>}
       {st && <div className="sfilt sscope"><span className="lab">{L.scope}</span><div className="schips">

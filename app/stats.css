@@ -282,3 +282,5 @@
 .gboard th:nth-child(2),.gboard td.num{box-shadow:none}
 .gboard th:nth-child(2)::after,.gboard td.num::after{content:"";position:absolute;top:0;bottom:0;right:-8px;width:8px;background:linear-gradient(to right,rgba(0,0,0,.5),transparent);pointer-events:none}
 .gboard td:nth-child(3),.gboard th:nth-child(3){padding-left:12px}
+/* "Statistiche registrate da dicembre 2026" (Tommy 11/12/2026). */
+.snote{margin:2px 0 12px;font-size:12px;color:var(--mute)}

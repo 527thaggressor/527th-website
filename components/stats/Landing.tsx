@@ -5,6 +5,7 @@
 // dots, the lateral alignment with ILS/VOR/TACAN dots coming out of the station, drift,
 // pitch and AoA, the approach point by point. Lines only, a white dot on the aircraft.
 import { useMemo, useState } from "react";
+import { StatsNote } from "./StatsNote";
 import { filterLog, landingAvg, ord, topLandings, type FlightLog, type Filter, type LogLanding } from "@/lib/flight-log";
 import { gradeLanding, windows, approachRef, dotsAt, finalLeg, finalAoa, runwayOf, tdzOf, type RunwayLanding, type Item, type ItemKey } from "@/lib/landing";
 import { ProfileView, LateralView, DriftView, AoaTrace, PitchView, RunwayView } from "./LandingViews";
@@ -118,7 +119,7 @@ export function LandingBoard({ log, lang, params, only }: { log: FlightLog; lang
   const tl = useMemo(() => topLandings(log, tlr), [log, tlr.mode, tlr.n, tlr.from, tlr.to, tlr.min]);
   return (
     <div className="stx">
-      {!only && <p className="sub">{L.lead}</p>}
+      {!only && <><p className="sub">{L.lead}</p><StatsNote lang={lang} /></>}
       <FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="sfilt"><span className="sf"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.n}` }))} /></span></div>
       {!only && <details style={{ margin: "4px 0 10px" }}><summary className="meta">{L.legend}</summary><div style={{ marginTop: 10 }}><LLegend lang={lang} /></div></details>}

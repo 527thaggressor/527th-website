@@ -4,6 +4,7 @@
 // in volo" with rankings, and the record tiles with their popup ("I tuoi migliori 3" +
 // "Classifica 527th": the 1st on top, then who's ahead of you, you, who's behind).
 import { Dropdown } from "./Dropdown";
+import { StatsNote } from "./StatsNote";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { filterLog, totals, byKey, weapons, RECORDS, recordTable, personalTop, rankWindow, recordInfo, nemesis, victims, type FlightLog, type Filter, type RecEntry, type RecordDef, posLabel, recUnit } from "@/lib/flight-log";
@@ -199,6 +200,7 @@ export function PilotFlightStats({ log, pilotId, lang }: { log: FlightLog; pilot
       <div className="in stx">
         <h2 className="disp">{lang === "en" ? "Flight statistics" : "Statistiche di volo"}</h2>
         <p className="sub">{L.src}</p>
+        <StatsNote lang={lang} />
         <FilterBar log={log} f={f} setF={setF} lang={lang} />
         {p < 0 || !fl.sorties.some((s) => s.p === p) ? <p className="meta">{L.empty}</p> : <>
           <Kpis log={fl} p={p} lang={lang} />
