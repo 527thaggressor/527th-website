@@ -335,8 +335,7 @@ h3.sub{color:var(--grey);font-size:16px;margin-bottom:10px}
 .ticks{list-style:none;padding:0;margin:0 0 14px}
 .ticks li{position:relative;padding-left:24px;margin:8px 0}
 .ticks li::before{content:"";position:absolute;left:2px;top:.55em;width:9px;height:9px;background:var(--red);transform:rotate(45deg)}
-.faq{background:var(--bg2);border:1px solid var(--line);border-radius:3px;margin-bottom:10px}
-.faq summary{cursor:pointer;padding:14px 16px;font-weight:600}
+.faq{margin-bottom:10px}
 .faq p{margin:0;padding:0 16px 14px;color:var(--grey)}
 @media(max-width:700px){.join-top{grid-template-columns:1fr}.join-top img{order:-1;width:160px}}
 .ready .sub{margin:-4px 0 10px;color:var(--mute);font-size:14px}
@@ -1451,15 +1450,15 @@ nav.ztabs{flex-wrap:nowrap;margin-left:0;gap:2px;font-weight:600}
 @media (max-width:900px){.pcols{grid-template-columns:repeat(2,1fr)}}@media (max-width:560px){.pcols{grid-template-columns:1fr}.pubtools{width:100%}.pubtools input{flex:1;width:auto;max-width:none}}
 .pubs details.psec{background:var(--bg2);border:1px solid var(--line);border-radius:4px;padding:0}
 .pubs details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px}.pubs details>summary::-webkit-details-marker{display:none}
-.pubs .psec>summary{padding:12px 16px;font:600 18px var(--display)}.pubs .psec>summary b{font-weight:600}
+.pubs .psec>summary{padding:12px 16px}
 .pubs summary small{font:400 13px var(--text);color:var(--mute)}
-.pubs .pcrumb{margin-left:auto;font:400 12.5px var(--text)}
+.pubs .pcrumb{margin-left:auto;font:400 12.5px var(--text);letter-spacing:0;text-transform:none}
 .pubs .par{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid var(--red);transform:rotate(-90deg);transition:transform .15s;flex:none}
 .pubs details[open]>summary .par{transform:none}
 .pubs .psec>.pbody{padding:0 16px 14px}
-.pubs .psub{border-top:1px solid #303238}.pubs .psub>summary{padding:9px 0 9px 26px;font:600 15px var(--text)}
+.pubs .psub{margin:0 0 8px}
 .pubs .psub .par{border-top-color:var(--grey);border-width:5px 5px 0;border-left-width:5px;border-right-width:5px;border-top-width:7px}
-.pubs .psub>.pbody{padding:0 0 10px 26px}
+.pubs .psub>.pbody{padding:0 0 10px 12px}
 .pubs .psub>.pbody>.pfiles{margin-top:4px}
 .pfiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .pfile{background:var(--bg2);border:1px solid var(--line);border-radius:4px;padding:9px 12px;display:flex;gap:12px;align-items:flex-start;text-decoration:none;color:var(--ink);min-width:0}
