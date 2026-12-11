@@ -261,3 +261,5 @@
 .tacdup .tdbox{background:var(--bg);border:1px solid var(--line);padding:10px 12px;display:grid;gap:2px}
 .tacdup .tdacts{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:700px){.tacregt th:nth-child(3),.tacregt td:nth-child(3){display:none}}
+/* No line under the last row: the box's own border closes the board (Tommy 11/12/2026, it was a double line). */
+.gboard tbody tr:last-child td{border-bottom:0}
