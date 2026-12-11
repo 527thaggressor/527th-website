@@ -53,7 +53,7 @@ export function tacviewPilots(text: string) {
     if (!/(?:^|,)Type=Air\+/.test(line) || !line.includes("Pilot=")) continue;   // aircraft only, not Ground+AntiAircraft
     const field = (k: string) => { const m = new RegExp(`(?:^|,)${k}=((?:\\\\,|[^,])*)`).exec(line); return m ? m[1].replace(/\\,/g, ",").trim() : ""; };
     const name = field("Pilot");
-    if (!isHumanName(name)) continue;
+    if (!isHumanName(name, field("Name"))) continue;
     if (!out.has(name)) out.set(name, { name, aircraft: field("Name"), coal: field("Coalition") || undefined });
   }
   return [...out.values()];

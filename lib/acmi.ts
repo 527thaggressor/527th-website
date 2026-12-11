@@ -203,14 +203,21 @@ export function propAt(o: Obj, k: string, t: number): number | undefined {
 export const dist3 = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export const dist2 = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** AI names DCS gives to unnamed slots ("Uzi11", "Enfield-1-1", "Pilot #3"): not people. Same rule as tacviewPilots. */
-/** A player, not an AI unit. AI pilots carry the unit name from the mission editor
- *  ("KC135 - Arco 1-1", "AutoCAP CAP 839-1", "CAT Airline Traffic … Unit 01"); players
- *  carry their nick, often with "|" or a {tag}. Unsure names still go to the matching. */
-export const isHumanName = (name: string) => {
-  if (!name || /^[A-Za-z]+[- ]?\d[-\d ]*$/.test(name) || /^(Pilot|AI)\b/i.test(name)) return false;
-  if (/[|{}]/.test(name)) return true;
-  return !/(^|\s)(AutoCAP|CAT Airline|Unit \d+$)|\d+-\d+\s*$|\s\d+-\d+\s+-\s|^[A-Za-z]+ [A-Za-z]+-\d+$/i.test(name);
+/** A player, not an AI unit. DCS2ACMI writes no "client" flag: the only sign is the name.
+ *  AI pilots carry the unit name from the mission editor ("KC135 - Arco 1-1", "AutoCAP CAP 839-1",
+ *  "MiG-29A No.1_AID-71-01", "CAT Airline Traffic … Unit 01", "Enfield-1-1"); players carry their
+ *  nick, often after the callsign ("STING 1-4 - ELGRI") or with "|", "{527th}", "[FD]".
+ *  ac = the aircraft (Name=): AWACS, tankers and airliners nobody flies are always AI.
+ *  Checked on the 12 Tacview of the site (11/12/2026). Unsure names still go to the matching. */
+const AI_TYPES = /^(E-3A|E-2C|A-50|KJ-2000|KC-?135|KC135MPRS|KC-?130|S-3B Tanker|IL-78M|[AB]_\d{3})$/i;
+const AI_CALLSIGN = /^(Texaco|Arco|Shell|Darkstar|Magic|Wizard|Overlord|Focus)(\b|_)/i;
+export const isHumanName = (name: string, ac = "") => {
+  if (!name || /^(Pilot|AI)\b/i.test(name)) return false;
+  if (ac && AI_TYPES.test(ac)) return false;
+  if (/[|{}[\]]/.test(name)) return true;
+  if (/(^|\s)(AutoCAP|CAT Airline)|Unit \d+$|_AID-\d+-\d+$/i.test(name) || AI_CALLSIGN.test(name)) return false;
+  if (/^[A-Za-z]+[ _-]?\d[-\d. ]*\s+-\s+[A-Za-z]/.test(name)) return true;   // "STING 1-4 - ELGRI"
+  return !/^[A-Za-z]+[- ]?\d[-\d ]*$|\d+-\d+\s*$|\s\d+-\d+\s+-\s|^[A-Za-z]+ [A-Za-z]+-\d+$/i.test(name);
 };
 
 /** Text of a Tacview file in the browser or in Node: plain .acmi, or zipped (first entry, deflate). */
