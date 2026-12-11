@@ -310,7 +310,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
         <p className="wlab">{L.votes}</p>
         <ul className="bzlist">{d.feedback.map((f) => <li key={f.id}><b>{f.vote}/10</b> · {f.label}{f.comment && <> · {f.comment}</>} <small className="meta">· {L.from} {f.byName}</small></li>)}</ul>
       </>}
-      <MissionStats key={statsKey} event={ev.id} lang={lang} tm={tm} names={nameOf} readAcmi={readAcmi} onText={morePilots} />
+      <MissionStats key={statsKey} event={ev.id} lang={lang} tm={tm} names={nameOf} ours={(id) => !!d.squad?.some((u) => u.id === id)} readAcmi={readAcmi} onText={morePilots} />
       <div className="gsec" data-guide="after/intel">
       <p className="wlab" id="intel">{L.intel}</p>
       {TV && d.intel.some((x) => x.lat != null) && <IntelMap theatre={TV} points={d.intel.filter((x) => x.lat != null && x.lon != null).map((x) => ({ id: x.id, lat: x.lat!, lon: x.lon!, label: x.what, color: intelColor(x), approx: x.approx, state: x.state }))} selected={sel} onSelect={setSel} fmt={fmtV} lang={lang} />}
