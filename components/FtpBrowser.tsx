@@ -145,5 +145,5 @@ export function FtpBrowser({ t, lang, from = "" }: { t: T; lang: string; from?: 
 export function HangarManage({ t, lang, label }: { t: T; lang: string; label: string }) {
   const me = useMe();
   if (!me || !canUpload(me.level)) return null;
-  return <details className="hmanage"><summary>{label}</summary><FtpBrowser t={t} lang={lang} /></details>;
+  return <details className="hmanage fold"><summary>{label}</summary><FtpBrowser t={t} lang={lang} /></details>;
 }
