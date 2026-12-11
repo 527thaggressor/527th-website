@@ -31,6 +31,8 @@ export type HeliLanding = {
   /** The hover: how long (s); its samples [s from its start, height ft, ft to the right, ft forward]
    *  from its mean position, in its mean heading; the largest heading change from the mean (deg). */
   hov?: { s: number; pts: [number, number, number, number][]; hdg: number };
+  /** Where (Tommy 11/12): a field (away from airports and FARPs) or a ship; none = runway, pad, FARP or airport. */
+  site?: "field" | "ship";
 };
 
 /** Reads the hover, the slide and the attitude at a helicopter's contact (sample ti). hag = height above the ground (m) of a sample. */

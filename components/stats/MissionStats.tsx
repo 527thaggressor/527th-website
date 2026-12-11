@@ -230,7 +230,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
         {lands.length > 0 && <Sec title={L.lands} n={lands.length}>
           <div className="swrap"><table className="stbl"><tbody>{lands.map((x) => { const l = x.land!, g = gradeLanding(l, acName(x.ac), P, x.end); return (
             <tr key={x.id}>
-              <td style={{ width: 44 }}><LMark l={{ pts: g.pts, night: l.night, star: g.star, long: g.long, big: g.big, crash: g.crash, heli: !!l.hl, sl: l.hl && slideLevel(l.hl, P) > 0 ? slideDir(l.hl.sl) : undefined }} onClick={() => setLand({ s: x })} title={L.openL} /></td>
+              <td style={{ width: 44 }}><LMark l={{ pts: g.pts, night: l.night, star: g.star, long: g.long, big: g.big, crash: g.crash, heli: !!l.hl, sl: l.hl && slideLevel(l.hl, P) > 0 ? slideDir(l.hl.sl) : undefined, site: l.hl?.site }} onClick={() => setLand({ s: x })} title={L.openL} /></td>
               <td><b>{who(x.pilot)}</b> · {acName(x.ac)}{l.rw ? ` · ${l.rw.ab} ${l.rw.name}` : l.place ? ` · ${l.place}` : ""} · {Math.abs(Math.round(l.fpm))} ft/min</td>
               <td className="meta">{hms(l.at)}</td>
             </tr>); })}</tbody></table></div>
