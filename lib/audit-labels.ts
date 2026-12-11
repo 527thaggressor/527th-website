@@ -37,7 +37,7 @@ export const ACTION_LABEL: Record<string, L> = {
   "stats-clear": { it: "statistiche cancellate", en: "statistics cleared" }, param: { it: "parametro cambiato", en: "parameter changed" }, "param-undo": { it: "parametro rimesso", en: "parameter put back" },
   "data-delete-all": { it: "tutti i dati eliminati", en: "all data deleted" }, "data-delete-modules": { it: "moduli eliminati", en: "modules deleted" },
   "pub-trash": { it: "pubblicazione nel cestino", en: "publication binned" },
-  "media-upload": { it: "foto caricata", en: "picture uploaded" }, "media-delete": { it: "foto eliminata", en: "picture deleted" }, "media-edit": { it: "foto corretta", en: "picture corrected" }, "media-seen": { it: "foto vista", en: "picture checked" },
+  "media-upload": { it: "foto caricata", en: "picture uploaded" }, "media-delete": { it: "foto eliminata", en: "picture deleted" }, "media-edit": { it: "foto corretta", en: "picture corrected" }, "media-seen": { it: "foto vista", en: "picture checked" }, "media-replace": { it: "foto sostituita", en: "picture replaced" },
   "media-order": { it: "ordine foto in evidenza", en: "featured photos order" }, "media-caption": { it: "didascalia", en: "caption" },
   "discord-buttons": { it: "pulsanti Discord attivati", en: "Discord buttons turned on" }, "channel-add": { it: "canale aggiunto", en: "channel added" }, "channel-remove": { it: "canale tolto", en: "channel removed" },
   "channel-default": { it: "canale predefinito", en: "default channel" }, "channel-medals": { it: "canale del medagliere", en: "medals channel" },
