@@ -336,6 +336,7 @@ h3.sub{color:var(--grey);font-size:16px;margin-bottom:10px}
 .ticks li{position:relative;padding-left:24px;margin:8px 0}
 .ticks li::before{content:"";position:absolute;left:2px;top:.55em;width:9px;height:9px;background:var(--red);transform:rotate(45deg)}
 .faq{margin-bottom:10px}
+.faqcols{align-items:start;row-gap:0}
 .faq p{margin:0;padding:0 16px 14px;color:var(--grey)}
 @media(max-width:700px){.join-top{grid-template-columns:1fr}.join-top img{order:-1;width:160px}}
 .ready .sub{margin:-4px 0 10px;color:var(--mute);font-size:14px}
