@@ -39,6 +39,15 @@ export function Integrations({ t, lang, err, officer = true }: { t: T; lang: str
     fetch("/api/zone/admin/integrations").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { setData(d); setState(""); }).catch(() => setState("err"));
   }, []);
   useEffect(load, [load]);
+  // "Aggiorna tutti i dati adesso" (Tommy 11/12/2026): the whole sync now, officers only.
+  const [sync, setSync] = useState<{ busy?: boolean; text?: string; bad?: boolean }>({});
+  const syncAll = async () => {
+    setSync({ busy: true });
+    const r = await fetch("/api/zone/admin/discord-refresh?all=1", { method: "POST" }).then((x) => x.json()).catch(() => null);
+    const tm = new Date().toLocaleTimeString(lang === "en" ? "en-GB" : "it-IT", { hour: "2-digit", minute: "2-digit" });
+    if (r?.ok) { setSync({ text: t.syncOk.replace("{t}", tm).replace("{n}", String(r.done)).replace("{m}", String(r.total)) + (r.bad?.length ? ` · ${t.syncBad}: ${r.bad.join(", ")}` : ""), bad: !!r.bad?.length }); load(); }
+    else setSync({ text: t.syncErr, bad: true });
+  };
   const en = lang === "en";
   const time = (d: string) => new Date(d).toLocaleTimeString(lang === "en" ? "en-GB" : "it-IT", { hour: "2-digit", minute: "2-digit" });
   return (
@@ -47,6 +56,7 @@ export function Integrations({ t, lang, err, officer = true }: { t: T; lang: str
       <p className="ihead">
         <button type="button" className="btn s o" onClick={load} disabled={state === "busy"}>{state === "busy" ? "…" : t.check}</button>
         {data && <small className="meta">{t.checked} {time(data.at)}</small>}
+        {officer && <span className="dsync"><button type="button" className="btn s o" disabled={sync.busy} title={t.syncD} onClick={syncAll}>{sync.busy ? t.syncBusy : `⟳ ${t.sync}`}</button>{sync.text && <small className={sync.bad ? "warn" : "meta"} aria-live="polite">{sync.text}</small>}</span>}
       </p>
       {state === "err" && <p className="warn">{err}</p>}
       {!officer && <p className="meta">{t.warrantD}</p>}

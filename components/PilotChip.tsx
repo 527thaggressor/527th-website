@@ -4,6 +4,7 @@ import type { PilotView } from "@/lib/data";
 import { medal } from "@/lib/data";
 import { rackRows } from "@/lib/rack";
 import { Avatar } from "@/components/Avatar";
+import { MottoButton } from "@/components/PilotMotto";
 import type { Lang } from "@/lib/i18n";
 
 export function Modex({ value }: { value: string | null }) {
@@ -39,10 +40,13 @@ export function PilotChip({ p, lang }: { p: PilotView; lang: Lang }) {
         <b><Modex value={p.modex} /><span className="cs">{p.callsign}</span></b>
         {p.combatReady.length > 0 && <span className="cr">{p.combatReady.slice(0, 3).join(" · ")}</span>}
       </div>
+      {/* The quote (if any) covers avatar and rack, from under the aircraft to the card edges. */}
       <div className="pb">
         <Avatar src={p.avatar} name={p.callsign} />
         <div className="pr"><RibbonRack p={p} lang={lang} /></div>
+        {p.motto && <span className="mt"><span>“{p.motto}”</span></span>}
       </div>
+      {p.motto && <MottoButton label={lang === "en" ? "Show the pilot's quote" : "Mostra la frase del pilota"} />}
     </Link>
   );
 }
