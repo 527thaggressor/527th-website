@@ -211,11 +211,14 @@ export const dist2 = (a: { x: number; y: number }, b: { x: number; y: number }) 
  *  Checked on the 12 Tacview of the site (11/12/2026). Unsure names still go to the matching. */
 const AI_TYPES = /^(E-3A|E-2C|A-50|KJ-2000|KC-?135|KC135MPRS|KC-?130|S-3B Tanker|IL-78M|[AB]_\d{3})$/i;
 const AI_CALLSIGN = /^(Texaco|Arco|Shell|Darkstar|Magic|Wizard|Overlord|Focus)(\b|_)/i;
-export const isHumanName = (name: string, ac = "") => {
-  if (!name || /^(Pilot|AI)\b/i.test(name)) return false;
-  if (ac && AI_TYPES.test(ac)) return false;
+/** Surely AI: nobody flies these aircraft, or the name is a generator's (AutoCAP, CAT Airline, Unit 01, _AID-). */
+export const isSureAi = (name: string, ac = "") =>
+  !name || /^(Pilot|AI)\b/i.test(name) || (!!ac && AI_TYPES.test(ac)) || (!/[|{}[\]]/.test(name) && (/(^|\s)(AutoCAP|CAT Airline)|Unit \d+$|_AID-\d+-\d+$/i.test(name) || AI_CALLSIGN.test(name)));
+/** known = names already matched to a member (by hand or remembered): always players, whatever the name looks like. */
+export const isHumanName = (name: string, ac = "", known?: Set<string>) => {
+  if (name && known?.has(name)) return true;
+  if (isSureAi(name, ac)) return false;
   if (/[|{}[\]]/.test(name)) return true;
-  if (/(^|\s)(AutoCAP|CAT Airline)|Unit \d+$|_AID-\d+-\d+$/i.test(name) || AI_CALLSIGN.test(name)) return false;
   if (/^[A-Za-z]+[ _-]?\d[-\d. ]*\s+-\s+[A-Za-z]/.test(name)) return true;   // "STING 1-4 - ELGRI"
   return !/^[A-Za-z]+[- ]?\d[-\d ]*$|\d+-\d+\s*$|\s\d+-\d+\s+-\s|^[A-Za-z]+ [A-Za-z]+-\d+$/i.test(name);
 };

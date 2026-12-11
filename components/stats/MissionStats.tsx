@@ -13,7 +13,7 @@ import { tacFacts } from "@/lib/tacfile";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MissionStats as MS, Moment, Pass } from "@/lib/tacstats";
 import { live } from "@/lib/tacstats";
-import type { TacMap } from "@/lib/debrief";
+import { knownNames, type TacMap } from "@/lib/debrief";
 import type { Params } from "@/lib/stats-params";
 import { GSquare, PassDebrief } from "./Greenie";
 import { LMark, LandingDetail } from "./Landing";
@@ -29,10 +29,10 @@ const nm = (m?: number) => (m === undefined ? "—" : (m / 1852).toFixed(1).repl
 const r2 = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 /** Reads a Tacview in the browser, works out the statistics and saves them (merged with what's there if asked). */
-export async function tacviewStats(event: string, text: string, fileName: string, add: boolean): Promise<boolean> {
+export async function tacviewStats(event: string, text: string, fileName: string, add: boolean, known?: Set<string>): Promise<boolean> {
   const { analyze, merge } = await import("@/lib/tacstats");
   const cur = await fetch(`/api/zone/stats?event=${encodeURIComponent(event)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Data | null;
-  const st = analyze(text, fileName, cur?.params);
+  const st = analyze(text, fileName, cur?.params, known);
   const next = add && cur?.stats ? merge(cur.stats, st) : st;
   const r = await fetch("/api/zone/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, act: "save", stats: next }) }).catch(() => null);
   return !!r?.ok;
@@ -63,7 +63,7 @@ const T = {
     clear: "Work out again", clearSure: "Delete this mission's statistics? Upload the Tacview again to rebuild them.", edited: "edited by {by}", manual: "added by hand", sortHidden: "Sortie deleted" },
 };
 
-export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }: { event: string; lang: string; tm: TacMap | null; names: (id: string) => string; /** 527th members (aggressors and cadets) */ ours?: (id: string) => boolean; readAcmi: (f: File) => Promise<string>; onText?: (text: string) => Promise<void> }) {
+export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }: { event: string; lang: string; tm: TacMap | null; names: (id: string) => string; /** 527th members (aggressors and cadets) */ ours?: (id: string) => boolean; readAcmi: (f: File) => Promise<string>; onText?: (text: string) => Promise<TacMap | null | void> }) {
   const L = T[lang === "en" ? "en" : "it"];
   const [d, setD] = useState<Data | null>(null);
   const [flt, setFlt] = useState("all");
@@ -105,8 +105,10 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
       const text = await readAcmi(f);
       const a = await dup.check(f, event);
       if (!a.go) { setMsg(""); return; }
-      const ok = await tacviewStats(event, text, f.name, true);
-      if (ok) { await recordTac(event, { sha: a.sha, name: f.name, size: f.size, ...tacFacts(text), origin: "extra" }); await onText?.(text); }
+      // Names first: who is matched to a member counts as a player in the statistics.
+      const t2 = (await onText?.(text)) || tm;
+      const ok = await tacviewStats(event, text, f.name, true, knownNames(t2));
+      if (ok) await recordTac(event, { sha: a.sha, name: f.name, size: f.size, ...tacFacts(text), origin: "extra" });
       setMsg(ok ? "" : L.bad); load();
     } catch { setMsg(L.bad); }
   };
