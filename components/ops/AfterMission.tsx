@@ -254,7 +254,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       </div>
       <MissionShots ev={ev} lang={lang} />
       {d.editor && tm && tm.pilots.length > 0 && <details className="tacmatch foldh" data-guide="after/tacview" open={!conf}>
-        <summary><span>{L.match}</span> <span className="fold-n">{tm.pilots.filter((p) => tm.map[p.name] !== AI).length}</span>{conf && <span className="tmok">✓ {L.confirmed.replace("{n}", String(conf.count))}</span>}</summary>
+        <summary><span>{L.match}</span>{conf && <span className="tmok">✓ {L.confirmed.replace("{n}", String(conf.count))}</span>}</summary>
         <p className="meta">{L.matchD2}</p>
         {(() => {
           const row = (p: TacMap["pilots"][number]) => {
