@@ -41,7 +41,7 @@ export default async function Recruit({ params }: { params: Promise<{ lang: stri
         </div>
         <div>
           <h2 className="disp">{j.faqT}</h2>
-          {j.faq.map(([q, a]) => <details key={q} className="faq"><summary>{q}</summary><p>{a}</p></details>)}
+          {j.faq.map(([q, a]) => <details key={q} className="faq fold"><summary>{q}</summary><p>{a}</p></details>)}
         </div>
       </div></section>
       <section className="band alt"><div className="in">

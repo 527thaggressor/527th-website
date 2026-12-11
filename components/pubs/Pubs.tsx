@@ -104,7 +104,7 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
         {!d.books.length && !d.files.length && <p className="meta">{L.none}</p>}
         {d.books.map((b) => <BookCard key={b.key} b={b} base={base} L={L} />)}
         {tops.map((t) => <Folder key={t} path={t} d={d} L={L} lang={lang} onView={setView} />)}
-        {loose.length > 0 && <Section name={L.other} count={`${loose.length} ${L.files}`} crumb="Drive › Pubblicazioni" open><Files list={loose} onView={setView} lang={lang} L={L} /></Section>}
+        {loose.length > 0 && <Section name={L.other} n={loose.length} crumb="Drive › Pubblicazioni" open><Files list={loose} onView={setView} lang={lang} L={L} /></Section>}
       </>}
       {view && <Viewer f={view} L={L} onClose={() => setView(null)} />}
     </div>
@@ -152,10 +152,12 @@ function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
   );
 }
 
-function Section({ name, count, crumb, open, sub, children }: { name: string; count: string; crumb?: string; open?: boolean; sub?: boolean; children: React.ReactNode }) {
+// Blocchi apribili del sito (Tommy 11/12): capitolo = sezione (.foldh), sottocartella = gruppo (.fold);
+// il numero solo se il blocco contiene direttamente i file, non se ha sottocartelle.
+function Section({ name, n, crumb, open, sub, children }: { name: string; n?: number; crumb?: string; open?: boolean; sub?: boolean; children: React.ReactNode }) {
   return (
-    <details className={sub ? "psub" : "psec"} open={open}>
-      <summary><span className="par" aria-hidden /><b>{name}</b><small className="meta">{count}</small>{crumb && <span className="pcrumb meta">{crumb}</span>}</summary>
+    <details className={sub ? "psub fold" : "psec foldh"} open={open}>
+      <summary><span>{name}</span>{n !== undefined && <span className="fold-n">{n}</span>}{crumb && <span className="pcrumb meta">{crumb}</span>}</summary>
       <div className="pbody">{children}</div>
     </details>
   );
@@ -169,9 +171,9 @@ function Folder({ path, d, L, lang, onView }: { path: string; d: PubIndex; L: Lx
   const total = d.files.filter((f) => f.dir === path || f.dir.startsWith(`${path}/`)).length;
   if (!total) return null;
   const top = !path.includes("/");
-  const count = [subs.length && fill(subs.length === 1 ? L.sub1 : L.subs, { n: subs.length }), here.length && `${here.length} ${L.files}`].filter(Boolean).join(" · ");
+  const n = subs.length ? undefined : here.length;
   return (
-    <Section name={name} count={count} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} open={top} sub={!top}>
+    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} open={top} sub={!top}>
       {subs.map((s) => <Folder key={s} path={s} d={d} L={L} lang={lang} onView={onView} />)}
       {here.length > 0 && <Files list={here} onView={onView} lang={lang} L={L} />}
     </Section>

@@ -168,7 +168,7 @@ export function LandingBoard({ log, lang, params, only, heli }: { log: FlightLog
       {!only && <><p className="sub">{heli ? L.leadH : L.lead}</p><StatsNote lang={lang} /></>}
       <FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="sfilt"><span className="sf"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.n}` }))} /></span></div>
-      {!only && <details style={{ margin: "4px 0 10px" }}><summary className="meta">{L.legend}</summary><div style={{ marginTop: 10 }}>{heli ? <LHLegend lang={lang} /> : <LLegend lang={lang} />}</div></details>}
+      {!only && <details className="fold" style={{ margin: "4px 0 10px" }}><summary>{L.legend}</summary><div style={{ marginTop: 10 }}>{heli ? <LHLegend lang={lang} /> : <LLegend lang={lang} />}</div></details>}
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th>{L.avg}</th><th>{L.last} {n} <span className="recent">· {lang === "en" ? "most recent on the left" : "il più recente a sinistra"}</span></th></tr></thead><tbody>
         {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
           <Who p={fl.pilots[r.p]} lang={lang}>{(tl[fl.pilots[r.p]?.id ?? ""] ?? []).filter((k) => (k === "Elicotteri") === !!heli).map((k) => <span key={k} className="tophook">TOP LANDING · {k}</span>)}<small>{r.count} {r.count === 1 ? (lang === "en" ? "landing" : "atterraggio") : L.n}</small></Who>
