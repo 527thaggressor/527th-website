@@ -725,6 +725,9 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
         <div className="dks-choose">
           <div className="dks-card"><div className="dks-ico">527</div><h3>{DX.normal}</h3>
             <ul>{DX.normalL.map((x) => <li key={x}>{x}</li>)}</ul>
+            <div className="dks-kinds"><b>{DX.kindsH}</b>
+              {(["training", "operation", "campaign"] as const).map((k) => <p key={k}><span className="kdot" style={{ background: KIND_COLORS[k] }} /><span><strong>{T.kinds[k]}</strong> {DX.kindsL[k]}</span></p>)}
+              <p className="meet"><span className="kdot" style={{ background: KIND_COLORS.meeting }} /><span><strong>{DX.meetH}</strong> {DX.meetD}</span></p></div>
             <button type="button" className="btn s o" onClick={() => { if (d.dks) setD({ ...d, dks: undefined, fixed: [flight("blue")], support: [] }); setMode("normal"); setStep(0); }}>{DX.start} →</button></div>
           <div className="dks-card"><div className="dks-ico">DKS</div><h3>{DX.fromDks}</h3>
             <ul>{DX.fromDksL.map((x) => <li key={x}>{x}</li>)}</ul>

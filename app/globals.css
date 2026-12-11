@@ -1706,3 +1706,9 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .dsync small{font-size:12.5px}
 .integr .ihead .dsync{margin-left:16px;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media(max-width:640px){.integr .ihead{flex-wrap:wrap}.integr .ihead .dsync{margin-left:0}}
+.dks-kinds{display:grid;gap:7px;border-top:1px solid var(--line);padding-top:12px;font-size:14px;color:var(--grey)}
+.dks-kinds>b{font:600 13px var(--font-display);text-transform:uppercase;letter-spacing:.06em;color:#fff}
+.dks-kinds p{margin:0;display:flex;gap:9px;align-items:flex-start;line-height:1.45}
+.dks-kinds p strong{color:#fff}
+.dks-kinds .kdot{flex:none;width:9px;height:9px;border-radius:2px;margin-top:6px}
+.dks-kinds p.meet{border-top:1px dashed var(--line);padding-top:8px;margin-top:2px}
