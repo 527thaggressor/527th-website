@@ -31,7 +31,7 @@ const V = {
     profR: "Reale: angoli veri ×1,5; a destra le quote della glideslope (esatte sulla linea verde), sul volo la quota vera dell'aereo a ogni nm.", profX: "Espansa: scostamenti dalla glideslope ×2,5 per vedere i dettagli; niente piedi.",
     profD: "Glideslope 3°, 1 dot = 0,35° come l'indicatore ILS.",
     latD: "I dot partono a raggiera dalla stazione, come sullo strumento: ILS 1,25° per dot, VOR e TACAN 5° per dot (approssimati).", latV: "A vista: linee a 15, 30, 50, 100 e 150 m dall'asse pista.", latNo: "Senza la pista si vede solo lo scostamento dall'asse della corsa a terra.",
-    hgt: "Quota", dist: "Distanza", aoa: "Angolo d'attacco", spd: "Velocità",
+    hgt: "Quota", dist: "Distanza", aoa: "Angolo d'attacco", spd: "Velocità", vs: "Rateo di discesa",
     aoaD: "La banda è la finestra dell'AoA in avvicinamento del velivolo: si vota da 1 nm fino a 50 ft. Dalla linea tratteggiata comincia la flare: lì l'AoA sale apposta e non conta.", flare: "inizio flare · 50 ft", winB: "finestra",
     nose: "muso", track: "traiettoria", horizon: "orizzonte", desc: "discesa", ideal: "AoA ideale", idealNose: "muso ideale", speedTd: "velocità al contatto", rateTd: "rateo al contatto", pitch: "assetto", angX: "angoli ×", drift: "deriva", left: "a sx", right: "a dx",
     driftD: "Verde: in finestra, ambra: un po' fuori (limiti del voto).",
@@ -43,7 +43,7 @@ const V = {
     profR: "Real: true angles ×1.5; on the right the glideslope's heights (exact on the green line), on the flight the aircraft's true height at each nm.", profX: "Expanded: deviations from the glideslope ×2.5 to see the detail; no feet.",
     profD: "3° glideslope, 1 dot = 0.35° as the ILS indicator.",
     latD: "The dots come out of the station, as on the instrument: ILS 1.25° per dot, VOR and TACAN 5° per dot (approximate).", latV: "Visual: lines at 15, 30, 50, 100 and 150 m from the centreline.", latNo: "Without the runway only the offset from the rollout axis shows.",
-    hgt: "Height", dist: "Distance", aoa: "Angle of attack", spd: "Speed",
+    hgt: "Height", dist: "Distance", aoa: "Angle of attack", spd: "Speed", vs: "Sink rate",
     aoaD: "The band is the aircraft's approach AoA window: graded from 1 nm down to 50 ft. From the dashed line the flare starts: the AoA rises on purpose there and doesn't count.", flare: "flare start · 50 ft", winB: "window",
     nose: "nose", track: "track", horizon: "horizon", desc: "descent", ideal: "ideal AoA", idealNose: "ideal nose", speedTd: "speed at the contact", rateTd: "rate at the contact", pitch: "pitch", angX: "angles ×", drift: "drift", left: "left", right: "right",
     driftD: "Green: in the window, amber: a little out (the grading limits).",
@@ -73,7 +73,7 @@ export function ProfileView({ land, win, lang }: { land: RunwayLanding; win?: [n
   const gs = (d: number) => Math.tan(rad(P.G)) * d * FT, dev = (d: number, k: number) => gs(d) + (Math.tan(rad(P.G + k * P.dot)) - Math.tan(rad(P.G))) * d * FT * E;
   const greenPx = pw * Math.tan(rad(M.a)), pxFt = greenPx / gs(maxD), top = dev(maxD, P.nd), ph = Math.max(218, Math.ceil(top * pxFt) + 6), H = pb + 28 + ph;
   const x = (d: number) => q(pl + (1 - d / maxD) * pw), y = (ft: number) => q(H - pb - ft * pxFt);
-  const raw = finalLeg(land.path ?? []).map((p) => ({ d: ref.gpi - p[0], h: p[2], kt: p[3], aoa: p[5] })).filter((p) => p.d <= maxD && p.d >= -200);
+  const raw = finalLeg(land.path ?? []).map((p) => ({ d: ref.gpi - p[0], h: p[2], kt: p[3], vs: p[4], aoa: p[5] })).filter((p) => p.d <= maxD && p.d >= -200);
   const disp = (p: { d: number; h: number }) => gs(p.d) + (p.h - gs(p.d)) * E;
   const st = [100, 200, 250, 500, 1000].find((v) => gs(maxD) / v <= 6) ?? 1000;
   const onHov = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -89,7 +89,7 @@ export function ProfileView({ land, win, lang }: { land: RunwayLanding; win?: [n
     const aoaL = hp.aoa !== null && win ? (hp.aoa < win[0] ? win[0] - hp.aoa : hp.aoa > win[1] ? hp.aoa - win[1] : 0) : 0;
     const col = (l: number) => (l === 2 ? "#ff6b78" : l === 1 ? "#f3b223" : "#fff");
     const rows: [string, string, number][] = [[W0.hgt, `${Math.round(hp.h)} ft`, lv(devDot, 1, 2)], [W0.dist, `${f2(Math.max(0, hp.d) / NM, lang)} nm`, 0],
-      ...(hp.aoa !== null ? [[W0.aoa, `${f1(hp.aoa, lang)}°`, hp.h <= VIEW.aoa.flare ? 0 : aoaL === 0 ? 0 : aoaL <= 1.5 ? 1 : 2] as [string, string, number]] : []), [W0.spd, `${hp.kt} kt`, 0]];
+      ...(hp.aoa !== null ? [[W0.aoa, `${f1(hp.aoa, lang)}°`, hp.h <= VIEW.aoa.flare ? 0 : aoaL === 0 ? 0 : aoaL <= 1.5 ? 1 : 2] as [string, string, number]] : []), [W0.spd, `${hp.kt} kt`, 0], [W0.vs, `${Math.abs(hp.vs).toLocaleString(lang === "en" ? "en-GB" : "it-IT")} ft/min`, 0]];
     const cx = (x(hp.d) / W) * 100, right = cx < 70;
     return <div style={{ position: "absolute", left: right ? `calc(${cx}% + 14px)` : undefined, right: right ? undefined : `calc(${100 - cx}% + 14px)`, top: 30, pointerEvents: "none", background: "#121317ee", border: "1px solid #8a8d96", borderRadius: 2, padding: "6px 10px", fontSize: 14, lineHeight: 1.45, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", zIndex: 2 }}>
       {rows.map(([k, v, l]) => <div key={k}><span style={{ color: C.mute }}>{k}</span> <b style={{ color: col(l), fontWeight: 600 }}>{v}</b></div>)}</div>;
