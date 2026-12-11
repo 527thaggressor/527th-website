@@ -116,6 +116,7 @@ const DEMO_RWY = [{ ab: "Al Dhafra", name: "31L", len: 3660, wid: 45, hdg: 307 }
 function demoLanding(r: () => number, ac: string, at: number, crash: boolean): RunwayLanding {
   const FT = 3.28084, NM = 1852, rw = DEMO_RWY[Math.floor(r() * DEMO_RWY.length)];
   const std = stdOf(ac.replace("FA-18C_hornet", "F/A-18C").replace("F-16C_50", "F-16C").replace("A-10C_2", "A-10C").replace("AV8BNA", "AV-8B").replace("F-14BU", "F-14B"));
+  if (std.key === "Elicotteri") return demoHeli(r, at, crash);
   const skill = r();                                   // 0 = sloppy, 1 = clean
   const aim = aimCentre(rw.len);                       // centre of the aiming point (ICAO by length class)
   const along = Math.round(aim - 90 + (1 - skill) * (r() * 700 - 200) + r() * 180);
@@ -267,4 +268,31 @@ function demoPass(r: () => number, id: string, pilot: string, ac: string, at: nu
     ...(() => { if (night) return {}; const sh = (grade === "OK" || grade === "(OK)") && r() < 0.12; const kt = Math.round(sh ? 460 + r() * 70 : 320 + r() * 60); return { shitHot: sh || undefined, initKt: Math.round(sh ? kt + 5 : 310 + r() * 50), initZ: Math.round(760 + r() * 90), brkKt: kt, brkG: Math.round((sh ? kt / 100 + 0.2 + r() * 0.8 : 2.8 + r() * 1.4) * 10) / 10 }; })(),
     track, talt, pidx, prof, far, pre, aoaS: [...pre, ...prof].filter((_, i) => i % 2 === 0).map(([y]) => [y, Math.round((8.1 + Math.sin(y / 300) * off * 1.2 + (y > -gin ? 0 : -0.6 * Math.min(1, (-gin - y) / 400))) * 10) / 10] as [number, number]),
     spdS: [...pre, ...prof].filter((_, i) => i % 2 === 0).map(([y]) => [y, Math.round(140 + Math.sin(y / 420) * off * 6 + (y > -gin ? 0 : Math.min(110, (-gin - y) / 60)))] as [number, number]) };
+}
+
+// Helicopter landings (Tommy 11/12): FARPs and fields; an approach of ~5–15° from 1 nm slowing
+// down (now and then speeding up again), a hover of a few seconds or none, and the contact with its slide.
+const DEMO_PADS = ["FARP Bravo", "FARP London", "Al Dhafra", "Khasab", "Sir Abu Nuayr"];
+function demoHeli(r: () => number, at: number, crash: boolean): RunwayLanding {
+  const FT = 3.28084, NM = 1852, skill = r(), wob = 1 - skill;
+  const ang = [5.5, 10, 14][Math.floor(r() * 3)] + (r() - 0.5) * 2;
+  const hover = r() < 0.7, hovS = hover ? 3 + Math.round(r() * 12) : 0, hovH = 3 + r() * 3;
+  const path: ApproachPt[] = [];
+  const n = 60, d0 = 1.0 * NM, v0 = 70 + r() * 20, bump = skill < 0.5 ? 4 + r() * 10 * wob : 0, bumpAt = 0.3 + r() * 0.4;
+  for (let k = n; k >= 0; k--) {
+    const f = k / n, d = d0 * f;
+    const a = ang + Math.sin(k / 5) * 2.2 * wob + (f > 0.3 && f < 0.5 ? 2.5 * wob : 0);
+    const h = Math.max(hover ? hovH : 0, Math.tan((a * Math.PI) / 180) * d * FT);
+    const kt = Math.max(hover ? 0 : 8, v0 * Math.pow(f, 0.8) + (Math.abs(f - bumpAt) < 0.08 ? bump * Math.cos(((f - bumpAt) / 0.08) * Math.PI / 2) : 0));
+    path.push([-Math.round(d), Math.round(Math.sin(k / 9) * 15 * wob), Math.round(h), Math.round(kt), Math.round(-kt * 1.6878 * Math.tan((a * Math.PI) / 180) * 60), null]);
+  }
+  for (let t = 2; t <= hovS; t += 2) path.push([Math.round(Math.sin(t) * 2), 0, Math.round(hovH), 1, 0, null]);
+  const pts: [number, number, number, number][] = [];
+  for (let t = 0; t <= hovS; t += 0.27) pts.push([Math.round(t * 10) / 10, Math.round((hovH + Math.sin(t * 1.3) * (0.8 + 2.5 * wob)) * 10) / 10, Math.round((Math.sin(t / 2) * (0.6 + 3 * wob)) * 10) / 10, Math.round((Math.cos(t / 3) * (0.5 + 2 * wob) - 0.3) * 10) / 10]);
+  const sl: [number, number] = hover ? [Math.round((r() * 2 + (skill < 0.3 ? 3 * r() : 0)) * 10) / 10, Math.round(((r() - 0.5) * 2 + (skill < 0.4 ? (r() < 0.5 ? -1 : 1) * (2 + r() * 3) : 0)) * 10) / 10]
+    : [Math.round((8 + r() * 10 + (skill < 0.2 ? 8 : 0)) * 10) / 10, Math.round(((r() - 0.5) * 2 * (1 + 3 * wob)) * 10) / 10];
+  const fpm = -Math.round(30 + r() * 80 + (skill < 0.35 ? 80 + r() * 200 : 0));
+  return { at, fpm, g: Math.round((1.02 + r() * 0.15 + (skill < 0.2 ? 0.4 : 0)) * 100) / 100, gEst: true, carrier: false, pitch: Math.round((2 + (r() - 0.5) * 4 * (1 + wob)) * 10) / 10, drift: null, kt: Math.round(Math.hypot(sl[0], sl[1])),
+    bounce: skill < 0.1 ? { h: 1.1, s: 1.4 } : undefined, night: r() < 0.2, crash: crash || undefined, path, place: DEMO_PADS[Math.floor(r() * DEMO_PADS.length)],
+    hl: { kind: hover ? "hover" : "run", sl, roll: Math.round(((r() - 0.5) * 6 * (1 + wob)) * 10) / 10, ...(hover ? { hov: { s: hovS, pts, hdg: Math.round((2 + r() * 10 * wob) * 10) / 10 } } : { yaw: Math.round(((r() - 0.5) * 16 * (0.5 + wob)) * 10) / 10 }) } };
 }

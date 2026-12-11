@@ -355,6 +355,8 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params): MissionSta
   }
 
   function touchdown(o: Obj, tl: number): Landing | undefined {
+    // Helicopters (Tommy 11/12): their own reading (hover, slide, attitude), on a runway, a pad or a field.
+    if (o.kind === "helo") return readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, helo: true }, false);
     const i0 = Math.max(1, idxAt(o, tl - 180)), i1 = Math.max(i0, idxAt(o, tl + 5));
     if (i1 - i0 < 3) return undefined;
     // Height while rolling after the "Landed" mark: the touchdown is not far from it.
