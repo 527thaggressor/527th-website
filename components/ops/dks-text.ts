@@ -3,6 +3,8 @@
 export const DKS_TX = {
   it: {
     choose: "Come vuoi creare l'evento?",
+    kindsH: "Tipi di evento", kindsL: { training: "Un tema da imparare o ripassare, spesso con un istruttore: rifornimento, formazione, BFM, appontaggi.", operation: "Una missione singola che si chiude in una serata, con voli, obiettivi e debrief.", campaign: "Una serie di giornate (Day) sulla stessa storia: titolo «<campagna> - Day <n>», l'Intel e la situazione passano da un Day al successivo." },
+    meetH: "Riunione", meetD: "Non è un volo: si parla del gruppo. Passi diversi: luogo (canale Discord, cena o link), presenza libera, importante o obbligatoria, ordine del giorno e documenti. All'ora prevista diventa un pannello live con sondaggi, idee, decisioni e azioni, poi il verbale.",
     normal: "Evento normale", normalL: ["Compili tutto sul sito, in 6 passi", "Voli fissi e dinamici, riserve, ruoli di supporto", "Iscrizioni e annuncio con il nostro bot Discord"],
     fromDks: "Evento da DKS", fromDksL: ["Scegli un'op già sull'ATO di DKS: data, server, voli e posti arrivano da lì", "Sul sito aggiungi solo quello che DKS non sa (tipo, campagna, file…)", "I posti si prendono su DKS, il sito si aggiorna ogni 10 minuti"],
     start: "Inizia", start3: "Inizia · 3 passi", linkedAs: "Collegato a DKS come {u}", notLinked: "DKS non è collegato: un officer deve incollare la sessione di Joshua Falken nel Pannello admin › Integrazioni.", toAdmin: "Apri Integrazioni",
@@ -32,6 +34,8 @@ export const DKS_TX = {
   },
   en: {
     choose: "How do you want to create the event?",
+    kindsH: "Event types", kindsL: { training: "A topic to learn or practise, often with an instructor: refuelling, formation, BFM, carrier landings.", operation: "A single mission over one evening, with flights, targets and debrief.", campaign: "A series of days (Day) on the same story: title «<campaign> - Day <n>», Intel and the situation carry over from one Day to the next." },
+    meetH: "Meeting", meetD: "Not a flight: we talk about the group. Different steps: place (Discord channel, dinner or link), attendance free, important or compulsory, agenda and documents. At start time it becomes a live panel with polls, ideas, decisions and actions, then the minutes.",
     normal: "Normal event", normalL: ["Fill in everything on the site, in 6 steps", "Fixed and dynamic flights, reserves, support roles", "Sign-ups and announcement with our Discord bot"],
     fromDks: "Event from DKS", fromDksL: ["Pick an op already on the DKS ATO: date, server, flights and seats come from there", "On the site you only add what DKS doesn't know (type, campaign, files…)", "Seats are taken on DKS, the site follows every 10 minutes"],
     start: "Start", start3: "Start · 3 steps", linkedAs: "Connected to DKS as {u}", notLinked: "DKS isn't connected: an officer has to paste Joshua Falken's session in Admin panel › Integrations.", toAdmin: "Open Integrations",
