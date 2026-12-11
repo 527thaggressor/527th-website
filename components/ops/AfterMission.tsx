@@ -47,7 +47,7 @@ const TX = {
     matchD2: "Nome Tacview a sinistra, membro a destra. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente, ma puoi cliccarlo e segnarlo presente.",
     signed: "Iscritti", others: "Altri membri", isAi: "È un'IA: non mostrarlo più",
     why: { db: "dal database", name: "dal nome", modex: "dal modex", none: "da assegnare", hand: "scelto a mano" },
-    grpPlayers: "Probabili giocatori", grpMaybe: "Probabili IA", grpMaybeD: "Nomi che sembrano unità del Mission Editor. Se uno è un giocatore, sceglilo dal menu e passa sopra.", grpMarked: "Segnati come IA",
+    grpPlayers: "Probabili giocatori", maybeAi: "Probabile IA", grpMaybe: "Probabili IA", grpMaybeD: "Nomi che sembrano unità del Mission Editor. Se uno è un giocatore, sceglilo dal menu e passa sopra.", grpMarked: "Segnati come IA",
     nPresent: "{n} presenti", absentSigned: "Iscritti assenti (clicca per abbinarli):", byHand: "Presenti senza Tacview:", notSigned: "non iscritto",
     pickD: "{p} era iscritto ma non risulta nel Tacview. A quale nome Tacview corrisponde?", pickName: "— scegli un nome Tacview —", wasThere: "Era presente senza Tacview", free: "libero", now: "ora:",
     countAs: "Conta come", colSq: "Presenza 527th", colJatf: "Presenza JATF",
@@ -70,7 +70,7 @@ const TX = {
     matchD2: "Tacview name on the left, member on the right. Attendance comes from here: signed up but not in the Tacview counts as absent, but you can click them and mark them present.",
     signed: "Signed up", others: "Other members", isAi: "It's an AI: don't show it again",
     why: { db: "from the database", name: "from the name", modex: "from the modex", none: "to assign", hand: "picked by hand" },
-    grpPlayers: "Likely players", grpMaybe: "Likely AI", grpMaybeD: "Names that look like Mission Editor units. If one is a player, pick them from the menu and they move up.", grpMarked: "Marked as AI",
+    grpPlayers: "Likely players", maybeAi: "Likely AI", grpMaybe: "Likely AI", grpMaybeD: "Names that look like Mission Editor units. If one is a player, pick them from the menu and they move up.", grpMarked: "Marked as AI",
     nPresent: "{n} present", absentSigned: "Signed up but absent (click to match):", byHand: "Present without Tacview:", notSigned: "not signed up",
     pickD: "{p} signed up but isn't in the Tacview. Which Tacview name is them?", pickName: "— pick a Tacview name —", wasThere: "Was there without Tacview", free: "free", now: "now:",
     countAs: "Counts as", colSq: "527th attendance", colJatf: "JATF attendance",
@@ -265,7 +265,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
                 <option value="">{L.nobody}</option>
                 <optgroup label={L.signed}>{st.rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>
                 {(d.squad ?? []).some((u) => !st.rows.some((r) => r.id === u.id)) && <optgroup label={L.others}>{(d.squad ?? []).filter((u) => !st.rows.some((r) => r.id === u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}{u.modex ? ` (${u.modex})` : ""}</option>)}</optgroup>}
-                <option value={AI}>🤖 {L.isAi}</option>
+                <option value={AI}>🤖 {p.doubt ? L.maybeAi : L.isAi}</option>
               </select>}
             {v !== AI && seatOf(p.aircraft) && (() => {
               const seat = seatOf(p.aircraft)!, cur = tm.crew?.[p.name] ?? [];
@@ -281,9 +281,9 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           // Players, names that only look like AI (the filter), names marked AI by hand (Tommy 11/12).
           const players = tm.pilots.filter((p) => tm.map[p.name] !== AI), maybe = tm.pilots.filter((p) => p.doubt && tm.map[p.name] === AI), marked = tm.pilots.filter((p) => !p.doubt && tm.map[p.name] === AI);
           return <>
-            <details className="tmmore first" open><summary>{L.grpPlayers} ({players.length})</summary><div className="tmrows">{players.map(row)}</div></details>
-            {maybe.length > 0 && <details className="tmmore"><summary>{L.grpMaybe} ({maybe.length})</summary><p className="meta">{L.grpMaybeD}</p><div className="tmrows">{maybe.map(row)}</div></details>}
-            {marked.length > 0 && <details className="tmmore"><summary>{L.grpMarked} ({marked.length})</summary><div className="tmrows">{marked.map(row)}</div></details>}
+            <details className="tmmore first" open><summary>{L.grpPlayers} <span className="tmn">{players.length}</span></summary><div className="tmrows">{players.map(row)}</div></details>
+            {maybe.length > 0 && <details className="tmmore"><summary>{L.grpMaybe} <span className="tmn">{maybe.length}</span></summary><p className="meta">{L.grpMaybeD}</p><div className="tmrows">{maybe.map(row)}</div></details>}
+            {marked.length > 0 && <details className="tmmore"><summary>{L.grpMarked} <span className="tmn">{marked.length}</span></summary><div className="tmrows">{marked.map(row)}</div></details>}
           </>;
         })()}
         <div className="tmsum">
