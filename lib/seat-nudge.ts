@@ -11,7 +11,7 @@ import type { SignupState } from "./db/signups.ts";
 /** The editor's choice. `after`/`before` in hours, null = "Nessuna". */
 export type SeatBy = { off?: boolean; after: number | null; before: number | null };
 export const SEAT_BY_DEFAULT: SeatBy = { after: 48, before: 24 };
-export const SEAT_BY_HOURS = [12, 24, 48, 72];
+export const SEAT_BY_HOURS = [12, 24, 48, 72, 168];
 
 /** Events where a seat is expected: prepared seats only, not a meeting, not run from DKS. */
 export function seatExpected(op: OpData | undefined): boolean {
