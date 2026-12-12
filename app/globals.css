@@ -1762,3 +1762,6 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .foldh[open]>summary::before{content:"▾"}
 .foldh>summary .fold[open]>summary{margin-bottom:12px}
 .fold-n{font-size:12px}
+/* Small red "?" with an explanation on hover / tap (components/Qhelp.tsx) */
+.qhelp{position:relative;display:inline-grid;place-items:center;width:14px;height:14px;margin-left:6px;border:1px solid var(--red);border-radius:50%;color:var(--red);font:700 10px/1 var(--text);cursor:help;vertical-align:1px;user-select:none}
+.qhelp>.qtip{display:block!important;position:fixed;z-index:200;width:max-content;max-width:260px;padding:8px 10px;background:var(--bg);border:1px solid var(--red);border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.6);color:#fff;font:400 13px/1.4 var(--text);text-transform:none;letter-spacing:0;white-space:normal;text-align:left;pointer-events:none}
