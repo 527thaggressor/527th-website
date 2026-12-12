@@ -10,7 +10,8 @@ import { ord, type FlightLog, type LogLanding } from "@/lib/flight-log";
 import type { Params } from "@/lib/stats-params";
 import { LandingBoard, LMark, LandingDetail, useLandingDetail, ROUND_COLOR } from "./Landing";
 import { CircuitTrend } from "./TrendCircuit";
-import { RunwayMarks, rwBands } from "./LandingViews";
+import { RunwayMarks, rwBands, oppName } from "./LandingViews";
+import { marksOf } from "@/lib/runway-marks";
 import { zonesOf } from "@/lib/landing";
 
 type L = "it" | "en";
@@ -240,7 +241,8 @@ function TouchAll({ rows, L, log, en, onOpen, P }: { rows: LogLanding[]; L: TL; 
               <defs><clipPath id={cid}><rect width={TW} height={H - 16} /></clipPath></defs>
               <rect width={TW} height={H} fill="#22271f" />
               <g clipPath={`url(#${cid})`}>
-                <RunwayMarks len={len} wid={wid} aim={aim} name={ref?.rn ?? ""} end={end} Z1={Z1} X={X} Y={Y} fs={Math.min(9 * sx * 1.35, 22) * Z.k} />
+                <RunwayMarks len={len} wid={wid} aim={aim} name={ref?.rn ?? ""} end={end} Z1={Z1} X={X} Y={Y} fs={Math.min(9 * sx * 1.35, 22) * Z.k} dashTo={len - 36 - marksOf(len).thL} />
+                <RunwayMarks opp len={len} wid={wid} aim={marksOf(len).aim} name={oppName(ref?.rn ?? "")} end={len} Z1={Z1} X={(a) => X(len - a)} Y={(c) => Y(-c)} fs={Math.min(9 * sx * 1.35, 22) * Z.k} dashTo={0} />
                 {seg.map(([a, b, c, t], k) => b > a && <g key={k}><rect x={X(a)} y={by} width={X(b) - X(a)} height={7} fill={c} />{X(b) - X(a) > 70 && <text x={(X(a) + X(b)) / 2} y={by - 5} fill={c === "#55575f" ? "#9a9ea6" : c} fontSize={10.5} textAnchor="middle">{t}</text>}</g>)}
                 {[0, tdz].map((a) => <line key={a} x1={X(a)} x2={X(a)} y1={by} y2={Y(half) + 4} stroke="#fff" strokeWidth={1.1} strokeDasharray="4 4" />)}
                 <line x1={X(aim)} x2={X(aim)} y1={by + 7} y2={Y(half) + 4} stroke="#6fd897" strokeWidth={1} strokeDasharray="2 3" />
