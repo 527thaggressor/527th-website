@@ -158,7 +158,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const conf = d.att?.confirmed ?? null;
   const postTm = async (t: TacMap, confirm = false) => {
     setTm(t); setAmsg("");
-    const r = await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t, confirm, col: col ?? d.att?.col }) }).catch(() => null);
+    const r = await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t, confirm, col: col ?? d.att?.col ?? (ev.op?.kind === "jatf" ? "jatf" : undefined) }) }).catch(() => null);
     const j = await r?.json().catch(() => null);
     if (!r?.ok) return setAmsg(j?.error === "not-master" ? L.notMaster : j?.error === "test" ? L.testAtt : L.err);
     setAmsg(confirm ? L.doneN.replace("{n}", String(j?.count ?? presentIds.size)) : L.saved);
@@ -292,7 +292,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           {(tm.manual ?? []).length > 0 && <p>{L.byHand} {(tm.manual ?? []).map((id) => <span key={id} className="tag o">{nameOf(id)} <button type="button" className="x" onClick={() => setTm({ ...tm, manual: (tm.manual ?? []).filter((x) => x !== id) })}>×</button></span>)}</p>}
         </div>
         {d.att?.master ? <div className="tmconfirm">
-          <label>{L.countAs} <select value={col ?? (d.att.col === "jatf" ? "jatf" : "squadron")} onChange={(e) => setCol(e.target.value as "squadron" | "jatf")}><option value="squadron">{L.colSq}</option><option value="jatf">{L.colJatf}</option></select></label>
+          <label>{L.countAs} <select value={col ?? (d.att.col === "jatf" || ev.op?.kind === "jatf" ? "jatf" : "squadron")} onChange={(e) => setCol(e.target.value as "squadron" | "jatf")}><option value="squadron">{L.colSq}</option><option value="jatf">{L.colJatf}</option></select></label>
           <button type="button" className="btn s o" onClick={() => postTm(tm)}>{L.save}</button>
           <button type="button" className="btn s" disabled={!presentIds.size} onClick={() => postTm(tm, true)}>{(conf ? L.reconfirm : L.confirm).replace("{n}", String(presentIds.size))}</button>
           {conf && <button type="button" className="btn s o" onClick={async () => { if (!confirm(L.undoSure)) return; await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "unconfirm" }) }); load(); }}>{L.undo}</button>}

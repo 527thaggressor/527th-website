@@ -19,6 +19,8 @@ export type Draft = {
   fixed: OpFlight[]; dynOn: Record<Coal, boolean>; dyn: DynRule[]; support: Support[]; files: EvFile[]; mods: Mod[]; holdMin: number; debrief: boolean;
   publish: "draft" | "now" | "later"; publishAt: string; repeat: { mode: "no" | "days" | "weeks" | "dates"; every: number; count: number; dates: string[] };
   meeting: Meeting; imported?: string;
+  /** JATF operation: link to the event on the JATF site (Tommy 12/12). */
+  jatfUrl?: string;
   /** Discord channels of the announcement (empty = the default ones). */
   channels?: string[];
   /** Open a discussion thread under the Discord announcement. */
@@ -56,6 +58,7 @@ export function toEventV2(d: Draft): SquadEvent {
     campaign: d.kind === "campaign" && d.campaign.name ? d.campaign : undefined, hours: d.hours, inTime: d.inTime || undefined, wx: d.wx.length ? d.wx : undefined,
     fixed, dyn, support: meeting ? [] : d.support.filter((s) => d.coals.includes(s.coal)), files: d.files, mods: meeting ? [] : d.mods, holdMin: d.holdMin, debrief: !meeting && d.debrief,
     publishAt: d.publish === "later" && d.publishAt ? new Date(d.publishAt).toISOString() : undefined, changes: [], meeting: meeting ? d.meeting : undefined, imported: d.imported,
+    jatfUrl: d.kind === "jatf" && /^https?:\/\//.test(d.jatfUrl ?? "") ? d.jatfUrl : undefined,
     channels: d.channels?.length ? d.channels : undefined,
     thread: d.thread || undefined,
     map: !meeting && d.map?.on ? cleanMap(d.map) : undefined,
@@ -85,7 +88,7 @@ export function fromEvent(e: SquadEvent): Partial<Draft> {
     v: 2, kind: op.kind, title, desc: e.brief ?? "", access: e.access?.length ? e.access : SQUAD_ONLY, campaign: op.campaign ?? { name: "", day: 1 },
     date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
     fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
-    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, collab: op.collab, joint: op.joint, map: op.map, dks: op.dks, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported,
+    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, collab: op.collab, joint: op.joint, map: op.map, dks: op.dks, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported, jatfUrl: op.jatfUrl,
     seatBy: op.seatBy ?? SEAT_BY_DEFAULT,
   };
 }

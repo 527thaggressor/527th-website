@@ -214,7 +214,7 @@ export { ALL_AIRCRAFT as AIRCRAFT } from "./dcs.ts";
 import type { Controller } from "./dcs.ts";
 import { testerOnly } from "./dcs.ts";
 
-export type EventType = "training" | "operation" | "campaign" | "meeting" | "impromptu" | "free";
+export type EventType = "training" | "operation" | "campaign" | "meeting" | "impromptu" | "free" | "jatf";
 export type Flight = { name: string; number: number; aircraft: string; task: string; size: number; pilots: string[] };
 export type SquadEvent = {
   id: string; title: string; type: EventType; date: string; theatre: string;
