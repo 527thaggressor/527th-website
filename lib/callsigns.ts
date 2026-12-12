@@ -49,7 +49,7 @@ export const DCS_DEFAULTS: { match: RegExp; names: string[] }[] = [
 export const dcsDefaults = (aircraft: string) => (DCS_DEFAULTS.find((d) => d.match.test(aircraft)) ?? DCS_DEFAULTS[DCS_DEFAULTS.length - 1]).names;
 
 /** The squadron's own callsigns (closed list, 6/12/2026). */
-export const SQUAD_527 = ["Shark", "Mako", "Bear", "Vader", "Medved", "Akula", "Grizzly", "Razgriz", "Mobius", "Galm", "Strider", "Garuda", "Noble", "Pelican", "Arbiter", "Rogue"];
+export const SQUAD_527 = ["Shark", "Mako", "Bear", "Vader", "Medved", "Akula", "Grizzly", "Razgriz", "Mobius", "Galm", "Strider", "Garuda", "Noble", "Pelican", "Arbiter", "Rogue", "Joker"];
 
 
 /** Callsigns of allied groups: offered only when that group can join the event (its Discord role is among the participants). */
