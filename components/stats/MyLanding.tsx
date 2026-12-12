@@ -3,11 +3,15 @@
 // pilot's runway or helicopter landings with their trend, as "La mia Greenie": average over time, items in
 // their window against the squadron, where you touch (or the slide), rate at the contact, the visual circuit,
 // bases and aircraft, recurring faults with advice and the trend sheet (a row opens the landing's detail).
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { Dropdown } from "./Dropdown";
+import { useZoom } from "./useZoom";
 import { ord, type FlightLog, type LogLanding } from "@/lib/flight-log";
 import type { Params } from "@/lib/stats-params";
 import { LandingBoard, LMark, LandingDetail, useLandingDetail, ROUND_COLOR } from "./Landing";
 import { CircuitTrend } from "./TrendCircuit";
+import { RunwayMarks, rwBands } from "./LandingViews";
+import { zonesOf } from "@/lib/landing";
 
 type L = "it" | "en";
 const ITEMS: Record<"l" | "h", [string, string, string][]> = {
@@ -34,8 +38,8 @@ const TIPS: Record<string, [string, string]> = {
   acc: ["Rallenta in modo continuo fino all'hover, senza ri-accelerare: decidi presto il punto d'arrivo.", "Slow down steadily to the hover, without speeding up again: choose the spot early."],
 };
 const T = {
-  it: { none: "Nessun atterraggio nei Tacview, per ora.", noneH: "Nessun atterraggio in elicottero nei Tacview, per ora.", all: "Tutti", allF: "Tutte", day: "Giorno", night: "Notte", sess: "Sessioni", ops: "Operazioni", training: "Training", last: "Ultimi", avg: "Media voti", avgD: "giorno {d} · notte {n} · squadriglia {s}", perf: "Perfetti", perfD: "tutto in finestra · squadriglia {s}%", n: "Atterraggi", nH: "Atterraggi in elicottero", nD: "{g} riattaccate · {b} rimbalzoni", nDH: "{h} da hover · {s} senza", aim: "Sull'aiming point", aimD: "{l} lunghi · {o} fuori pista", site: "Base · campo · nave", siteD: "base = pista, piazzola, FARP, aeroporto", lastT: "Ultimo atterraggio", ago: "{n} gg fa", trend: "Media nel tempo", trendD: "{m} = voto di ogni atterraggio · linea rossa = media degli ultimi 5 · tratteggio = squadriglia.", rounds: "Tondi", hexes: "Esagoni", sq: "squadriglia", items: "Voci in finestra", itemsD: "% di atterraggi con la voce in finestra · barretta bianca = squadriglia", where: "Dove tocchi", whereD: "Tutte le piste messe alla stessa scala: in lungo i metri dall'aiming point, in largo la % di metà pista. Verde = ottimale, ambra = un po' corto o lungo. Colore del pallino = voto.", thr: "soglia", aimP: "aiming point", tdz: "fine TDZ", fromAim: "dall'aiming point", slide: "Scivolata al contatto", slideD: "Ogni punto = un atterraggio (media dell'ultimo secondo). Pieno = da hover, vuoto = senza hover (lì avanti fino a 17 kt va bene), ▲ = oltre 8 kt avanti. Zone del contatto da hover.", fwd: "avanti", back: "indietro", lt: "sx", rt: "dx", rate: "Rateo al contatto", rateD: "ft/min · verde = finestra del velivolo, ambra un po' fuori, rosso molto fuori.", rateDH: "ft/min · verde = fino a 100, ambra un po' fuori, rosso molto fuori.", apH: "Avvicinamenti e hover", shallow: "Radente (~5°)", normal: "Normale (8–12°)", steep: "Ripido (~15°)", fromH: "Da hover", hovOk: "Hover in finestra", nights: "Di notte", bases: "Basi e velivoli", avgW: "media", perfW: "perfetti", spd: "Velocità al contatto", ga: "Riattaccate", basesD: "Dove atterri meglio e peggio, con quale velivolo. Il vento non c'è nelle registrazioni del server.", faults: "Difetti ricorrenti", faultsD: "Le voci che sbagli più spesso della squadriglia, con il consiglio.", noFaults: "Nessun difetto ricorrente: continua così.", outIn: "fuori finestra in {k} atterraggi su {n}", double: "il doppio della squadriglia", more: "più della squadriglia ({s}%)", tip: "Consiglio", sheet: "Scheda andamento", sheetD: "Dal più recente. Clic su una riga: il dettaglio di quell'atterraggio.", date: "Data", grade: "Voto", ac: "Velivolo", rw: "Pista", whereC: "Dove", allIn: "tutto in finestra", bounce: "rimbalzone", field: "campo", ship: "nave", base: "base", login: "Accedi per vedere il dettaglio." },
-  en: { none: "No landings in the Tacviews, for now.", noneH: "No helicopter landings in the Tacviews, for now.", all: "All", allF: "All", day: "Day", night: "Night", sess: "Sessions", ops: "Operations", training: "Training", last: "Last", avg: "Grade average", avgD: "day {d} · night {n} · squadron {s}", perf: "Perfect", perfD: "everything in its window · squadron {s}%", n: "Landings", nH: "Helicopter landings", nD: "{g} go-arounds · {b} big bounces", nDH: "{h} from a hover · {s} without", aim: "On the aiming point", aimD: "{l} long · {o} off the runway", site: "Base · field · ship", siteD: "base = runway, pad, FARP, airport", lastT: "Last landing", ago: "{n} d ago", trend: "Average over time", trendD: "{m} = grade of each landing · red line = average of the last 5 · dashed = squadron.", rounds: "Rounds", hexes: "Hexagons", sq: "squadron", items: "Items in their window", itemsD: "% of landings with the item in its window · white tick = squadron", where: "Where you touch", whereD: "Every runway on the same scale: along, metres from the aiming point; across, % of half the width. Green = optimal, amber = a little short or long. Dot colour = grade.", thr: "threshold", aimP: "aiming point", tdz: "end of TDZ", fromAim: "from the aiming point", slide: "Slide at the contact", slideD: "Each dot = a landing (average of the last second). Filled = from a hover, empty = without one (there forward up to 17 kt is fine), ▲ = over 8 kt forward. Zones of a contact from a hover.", fwd: "forward", back: "back", lt: "L", rt: "R", rate: "Rate at the contact", rateD: "ft/min · green = the aircraft's window, amber a little out, red well out.", rateDH: "ft/min · green = up to 100, amber a little out, red well out.", apH: "Approaches and hover", shallow: "Shallow (~5°)", normal: "Normal (8–12°)", steep: "Steep (~15°)", fromH: "From a hover", hovOk: "Hover in its window", nights: "At night", bases: "Bases and aircraft", avgW: "average", perfW: "perfect", spd: "Speed at the contact", ga: "Go-arounds", basesD: "Where you land best and worst, and with which aircraft. The server's recordings have no wind.", faults: "Recurring faults", faultsD: "The items you get wrong more often than the squadron, with advice.", noFaults: "No recurring faults: keep it up.", outIn: "out of its window in {k} landings of {n}", double: "twice the squadron", more: "more than the squadron ({s}%)", tip: "Advice", sheet: "Trend sheet", sheetD: "Newest first. Click a row: that landing's detail.", date: "Date", grade: "Grade", ac: "Aircraft", rw: "Runway", whereC: "Where", allIn: "everything in its window", bounce: "big bounce", field: "field", ship: "ship", base: "base", login: "Sign in to see the detail." },
+  it: { none: "Nessun atterraggio nei Tacview, per ora.", noneH: "Nessun atterraggio in elicottero nei Tacview, per ora.", all: "Tutti", allF: "Tutte", day: "Giorno", night: "Notte", sess: "Sessioni", ops: "Operazioni", training: "Training", last: "Ultimi", avg: "Media voti", avgD: "giorno {d} · notte {n} · squadriglia {s}", perf: "Perfetti", perfD: "tutto in finestra · squadriglia {s}%", n: "Atterraggi", nH: "Atterraggi in elicottero", nD: "{g} riattaccate · {b} rimbalzoni", nDH: "{h} da hover · {s} senza", aim: "Sull'aiming point", aimD: "{l} lunghi · {o} fuori pista", site: "Base · campo · nave", siteD: "base = pista, piazzola, FARP, aeroporto", lastT: "Ultimo atterraggio", ago: "{n} gg fa", trend: "Media nel tempo", trendD: "{m} = voto di ogni atterraggio · linea rossa = media degli ultimi 5 · tratteggio = squadriglia.", rounds: "Tondi", hexes: "Esagoni", sq: "squadriglia", items: "Voci in finestra", itemsD: "% di atterraggi con la voce in finestra · barretta bianca = squadriglia", where: "Dove tocchi", whereD: "La pista vera dall'alto, con i marking ICAO della sua classe e le fasce del voto (Standard e parametri). In largo è ingrandita per vedere l'asse. Colore del pallino = voto.", whereO: "Con Tutte, gli atterraggi su altre piste sono riportati su questa allineando il centro dell'aiming point e la % di metà pista: scegli una pista per vederla com'è.", aimV: "Aiming point", wholeV: "Pista intera", across: "in largo", thr: "soglia", aimP: "aiming point", tdz: "fine TDZ", fromAim: "dall'aiming point", slide: "Scivolata al contatto", slideD: "Ogni punto = un atterraggio (media dell'ultimo secondo). Pieno = da hover, vuoto = senza hover (lì avanti fino a 17 kt va bene), ▲ = oltre 8 kt avanti. Zone del contatto da hover.", fwd: "avanti", back: "indietro", lt: "sx", rt: "dx", rate: "Rateo al contatto", rateD: "ft/min · verde = finestra del velivolo, ambra un po' fuori, rosso molto fuori.", rateDH: "ft/min · verde = fino a 100, ambra un po' fuori, rosso molto fuori.", apH: "Avvicinamenti e hover", shallow: "Radente (~5°)", normal: "Normale (8–12°)", steep: "Ripido (~15°)", fromH: "Da hover", hovOk: "Hover in finestra", nights: "Di notte", bases: "Basi e velivoli", avgW: "media", perfW: "perfetti", spd: "Velocità al contatto", ga: "Riattaccate", basesD: "Dove atterri meglio e peggio, con quale velivolo. Il vento non c'è nelle registrazioni del server.", faults: "Difetti ricorrenti", faultsD: "Le voci che sbagli più spesso della squadriglia, con il consiglio.", noFaults: "Nessun difetto ricorrente: continua così.", outIn: "fuori finestra in {k} atterraggi su {n}", double: "il doppio della squadriglia", more: "più della squadriglia ({s}%)", tip: "Consiglio", sheet: "Scheda andamento", sheetD: "Dal più recente. Clic su una riga: il dettaglio di quell'atterraggio.", date: "Data", grade: "Voto", ac: "Velivolo", rw: "Pista", whereC: "Dove", allIn: "tutto in finestra", bounce: "rimbalzone", field: "campo", ship: "nave", base: "base", login: "Accedi per vedere il dettaglio.", here: "atterraggi qui", tipPin: "Clic per fermare il riquadro e aprire il dettaglio.", tipOpen: "Clic su una riga: il dettaglio di quell'atterraggio.", left: "a sinistra", right: "a destra", noHov: "senza hover" },
+  en: { none: "No landings in the Tacviews, for now.", noneH: "No helicopter landings in the Tacviews, for now.", all: "All", allF: "All", day: "Day", night: "Night", sess: "Sessions", ops: "Operations", training: "Training", last: "Last", avg: "Grade average", avgD: "day {d} · night {n} · squadron {s}", perf: "Perfect", perfD: "everything in its window · squadron {s}%", n: "Landings", nH: "Helicopter landings", nD: "{g} go-arounds · {b} big bounces", nDH: "{h} from a hover · {s} without", aim: "On the aiming point", aimD: "{l} long · {o} off the runway", site: "Base · field · ship", siteD: "base = runway, pad, FARP, airport", lastT: "Last landing", ago: "{n} d ago", trend: "Average over time", trendD: "{m} = grade of each landing · red line = average of the last 5 · dashed = squadron.", rounds: "Rounds", hexes: "Hexagons", sq: "squadron", items: "Items in their window", itemsD: "% of landings with the item in its window · white tick = squadron", where: "Where you touch", whereD: "The real runway from above, with the ICAO marks of its class and the grading bands (Standards and parameters). Across it is magnified to see the centreline. Dot colour = grade.", whereO: "With All, landings on other runways are brought onto this one by the aiming point centre and the % of half the width: pick a runway to see it as it is.", aimV: "Aiming point", wholeV: "Whole runway", across: "across", thr: "threshold", aimP: "aiming point", tdz: "end of TDZ", fromAim: "from the aiming point", slide: "Slide at the contact", slideD: "Each dot = a landing (average of the last second). Filled = from a hover, empty = without one (there forward up to 17 kt is fine), ▲ = over 8 kt forward. Zones of a contact from a hover.", fwd: "forward", back: "back", lt: "L", rt: "R", rate: "Rate at the contact", rateD: "ft/min · green = the aircraft's window, amber a little out, red well out.", rateDH: "ft/min · green = up to 100, amber a little out, red well out.", apH: "Approaches and hover", shallow: "Shallow (~5°)", normal: "Normal (8–12°)", steep: "Steep (~15°)", fromH: "From a hover", hovOk: "Hover in its window", nights: "At night", bases: "Bases and aircraft", avgW: "average", perfW: "perfect", spd: "Speed at the contact", ga: "Go-arounds", basesD: "Where you land best and worst, and with which aircraft. The server's recordings have no wind.", faults: "Recurring faults", faultsD: "The items you get wrong more often than the squadron, with advice.", noFaults: "No recurring faults: keep it up.", outIn: "out of its window in {k} landings of {n}", double: "twice the squadron", more: "more than the squadron ({s}%)", tip: "Advice", sheet: "Trend sheet", sheetD: "Newest first. Click a row: that landing's detail.", date: "Date", grade: "Grade", ac: "Aircraft", rw: "Runway", whereC: "Where", allIn: "everything in its window", bounce: "big bounce", field: "field", ship: "ship", base: "base", login: "Sign in to see the detail.", here: "landings here", tipPin: "Click to hold the box and open the detail.", tipOpen: "Click a line: that landing's detail.", left: "left", right: "right", noHov: "without a hover" },
 };
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -108,8 +112,9 @@ export function MyLanding({ log, me, lang, params, heli }: { log: FlightLog; me:
         </div>
       </div>
       {!heli && <CircuitTrend all={all} mine={mine} params={params} lang={lang} />}
-      <div className="mg3">
-        {heli ? <SlideAll rows={mine} L={L} /> : <TouchAll rows={mine} L={L} />}
+      {!heli && <TouchAll rows={mine} L={L} log={log} en={en} onOpen={d.show} P={params} />}
+      <div className={heli ? "mg3" : "mg2"}>
+        {heli && <SlideAll rows={mine} L={L} log={log} en={en} onOpen={d.show} />}
         <div className="swrap pad"><h3>{L.rate}</h3>
           {hist.map((x, i) => <div key={x.b} className="sbar"><span>{i === hist.length - 1 ? `≥ ${x.b}` : `${x.b}–${bins[i + 1]}`}</span><span className="bar"><i style={{ width: `${(x.n / maxH) * 100}%`, background: heli ? (x.b < 100 ? "#1d8f4a" : x.b < 250 ? "#c99a1c" : "#b3202f") : (x.b >= 100 && x.b < 400 ? "#1d8f4a" : x.b < 600 ? "#c99a1c" : "#b3202f") }} /></span><b>{x.n}</b></div>)}
           <p className="cap">{heli ? L.rateDH : L.rateD}</p></div>
@@ -148,42 +153,117 @@ export function MyLanding({ log, me, lang, params, heli }: { log: FlightLog; me:
 }
 
 type TL = (typeof T)["it"];
-/** Where you touch: every touchdown on one runway drawn to scale around the aiming point. */
-function TouchAll({ rows, L }: { rows: LogLanding[]; L: TL }) {
-  const xs = rows.filter((r) => r.al !== undefined);
-  const W = 360, H = 170, x0 = 20, x1 = W - 10, a0 = -500, a1 = 1000, x = (a: number) => x0 + ((a - a0) / (a1 - a0)) * (x1 - x0), cy = 80, half = 34, y = (c: number) => cy + c * half;
+type Hov = { x: number; y: number; ids: string[]; pin?: boolean };
+
+/** The dots under the pointer (within a few pixels, so the ones on top of each other come together),
+ *  their data in a box; a click pins it and its lines open each landing's detail (Tommy 12/12). */
+function useHover(pos: Map<string, [number, number]>, toSvg: (cx: number, cy: number) => { x: number; y: number }) {
+  const [hov, setHov] = useState<Hov | null>(null);
+  const near = (e: React.PointerEvent | React.MouseEvent) => { const p = toSvg(e.clientX, e.clientY); return { p, ids: [...pos.entries()].filter(([, [x, y]]) => Math.hypot(x - p.x, y - p.y) <= 9).sort((a, b) => Math.hypot(a[1][0] - p.x, a[1][1] - p.y) - Math.hypot(b[1][0] - p.x, b[1][1] - p.y)).map(([id]) => id) }; };
+  const ev = {
+    onPointerMove: (e: React.PointerEvent) => { if (hov?.pin || e.buttons) return; const { p, ids } = near(e); setHov(ids.length ? { x: p.x, y: p.y, ids } : null); },
+    onClick: (e: React.MouseEvent) => { const { p, ids } = near(e); setHov(ids.length ? { x: p.x, y: p.y, ids, pin: true } : null); },
+    onPointerLeave: () => { if (!hov?.pin) setHov(null); },
+  };
+  return { hov, setHov, ev };
+}
+
+function Tip({ hov, rows, W, H, L, log, en, onOpen, line }: { hov: Hov; rows: LogLanding[]; W: number; H: number; L: TL; log: FlightLog; en: boolean; onOpen: (x: LogLanding) => void; line: (x: LogLanding) => string }) {
+  const xs = hov.ids.map((id) => rows.find((r) => r.id === id)!).filter(Boolean);
+  const date = (x: LogLanding) => new Date(log.events[x.e]?.date ?? x.at).toLocaleDateString(en ? "en-GB" : "it-IT", { day: "numeric", month: "numeric", year: "2-digit" });
+  return <div className={`ztip${hov.pin ? " pin" : ""}`} style={{ left: `${(hov.x / W) * 100}%`, top: `${(hov.y / H) * 100}%`, transform: `translate(${hov.x > W * 0.6 ? "-100%" : "0"}, ${hov.y > H * 0.55 ? "-100%" : "0"})` }}>
+    {xs.length > 1 && <b className="ztn">{xs.length} {L.here}</b>}
+    {xs.slice(0, 8).map((x) => <button key={x.id} type="button" onClick={() => onOpen(x)}><span className="zg" style={{ background: ROUND_COLOR[Math.max(1, x.pts ?? 1)][0] }}>{x.crash ? "D" : x.pts}</span>
+      <span><b>{date(x)}</b> · {log.events[x.e]?.title ?? ""}<br />{line(x)}</span></button>)}
+    {xs.length > 8 && <small className="meta">+{xs.length - 8}</small>}
+    <small className="meta">{hov.pin ? L.tipOpen : L.tipPin}</small>
+  </div>;
+}
+
+/** Filters of the chart: runway (or where) and aircraft, only when there is more than one. */
+function useFilt(rows: LogLanding[], key: (x: LogLanding) => string | undefined) {
+  const [pl, setPl] = useState(""), [ac, setAc] = useState("");
+  const pls = [...new Set(rows.map(key).filter((v): v is string => !!v))].sort(), acs = [...new Set(rows.map((x) => x.ac))].sort();
+  const keep = rows.filter((x) => (!pl || key(x) === pl) && (!ac || x.ac === ac));
+  const bar = (L: TL, plL: string, plAll?: string) => (pls.length > 1 || acs.length > 1) && <div className="sfilt zf">
+    {pls.length > 1 && <span className="sf"><span className="lab">{plL}</span><Dropdown label={plL} value={pl} onChange={setPl} items={[{ v: "", t: plAll ?? L.all }, ...pls.map((v) => ({ v, t: v }))]} /></span>}
+    {acs.length > 1 && <span className="sf"><span className="lab">{L.ac}</span><Dropdown label={L.ac} value={ac} onChange={setAc} items={[{ v: "", t: L.all }, ...acs.map((v) => ({ v, t: v }))]} /></span>}</div>;
+  return { keep, bar };
+}
+
+/** Where you touch: the real runway (ICAO marks of its class) whole or around the aiming point, every
+ *  touchdown on it; landings on other runways are brought onto it by their aiming point and the % of
+ *  half the width. Zoom, filters, hover (Tommy 12/12/2026). */
+function TouchAll({ rows, L, log, en, onOpen, P }: { rows: LogLanding[]; L: TL; log: FlightLog; en: boolean; onOpen: (x: LogLanding) => void; P: Params }) {
+  const F = useFilt(rows.filter((r) => r.al !== undefined && r.rl), (x) => x.place);
+  const xs = F.keep, lang: L = en ? "en" : "it";
+  const [mode, setMode] = useState<"aim" | "whole">("aim");
+  const ref = [...xs].sort((a, b) => b.at - a.at)[0] ?? rows.find((r) => r.rl);
+  const [len, wid, aim, tdz] = ref?.rl ?? [2500, 45, 450, 900];
+  const z = zonesOf(len, P), W = 1140;
+  const Z0 = mode === "whole" ? -150 : Math.max(-150, aim - 300), Z1 = mode === "whole" ? len + 60 : Math.min(len + 60, Math.max(tdz + 150, aim + z.l + 200));
+  const sx = (W - 40) / (Z1 - Z0), sy = Math.max(2 * sx, 90 / wid), half = wid / 2;
+  const H = Math.round(wid * sy + 138), yc = 74 + (wid * sy) / 2;
+  const Z = useZoom(W, H, 20), cid = useId().replace(/:/g, "");
+  const X = (a: number) => Z.zx(20 + (a - Z0) * sx), Y = (c: number) => Z.zy(yc + c * sy);
+  const pos = new Map(xs.map((r) => [r.id, [X(Math.max(Z0 - 40, Math.min(Z1 + 40, aim + r.al!))), Y(Math.max(-1.5, Math.min(1.5, r.cr ?? 0)) * half)] as [number, number]]));
+  const H2 = useHover(pos, Z.toSvg);
+  useEffect(() => { H2.setHov(null); }, [Z.k, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const others = xs.some((r) => r.place !== ref?.place);
+  const by = Y(-half) - 22, seg = rwBands(len, aim, tdz, P, Z0, Z1, lang), end = Math.min(len, Z1);
+  const ticks = (mode === "whole" ? [0, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000] : [0, 150, 300, 450, 600, 750, 900, 1050, 1200, 1500]).filter((a) => a >= Z0 && a <= Z1);
+  const line = (r: LogLanding) => `${r.place ?? ""} · ${r.ac}\n${r.al! >= 0 ? "+" : "−"}${Math.abs(r.al!)} m ${L.fromAim} · ${Math.round(Math.abs(r.cr ?? 0) * 100)}% ${(r.cr ?? 0) < 0 ? L.left : L.right} · ${Math.abs(r.fpm ?? 0)} ft/min`;
   return (
-    <div className="swrap pad"><h3>{L.where}</h3>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={L.where}>
-        <rect x={x(-400)} y={cy - half} width={x(a1) - x(-400)} height={half * 2} fill="#2a2c31" />
-        <rect x={x(-50)} y={cy - half} width={x(50) - x(-50)} height={half * 2} fill="#1d8f4a" opacity={0.25} />
-        <rect x={x(-150)} y={cy - half} width={x(-50) - x(-150)} height={half * 2} fill="#c99a1c" opacity={0.18} /><rect x={x(50)} y={cy - half} width={x(200) - x(50)} height={half * 2} fill="#c99a1c" opacity={0.18} />
-        <line x1={x(-400)} x2={x(-400)} y1={cy - half} y2={cy + half} stroke="#fff" strokeWidth={2} /><text x={x(-400)} y={cy - half - 6} fill="#8b8d94" fontSize="10" textAnchor="middle">{L.thr}</text>
-        <rect x={x(-25)} y={cy - half + 8} width={x(25) - x(-25)} height={10} fill="#fff" opacity={0.7} /><rect x={x(-25)} y={cy + half - 18} width={x(25) - x(-25)} height={10} fill="#fff" opacity={0.7} />
-        <text x={x(0)} y={cy - half - 6} fill="#8b8d94" fontSize="10" textAnchor="middle">{L.aimP}</text>
-        <line x1={x(500)} x2={x(500)} y1={cy - half} y2={cy + half} stroke="#8b8d94" strokeDasharray="3 3" /><text x={x(500)} y={cy - half - 6} fill="#8b8d94" fontSize="10" textAnchor="middle">{L.tdz}</text>
-        <line x1={x0} x2={x1} y1={cy} y2={cy} stroke="#5b6170" strokeDasharray="8 6" />
-        {xs.map((r) => <circle key={r.id} cx={x(Math.max(a0, Math.min(a1, r.al!)))} cy={y(Math.max(-1.3, Math.min(1.3, r.cr ?? 0)))} r={4} fill={ROUND_COLOR[Math.max(1, r.pts ?? 1)][0]} stroke="#000" strokeWidth={0.6} />)}
-        <text x={x0} y={H - 8} fill="#8b8d94" fontSize="10">−500 m</text><text x={x1} y={H - 8} fill="#8b8d94" fontSize="10" textAnchor="end">+1000 m {L.fromAim}</text>
-      </svg>
-      <p className="cap">{L.whereD}</p></div>
+    <div className="swrap pad"><h3>{L.where}</h3>{F.bar(L, L.rw, L.allF)}
+      <div className="zmode">{(["aim", "whole"] as const).map((k) => <button key={k} type="button" className={mode === k ? "on" : ""} onClick={() => { setMode(k); }}>{k === "aim" ? L.aimV : L.wholeV}</button>)}</div>
+      <div className="zwrap">{Z.controls(en)}
+        <svg key={mode} viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={L.where} {...Z.bind} onPointerMove={(e) => { Z.bind.onPointerMove(e); H2.ev.onPointerMove(e); }} onClick={H2.ev.onClick} onPointerLeave={(e) => { Z.bind.onPointerLeave(e); H2.ev.onPointerLeave(); }}>
+          <defs><clipPath id={cid}><rect width={W} height={H - 16} /></clipPath></defs>
+          <rect width={W} height={H} fill="#22271f" />
+          <g clipPath={`url(#${cid})`}>
+            <RunwayMarks len={len} wid={wid} aim={aim} name={ref?.rn ?? ""} end={end} Z1={Z1} X={X} Y={Y} fs={Math.max(9, Math.min(9 * sx * 1.35 * Z.k, 22 * Z.k))} />
+            {seg.map(([a, b, c, t], k) => b > a && <g key={k}><rect x={X(a)} y={by} width={X(b) - X(a)} height={7} fill={c} />{X(b) - X(a) > 70 && <text x={(X(a) + X(b)) / 2} y={by - 5} fill={c === "#55575f" ? "#9a9ea6" : c} fontSize={10.5} textAnchor="middle">{t}</text>}</g>)}
+            {[0, tdz].map((a) => <line key={a} x1={X(a)} x2={X(a)} y1={by} y2={Y(half) + 4} stroke="#fff" strokeWidth={1.1} strokeDasharray="4 4" />)}
+            <line x1={X(aim)} x2={X(aim)} y1={by + 7} y2={Y(half) + 4} stroke="#6fd897" strokeWidth={1} strokeDasharray="2 3" />
+            <text x={X(0)} y={Y(half) + 16} fill="#fff" fontSize={10.5} textAnchor="middle">{L.thr}</text>
+            <text x={X(aim)} y={Y(half) + 16} fill="#fff" fontSize={10.5} textAnchor="middle">{L.aimP} · {aim} m</text>
+            {tdz <= Z1 && <text x={X(tdz)} y={Y(half) + 16} fill="#fff" fontSize={10.5} textAnchor="middle">{L.tdz} · {tdz} m</text>}
+            {xs.map((r) => { const [px, py] = pos.get(r.id)!; const on = H2.hov?.ids.includes(r.id); return <circle key={r.id} cx={px} cy={py} r={on ? 6 : 4.5} fill={ROUND_COLOR[Math.max(1, r.pts ?? 1)][0]} stroke={on ? "#fff" : "#000"} strokeWidth={on ? 1.6 : 0.7} />; })}
+            {ticks.map((a) => <text key={a} x={X(a)} y={H - 22} fill="#9a9ea6" fontSize={10} textAnchor="middle">{a} m</text>)}
+          </g>
+          <text x={8} y={H - 4} fill="#9a9ea6" fontSize={10.5}>{ref ? `${ref.place} · ${len.toLocaleString(en ? "en-GB" : "it-IT")} × ${wid} m` : ""}</text>
+          <text x={W - 8} y={H - 4} fill="#9a9ea6" fontSize={10.5} textAnchor="end">{L.across} ×{(sy / sx).toFixed(1).replace(".0", "").replace(".", en ? "." : ",")}{Z.k > 1 ? ` · zoom ×${Z.k.toFixed(1).replace(".0", "")}` : ""}</text>
+        </svg>
+        {H2.hov && <Tip hov={H2.hov} rows={xs} W={W} H={H} L={L} log={log} en={en} onOpen={onOpen} line={line} />}
+      </div>
+      <p className="cap">{L.whereD}{others ? ` ${L.whereO}` : ""}</p></div>
   );
 }
 
-/** Every slide at the contact on the top view, with the zones of a hover landing. */
-function SlideAll({ rows, L }: { rows: LogLanding[]; L: TL }) {
-  const S = 240, c = S / 2, k = (S / 2 - 30) / 8;
-  const ell = (l: number, f: number, b: number, col: string, op: number) => { const pts: string[] = []; for (let a = 0; a <= 360; a += 6) { const r = (a * Math.PI) / 180, vx = Math.sin(r), vy = Math.cos(r); pts.push(`${c + vx * l * k},${c - vy * (vy > 0 ? f : b) * k}`); } return <polygon points={pts.join(" ")} fill={col} fillOpacity={op} stroke={col} strokeDasharray="3 3" />; };
+/** Every slide at the contact on the top view, with the zones of a hover landing; filters and hover. */
+function SlideAll({ rows, L, log, en, onOpen }: { rows: LogLanding[]; L: TL; log: FlightLog; en: boolean; onOpen: (x: LogLanding) => void }) {
+  const F = useFilt(rows.filter((r) => r.sv), (x) => (x.site === "field" ? L.field : x.site === "ship" ? L.ship : x.place || L.base));
+  const xs = F.keep;
+  const S = 240, c = S / 2, k = (S / 2 - 30) / 8, Z = useZoom(S, S, 6);
+  const X = (v: number) => Z.zx(v), Y = (v: number) => Z.zy(v);
+  const ell = (l: number, f: number, b: number, col: string, op: number) => { const pts: string[] = []; for (let a = 0; a <= 360; a += 6) { const r = (a * Math.PI) / 180, vx = Math.sin(r), vy = Math.cos(r); pts.push(`${X(c + vx * l * k)},${Y(c - vy * (vy > 0 ? f : b) * k)}`); } return <polygon points={pts.join(" ")} fill={col} fillOpacity={op} stroke={col} strokeDasharray="3 3" />; };
+  const pos = new Map(xs.map((r) => { const [f, s] = r.sv!; return [r.id, [X(c + Math.max(-8, Math.min(8, s)) * k), Y(c - Math.max(-8, Math.min(8, f)) * k)] as [number, number]]; }));
+  const H2 = useHover(pos, Z.toSvg);
+  useEffect(() => { H2.setHov(null); }, [Z.k]); // eslint-disable-line react-hooks/exhaustive-deps
+  const line = (r: LogLanding) => { const [f, s] = r.sv!; return `${r.site === "field" ? L.field : r.site === "ship" ? L.ship : r.place || L.base} · ${r.ac}\n${f >= 0 ? L.fwd : L.back} ${Math.abs(f).toFixed(1)} kt · ${s >= 0 ? L.rt : L.lt} ${Math.abs(s).toFixed(1)} kt · ${r.hk === "hover" ? L.fromH.toLowerCase() : L.noHov}`; };
   return (
-    <div className="swrap pad"><h3>{L.slide}</h3>
-      <svg viewBox={`0 0 ${S} ${S}`} width="100%" style={{ maxWidth: 260, display: "block", margin: "0 auto" }} role="img" aria-label={L.slide}>
-        <rect x={22} y={22} width={S - 44} height={S - 44} fill="#b3202e" fillOpacity={0.1} />{ell(4, 6, 2, "#c99a1c", 0.22)}{ell(2, 3, 1, "#6fd897", 0.16)}
-        <line x1={c} x2={c} y1={22} y2={S - 22} stroke="#2c2f36" /><line x1={22} x2={S - 22} y1={c} y2={c} stroke="#2c2f36" />
-        <text x={c} y={14} fill="#9a9ea6" fontSize="10" textAnchor="middle">{L.fwd}</text><text x={c} y={S - 6} fill="#9a9ea6" fontSize="10" textAnchor="middle">{L.back}</text>
-        <text x={4} y={c + 4} fill="#9a9ea6" fontSize="10">{L.lt}</text><text x={S - 4} y={c + 4} fill="#9a9ea6" fontSize="10" textAnchor="end">{L.rt}</text>
-        {rows.filter((r) => r.sv).map((r) => { const [f, s] = r.sv!; const cx = c + Math.max(-8, Math.min(8, s)) * k, cy = c - Math.max(-8, Math.min(8, f)) * k;
-          return f > 8 ? <path key={r.id} d={`M${cx - 4},${cy + 3} L${cx},${cy - 4} L${cx + 4},${cy + 3} Z`} fill="none" stroke="#fff" strokeWidth={1.2} /> : <circle key={r.id} cx={cx} cy={cy} r={3.5} fill={r.hk === "hover" ? "#fff" : "transparent"} stroke="#fff" strokeWidth={1.2} />; })}
-      </svg>
+    <div className="swrap pad"><h3>{L.slide}</h3>{F.bar(L, L.whereC)}
+      <div className="zwrap" style={{ maxWidth: 300, margin: "0 auto" }}>{Z.controls(en)}
+        <svg viewBox={`0 0 ${S} ${S}`} width="100%" role="img" aria-label={L.slide} {...Z.bind} onPointerMove={(e) => { Z.bind.onPointerMove(e); H2.ev.onPointerMove(e); }} onClick={H2.ev.onClick} onPointerLeave={(e) => { Z.bind.onPointerLeave(e); H2.ev.onPointerLeave(); }}>
+          <rect x={X(22)} y={Y(22)} width={(S - 44) * Z.k} height={(S - 44) * Z.k} fill="#b3202e" fillOpacity={0.1} />{ell(4, 6, 2, "#c99a1c", 0.22)}{ell(2, 3, 1, "#6fd897", 0.16)}
+          <line x1={X(c)} x2={X(c)} y1={0} y2={S} stroke="#2c2f36" /><line x1={0} x2={S} y1={Y(c)} y2={Y(c)} stroke="#2c2f36" />
+          <text x={c} y={14} fill="#9a9ea6" fontSize="10" textAnchor="middle">{L.fwd}</text><text x={c} y={S - 6} fill="#9a9ea6" fontSize="10" textAnchor="middle">{L.back}</text>
+          <text x={4} y={c + 4} fill="#9a9ea6" fontSize="10">{L.lt}</text><text x={S - 4} y={c + 4} fill="#9a9ea6" fontSize="10" textAnchor="end">{L.rt}</text>
+          {xs.map((r) => { const [cx, cy] = pos.get(r.id)!, on = H2.hov?.ids.includes(r.id), f = r.sv![0];
+            return f > 8 ? <path key={r.id} d={`M${cx - 4},${cy + 3} L${cx},${cy - 4} L${cx + 4},${cy + 3} Z`} fill="none" stroke="#fff" strokeWidth={on ? 2 : 1.2} /> : <circle key={r.id} cx={cx} cy={cy} r={on ? 5 : 3.5} fill={r.hk === "hover" ? "#fff" : "transparent"} stroke={on ? "#ec1b30" : "#fff"} strokeWidth={on ? 2 : 1.2} />; })}
+        </svg>
+        {H2.hov && <Tip hov={H2.hov} rows={xs} W={S} H={S} L={L} log={log} en={en} onOpen={onOpen} line={line} />}
+      </div>
       <p className="cap">{L.slideD}</p></div>
   );
 }
