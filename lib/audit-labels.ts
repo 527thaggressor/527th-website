@@ -36,7 +36,7 @@ export const ACTION_LABEL: Record<string, L> = {
   "debrief-edit": { it: "debrief corretto", en: "debrief corrected" }, "debrief-delete": { it: "debrief eliminato", en: "debrief deleted" }, "debrief-write": { it: "debrief scritto", en: "debrief written" },
   "debrief-nudge": { it: "sollecito debrief", en: "debrief reminder" }, "debrief-drive": { it: "risalvato su Drive", en: "saved again on Drive" },
   "post-mission": { it: "post missione", en: "after the mission" }, tacmap: { it: "nomi Tacview abbinati", en: "Tacview names matched" }, intel: { it: "Intel", en: "Intel" }, "intel-state": { it: "stato Intel", en: "Intel state" },
-  "tacview-import": { it: "missione importata dal Tacview", en: "mission imported from Tacview" }, "stats-replace": { it: "statistiche ricaricate", en: "statistics reloaded" },
+  "tacview-delete": { it: "Tacview eliminato", en: "Tacview deleted" }, "tacview-mission-delete": { it: "missione importata eliminata", en: "imported mission deleted" }, "tacview-import": { it: "missione importata dal Tacview", en: "mission imported from Tacview" }, "stats-replace": { it: "statistiche ricaricate", en: "statistics reloaded" },
   "stats-hide": { it: "statistiche corrette", en: "statistics corrected" }, "stats-moment": { it: "momento corretto", en: "moment corrected" }, "lso-grade": { it: "voto LSO", en: "LSO grade" },
   "stats-clear": { it: "statistiche cancellate", en: "statistics cleared" }, param: { it: "parametro cambiato", en: "parameter changed" }, "param-undo": { it: "parametro rimesso", en: "parameter put back" },
   "data-delete-all": { it: "tutti i dati eliminati", en: "all data deleted" }, "data-delete-modules": { it: "moduli eliminati", en: "modules deleted" },

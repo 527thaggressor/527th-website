@@ -9,7 +9,7 @@ export const TAC_ORIGINS: TacOrigin[] = ["panel", "post", "dks", "extra"];
 /** What is saved for each file. */
 export type TacFile = { sha: string; name: string; size: number; pilots?: number; dur?: number; origin: TacOrigin; byName?: string };
 /** One row of the registry / one match of the duplicate check. */
-export type TacRow = TacFile & { event: string; title: string; date: string; at: string; test?: boolean; legacy?: boolean; official?: boolean; fileId?: string };
+export type TacRow = TacFile & { event: string; title: string; date: string; at: string; test?: boolean; legacy?: boolean; official?: boolean; fileId?: string; imported?: boolean; att?: number };
 
 /** SHA-256 of the file, in hex (the browser does it, the file never travels for this). */
 export async function tacSha(f: Blob): Promise<string> {

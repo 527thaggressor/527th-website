@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
   if (q.get("tacreg") === "1") {
     const { canSection } = await import("@/lib/admin-rights");
     if (!canSection(s.level, "tacview")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
-    return NextResponse.json({ rows: await (await import("@/lib/db/tacfiles")).tacRows() }, { headers: NO_STORE });
+    return NextResponse.json({ rows: await (await import("@/lib/db/tacfiles")).tacRows(), staff: isStaff(s.level) }, { headers: NO_STORE });
   }
   if (q.has("tacfind")) {
     const sha = (q.get("tacfind") ?? "").toLowerCase();
@@ -131,6 +131,43 @@ export async function POST(req: NextRequest) {
   const op = ev.event.op!;
   const editor = op.editor === s.id || !!op.collab?.includes(s.id) || isStaff(s.level);
   const done = () => { revalidatePath(`/it/operazioni/${ev.id}`); revalidatePath(`/en/operazioni/${ev.id}`); fs.touchStats(); return NextResponse.json({ ok: true }, { headers: NO_STORE }); };
+
+  // Registro dei Tacview › Elimina (Tommy 12/12/2026): officers and warrants. Only the Tacview
+  // (record, file, statistics, name matching) or, for a mission made by Importa Tacview, the
+  // whole mission. Optionally the attendance confirmed from it is taken back too.
+  if (b.act === "tac-delete") {
+    if (!isStaff(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const it = await import("@/lib/db/items");
+    const { audit } = await import("@/lib/audit");
+    const name = clip(b.name, 200), size = Number(b.size) || 0, sha = /^[0-9a-f]{64}$/.test(String(b.sha)) ? String(b.sha) : "";
+    const pm = await import("@/lib/db/presenze");
+    const undoAtt = async () => { if (b.att && (await pm.confirmedOf(ev.id))) { await pm.undoEvent(ev.id, ev.event.title, s.name); revalidatePath("/", "layout"); } };
+    const post = (await it.items<import("@/lib/debrief").Post>(ev.id, ["post"]))[0];
+    const tac = post?.data.tacview;
+    const official = !!tac && tac.name === name && (tac.size ?? 0) === size;
+    const dropFile = async () => { if (tac?.path) { try { await (await import("@/lib/ftp")).removeFile(tac.path); } catch { /* FTP down: the file stays in the Hangar */ } } };
+    if (b.whole) {
+      if (!ev.meta.imported) return NextResponse.json({ error: "not-imported" }, { status: 409 });
+      await undoAtt();
+      await dropFile();
+      await it.deleteAllItems(ev.id);
+      await (await import("@/lib/db/events")).deleteEvent(ev.id);
+      await audit(s, { section: "tacview", action: "tacview-mission-delete", target: ev.event.title, targetId: ev.id, before: ev.event.date.slice(0, 10), details: name || null });
+      revalidatePath("/", "layout");
+      fs.touchStats();
+      return NextResponse.json({ ok: true }, { headers: NO_STORE });
+    }
+    if (sha) await it.deleteItems(ev.id, ["tacfile"], undefined, sha);
+    if (official) {
+      await dropFile();
+      await it.updateItem(post.id, { ...post.data, tacview: undefined });
+      await it.deleteItems(ev.id, ["stats", "tacmap"]);
+      await it.deleteItems(ev.id, ["tacfile"]);
+    }
+    await undoAtt();
+    await audit(s, { section: "tacview", action: "tacview-delete", target: name || ev.event.title, targetId: ev.id, before: ev.event.title, details: b.att ? "anche le presenze confermate" : null });
+    return done();
+  }
 
   // Test event (Tommy 8/12): officers and warrants mark it; it stays on the site, out of every count.
   if (b.act === "test") {
