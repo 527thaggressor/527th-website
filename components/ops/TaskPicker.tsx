@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TASKS, taskText } from "@/lib/ops";
 import type { Lang } from "@/lib/i18n";
+import { usePopPos } from "./usePopPos";
 
 const GROUPS = { it: { type: "Scrivi il ruolo", other2: "Altro…", title: "Ruolo" }, en: { type: "Type the role", other2: "Other…", title: "Role" } };
 
@@ -12,6 +13,7 @@ export function TaskPicker({ value, onChange, lang }: { value: string; onChange:
   const [hover, setHover] = useState(value);
   const [free, setFree] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const pos = usePopPos(open, box);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
@@ -29,7 +31,7 @@ export function TaskPicker({ value, onChange, lang }: { value: string; onChange:
     <div className="tsk" ref={box}>
       <button type="button" className="csm-btn" title={taskText(value, lang)} onClick={() => setOpen(!open)} aria-expanded={open}>{value || "—"} <span aria-hidden>▾</span></button>
       {open && (
-        <div className="tsk-pop" role="listbox">
+        <div className="tsk-pop" role="listbox" style={pos}>
           <p className="sheet-h"><b>{G.title}</b><button type="button" className="x" aria-label="×" onClick={() => setOpen(false)}>×</button></p>
           <div className="tsk-list">
             {TASKS.map((t) => (
