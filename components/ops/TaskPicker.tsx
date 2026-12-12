@@ -13,7 +13,7 @@ export function TaskPicker({ value, onChange, lang }: { value: string; onChange:
   const [hover, setHover] = useState(value);
   const [free, setFree] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const pos = usePopPos(open, box);
+  const pos = usePopPos(open, box, 480);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };

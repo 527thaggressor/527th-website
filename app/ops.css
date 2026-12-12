@@ -78,8 +78,8 @@
 .csm-names button.on{border-color:var(--red);background:rgba(236,27,48,.15)}
 .csm-names button.used{opacity:.45}
 .csm-free{justify-self:start}
-.tsk-pop{width:min(560px,92vw);grid-template-columns:180px 1fr}
-.tsk-list{max-height:300px;overflow:auto;display:grid;align-content:start;gap:2px}
+.tsk-pop{width:min(440px,92vw);grid-template-columns:170px 1fr}
+.tsk-list{max-height:440px;overflow:auto;display:grid;align-content:start;gap:2px}
 .tsk-list button{background:none;border:0;border-left:2px solid transparent;text-align:left;color:var(--ink);padding:4px 8px;font:13px var(--text);cursor:pointer}
 .tsk-list button:hover,.tsk-list button.on{background:var(--bg3);border-left-color:var(--red)}
 .tsk-other{color:var(--mute)!important;font-style:italic}
