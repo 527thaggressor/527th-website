@@ -313,3 +313,19 @@
 .mygr .sbar.ctb{grid-template-columns:180px 1fr 40px 44px 150px}.mygr .ctv{text-align:right;white-space:nowrap;font-size:11.5px}
 .mygr .ctf{margin-top:10px}.mygr .ctf h4{color:#f3b223}
 @media (max-width:760px){.mygr .ctg{grid-template-columns:1fr}.mygr .sbar.ctb{grid-template-columns:120px 1fr 36px 40px}.mygr .ctv{grid-column:1/-1;text-align:left}.mygr .sbar.mlb{grid-template-columns:120px 1fr 40px 40px}}
+/* Charts with zoom (wheel, pinch, drag, + − ⟲) and the box of the dots under the pointer (Tommy 12/12) */
+.zwrap{position:relative}.zwrap svg{display:block;user-select:none}
+.zctl{position:absolute;top:6px;right:6px;display:flex;gap:4px;z-index:2}
+.zctl button{width:26px;height:26px;border:1px solid #8a8d96;background:rgba(20,21,24,.85);color:#fff;font:600 15px/1 var(--display);border-radius:2px;cursor:pointer;padding:0}
+.zctl button:disabled{opacity:.35;cursor:default}
+.ztip{position:absolute;z-index:3;min-width:220px;max-width:300px;background:#141518;border:1px solid #5b6170;border-radius:2px;padding:8px;font-size:12.5px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.5);margin:8px}
+.ztip.pin{pointer-events:auto;border-color:#ec1b30}
+.ztip .ztn{display:block;margin-bottom:4px;font:600 12px var(--display);color:#cacaca}
+.ztip button{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;color:#e8e8e8;padding:4px 2px;cursor:pointer;font:inherit;white-space:pre-line;line-height:1.35}
+.ztip button:hover{background:#22242a}
+.ztip .zg{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--display);color:#fff;margin-top:1px}
+.ztip small{display:block;margin-top:4px}
+.mygr .zf{margin:0 0 8px}
+.mygr .zmode{display:flex;gap:3px;margin:0 0 8px}
+.mygr .zmode button{font:500 12px var(--text);padding:3px 10px;border:1px solid var(--line);color:var(--grey);border-radius:2px;background:none;cursor:pointer;height:28px}
+.mygr .zmode button.on{color:#fff;background:rgba(236,27,48,.12);border-color:var(--red)}

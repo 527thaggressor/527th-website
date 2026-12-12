@@ -8,7 +8,7 @@ import { LANDING_STD } from "./landing-std.ts";
 import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
 import { seatOf } from "./crew.ts";
-import { gradeLanding, runwayOf, type RunwayLanding } from "./landing.ts";
+import { gradeLanding, runwayOf, tdzOf, type RunwayLanding } from "./landing.ts";
 import { slideDir, slideLevel, heliApproach } from "./heli.ts";
 import { readCircuit } from "./circuit.ts";
 import { withDefaults, type Params } from "./stats-params.ts";
@@ -42,7 +42,7 @@ export type LogLanding = { e: number; p: number; id: string; at: number; ac: str
    *  centreline (fraction of half the width), speed at the contact, the base; helicopters: slide (kt forward,
    *  kt right), from a hover or not, approach angle; the visual circuit (values, levels, track: m along the
    *  runway from the threshold, m out to the circuit side, ft, s to the contact). */
-  it?: Record<string, number>; al?: number; cr?: number; kt?: number; base?: string; sv?: [number, number]; hk?: string; ang?: string;
+  it?: Record<string, number>; al?: number; cr?: number; /** Runway: name, and length, width, aiming point centre, TDZ end (m). */ rn?: string; rl?: [number, number, number, number]; kt?: number; base?: string; sv?: [number, number]; hk?: string; ang?: string;
   ci?: { f: "usaf" | "navy"; nb?: boolean; v: Record<string, number>; l: Record<string, number>; pts: [number, number, number, number][]; mk: Record<string, number> } };
 export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[]; landings: LogLanding[] };
 
@@ -96,7 +96,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
         const sl = heli && slideLevel(l.hl!, P) > 0 ? slideDir(l.hl!.sl) : undefined;
         const rw = runwayOf(l), ci = heli ? undefined : circuitTrend(l, P, rw), ap = heli ? heliApproach(l.path!, P) : undefined;
         log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place, ...(heli ? { heli, sl, site: l.hl!.site } : {}),
-          it: Object.fromEntries(g.items.map((x) => [x.k, x.level])), ...(rw ? { al: Math.round(rw.along - rw.aim), cr: Math.round((rw.cross / (rw.wid / 2)) * 100) / 100, base: rw.ab } : {}), kt: l.kt !== undefined ? Math.round(l.kt) : undefined,
+          it: Object.fromEntries(g.items.map((x) => [x.k, x.level])), ...(rw ? { al: Math.round(rw.along - rw.aim), cr: Math.round((rw.cross / (rw.wid / 2)) * 100) / 100, base: rw.ab, rn: rw.name, rl: [rw.len, rw.wid, Math.round(rw.aim), tdzOf(rw, P)] as [number, number, number, number] } : {}), kt: l.kt !== undefined ? Math.round(l.kt) : undefined,
           ...(heli ? { sv: l.hl!.sl, hk: l.hl!.kind, ang: ap?.kind } : {}), ...(ci ? { ci } : {}) });
       }
     }
