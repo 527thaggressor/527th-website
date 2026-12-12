@@ -326,6 +326,5 @@
 .ztip .zg{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--display);color:#fff;margin-top:1px}
 .ztip small{display:block;margin-top:4px}
 .mygr .zf{margin:0 0 8px}
-.mygr .zmode{display:flex;gap:3px;margin:0 0 8px}
-.mygr .zmode button{font:500 12px var(--text);padding:3px 10px;border:1px solid var(--line);color:var(--grey);border-radius:2px;background:none;cursor:pointer;height:28px}
-.mygr .zmode button.on{color:#fff;background:rgba(236,27,48,.12);border-color:var(--red)}
+.mygr .zover{display:block;cursor:pointer;margin:0 0 4px}
+.mygr .zscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#5b6170 transparent}
