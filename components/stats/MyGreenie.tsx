@@ -5,14 +5,14 @@ import Qhelp from "@/components/Qhelp";
 // wires and grades, qualifications and milestones, recurring faults with the LSO's
 // advice (what to fix), the three grids glideslope / speed / lineup and the NATOPS-style sheet.
 import { useMemo, useState } from "react";
-import { StatsNote } from "./StatsNote";
 import { gpa, ord, GRADE_POINTS, type FlightLog, type LogPass } from "@/lib/flight-log";
 import { CARRIER_AC, GRADE_STYLE } from "@/lib/greenie";
-import { withDefaults, range, num, win, type Params } from "@/lib/stats-params";
+import { withDefaults, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
 import { GreenieBoard, useDebrief } from "./Squad";
 import { PassDebrief } from "./PassDebrief";
 import { LsoCalls, LsoLegend } from "./LsoCode";
+import { PatternTrend, Case3Trend } from "./TrendCircuit";
 
 type L = "it" | "en";
 type Sec = "X" | "IM" | "IC" | "AR";
@@ -60,13 +60,6 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
   // Sections in standard: the pattern against the standards, the groove sections with no call.
   const sstd = (xs: LogPass[]) => {
     const out: { k: string; ok: number; n: number }[] = [];
-    const pat = (k: "break" | "downwind" | "abeam" | "ninety" | "fortyfive", lo: number, hi: number, name: string) => { const v = xs.filter((x) => x.pat?.[k] !== undefined); out.push({ k: name, ok: v.filter((x) => x.pat![k]! >= lo && x.pat![k]! <= hi).length, n: v.length }); };
-    pat("break", num(P, "break") - 50, num(P, "break") + 50, "Break");
-    pat("downwind", num(P, "downwind") - 50, num(P, "downwind") + 50, lang === "en" ? "Downwind" : "Sottovento");
-    pat("abeam", ...range(P, "abeam"), "Abeam");
-    pat("ninety", ...win(P, "ninety", 50), "90°");
-    pat("fortyfive", ...range(P, "fortyfive"), "45°");
-    const gv = xs.filter((x) => x.groove !== undefined); out.push({ k: "Groove", ok: gv.filter((x) => x.groove! >= range(P, "groove")[0] && x.groove! <= range(P, "groove")[1]).length, n: gv.length });
     for (const s of SECS) out.push({ k: s, ok: xs.filter((x) => !calls(x.comment).some((c) => c.sec === s)).length, n: xs.length });
     const tr = xs.filter((x) => x.result === "trap"); out.push({ k: lang === "en" ? "Wire 3" : "Cavo 3", ok: tr.filter((x) => x.wire === 3).length, n: tr.length });
     return out;
@@ -103,8 +96,7 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
   const avgOf = (xs: LogPass[]) => fmt(gpa(xs, last), lang);
   return (
     <div className="stx mygr">
-      <StatsNote lang={lang} />
-      <GreenieBoard log={log} lang={lang} params={params} only={me} />
+      <GreenieBoard log={log} lang={lang} params={params} only={me} last={n || 20} />
       <div className="schips">
         {chip<"" | "d" | "n">("", dn, setDn, L.all)}{chip<"" | "d" | "n">("d", dn, setDn, L.day)}{chip<"" | "d" | "n">("n", dn, setDn, L.night)}
         <span className="lab" style={{ margin: "0 4px 0 14px", alignSelf: "center", fontSize: 11.5, color: "var(--mute)", letterSpacing: ".06em", textTransform: "uppercase" }}>Case</span>
@@ -136,6 +128,8 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
             <div key={r.k} className="sbar"><span>{r.k}</span><span className="bar"><i style={{ width: `${v}%`, background: v >= 80 ? "#1d8f4a" : v >= 50 ? "#c99a1c" : "#b3202f" }} /><em style={{ left: `${sv}%` }} /></span><b>{v}%</b><small className="meta">/ {sv}%</small></div>); })}
         </div>
       </div>
+      <PatternTrend mine={mine} all={squad} params={P} lang={lang} />
+      <Case3Trend mine={mine} all={squad} params={P} lang={lang} />
       <div className="mg3">
         <div className="swrap pad"><h3>{L.wires}</h3>{wires.map((w) => <div key={w.w} className="sbar"><span>{L.wire} {w.w}</span><span className="bar"><i style={{ width: `${(w.n / maxW) * 100}%`, background: w.w === 3 ? "#1d8f4a" : "#6a6d76" }} /></span><b>{w.n}</b></div>)}
           <p className="cap">{L.wiresD.replace("{p}", String(pct(wires[2].n, traps(mine))))}</p></div>

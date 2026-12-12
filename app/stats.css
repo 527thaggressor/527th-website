@@ -304,3 +304,12 @@
   .mtbl td:nth-child(3){grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
   .mtbl td:nth-child(4){grid-column:1/-1}
 }
+/* La mia Landing Board: trends of landings, circuit, Case I pattern and Case III approach (Tommy 12/12) */
+.mygr .mglab{margin:0 4px 0 14px;align-self:center;font-size:11.5px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.mygr .sbar.mlb{grid-template-columns:170px 1fr 44px 44px}
+.mygr .ctr{margin-bottom:14px}.mygr .ctr h4,.mygr .ctf h4{margin:14px 0 6px;font:600 14px var(--display)}
+.mygr .ctr .skp{margin-top:6px}
+.mygr .ctg{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;margin-top:4px}.mygr .ctg h4{margin-top:4px}
+.mygr .sbar.ctb{grid-template-columns:180px 1fr 40px 44px 150px}.mygr .ctv{text-align:right;white-space:nowrap;font-size:11.5px}
+.mygr .ctf{margin-top:10px}.mygr .ctf h4{color:#f3b223}
+@media (max-width:760px){.mygr .ctg{grid-template-columns:1fr}.mygr .sbar.ctb{grid-template-columns:120px 1fr 36px 40px}.mygr .ctv{grid-column:1/-1;text-align:left}.mygr .sbar.mlb{grid-template-columns:120px 1fr 40px 40px}}

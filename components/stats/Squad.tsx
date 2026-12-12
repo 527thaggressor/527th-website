@@ -130,10 +130,11 @@ export function useDebrief(log: FlightLog) {
 }
 
 /** The squadron's Greenie Board (public). */
-export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang: L; params: Params; only?: string }) {
+export function GreenieBoard({ log, lang, params, only, last }: { log: FlightLog; lang: L; params: Params; only?: string; /** Only the row, no filters (La mia Landing Board has its own). */ last?: number }) {
   const L = S[lang].gb;
   const [f, setF] = useState<Filter>({});
-  const [n, setN] = useState(Number(params.gbLast ?? 20));
+  const [n0, setN] = useState(Number(params.gbLast ?? 20));
+  const n = last || n0;
   const [src, setSrc] = useState<"" | "lso" | "auto">("");
   const [kc, setKc] = useState<"" | "1" | "3">("");
   const [dn, setDn] = useState<"" | "d" | "n">("");
@@ -148,11 +149,11 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
   return (
     <div className="stx">
       {!only && <><p className="sub">{L.lead}</p><StatsNote lang={lang} /></>}
-      <FilterBar log={log} f={f} setF={setF} lang={lang} />
+      {!last && <><FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="sfilt"><span className="sf"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.passes}` }))} /></span>
         <span className="sf"><span className="lab">{L.src}</span><Dropdown label={L.src} value={src} onChange={(v) => setSrc(v as "" | "lso" | "auto")} items={[{ v: "", t: L.srcAll }, { v: "lso", t: L.srcLso }, { v: "auto", t: L.srcAuto }]} /></span>
         <span className="sf"><span className="lab">Case</span><Dropdown label="Case" value={kc} onChange={(v) => setKc(v as "" | "1" | "3")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "1", t: "Case I" }, { v: "3", t: "Case III" }]} /></span>
-        <span className="sf"><span className="lab">{lang === "en" ? "Day / night" : "Giorno / notte"}</span><Dropdown label={lang === "en" ? "Day / night" : "Giorno / notte"} value={dn} onChange={(v) => setDn(v as "" | "d" | "n")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "d", t: lang === "en" ? "Day" : "Giorno" }, { v: "n", t: lang === "en" ? "Night" : "Notte" }]} /></span></div>
+        <span className="sf"><span className="lab">{lang === "en" ? "Day / night" : "Giorno / notte"}</span><Dropdown label={lang === "en" ? "Day / night" : "Giorno / notte"} value={dn} onChange={(v) => setDn(v as "" | "d" | "n")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "d", t: lang === "en" ? "Day" : "Giorno" }, { v: "n", t: lang === "en" ? "Night" : "Notte" }]} /></span></div></>}
       {!only && <details className="fold" style={{ marginTop: 12, marginBottom: 12 }}><summary>{L.legend}</summary><div style={{ marginTop: 10 }}><GLegend lang={lang} /></div></details>}
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th>{L.gpa}</th><th>{L.last} {n} <span className="recent">· {lang === "en" ? "most recent on the left" : "il più recente a sinistra"}</span></th></tr></thead><tbody>
         {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
