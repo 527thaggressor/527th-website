@@ -4,7 +4,7 @@
 import type { Lang } from "./i18n.ts";
 
 export type Coal = "blue" | "red";
-export type Kind = "training" | "operation" | "campaign" | "meeting" | "impromptu" | "free";
+export type Kind = "training" | "operation" | "campaign" | "meeting" | "impromptu" | "free" | "jatf";
 export type MissionKind = "PvE" | "PvP" | "PvPvE" | "Training";
 export type Era = "ww2" | "ecw" | "lcw" | "modern";
 export type Wx = "clear" | "cloudy" | "rain" | "snow" | "fog" | "dust";
@@ -64,6 +64,8 @@ export type OpData = {
   dks?: PlannerLink;
   /** "Posto da scegliere" (Tommy 11/12): deadline and DM reminders for who says "Ci sono" without a seat (lib/seat-nudge.ts). */
   seatBy?: import("./seat-nudge.ts").SeatBy;
+  /** JATF operation imported from a Tacview (Tommy 12/12): the event's page on the JATF site, optional. */
+  jatfUrl?: string;
 };
 /** An event made from a planner op (DKS). Date, duration, map, flights, seats and answers are the planner's,
  *  re-read every 10 minutes by the sync (lib/planner-events.ts); the rest is the site's. */

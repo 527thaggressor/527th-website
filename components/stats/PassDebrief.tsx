@@ -129,7 +129,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   }
   grooveRows.push({ k: en ? "Ramp" : "Rampa", std: `${en ? "hook" : "gancio"} ≈ 14 ft ${L.hook}`, v: pass.ramp !== undefined ? `${pass.ramp} ft` : undefined, lvl: lvl(pass.ramp, 10, 20, 5) });
   grooveRows.push({ k: en ? "IW · wires" : "IW · cavi", std: en ? "wire 3 (of 4) · no bolter" : "cavo 3 (su 4) · niente bolter", v: pass.wire ? `${L.wire} ${pass.wire}` : pass.result === "trap" ? "—" : res, lvl: pass.result !== "trap" ? 2 : pass.wire === 3 ? 0 : pass.wire === 2 || pass.wire === 4 ? 1 : pass.wire === 1 ? 2 : null });
-  const badge = (l: number | null) => (l === null ? <span className="meta">—</span> : <span className={`gsec l${l}`}>{l === 0 ? "✓" : l === 1 ? "(…)" : "✗"}</span>);
+  const badge = (l: number | null) => (l === null ? <span className="meta">—</span> : <span className={`pdsec l${l}`}>{l === 0 ? "✓" : l === 1 ? "(…)" : "✗"}</span>);
   const row = (r: Row) => <tr key={r.k}><td><b>{r.k}</b></td><td className="meta">{r.std}</td><td className={r.lvl === 1 ? "ev-warn" : r.lvl === 2 ? "ev-bad" : ""}>{r.v ?? "—"}</td><td>{r.call ? <LsoCalls text={r.call} lang={lang} /> : <span className="meta">—</span>}</td><td>{badge(r.lvl)}</td></tr>;
 
   // ---- Charts.

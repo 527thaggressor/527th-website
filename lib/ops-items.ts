@@ -38,7 +38,8 @@ export async function opsItems(lang: Lang) {
   const all = await events();
   // Allied groups' events (read from the channel where their bot posts them): listed like JATF, a click opens their link.
   const [jatf, theirs] = await Promise.all([upcomingJatf(), import("@/lib/allies-store").then((m) => m.upcomingAllyEvents()).catch(() => [])]);
-  const cal = calendar([...jatf, ...theirs], all);
+  // A JATF operation we imported from a Tacview (Tommy 12/12) replaces the same event of the JATF calendar.
+  const cal = calendar([...dedupeJatf(jatf, all), ...theirs], all);
   const ops = all.filter((e) => e.op);
   let stats: Record<string, ListStats> = {};
   if (ops.length && process.env.DATABASE_URL) {
@@ -66,4 +67,11 @@ export async function opsItems(lang: Lang) {
     };
   });
   return { items, all };
+}
+
+/** JATF calendar events left out when one of our "Operazione JATF" is the same event: same link, or within 3 hours. */
+export function dedupeJatf<T extends { date: string; url?: string }>(jatf: T[], ours: { date: string; op?: { kind?: string; jatfUrl?: string } }[]): T[] {
+  const mine = ours.filter((e) => e.op?.kind === "jatf");
+  if (!mine.length) return jatf;
+  return jatf.filter((j) => !mine.some((e) => (e.op?.jatfUrl && j.url && e.op.jatfUrl === j.url) || Math.abs(Date.parse(e.date) - Date.parse(j.date)) <= 3 * 3600_000));
 }
