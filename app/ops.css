@@ -78,8 +78,8 @@
 .csm-names button.on{border-color:var(--red);background:rgba(236,27,48,.15)}
 .csm-names button.used{opacity:.45}
 .csm-free{justify-self:start}
-.tsk-pop{width:min(560px,92vw);grid-template-columns:180px 1fr}
-.tsk-list{max-height:300px;overflow:auto;display:grid;align-content:start;gap:2px}
+.tsk-pop{width:min(440px,92vw);grid-template-columns:170px 1fr}
+.tsk-list{max-height:440px;overflow:auto;display:grid;align-content:start;gap:2px}
 .tsk-list button{background:none;border:0;border-left:2px solid transparent;text-align:left;color:var(--ink);padding:4px 8px;font:13px var(--text);cursor:pointer}
 .tsk-list button:hover,.tsk-list button.on{background:var(--bg3);border-left-color:var(--red)}
 .tsk-other{color:var(--mute)!important;font-style:italic}
@@ -533,7 +533,7 @@ span.outc.success{color:#6fe08f}span.outc.partial{color:var(--yel)}span.outc.fai
 .opwho b{font-family:var(--display);display:block;margin-bottom:4px}
 .opwho .yes b{color:#5fd38a}.opwho .maybe b{color:var(--yel)}.opwho .no b{color:var(--grey)}
 .opboard > h2.sub{margin-top:30px}
-.opopen{max-width:640px;border-top:3px solid var(--red)}
+.opopen{width:min(760px,100%);border-top:3px solid var(--red)}
 .opopen .fld{display:grid;gap:6px;margin:10px 0}
 .opopen .acs{display:flex;flex-wrap:wrap;gap:6px}
 .opopen .acs .chip.on{border-color:var(--red);background:rgba(236,27,48,.14);color:#fff}

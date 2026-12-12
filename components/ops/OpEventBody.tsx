@@ -14,6 +14,8 @@ import { seatExpected, seatless, seatDeadline } from "@/lib/seat-nudge";
 import { GuideButton } from "../guide/Guide";
 import { dcsDefaults } from "@/lib/callsigns";
 import { PARTICIPANT_ROLES } from "@/lib/dcs";
+import { SECTIONS } from "@/lib/module-matrix";
+const NOT_AIRCRAFT = new Set([...SECTIONS.filter((x) => x.id === "map" || x.id === "addon").flatMap((x) => x.cols), "Asset pack"]);
 import { fitsSeat, seatForLabel, SQUAD } from "@/lib/allies";
 import { mayEdit } from "@/lib/ops";
 import { useMe, useLogin } from "../Zone";
@@ -123,6 +125,8 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const pvp = op.coals.length > 1;
   const staff = !!me && ["officer", "warrant"].includes(me.level);
   const modules = st.me?.modules ?? [];
+  // Only aircraft in "Apri un volo": maps, add-ons and the WWII asset pack are modules but not aircraft (Tommy 12/12).
+  const myAc = modules.filter((m) => !NOT_AIRCRAFT.has(m));
   const holds = liveHolds(st.holds);
   const open = !ev.cancelled && !over && !!me;
   useEffect(() => { if (myCoal) setTab(myCoal); }, [myCoal]);
@@ -434,7 +438,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
             <h3>{L.openFl}{pvp ? ` · ${T.coalLong[form.coal].toLowerCase()}` : ""}</h3>
             <p className="meta">{L.openD}</p>
             <div className="fld"><span>{L.aircraft} <small className="meta">({L.allowedMine})</small></span>
-              <div className="acs">{[...(formRule.aircraft.length ? formRule.aircraft : modules.length ? modules : ["F/A-18C", "F-16C", "A-10C II", "AH-64D"])].sort((x, y) => Number(ownsAircraft(y, modules)) - Number(ownsAircraft(x, modules))).map((a) =>
+              <div className="acs">{[...(formRule.aircraft.length ? formRule.aircraft : myAc.length ? myAc : ["F/A-18C", "F-16C", "A-10C II", "AH-64D"])].sort((x, y) => Number(ownsAircraft(y, modules)) - Number(ownsAircraft(x, modules))).map((a) =>
                 <button type="button" key={a} className={`chip${form.aircraft === a ? " on" : ""}`} onClick={() => setForm({ ...form, aircraft: a, name: dcsDefaults(a)[0] })}>{a}{ownsAircraft(a, modules) ? " ✓" : ""}</button>)}</div></div>
             <div className="wgrid2">
               <label>{L.callsign}<CallsignMenu aircraft={form.aircraft} access={ev.access ?? []} value={form.name} lang={lang} used={allFlights.map((f) => f.name)} onChange={(name) => setForm({ ...form, name })} /></label>
