@@ -19,11 +19,11 @@ import { topRule, eventsIn, lastOf, topRuleText, type TopRule } from "@/lib/top-
 type L = "it" | "en";
 const S = {
   it: { lead: "Le statistiche della squadriglia dai Tacview delle missioni.", total: "Totali", ranks: "Classifiche", recs: "Record della squadriglia", recsD: "I primi tre di ogni record. Passa sopra un valore (o toccalo) per vedere aereo e armamento.",
-    r: { sorties: "Sortite", hours: "Ore di volo", aa: "Velivoli abbattuti", ag: "Bersagli a terra", ship: "Navi affondate", surv: "Survivability", survD: "min. 3 sortite", top: "Top Hook", topD: "media voti, min. {n} appontaggi", role: "Ruolo più svolto", roleD: "sortite nel ruolo che fa di più", aar: "Rifornimenti in volo", multi: "Multiruolo", multiD: "tipi di missione diversi", helo: "Elicotteristi", heloD: "ore su elicottero" },
+    r: { sorties: "Sortite", hours: "Ore di volo", aa: "Velivoli abbattuti", ag: "Bersagli a terra", ship: "Navi affondate", surv: "Survivability", survD: "% rientri alla base · min. 3 sortite", top: "Top Hook", topD: "media voti, min. {n} appontaggi", role: "Ruolo più svolto", roleD: "sortite nel ruolo che fa di più", aar: "Rifornimenti in volo", multi: "Multiruolo", multiD: "tipi di missione diversi", helo: "Elicotteristi", heloD: "ore su elicottero" },
     nobody: "Ancora nessuno.", acAll: "Tutti i velivoli", gb: { title: "Greenie Board", lead: "Gli appontaggi dei piloti del 527th con il voto LSO. Clicca una casella per il debrief dell'appontaggio.", pilot: "Pilota", gpa: "Media", traps: "Appontaggi", last: "Ultimi", passes: "passaggi", src: "Voti", srcAll: "Tutti", srcLso: "Confermati dall'LSO", srcAuto: "Automatici", none: "Nessun appontaggio con questi filtri.", login: "Accedi per vedere il debrief completo dell'appontaggio.", legend: "Legenda" },
     my: { title: "La mia Greenie", trend: "Andamento della media", grades: "Voti", wires: "Cavi presi", dn: "Giorno / notte", day: "Giorno", night: "Notte", list: "I miei appontaggi", none: "Nessun appontaggio nei Tacview, per ora.", all: "Vedi la Greenie Board della squadriglia" } },
   en: { lead: "The squadron's statistics from the missions' Tacviews.", total: "Totals", ranks: "Rankings", recs: "Squadron records", recsD: "The top three of each record. Hover over a value (or tap it) to see the aircraft and weapons.",
-    r: { sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", surv: "Survivability", survD: "min. 3 sorties", top: "Top Hook", topD: "grade average, min. {n} traps", role: "Most flown role", roleD: "sorties in their main role", aar: "Air-to-air refuelling", multi: "Multirole", multiD: "different mission types", helo: "Helicopter pilots", heloD: "hours on helicopters" },
+    r: { sorties: "Sorties", hours: "Flight hours", aa: "Aircraft shot down", ag: "Ground targets", ship: "Ships sunk", surv: "Survivability", survD: "% back at base · min. 3 sorties", top: "Top Hook", topD: "grade average, min. {n} traps", role: "Most flown role", roleD: "sorties in their main role", aar: "Air-to-air refuelling", multi: "Multirole", multiD: "different mission types", helo: "Helicopter pilots", heloD: "hours on helicopters" },
     nobody: "Nobody yet.", acAll: "All aircraft", gb: { title: "Greenie Board", lead: "The 527th pilots' carrier landings with the LSO grade. Click a square for the landing debrief.", pilot: "Pilot", gpa: "Average", traps: "Traps", last: "Last", passes: "passes", src: "Grades", srcAll: "All", srcLso: "Confirmed by the LSO", srcAuto: "Automatic", none: "No carrier landings with these filters.", login: "Sign in to see the full landing debrief.", legend: "Legend" },
     my: { title: "My Greenie", trend: "Average over time", grades: "Grades", wires: "Wires caught", dn: "Day / night", day: "Day", night: "Night", list: "My carrier landings", none: "No carrier landings in the Tacviews, for now.", all: "See the squadron's Greenie Board" } },
 };
@@ -130,10 +130,11 @@ export function useDebrief(log: FlightLog) {
 }
 
 /** The squadron's Greenie Board (public). */
-export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang: L; params: Params; only?: string }) {
+export function GreenieBoard({ log, lang, params, only, last }: { log: FlightLog; lang: L; params: Params; only?: string; /** Only the row, no filters (La mia Landing Board has its own). */ last?: number }) {
   const L = S[lang].gb;
   const [f, setF] = useState<Filter>({});
-  const [n, setN] = useState(Number(params.gbLast ?? 20));
+  const [n0, setN] = useState(Number(params.gbLast ?? 20));
+  const n = last || n0;
   const [src, setSrc] = useState<"" | "lso" | "auto">("");
   const [kc, setKc] = useState<"" | "1" | "3">("");
   const [dn, setDn] = useState<"" | "d" | "n">("");
@@ -148,11 +149,11 @@ export function GreenieBoard({ log, lang, params, only }: { log: FlightLog; lang
   return (
     <div className="stx">
       {!only && <><p className="sub">{L.lead}</p><StatsNote lang={lang} /></>}
-      <FilterBar log={log} f={f} setF={setF} lang={lang} />
+      {!last && <><FilterBar log={log} f={f} setF={setF} lang={lang} />
       <div className="sfilt"><span className="sf"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.passes}` }))} /></span>
         <span className="sf"><span className="lab">{L.src}</span><Dropdown label={L.src} value={src} onChange={(v) => setSrc(v as "" | "lso" | "auto")} items={[{ v: "", t: L.srcAll }, { v: "lso", t: L.srcLso }, { v: "auto", t: L.srcAuto }]} /></span>
         <span className="sf"><span className="lab">Case</span><Dropdown label="Case" value={kc} onChange={(v) => setKc(v as "" | "1" | "3")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "1", t: "Case I" }, { v: "3", t: "Case III" }]} /></span>
-        <span className="sf"><span className="lab">{lang === "en" ? "Day / night" : "Giorno / notte"}</span><Dropdown label={lang === "en" ? "Day / night" : "Giorno / notte"} value={dn} onChange={(v) => setDn(v as "" | "d" | "n")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "d", t: lang === "en" ? "Day" : "Giorno" }, { v: "n", t: lang === "en" ? "Night" : "Notte" }]} /></span></div>
+        <span className="sf"><span className="lab">{lang === "en" ? "Day / night" : "Giorno / notte"}</span><Dropdown label={lang === "en" ? "Day / night" : "Giorno / notte"} value={dn} onChange={(v) => setDn(v as "" | "d" | "n")} items={[{ v: "", t: lang === "en" ? "All" : "Tutti" }, { v: "d", t: lang === "en" ? "Day" : "Giorno" }, { v: "n", t: lang === "en" ? "Night" : "Notte" }]} /></span></div></>}
       {!only && <details className="fold" style={{ marginTop: 12, marginBottom: 12 }}><summary>{L.legend}</summary><div style={{ marginTop: 10 }}><GLegend lang={lang} /></div></details>}
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th>{L.gpa}</th><th>{L.last} {n} <span className="recent">· {lang === "en" ? "most recent on the left" : "il più recente a sinistra"}</span></th></tr></thead><tbody>
         {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>

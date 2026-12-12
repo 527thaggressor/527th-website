@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseAcmi } from "./acmi.ts";
-import { analyzeAcmi, merge, lsoComment, lsoTranslate } from "./tacstats.ts";
+import { analyzeAcmi, merge, lsoComment, lsoTranslate, aoaDev } from "./tacstats.ts";
 
 // A made-up mission written the way DCS writes it: positions in metres turned into lon/lat
 // around the reference point, one frame per second (0.5 s near the carrier).
@@ -185,6 +185,13 @@ test("LSO shorthand and its translation", () => {
   const c = lsoComment({ X: { gs: 0.4, lu: 0 }, IC: { gs: -0.1, lu: -2 } }, "trap", 0.25, 0.6, 0.5, 1.5);
   assert.equal(c, "(HI)X _LUL_IC");
   assert.equal(lsoTranslate(c, "it"), "un po' alto all'inizio, molto allineato a sinistra vicino");
+});
+
+test("AoA in the groove: fast and slow against the aircraft's on-speed window (12/12)", () => {
+  const w: [number, number] = [7.4, 8.8];
+  assert.equal(aoaDev(8.1, w), 0); assert.equal(aoaDev(9.5, w), 1); assert.equal(aoaDev(5.9, w), 2); assert.equal(aoaDev(undefined, w), 0);
+  assert.equal(lsoComment({ X: { gs: 0, lu: 0, aoa: 9.4 }, IC: { gs: 0, lu: 0, aoa: 5 } }, "trap", 0.25, 0.6, 0.5, 1.5, w), "(SLO)X _F_IC");
+  assert.equal(lsoComment({ X: { gs: 0, lu: 0, aoa: 9.4 } }, "trap", 0.25, 0.6, 0.5, 1.5), "");
 });
 
 test("Landing grade: perfect, off the runway, a big bounce", async () => {

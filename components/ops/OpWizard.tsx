@@ -445,7 +445,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     {!d.dks && !d.coals.some((c) => d.dynOn[c]) && (() => {
       // "Posto da scegliere" (Tommy 11/12): only with prepared seats (no dynamic flights).
       const sb = d.seatBy ?? SEAT_BY_DEFAULT, setSb = (p: Partial<SeatBy>) => set({ seatBy: { ...sb, ...p } });
-      const hrs = (n: number) => (n === 72 ? w.seat3d : w.seatH.replace("{n}", String(n)));
+      const hrs = (n: number) => (n === 168 ? w.seat7d : n === 72 ? w.seat3d : w.seatH.replace("{n}", String(n)));
       const pick = (v: number | null, on: (n: number | null) => void, tpl: string) => (
         <select value={v == null ? "" : String(v)} disabled={sb.off} onChange={(e) => on(e.target.value ? +e.target.value : null)}>
           {SEAT_BY_HOURS.map((n) => <option key={n} value={n}>{tpl.replace("{n}", hrs(n))}</option>)}

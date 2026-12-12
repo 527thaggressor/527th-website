@@ -129,8 +129,8 @@
 .pdeb .chart .cap,.pdeb .cap{font-size:12px;color:var(--mute);margin:4px 8px 2px}
 .pdeb h3.dh,.pdeb .dh{margin:18px 0 8px}
 .pdeb .stbl tr.grp td{font:600 11px var(--display);letter-spacing:.1em;color:var(--mute);background:#1d1e22}
-.gsec{display:inline-block;min-width:30px;text-align:center;font:600 12px var(--display);padding:1px 6px;border-radius:2px;color:#fff}
-.gsec.l0{background:#1d8f4a}.gsec.l1{background:#c99a1c;color:#1a1a1a}.gsec.l2{background:#b3202f}
+.pdsec{display:inline-block;min-width:30px;text-align:center;font:600 12px var(--display);padding:1px 6px;border-radius:2px;color:#fff}
+.pdsec.l0{background:#1d8f4a}.pdsec.l1{background:#c99a1c;color:#1a1a1a}.pdsec.l2{background:#b3202f}
 @media (max-width:760px){.pdeb .dgrid{grid-template-columns:1fr}}
 .mygr .swrap.pad{padding:12px 14px}.mygr .swrap h3{margin:0 0 8px;font:600 18px var(--display)}
 .mygr .cap{font-size:12.5px;color:var(--mute);margin:6px 0 0}
@@ -293,3 +293,23 @@
 /* Where a helicopter landed (Tommy 11/12, option C): dashed brown = field, full blue = ship. */
 .lrd .cb.sf{background:repeating-linear-gradient(90deg,#8a6a3c 0 4px,transparent 4px 7px)}
 .lrd .cb.ss{background:#2f7fd8}
+/* Shared kills (Tommy 12/12): the part each shooter gets, in colour */
+.mshare{color:#4d9be6}
+.mshleg{margin:8px 0 0;font-size:13px}
+/* Key moments on a phone: time and kind on the first line, the description below at full width, wrapping (Tommy 12/12) */
+@media (max-width:640px){
+  .mtbl,.mtbl tbody{display:block}
+  .mtbl tr{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:8px 10px;border-bottom:1px solid #2f3136}
+  .mtbl td{display:block;padding:0;border:0}
+  .mtbl td:nth-child(3){grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+  .mtbl td:nth-child(4){grid-column:1/-1}
+}
+/* La mia Landing Board: trends of landings, circuit, Case I pattern and Case III approach (Tommy 12/12) */
+.mygr .mglab{margin:0 4px 0 14px;align-self:center;font-size:11.5px;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.mygr .sbar.mlb{grid-template-columns:170px 1fr 44px 44px}
+.mygr .ctr{margin-bottom:14px}.mygr .ctr h4,.mygr .ctf h4{margin:14px 0 6px;font:600 14px var(--display)}
+.mygr .ctr .skp{margin-top:6px}
+.mygr .ctg{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;margin-top:4px}.mygr .ctg h4{margin-top:4px}
+.mygr .sbar.ctb{grid-template-columns:180px 1fr 40px 44px 150px}.mygr .ctv{text-align:right;white-space:nowrap;font-size:11.5px}
+.mygr .ctf{margin-top:10px}.mygr .ctf h4{color:#f3b223}
+@media (max-width:760px){.mygr .ctg{grid-template-columns:1fr}.mygr .sbar.ctb{grid-template-columns:120px 1fr 36px 40px}.mygr .ctv{grid-column:1/-1;text-align:left}.mygr .sbar.mlb{grid-template-columns:120px 1fr 40px 40px}}

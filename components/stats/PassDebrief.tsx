@@ -9,7 +9,8 @@ import { useId, useState } from "react";
 import { FORD_ANGLE, FORD_HULL, FORD_ISLAND, FORD_SIDE_HULL, FORD_SIDE_TOP, FORD_WHITE, FORD_YELLOW } from "./ford-shape";
 import { acName } from "@/lib/flight-log";
 import type { Grade, Pass } from "@/lib/tacstats";
-import { lsoTranslate } from "@/lib/tacstats";
+import { lsoTranslate, aoaDev } from "@/lib/tacstats";
+import { windows } from "@/lib/landing";
 import { GRADE_STYLE, GRADES, gradeLabel } from "@/lib/greenie";
 import { withDefaults, range, num, win, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
@@ -64,7 +65,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const P = withDefaults(params);
   const [edit, setEdit] = useState<Partial<Pass> | null>(null);
   const [busy, setBusy] = useState(false);
-  const glide = num(P, "glide"), [w1, w4] = range(P, "wires"), gsTol = range(P, "gsTol"), luTol = range(P, "luTol"), aoa = num(P, "aoa"), [gLo, gHi] = range(P, "groove");
+  const glide = num(P, "glide"), [w1, w4] = range(P, "wires"), gsTol = range(P, "gsTol"), luTol = range(P, "luTol"), aw = windows(pass.ac, P).aoa ?? [num(P, "aoa") - 0.7, num(P, "aoa") + 0.7] as [number, number], aoa = Math.round(((aw[0] + aw[1]) / 2) * 10) / 10, [gLo, gHi] = range(P, "groove");
   const touch = (w1 + w4) / 2;
   const L = en
     ? { title: "Carrier landing", trap: "trap", bolter: "bolter", wo: "wave-off", wire: "wire", pts: "points", grade: "Grade", autoT: "calculated from the Tacview", lsoT: "confirmed by the LSO", by: "by", pattern: "Pattern", flight: "Mission", acShip: "Aircraft · ship", groove: "Groove", confirm: "✓ Confirm grade", edit: "✎ Correct", save: "Save", cancel: "Cancel", close: "Close", comment: "LSO comment", shitHot: "Shit hot break", night: "night", day: "day", legend: "In brackets = a little; plain = a lot; underlined = very much.", top: "Pattern · seen from above", topD: "green = standard Case I pattern (with its tolerance band) · white = your flight · ship enlarged ×3", alt: "Height along the pattern", altD: "height (ft) · seconds to touchdown, from 5 s before the break · green boxes = standard height at each point", c3: "Case III · from the marshal to the deck, seen from the side", c3D: "green = standard Case III: marshal, commence at 4,000 ft/min, platform at 5,000 ft, 2,000 ft/min, dirty-up at 10 nm, glideslope from 3 nm · white = your flight", c3top: "Case III · seen from above", stdT: "Standard by section", sec: "Section", std: "Standard", you: "Your flight", call: "LSO call", res: "Section", stdNote: "Standards from the P-1211 / NATOPS, tuned by our LSO in Standard and parameters.", gT: "The groove, point by point", gD: "glideslope, lineup, attitude, ramp and wires", dist: "Distance", gs: "Glideslope · side view", lu: "Lineup · seen from above", aoaT: "Attitude (AoA)", ramp: "Ramp and wires", entry: "groove entry", before: "before the touchdown", ideal: "ideal", noAoa: "This Tacview has no AoA (DCS doesn't always write it).", rampIdeal: "ideal over the ramp", hook: "over the ramp", left: "left", right: "right", noData: "No data at this distance.", circuit: "PATTERN", grooveH: "GROOVE", case3: "CASE III" }
@@ -125,11 +126,11 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   for (const k of SECS) {
     const v = pass.pts[k], c = calls(pass.comment, k);
     const you = v ? (k === "AR" ? `${(v.h ?? 0) > 0 ? "+" : ""}${v.h ?? 0} ft · ${Math.abs(v.s ?? 0)} m ${(v.s ?? 0) < 0 ? L.left : L.right}` : `${(glide + v.gs).toFixed(1)}° · ${v.lu > 0 ? "+" : ""}${v.lu.toFixed(1)}°`) + (v.aoa !== undefined ? ` · ${v.aoa}°` : "") : undefined;
-    grooveRows.push({ k: SN[k], std: `${glide}° · ${en ? "on centreline" : "sull'asse"} · ${aoa}°`, v: you, call: c.length ? callText(c, k) : undefined, lvl: v ? Math.max(0, ...c.map(([, l]) => l)) : null });
+    grooveRows.push({ k: SN[k], std: `${glide}° · ${en ? "on centreline" : "sull'asse"} · AoA ${aw[0].toLocaleString(en ? "en" : "it")}–${aw[1].toLocaleString(en ? "en" : "it")}°`, v: you, call: c.length ? callText(c, k) : undefined, lvl: v ? Math.max(0, ...c.map(([, l]) => l)) : null });
   }
   grooveRows.push({ k: en ? "Ramp" : "Rampa", std: `${en ? "hook" : "gancio"} ≈ 14 ft ${L.hook}`, v: pass.ramp !== undefined ? `${pass.ramp} ft` : undefined, lvl: lvl(pass.ramp, 10, 20, 5) });
   grooveRows.push({ k: en ? "IW · wires" : "IW · cavi", std: en ? "wire 3 (of 4) · no bolter" : "cavo 3 (su 4) · niente bolter", v: pass.wire ? `${L.wire} ${pass.wire}` : pass.result === "trap" ? "—" : res, lvl: pass.result !== "trap" ? 2 : pass.wire === 3 ? 0 : pass.wire === 2 || pass.wire === 4 ? 1 : pass.wire === 1 ? 2 : null });
-  const badge = (l: number | null) => (l === null ? <span className="meta">—</span> : <span className={`gsec l${l}`}>{l === 0 ? "✓" : l === 1 ? "(…)" : "✗"}</span>);
+  const badge = (l: number | null) => (l === null ? <span className="meta">—</span> : <span className={`pdsec l${l}`}>{l === 0 ? "✓" : l === 1 ? "(…)" : "✗"}</span>);
   const row = (r: Row) => <tr key={r.k}><td><b>{r.k}</b></td><td className="meta">{r.std}</td><td className={r.lvl === 1 ? "ev-warn" : r.lvl === 2 ? "ev-bad" : ""}>{r.v ?? "—"}</td><td>{r.call ? <LsoCalls text={r.call} lang={lang} /> : <span className="meta">—</span>}</td><td>{badge(r.lvl)}</td></tr>;
 
   // ---- Charts.
@@ -207,7 +208,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
     const rows: [string, string, number][] = [
       [en ? "Height" : "Quota", `${Math.round(z)} ft`, lv(dev, gsTol[0], gsTol[1])],
       [en ? "Distance" : "Distanza", `${dec(Math.max(0, -y) / NM, 2)} nm`, 0],
-      ...(al !== undefined ? [[en ? "Angle of attack" : "Angolo d'attacco", `${pass.aoaEst ? "≈" : ""}${dec(al, 1)}°`, al - aoa > 1 || aoa - al > 1.4 ? 2 : Math.abs(al - aoa) > 0.7 ? 1 : 0] as [string, string, number]] : []),
+      ...(al !== undefined ? [[en ? "Angle of attack" : "Angolo d'attacco", `${pass.aoaEst ? "≈" : ""}${dec(al, 1)}°`, aoaDev(al, aw)] as [string, string, number]] : []),
       ...(kt !== undefined ? [[en ? "Speed" : "Velocità", `${kt} kt`, 0] as [string, string, number]] : []),
     ];
     const cx = (px(y) / W) * 100, cy = (gz(dispZ(hp)) / HG) * 100, right = cx < 70;
@@ -423,13 +424,13 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
           {SECS.some((k) => pass.pts[k]?.aoa !== undefined) || pass.aoaS?.length ? (
             <svg viewBox={`0 0 ${W} 170`} width="100%" role="img" aria-label={L.aoaT}>
               {(() => { const ay2 = (v: number) => 150 - ((v - 5.5) / 5) * 130; const xs = (k: Sec) => px(-Math.min(SEC_D[k], dmax)); return <>
-                <rect x={px(-dmax)} y={ay2(aoa + 0.7)} width={px(0) - px(-dmax)} height={ay2(aoa - 0.7) - ay2(aoa + 0.7)} fill={C.std} fillOpacity={0.22} />
-                {[aoa - 1.4, aoa + 1].map((v) => <g key={v}><line x1={px(-dmax)} x2={px(0)} y1={ay2(v)} y2={ay2(v)} stroke={C.bad} strokeOpacity={0.7} /><text x={6} y={ay2(v) + 4} fill={C.mute} fontSize="11">{v.toFixed(1)}°</text></g>)}
+                <rect x={px(-dmax)} y={ay2(aw[1])} width={px(0) - px(-dmax)} height={ay2(aw[0]) - ay2(aw[1])} fill={C.std} fillOpacity={0.22} />
+                {[aw[0] - 1, aw[1] + 1].map((v) => <g key={v}><line x1={px(-dmax)} x2={px(0)} y1={ay2(v)} y2={ay2(v)} stroke={C.bad} strokeOpacity={0.7} /><text x={6} y={ay2(v) + 4} fill={C.mute} fontSize="11">{v.toFixed(1)}°</text></g>)}
                 <line x1={px(-dmax)} x2={px(0)} y1={ay2(aoa)} y2={ay2(aoa)} stroke={C.ok} strokeDasharray="6 5" /><text x={6} y={ay2(aoa) + 4} fill={C.ok} fontSize="11">{aoa}°</text>
                 {clip(170)}
                 {pass.aoaS?.length ? <polyline clipPath={`url(#${cid}170)`} points={pass.aoaS.map(([y, v]) => `${px(y)},${ay2(Math.max(3, Math.min(12, v)))}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} />
                   : <polyline points={SECS.filter((k) => pass.pts[k]?.aoa !== undefined).map((k) => `${xs(k)},${ay2(pass.pts[k]!.aoa!)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2} />}
-                {SECS.map((k) => pass.pts[k]?.aoa !== undefined && <g key={k}><circle cx={xs(k)} cy={ay2(pass.pts[k]!.aoa!)} r={4} fill={Math.abs(pass.pts[k]!.aoa! - aoa) < 0.7 ? C.ok : C.warn} /><text x={xs(k)} y={166} fill={C.mute} fontSize="12" textAnchor="middle">{k} · {pass.pts[k]!.aoa}°</text></g>)}
+                {SECS.map((k) => pass.pts[k]?.aoa !== undefined && <g key={k}><circle cx={xs(k)} cy={ay2(pass.pts[k]!.aoa!)} r={4} fill={aoaDev(pass.pts[k]!.aoa!, aw) === 0 ? C.ok : C.warn} /><text x={xs(k)} y={166} fill={C.mute} fontSize="12" textAnchor="middle">{k} · {pass.pts[k]!.aoa}°</text></g>)}
               </>; })()}
             </svg>
           ) : <p className="meta" style={{ padding: "26px 12px 12px", margin: 0 }}>{L.noAoa}</p>}

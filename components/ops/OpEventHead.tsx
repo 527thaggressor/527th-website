@@ -43,6 +43,7 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
         <p className="opwhen"><When iso={e.date} lang={lang} /> · {dur}{e.theatre ? ` · ${mapName(e.theatre, lang)}` : ""}{over && !e.cancelled ? <span className="tag done">{L.done}</span> : null}</p>
         {dks && <p className="meta dksmeta">{[dks.server, dks.synced ? DX.synced.replace("{t}", ago(dks.synced)) : ""].filter(Boolean).join(" · ")}{(dks.server || dks.synced) ? " · " : ""}<a className="dks-link" href={dks.link} target="_blank" rel="noopener noreferrer">{DX.openOn}</a>{dks.view && <> · <a className="dks-link" href={dks.view} target="_blank" rel="noopener noreferrer">{DX.kneeboard}</a></>}</p>}
         {dks?.gone && !e.cancelled && <p className="warn">⚠ {DX.gone}</p>}
+        {op.jatfUrl && <p className="meta"><a className="dks-link" href={op.jatfUrl} target="_blank" rel="noopener noreferrer">{lang === "en" ? "Event on the JATF site ↗" : "Evento sul sito JATF ↗"}</a></p>}
         {op.kind !== "meeting" && <p className="opl-row">
           {op.coals.length > 1 ? <>{pill(T.coal.blue, "b")}<span className="vs">vs</span>{pill(T.coal.red, "r")}</> : pill(T.coal.blue, "b")}
           {op.missionKind && pill(op.missionKind)}{op.era && pill(T.era[op.era])}{(op.wx ?? []).map((w) => pill(T.wx[w]))}
