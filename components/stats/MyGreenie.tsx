@@ -1,24 +1,25 @@
 "use client";
+import Qhelp from "@/components/Qhelp";
 // "La mia Greenie": the pilot's trend, as the approved preview greenie-board v3/3
 // (Tommy 8/12/2026): average over time against the squadron, sections in standard,
 // wires and grades, qualifications and milestones, recurring faults with the LSO's
 // advice (what to fix), the three grids glideslope / speed / lineup and the NATOPS-style sheet.
 import { useMemo, useState } from "react";
-import { StatsNote } from "./StatsNote";
 import { gpa, ord, GRADE_POINTS, type FlightLog, type LogPass } from "@/lib/flight-log";
 import { CARRIER_AC, GRADE_STYLE } from "@/lib/greenie";
-import { withDefaults, range, num, win, type Params } from "@/lib/stats-params";
+import { withDefaults, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
 import { GreenieBoard, useDebrief } from "./Squad";
 import { PassDebrief } from "./PassDebrief";
 import { LsoCalls, LsoLegend } from "./LsoCode";
+import { PatternTrend, Case3Trend } from "./TrendCircuit";
 
 type L = "it" | "en";
 type Sec = "X" | "IM" | "IC" | "AR";
 const SECS: Sec[] = ["X", "IM", "IC", "AR"];
 const T = {
-  it: { none: "Nessun appontaggio nei Tacview, per ora.", all: "Tutti", day: "Giorno", night: "Notte", sess: "Sessioni", ops: "Operazioni", training: "Training", last: "Ultimi", allN: "Tutti", avg: "Media voti", avgD: "giorno {d} · notte {n} · squadriglia {s}", board: "Boarding rate", boardD: "giorno {d} · notte {n} · squadriglia {s}", traps: "Appontaggi", trapsD: "{t} trap su {n} tentativi", lastT: "Ultimo appontaggio", trend: "Media nel tempo", trendD: "Quadratini = voto di ogni appontaggio · linea rossa = media degli ultimi {n} · tratteggio = squadriglia.", secs: "Sezioni in standard", secsD: "% di appontaggi in standard in ogni sezione · barretta bianca = squadriglia", wires: "Cavi presi", wiresD: "Obiettivo: il 3. Il {p}% dei trap sul 3.", grades: "Voti", quals: "Qualifiche e traguardi", qDay: "Qualifica giorno ({n} trap)", qNight: "Qualifica notte ({n} trap)", lastNight: "Ultimo trap di notte", bolter: "Bolter rate", grooveAvg: "Groove medio", centurion: "Verso i 100 trap (Centurion)", qNote: "Numeri delle qualifiche da confermare con il nostro LSO.", faults: "Difetti ricorrenti", faultsD: "Le chiamate che prendi più spesso della squadriglia, con il consiglio dell'LSO.", noFaults: "Nessun difetto ricorrente: continua così.", inN: "in {k} appontaggi su {n}", double: "il doppio della squadriglia", more: "più della squadriglia ({s}%)", gGs: "Glideslope", gSp: "Velocità", gLu: "Allineamento", gridD: "Ogni casella = quante volte hai ricevuto quella chiamata in quel punto. Giallo = alto / veloce / a sinistra, blu = basso / lento / a destra.", noSpeed: "Serve l'AoA nel Tacview (DCS non sempre lo scrive).", on: "sul glideslope", onSp: "in velocità", onLu: "sull'asse", sheet: "Scheda andamento (come il manuale LSO NATOPS)", sheetD: "Dal più recente. Clic su una riga: debrief di quell'appontaggio.", date: "Data", grade: "Voto", wire: "Cavo", inc: "in corrente", passes: "appontaggi" },
-  en: { none: "No carrier landings in the Tacviews, for now.", all: "All", day: "Day", night: "Night", sess: "Sessions", ops: "Operations", training: "Training", last: "Last", allN: "All", avg: "Grade average", avgD: "day {d} · night {n} · squadron {s}", board: "Boarding rate", boardD: "day {d} · night {n} · squadron {s}", traps: "Traps", trapsD: "{t} traps of {n} attempts", lastT: "Last trap", trend: "Average over time", trendD: "Squares = grade of each pass · red line = average of the last {n} · dashed = squadron.", secs: "Sections in standard", secsD: "% of passes in standard in each section · white tick = squadron", wires: "Wires caught", wiresD: "Target: the 3. {p}% of the traps on the 3.", grades: "Grades", quals: "Qualifications and milestones", qDay: "Day qualification ({n} traps)", qNight: "Night qualification ({n} traps)", lastNight: "Last night trap", bolter: "Bolter rate", grooveAvg: "Average groove", centurion: "Towards 100 traps (Centurion)", qNote: "Qualification numbers to be confirmed with our LSO.", faults: "Recurring faults", faultsD: "The calls you get more often than the squadron, with the LSO's advice.", noFaults: "No recurring faults: keep it up.", inN: "in {k} passes of {n}", double: "twice the squadron", more: "more than the squadron ({s}%)", gGs: "Glideslope", gSp: "Speed", gLu: "Lineup", gridD: "Each box = how many times you got that call at that point. Yellow = high / fast / left, blue = low / slow / right.", noSpeed: "Needs the AoA in the Tacview (DCS doesn't always write it).", on: "on glideslope", onSp: "on speed", onLu: "on centreline", sheet: "Trend sheet (as the NATOPS LSO manual)", sheetD: "Newest first. Click a row: the debrief of that pass.", date: "Date", grade: "Grade", wire: "Wire", inc: "current", passes: "passes" },
+  it: { none: "Nessun appontaggio nei Tacview, per ora.", all: "Tutti", day: "Giorno", night: "Notte", sess: "Sessioni", ops: "Operazioni", training: "Training", last: "Ultimi", allN: "Tutti", avg: "Media voti", avgD: "giorno {d} · notte {n} · squadriglia {s}", board: "Boarding rate", boardD: "giorno {d} · notte {n} · squadriglia {s}", traps: "Appontaggi", trapsD: "{t} trap su {n} tentativi", lastT: "Ultimo appontaggio", trend: "Media nel tempo", trendD: "Quadratini = voto di ogni appontaggio · linea rossa = media degli ultimi {n} · tratteggio = squadriglia.", secs: "Sezioni in standard", secsD: "% di appontaggi in standard in ogni sezione · barretta bianca = squadriglia", wires: "Cavi presi", wiresD: "Obiettivo: il 3. Il {p}% dei trap sul 3.", grades: "Voti", quals: "Qualifiche e traguardi", qDay: "Qualifica giorno ({n} trap)", qNight: "Qualifica notte ({n} trap)", lastNight: "Ultimo trap di notte", bolter: "Bolter rate", grooveAvg: "Groove medio", hBoard: "Appontaggi riusciti (trap) su tutti i tentativi, compresi bolter e wave-off.", hBolter: "Quante volte il gancio non ha preso nessun cavo e sei dovuto ripartire, su tutti i tentativi.", hGroove: "Tempo medio nel groove: dall'allineamento in finale all'appontaggio. Lo standard è 15–18 secondi.", centurion: "Verso i 100 trap (Centurion)", qNote: "Numeri delle qualifiche da confermare con il nostro LSO.", faults: "Difetti ricorrenti", faultsD: "Le chiamate che prendi più spesso della squadriglia, con il consiglio dell'LSO.", noFaults: "Nessun difetto ricorrente: continua così.", inN: "in {k} appontaggi su {n}", double: "il doppio della squadriglia", more: "più della squadriglia ({s}%)", gGs: "Glideslope", gSp: "Velocità", gLu: "Allineamento", gridD: "Ogni casella = quante volte hai ricevuto quella chiamata in quel punto. Giallo = alto / veloce / a sinistra, blu = basso / lento / a destra.", noSpeed: "Serve l'AoA nel Tacview (DCS non sempre lo scrive).", on: "sul glideslope", onSp: "in velocità", onLu: "sull'asse", sheet: "Scheda andamento (come il manuale LSO NATOPS)", sheetD: "Dal più recente. Clic su una riga: debrief di quell'appontaggio.", date: "Data", grade: "Voto", wire: "Cavo", inc: "in corrente", passes: "appontaggi" },
+  en: { none: "No carrier landings in the Tacviews, for now.", all: "All", day: "Day", night: "Night", sess: "Sessions", ops: "Operations", training: "Training", last: "Last", allN: "All", avg: "Grade average", avgD: "day {d} · night {n} · squadron {s}", board: "Boarding rate", boardD: "day {d} · night {n} · squadron {s}", traps: "Traps", trapsD: "{t} traps of {n} attempts", lastT: "Last trap", trend: "Average over time", trendD: "Squares = grade of each pass · red line = average of the last {n} · dashed = squadron.", secs: "Sections in standard", secsD: "% of passes in standard in each section · white tick = squadron", wires: "Wires caught", wiresD: "Target: the 3. {p}% of the traps on the 3.", grades: "Grades", quals: "Qualifications and milestones", qDay: "Day qualification ({n} traps)", qNight: "Night qualification ({n} traps)", lastNight: "Last night trap", bolter: "Bolter rate", grooveAvg: "Average groove", hBoard: "Successful traps out of all attempts, bolters and wave-offs included.", hBolter: "How often the hook caught no wire and you had to go round, out of all attempts.", hGroove: "Average time in the groove: from lining up on final to the trap. The standard is 15–18 seconds.", centurion: "Towards 100 traps (Centurion)", qNote: "Qualification numbers to be confirmed with our LSO.", faults: "Recurring faults", faultsD: "The calls you get more often than the squadron, with the LSO's advice.", noFaults: "No recurring faults: keep it up.", inN: "in {k} passes of {n}", double: "twice the squadron", more: "more than the squadron ({s}%)", gGs: "Glideslope", gSp: "Speed", gLu: "Lineup", gridD: "Each box = how many times you got that call at that point. Yellow = high / fast / left, blue = low / slow / right.", noSpeed: "Needs the AoA in the Tacview (DCS doesn't always write it).", on: "on glideslope", onSp: "on speed", onLu: "on centreline", sheet: "Trend sheet (as the NATOPS LSO manual)", sheetD: "Newest first. Click a row: the debrief of that pass.", date: "Date", grade: "Grade", wire: "Wire", inc: "current", passes: "passes" },
 };
 const SEC_NAME = { it: { X: "all'inizio", IM: "a metà del glideslope", IC: "vicino alla nave", AR: "sulla rampa" }, en: { X: "at the start", IM: "in the middle", IC: "in close", AR: "at the ramp" } };
 const CODE_NAME = { it: { HI: "Alto", LO: "Basso", LUL: "A sinistra", LUR: "A destra", F: "Veloce", SLO: "Lento" }, en: { HI: "High", LO: "Low", LUL: "Lined up left", LUR: "Lined up right", F: "Fast", SLO: "Slow" } };
@@ -59,13 +60,6 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
   // Sections in standard: the pattern against the standards, the groove sections with no call.
   const sstd = (xs: LogPass[]) => {
     const out: { k: string; ok: number; n: number }[] = [];
-    const pat = (k: "break" | "downwind" | "abeam" | "ninety" | "fortyfive", lo: number, hi: number, name: string) => { const v = xs.filter((x) => x.pat?.[k] !== undefined); out.push({ k: name, ok: v.filter((x) => x.pat![k]! >= lo && x.pat![k]! <= hi).length, n: v.length }); };
-    pat("break", num(P, "break") - 50, num(P, "break") + 50, "Break");
-    pat("downwind", num(P, "downwind") - 50, num(P, "downwind") + 50, lang === "en" ? "Downwind" : "Sottovento");
-    pat("abeam", ...range(P, "abeam"), "Abeam");
-    pat("ninety", ...win(P, "ninety", 50), "90°");
-    pat("fortyfive", ...range(P, "fortyfive"), "45°");
-    const gv = xs.filter((x) => x.groove !== undefined); out.push({ k: "Groove", ok: gv.filter((x) => x.groove! >= range(P, "groove")[0] && x.groove! <= range(P, "groove")[1]).length, n: gv.length });
     for (const s of SECS) out.push({ k: s, ok: xs.filter((x) => !calls(x.comment).some((c) => c.sec === s)).length, n: xs.length });
     const tr = xs.filter((x) => x.result === "trap"); out.push({ k: lang === "en" ? "Wire 3" : "Cavo 3", ok: tr.filter((x) => x.wire === 3).length, n: tr.length });
     return out;
@@ -102,8 +96,7 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
   const avgOf = (xs: LogPass[]) => fmt(gpa(xs, last), lang);
   return (
     <div className="stx mygr">
-      <StatsNote lang={lang} />
-      <GreenieBoard log={log} lang={lang} params={params} only={me} />
+      <GreenieBoard log={log} lang={lang} params={params} only={me} last={n || 20} />
       <div className="schips">
         {chip<"" | "d" | "n">("", dn, setDn, L.all)}{chip<"" | "d" | "n">("d", dn, setDn, L.day)}{chip<"" | "d" | "n">("n", dn, setDn, L.night)}
         <span className="lab" style={{ margin: "0 4px 0 14px", alignSelf: "center", fontSize: 11.5, color: "var(--mute)", letterSpacing: ".06em", textTransform: "uppercase" }}>Case</span>
@@ -115,7 +108,7 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
       </div>
       <div className="skp">
         <div><b>{avgOf(mine)}</b><span>{L.avg}</span><small>{L.avgD.replace("{d}", avgOf(mine.filter((x) => !x.night))).replace("{n}", avgOf(mine.filter((x) => x.night))).replace("{s}", fmt(sq, lang))}</small></div>
-        <div><b>{board(mine)}%</b><span>{L.board}</span><small>{L.boardD.replace("{d}", `${board(mine.filter((x) => !x.night))}%`).replace("{n}", `${board(mine.filter((x) => x.night))}%`).replace("{s}", `${board(squad)}%`)}</small></div>
+        <div><b>{board(mine)}%</b><span>{L.board}<Qhelp text={L.hBoard} /></span><small>{L.boardD.replace("{d}", `${board(mine.filter((x) => !x.night))}%`).replace("{n}", `${board(mine.filter((x) => x.night))}%`).replace("{s}", `${board(squad)}%`)}</small></div>
         <div><b>{traps(mine)}</b><span>{L.traps}</span><small>{L.trapsD.replace("{t}", String(traps(mine))).replace("{n}", String(mine.length))}</small></div>
         <div><b>{daysAgo} {lang === "en" ? "d" : "g"}</b><span>{L.lastT}</span><small>{lastP ? `${dateOf(lastP)} · ${log.events[lastP.e]?.title ?? ""}` : ""}</small></div>
       </div>
@@ -135,6 +128,8 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
             <div key={r.k} className="sbar"><span>{r.k}</span><span className="bar"><i style={{ width: `${v}%`, background: v >= 80 ? "#1d8f4a" : v >= 50 ? "#c99a1c" : "#b3202f" }} /><em style={{ left: `${sv}%` }} /></span><b>{v}%</b><small className="meta">/ {sv}%</small></div>); })}
         </div>
       </div>
+      <PatternTrend mine={mine} all={squad} params={P} lang={lang} />
+      <Case3Trend mine={mine} all={squad} params={P} lang={lang} />
       <div className="mg3">
         <div className="swrap pad"><h3>{L.wires}</h3>{wires.map((w) => <div key={w.w} className="sbar"><span>{L.wire} {w.w}</span><span className="bar"><i style={{ width: `${(w.n / maxW) * 100}%`, background: w.w === 3 ? "#1d8f4a" : "#6a6d76" }} /></span><b>{w.n}</b></div>)}
           <p className="cap">{L.wiresD.replace("{p}", String(pct(wires[2].n, traps(mine))))}</p></div>
@@ -144,8 +139,8 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
             <tr><td>{L.qDay.replace("{n}", String(qd))}</td><td className={dayT >= qd ? "ev-ok" : "ev-warn"}>{dayT >= qd ? "✓ " : ""}{dayT}/{qd}</td></tr>
             <tr><td>{L.qNight.replace("{n}", String(qn))}</td><td className={nightT >= qn ? "ev-ok" : "ev-warn"}>{nightT >= qn ? "✓ " : ""}{nightT}/{qn}</td></tr>
             <tr><td>{L.lastNight}</td><td>{lastNight ? dateOf(lastNight) : "—"}</td></tr>
-            <tr><td>{L.bolter}</td><td>{pct(mine.filter((x) => x.result === "bolter").length, mine.length)}%</td></tr>
-            <tr><td>{L.grooveAvg}</td><td>{gr.length ? `${(gr.reduce((a, x) => a + x.groove!, 0) / gr.length).toFixed(1).replace(".", lang === "en" ? "." : ",")} s` : "—"}</td></tr>
+            <tr><td>{L.bolter}<Qhelp text={L.hBolter} /></td><td>{pct(mine.filter((x) => x.result === "bolter").length, mine.length)}%</td></tr>
+            <tr><td>{L.grooveAvg}<Qhelp text={L.hGroove} /></td><td>{gr.length ? `${(gr.reduce((a, x) => a + x.groove!, 0) / gr.length).toFixed(1).replace(".", lang === "en" ? "." : ",")} s` : "—"}</td></tr>
             <tr><td>{L.centurion}</td><td>{traps(allMine)}/100</td></tr>
           </tbody></table>
           <p className="cap">{L.qNote}</p>
