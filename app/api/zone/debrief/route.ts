@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
 async function attendanceInfo(id: string, kind: string) {
   const [pm, { guildMembers, fromRoles }, { parseNickname }, { defaultCol }] = await Promise.all([import("@/lib/db/presenze"), import("@/lib/discord"), import("@/lib/nickname"), import("@/lib/attendance")]);
   const [master, confirmed, names, { members }] = await Promise.all([pm.masterInfo().catch(() => null), pm.confirmedOf(id).catch(() => null), pm.tacNames().catch(() => []), guildMembers().catch(() => ({ members: [] as never[] }))]);
-  const squad = members.flatMap((m) => { if (!fromRoles(m.roles).level) return []; const n = parseNickname(m.nick || m.user.global_name || m.user.username); return [{ id: m.user.id, name: n.callsign, modex: n.modex && n.modex !== "CDT" ? n.modex : null }]; }).sort((a, b) => a.name.localeCompare(b.name));
+  const squad = members.flatMap((m) => { const lvl = fromRoles(m.roles).level; if (!lvl) return []; const n = parseNickname(m.nick || m.user.global_name || m.user.username); return [{ id: m.user.id, name: n.callsign, modex: n.modex && n.modex !== "CDT" ? n.modex : null, lvl }]; }).sort((a, b) => a.name.localeCompare(b.name));
   return { att: { master: !!master, confirmed, col: confirmed?.col ?? defaultCol(kind) }, tacnames: names.map((n) => ({ name: n.name, id: n.id, ignored: n.ignored })), squad };
 }
 
