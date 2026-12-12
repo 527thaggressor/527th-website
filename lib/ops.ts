@@ -135,7 +135,7 @@ export const TASKS: Task[] = [
   { id: "Training", group: "other", it: "Volo di addestramento.", en: "Training flight." },
 ];
 /** The short code shown in the statistics (Tommy 8/12: acronyms only, the description goes in the tooltip). */
-const TASK_CODE: Record<string, string> = { "anti-ship": "ASuW", antiship: "ASuW", "runway attack": "RWY", transport: "TPT", "air assault": "AASLT", tanker: "AAR", "red air": "RED AIR", ferry: "FERRY", training: "TRG", recce: "RECON", strike: "STRIKE", escort: "ESCORT", sweep: "SWEEP", cap: "CAP" };
+const TASK_CODE: Record<string, string> = { "anti-ship": "TASMO", antiship: "TASMO", "runway attack": "RWY", transport: "TPT", "air assault": "AASLT", tanker: "AAR", "red air": "RED AIR", ferry: "FERRY", training: "TRG", recce: "RECON", strike: "STRIKE", escort: "ESCORT", sweep: "SWEEP", cap: "CAP" };
 export const taskCode = (id: string) => TASK_CODE[id.trim().toLowerCase()] ?? id.toUpperCase();
 export const taskText = (id: string, lang: Lang) => { const t = TASKS.find((x) => x.id.toLowerCase() === id.trim().toLowerCase()) ?? TASKS.find((x) => x.id === taskCode(id)); return t ? (lang === "en" ? t.en : t.it) : ""; };
 export const SUPPORT_ROLES = ["Commander", "AWACS", "GCI", "ATC", "JTAC", "Istruttore", "LSO", "Tanker"];

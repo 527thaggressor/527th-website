@@ -42,7 +42,7 @@ export const PARAMS: ParamDef[] = [
   { id: "initialKt", group: "case1", it: "Velocità all'initial (3 nm dietro la nave, 800 ft)", en: "Speed at the initial (3 nm astern, 800 ft)", unit: "kt", std: 350, src: "JATF OM R04 §3.6", tol: "± 25" },
   { id: "breakKt", group: "case1", it: "Velocità alla break", en: "Speed at the break", unit: "kt", std: 350, src: "JATF OM R04 §3.6 (initial a 350 kt)", tol: "± 25" },
   { id: "shBreak", group: "case1", it: "Shit hot break: velocità minima all'inizio della break", en: "Shit hot break: minimum speed at the start of the break", unit: "kt", std: 450, src: "regola del 527th" },
-  { id: "shG", group: "case1", it: "Shit hot break: G minimi in virata, in % della velocità (500 kt × 1% = 5 G)", en: "Shit hot break: minimum G in the turn, as % of the speed (500 kt × 1% = 5 G)", unit: "%", std: 1, src: "regola del 527th" },
+  { id: "shG", group: "case1", it: "Shit hot break: G minimi in virata, in proporzione alla velocità (con 1%, a 500 kt servono 5 G)", en: "Shit hot break: minimum G in the turn, as % of the speed (500 kt × 1% = 5 G)", unit: "%", std: 1, src: "regola del 527th" },
   { id: "ninety", group: "case1", it: "Al 90°", en: "At the 90", unit: "ft", std: [450, 500], src: "JATF OM R04 §3.6" },
   { id: "fortyfive", group: "case1", it: "Al 45°", en: "At the 45", unit: "ft", std: [370, 400], src: "JATF OM R04 §3.6" },
   { id: "groove", group: "case1", it: "Groove", en: "Groove", unit: "s", std: [15, 18], src: "P-1211" },
@@ -68,7 +68,7 @@ export const PARAMS: ParamDef[] = [
   { id: "ldG", group: "land", it: "G al contatto: in finestra / un po' (oltre = molto)", en: "G at the contact: in window / a little (beyond = a lot)", unit: "G", std: [1.5, 2], src: "predefinito del sito, da tarare sui Tacview" },
   { id: "ldDrift", group: "land", it: "Deriva: in finestra / un po' (oltre = molto)", en: "Drift: in window / a little (beyond = a lot)", unit: "°", std: [3, 6], src: "predefinito del sito" },
   { id: "ldCl", group: "land", it: "Asse pista: in finestra / un po' (% di metà pista)", en: "Centreline: in window / a little (% of half the width)", unit: "%", std: [20, 40], src: "Tommy 9/12" },
-  { id: "ldDots", group: "land", it: "Ultimo miglio: in finestra / un po' (glide slope e localizer)", en: "Last mile: in window / a little (glideslope and localizer)", unit: "dot", std: [1, 2], src: "ILS: 1 dot = 0,35° glideslope, 1,25° localizer" },
+  { id: "ldDots", group: "land", it: "Ultimo miglio: in finestra / un po' (glideslope e localizer)", en: "Last mile: in window / a little (glideslope and localizer)", unit: "dot", std: [1, 2], src: "ILS: 1 dot = 0,35° glideslope, 1,25° localizer" },
   { id: "ldTdz", group: "landrw", it: "Touchdown zone dalla soglia (oltre = L)", en: "Touchdown zone from the threshold (beyond = L)", unit: "m", std: 900, src: "ICAO Annesso 14 (metà pista se più corta di 1800 m)" },
   // Bands of the touchdown point from the centre of the aiming point, by runway length (Tommy 9/12/2026, "Taratura pista ICAO").
   ...([["a", "< 800 m", 25, 25, 75, 100], ["b", "800–1199 m", 50, 50, 150, 150], ["c", "1200–2399 m", 50, 50, 150, 200], ["d", "≥ 2400 m", 75, 75, 225, 225]] as const).flatMap(([k, t, ob, oa, sh, lo]): ParamDef[] => [
