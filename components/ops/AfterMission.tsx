@@ -29,10 +29,11 @@ import { MissionStats, tacviewStats } from "../stats/MissionStats";
 import { DKS_TX } from "./dks-text";
 import { useTacDup, recordTac } from "../stats/TacDup";
 import { tacSha, tacFacts, type TacOrigin } from "@/lib/tacfile";
+import { MemberPick, type MPGroup } from "./MemberPick";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null;
   att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string };
-  tacnames?: { name: string; id: string | null; ignored: boolean }[]; squad?: { id: string; name: string; modex: string | null }[] };
+  tacnames?: { name: string; id: string | null; ignored: boolean }[]; squad?: { id: string; name: string; modex: string | null; lvl?: string }[] };
 const TX = {
   it: {
     title: "Post missione e debrief", must: "Devi ancora completare il debrief di {f}", mustD: "Basta che lo faccia uno del volo: clicca qui per compilarlo.", tacview: "Tacview ufficiale", noTac: "Nessun Tacview ancora.", upTac: "Carica il Tacview", files: "File e video dopo la missione", addFiles: "Aggiungi file", addLink: "Aggiungi link (video, foto…)", save: "Salva",
@@ -48,6 +49,7 @@ const TX = {
     signed: "Iscritti", others: "Altri membri", isAi: "È un'IA: non mostrarlo più",
     why: { db: "dal database", name: "dal nome", modex: "dal modex", none: "da assegnare", hand: "scelto a mano" },
     grpPlayers: "Probabili giocatori", maybeAi: "Probabile IA", grpMaybe: "Probabili IA", grpMaybeD: "Nomi che sembrano unità del Mission Editor. Se uno è un giocatore, sceglilo dal menu e passa sopra.", grpMarked: "Segnati come IA",
+    search: "Cerca…", aggr: "Aggressor", disT: "Dissocia un membro", disD: "Quando un membro è stato abbinato da solo a troppi nomi (per esempio «red» a tutte le unità rosse), sceglilo qui e togli tutti gli abbinamenti in un colpo.", disAll: "Dissocia tutto ({n})", disAi: "Segna tutti come IA", disOf: "Nomi abbinati a", disN1: "1 nome", disN: "{n} nomi", disMany: "⚠ troppi",
     nPresent: "{n} presenti", absentSigned: "Iscritti assenti (clicca per abbinarli):", byHand: "Presenti senza Tacview:", notSigned: "non iscritto",
     pickD: "{p} era iscritto ma non risulta nel Tacview. A quale nome Tacview corrisponde?", pickName: "— scegli un nome Tacview —", wasThere: "Era presente senza Tacview", free: "libero", now: "ora:",
     countAs: "Conta come", colSq: "Presenza 527th", colJatf: "Presenza JATF",
@@ -71,6 +73,7 @@ const TX = {
     signed: "Signed up", others: "Other members", isAi: "It's an AI: don't show it again",
     why: { db: "from the database", name: "from the name", modex: "from the modex", none: "to assign", hand: "picked by hand" },
     grpPlayers: "Likely players", maybeAi: "Likely AI", grpMaybe: "Likely AI", grpMaybeD: "Names that look like Mission Editor units. If one is a player, pick them from the menu and they move up.", grpMarked: "Marked as AI",
+    search: "Search…", aggr: "Aggressors", disT: "Unlink a member", disD: "When a member was matched on their own to too many names (say «red» to every red unit), pick them here and remove all the matches at once.", disAll: "Unlink all ({n})", disAi: "Mark all as AI", disOf: "Names matched to", disN1: "1 name", disN: "{n} names", disMany: "⚠ too many",
     nPresent: "{n} present", absentSigned: "Signed up but absent (click to match):", byHand: "Present without Tacview:", notSigned: "not signed up",
     pickD: "{p} signed up but isn't in the Tacview. Which Tacview name is them?", pickName: "— pick a Tacview name —", wasThere: "Was there without Tacview", free: "free", now: "now:",
     countAs: "Counts as", colSq: "527th attendance", colJatf: "JATF attendance",
@@ -121,6 +124,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [delAsk, setDelAsk] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
   const [statsKey, setStatsKey] = useState(0);
+  const [dis, setDis] = useState("");
   const pendingRan = useRef(false);
   // "Evento da DKS" (Tommy 8/12): the original Tacview DKS keeps for the op, read like an uploaded one.
   const dksRan = useRef(false);
@@ -169,6 +173,13 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     const v = tm?.map[name]; if (!v) return "none";
     const s = suggest(name, users(), d.tacnames ?? []);
     return s.id === v ? (s.why === "ai" ? "none" : s.why as keyof L["why"]) : "hand";
+  };
+  // Menu groups (Tommy 12/12): Iscritti, then the Aggressors, then the other members (cadets).
+  const pickGroups = (skip?: string): MPGroup[] => {
+    const inEv = new Set(st.rows.map((r) => r.id));
+    const rest = (d.squad ?? []).filter((u) => !inEv.has(u.id) && u.id !== skip);
+    const item = (u: { id: string; name: string; modex: string | null }) => ({ v: u.id, t: `${u.name}${u.modex ? ` (${u.modex})` : ""}` });
+    return [{ g: L.signed, items: st.rows.filter((r) => r.id !== skip).map((r) => ({ v: r.id, t: r.name })) }, { g: L.aggr, items: rest.filter((u) => u.lvl !== "cadet").map(item) }, { g: L.others, items: rest.filter((u) => u.lvl === "cadet").map(item) }].filter((g) => g.items.length);
   };
   const savePost = async (p: Post) => { setPost(p); await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "post", post: p }) }); };
   // origin: for the Registro dei Tacview. checked: the "already on the site?" question was
@@ -261,26 +272,41 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           const v = tm.map[p.name] ?? "", tag = v === AI ? null : tagOf(p.name);
           return <label key={p.name} className={v === AI && !p.doubt ? "isai" : ""}><span><b>{p.name}</b> <small className="meta">{p.aircraft}</small>{tag && <small className={`tmtag ${tag}`}>{L.why[tag]}</small>}</span>
             {v === AI && !p.doubt ? <button type="button" className="btn s o" onClick={() => postTm({ ...tm, map: { ...tm.map, [p.name]: "" } })}>{L.forget}</button>
-              : <select value={v} onChange={(e) => setTm({ ...tm, map: { ...tm.map, [p.name]: e.target.value } })}>
-                <option value="">{L.nobody}</option>
-                <optgroup label={L.signed}>{st.rows.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>
-                {(d.squad ?? []).some((u) => !st.rows.some((r) => r.id === u.id)) && <optgroup label={L.others}>{(d.squad ?? []).filter((u) => !st.rows.some((r) => r.id === u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}{u.modex ? ` (${u.modex})` : ""}</option>)}</optgroup>}
-                <option value={AI}>🤖 {p.doubt ? L.maybeAi : L.isAi}</option>
-              </select>}
+              : <MemberPick value={v} onChange={(x) => setTm({ ...tm, map: { ...tm.map, [p.name]: x } })} none={L.nobody} search={L.search} label={p.name} groups={pickGroups()} extra={[{ v: AI, t: `🤖 ${p.doubt ? L.maybeAi : L.isAi}` }]} />}
             {v !== AI && seatOf(p.aircraft) && (() => {
               const seat = seatOf(p.aircraft)!, cur = tm.crew?.[p.name] ?? [];
               const set = (i: number, id: string) => { const c = [...cur]; c[i] = id; setTm({ ...tm, crew: { ...tm.crew, [p.name]: c.filter(Boolean) } }); };
               return Array.from({ length: Math.min(seat.max, cur.length + 1) }, (_, i) => <span key={i} className="tmcrew"><small className="meta">{lang === "en" ? seat.en : seat.it}{seat.max > 1 ? ` ${i + 1}` : ""}</small>
-                <select value={cur[i] ?? ""} onChange={(e) => set(i, e.target.value)}>
-                  <option value="">{L.noCrew}</option>
-                  <optgroup label={L.signed}>{st.rows.filter((r) => r.id !== v).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</optgroup>
-                  {(d.squad ?? []).some((u) => !st.rows.some((r) => r.id === u.id)) && <optgroup label={L.others}>{(d.squad ?? []).filter((u) => u.id !== v && !st.rows.some((r) => r.id === u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}{u.modex ? ` (${u.modex})` : ""}</option>)}</optgroup>}
-                </select></span>);
+                <MemberPick value={cur[i] ?? ""} onChange={(x) => set(i, x)} none={L.noCrew} search={L.search} groups={pickGroups(v)} /></span>);
             })()}</label>;
           };
           // Players, names that only look like AI (the filter), names marked AI by hand (Tommy 11/12).
           const players = tm.pilots.filter((p) => tm.map[p.name] !== AI), maybe = tm.pilots.filter((p) => p.doubt && tm.map[p.name] === AI), marked = tm.pilots.filter((p) => !p.doubt && tm.map[p.name] === AI);
+          // Dissocia (Tommy 12/12): every name (and back seat) given to one member, removed at once.
+          const cnt = new Map<string, string[]>();
+          for (const [n, id] of Object.entries(tm.map)) if (id && id !== AI) cnt.set(id, [...(cnt.get(id) ?? []), n]);
+          for (const [n, ids] of Object.entries(tm.crew ?? {})) for (const id of ids) cnt.set(id, [...(cnt.get(id) ?? []), `${n} · ${seatOf(tm.pilots.find((p) => p.name === n)?.aircraft ?? "")?.[lang === "en" ? "en" : "it"] ?? ""}`]);
+          const ranked = [...cnt.entries()].sort((a, b) => b[1].length - a[1].length || nameOf(a[0]).localeCompare(nameOf(b[0])));
+          const who = cnt.has(dis) ? dis : ranked[0]?.[0] ?? "";
+          const mine = cnt.get(who) ?? [];
+          const nN = (k: number) => (k === 1 ? L.disN1 : L.disN.replace("{n}", String(k)));
+          const unlink = (ai: boolean) => {
+            const map = { ...tm.map };
+            for (const [n, id] of Object.entries(map)) if (id === who) map[n] = ai ? AI : "";
+            const crew = Object.fromEntries(Object.entries(tm.crew ?? {}).map(([n, ids]) => [n, ids.filter((x) => x !== who)]).filter(([, ids]) => (ids as string[]).length));
+            setTm({ ...tm, map, crew }); setDis("");
+          };
           return <>
+            {ranked.length > 0 && <div className="tmdis">
+              <p className="wlab">{L.disT}</p>
+              <p className="meta">{L.disD}</p>
+              <div className="wrow">
+                <MemberPick value={who} onChange={(x) => x && setDis(x)} none={L.nobody} search={L.search} groups={[{ g: L.disT, items: ranked.map(([id, ns]) => ({ v: id, t: `${nameOf(id)} · ${nN(ns.length)}${ns.length >= 3 ? ` ${L.disMany}` : ""}` })) }]} />
+                <button type="button" className="btn s" disabled={!mine.length} onClick={() => unlink(false)}>{L.disAll.replace("{n}", String(mine.length))}</button>
+                <button type="button" className="btn s o" disabled={!Object.values(tm.map).includes(who)} onClick={() => unlink(true)}>{L.disAi}</button>
+              </div>
+              {mine.length > 0 && <><p className="meta">{L.disOf} <b>{nameOf(who)}</b>:</p><div className="tmdchips">{mine.map((n) => <span key={n} className="tag o">{n}</span>)}</div></>}
+            </div>}
             <details className="tmmore fold" open><summary>{L.grpPlayers} <span className="fold-n">{players.length}</span></summary><div className="tmrows">{players.map(row)}</div></details>
             {maybe.length > 0 && <details className="tmmore fold"><summary>{L.grpMaybe} <span className="fold-n">{maybe.length}</span></summary><p className="meta">{L.grpMaybeD}</p><div className="tmrows">{maybe.map(row)}</div></details>}
             {marked.length > 0 && <details className="tmmore fold"><summary>{L.grpMarked} <span className="fold-n">{marked.length}</span></summary><div className="tmrows">{marked.map(row)}</div></details>}

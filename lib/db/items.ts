@@ -58,6 +58,12 @@ export async function deleteItems(event: string, kinds: ItemKind[], owner?: stri
   if (ref) q = q.where("ref", "=", ref);
   await q.execute();
 }
+/** Everything of one event (a mission deleted whole from the Registro dei Tacview). */
+export async function deleteAllItems(event: string) {
+  if (!event || event === "-") return;
+  const k = await db();
+  await k.deleteFrom("event_items").where("event_id", "=", event).execute();
+}
 /** One item per owner and kind (settings, a vote): replaced on write. */
 export async function putOwn<D>(event: string, kind: ItemKind, owner: string, data: D, ref: string | null = null) {
   const k = await db();
