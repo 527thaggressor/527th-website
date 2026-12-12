@@ -8,8 +8,8 @@ import { LANDING_STD } from "./landing-std.ts";
 import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
 import { seatOf } from "./crew.ts";
-import { gradeLanding, runwayOf } from "./landing.ts";
-import { slideDir, slideLevel } from "./heli.ts";
+import { gradeLanding, runwayOf, type RunwayLanding } from "./landing.ts";
+import { slideDir, slideLevel, heliApproach } from "./heli.ts";
 import { readCircuit } from "./circuit.ts";
 import { withDefaults, type Params } from "./stats-params.ts";
 
@@ -26,14 +26,24 @@ export type LogLoss = { e: number; p: number; at: number; by?: string; byId?: st
 export type LogFF = { e: number; p: number; at: number; target: string; victim?: string; victimId?: string; weapon?: string };
 export type LogShots = { e: number; p: number; weapon: string; aa: boolean; n: number; hits: number };
 export type LogPass = { e: number; p: number; id: string; at: number; ac: string; grade: Grade; wire?: number; night: boolean; case: 1 | 3; shitHot?: boolean; auto: boolean; result: "trap" | "bolter" | "wo"; comment?: string;
-  pat?: Pass["pattern"]; groove?: number; ramp?: number };
+  pat?: Pass["pattern"]; groove?: number; ramp?: number;
+  /** For the trends (Tommy 12/12): initial and break, the Case I pattern from the break to the groove
+   *  (m along the final course, m out to the left, ft; pk = where each checkpoint is in it) and the
+   *  Case III straight-in from the commence (nm from the ship, ft, m to the side). */
+  brkKt?: number; initKt?: number; initZ?: number; trk?: [number, number, number][]; pk?: Partial<Record<string, number>>; c3?: [number, number, number][] };
 /** A runway landing of the Landing Board (Tommy 8/12): points 5 → 1, D = destroyed (0),
  *  GA = go-around (doesn't count). id = the sortie's (a go-around: "<sortie>#ga<n>"). */
 export type LogLanding = { e: number; p: number; id: string; at: number; ac: string; pts: number | null; ga?: boolean; auto: boolean;
   night?: boolean; star?: boolean; long?: boolean; big?: boolean; off?: boolean; crash?: boolean; fpm?: number; place?: string;
   /** Grade of the visual circuit before it (Tommy 9/12: a bar under the round); none without a circuit. */ cg?: number;
   /** A helicopter landing (Tommy 11/12: a hexagon, its own tab); sl = the slide's direction (0 forward … 7, clockwise) when out of its window. */
-  heli?: boolean; sl?: number; /** Where a helicopter landed: field or ship (none = runway, pad, FARP, airport). */ site?: "field" | "ship" };
+  heli?: boolean; sl?: number; /** Where a helicopter landed: field or ship (none = runway, pad, FARP, airport). */ site?: "field" | "ship";
+  /** For the trends (Tommy 12/12): level of each graded item, touchdown from the aiming point (m) and off the
+   *  centreline (fraction of half the width), speed at the contact, the base; helicopters: slide (kt forward,
+   *  kt right), from a hover or not, approach angle; the visual circuit (values, levels, track: m along the
+   *  runway from the threshold, m out to the circuit side, ft, s to the contact). */
+  it?: Record<string, number>; al?: number; cr?: number; kt?: number; base?: string; sv?: [number, number]; hk?: string; ang?: string;
+  ci?: { f: "usaf" | "navy"; nb?: boolean; v: Record<string, number>; l: Record<string, number>; pts: [number, number, number, number][]; mk: Record<string, number> } };
 export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[]; landings: LogLanding[] };
 
 /** What one mission brings: its stats, who is who, the mission type of each pilot. */
@@ -84,7 +94,10 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
         const heli = !!l.hl && HELO_AC.test(acName(s.ac));
         const cg = heli ? undefined : readCircuit(l, P, runwayOf(l))?.grade;
         const sl = heli && slideLevel(l.hl!, P) > 0 ? slideDir(l.hl!.sl) : undefined;
-        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place, ...(heli ? { heli, sl, site: l.hl!.site } : {}) });
+        const rw = runwayOf(l), ci = heli ? undefined : circuitTrend(l, P, rw), ap = heli ? heliApproach(l.path!, P) : undefined;
+        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place, ...(heli ? { heli, sl, site: l.hl!.site } : {}),
+          it: Object.fromEntries(g.items.map((x) => [x.k, x.level])), ...(rw ? { al: Math.round(rw.along - rw.aim), cr: Math.round((rw.cross / (rw.wid / 2)) * 100) / 100, base: rw.ab } : {}), kt: l.kt !== undefined ? Math.round(l.kt) : undefined,
+          ...(heli ? { sv: l.hl!.sl, hk: l.hl!.kind, ang: ap?.kind } : {}), ...(ci ? { ci } : {}) });
       }
     }
     for (const x of moments) {
@@ -110,7 +123,8 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
     for (const x of live(m.stats.passes)) {
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined, pat: x.pattern && Object.keys(x.pattern).length ? x.pattern : undefined, groove: x.groove, ramp: x.ramp });
+      log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined, pat: x.pattern && Object.keys(x.pattern).length ? x.pattern : undefined, groove: x.groove, ramp: x.ramp,
+        brkKt: x.brkKt, initKt: x.initKt, initZ: x.initZ, ...passTrend(x) });
     }
   }
   return log;
@@ -472,4 +486,35 @@ export function totalRank(log: FlightLog, p: number, key: "sorties" | "hours" | 
   const v = (q: number) => totals(log, q, last)[key];
   const mine = v(p);
   return mine > 0 ? ps.filter((q) => v(q) > mine).length + 1 : 0;
+}
+
+/** The visual circuit, small enough for the trends: values and levels of each item, the track every ~4 s. */
+function circuitTrend(l: RunwayLanding, P: Params, rw: ReturnType<typeof runwayOf>): LogLanding["ci"] {
+  const c = rw && readCircuit(l, P, rw); if (!c) return undefined;
+  const side = Math.sign(c.dw.c === 0 ? -1 : c.pts.find((q) => Math.abs(q.c) > 800)?.c ?? -1) || -1;
+  const step = Math.max(1, Math.round(c.pts.length / 60));
+  const rel = (q?: { t: number }) => (q ? Math.round((q.t - c.td.t) * 10) / 10 : undefined);
+  const mk: Record<string, number> = {}; for (const [k, q] of [["brk", c.brk], ["abeam", c.abeam], ["perch", c.perch], ["roll", c.roll]] as const) { const v = rel(q); if (v !== undefined) mk[k] = v; }
+  return { f: c.fam, ...(c.nobreak ? { nb: true } : {}), v: Object.fromEntries(c.items.map((x) => [x.k, x.v])), l: Object.fromEntries(c.items.map((x) => [x.k, x.level])),
+    pts: c.pts.filter((_, i) => i % step === 0 || i === c.pts.length - 1).map((q) => [Math.round(q.a), Math.round(q.c * side), Math.round(q.h), Math.round((q.t - c.td.t) * 10) / 10]), mk };
+}
+
+/** Case I pattern from the break and Case III straight-in, small enough for the trends. */
+function passTrend(x: Pass): Pick<LogPass, "trk" | "pk" | "c3"> {
+  const out: Pick<LogPass, "trk" | "pk" | "c3"> = {};
+  if (x.case === 1 && x.track?.length && x.talt?.length && x.pidx?.break !== undefined) {
+    const i0 = x.pidx.break, n = x.track.length, step = Math.max(1, Math.round((n - i0) / 50));
+    const keys = new Set(Object.values(x.pidx).filter((v): v is number => v !== undefined));
+    const idx: number[] = []; for (let i = i0; i < n; i++) if ((i - i0) % step === 0 || keys.has(i) || i === n - 1) idx.push(i);
+    out.trk = idx.map((i) => [x.track[i][1], -x.track[i][0], x.talt![i] ?? 0]);
+    out.pk = Object.fromEntries(Object.entries(x.pidx).flatMap(([k, v]) => { if (v === undefined) return []; const j = idx.findIndex((i) => i >= v); return j < 0 ? (k === "groove" ? [[k, idx.length - 1]] : []) : [[k, j]]; }));
+  }
+  if (x.case === 3 && x.far?.length) {
+    const ps = [...x.far, ...(x.pre ?? []), ...(x.prof ?? [])];
+    let k = ps.length - 1; while (k > 0 && ps[k - 1][0] < ps[k][0]) k--;   // the straight-in: after the last turn of the holding
+    const a = ps.slice(k), out3: [number, number, number][] = [];
+    let last = Infinity; for (const [y, z, s] of a) { const nm = -y / 1852; if (last - nm >= 0.25 || nm < 0.05) { out3.push([Math.round(nm * 100) / 100, Math.round(z), Math.round(s)]); last = nm; } }
+    if (out3.length > 3) out.c3 = out3;
+  }
+  return out;
 }

@@ -155,10 +155,11 @@ export function useLandingDetail(log: FlightLog) {
 }
 
 /** The squadron's landings (public): one row per pilot, average of the last N and the rounds. */
-export function LandingBoard({ log, lang, params, only, heli }: { log: FlightLog; lang: L; params: Params; only?: string; /** Helicopters only (their own tab); else everything but them. */ heli?: boolean }) {
+export function LandingBoard({ log, lang, params, only, heli, last }: { log: FlightLog; lang: L; params: Params; only?: string; /** Helicopters only (their own tab); else everything but them. */ heli?: boolean; /** Only the row, no filters: how many marks (La mia Landing Board has its own filters). */ last?: number }) {
   const L = T[lang];
   const [f, setF] = useState<Filter>({});
-  const [n, setN] = useState(Number(params.ldLast ?? 20));
+  const [n0, setN] = useState(Number(params.ldLast ?? 20));
+  const n = last || n0;
   const fl = useMemo(() => filterLog(log, f), [log, f]);
   const d = useLandingDetail(log);
   const ls = (fl.landings ?? []).filter((x) => !!x.heli === !!heli);
@@ -170,8 +171,8 @@ export function LandingBoard({ log, lang, params, only, heli }: { log: FlightLog
   return (
     <div className="stx">
       {!only && <><p className="sub">{heli ? L.leadH : L.lead}</p><StatsNote lang={lang} /></>}
-      <FilterBar log={log} f={f} setF={setF} lang={lang} />
-      <div className="sfilt"><span className="sf"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.n}` }))} /></span></div>
+      {!last && <><FilterBar log={log} f={f} setF={setF} lang={lang} />
+      <div className="sfilt"><span className="sf"><span className="lab">{L.last}</span><Dropdown label={L.last} value={String(n)} onChange={(v) => setN(Number(v))} items={[5, 10, 20, 30].map((x) => ({ v: String(x), t: `${x} ${L.n}` }))} /></span></div></>}
       {!only && <details className="fold" style={{ margin: "4px 0 10px" }}><summary>{L.legend}</summary><div style={{ marginTop: 10 }}>{heli ? <LHLegend lang={lang} /> : <LLegend lang={lang} />}</div></details>}
       {rows.length ? <div className="swrap"><table className="gboard"><thead><tr><th>{L.pilot}</th><th>{L.avg}</th><th>{L.last} {n} <span className="recent">· {lang === "en" ? "most recent on the left" : "il più recente a sinistra"}</span></th></tr></thead><tbody>
         {withCadets(rows, (r) => !!fl.pilots[r.p]?.cadet, lang, 3, (r) => <tr key={r.p}>
@@ -300,14 +301,16 @@ function ApproachTable({ land, ac, P, lang }: { land: RunwayLanding; ac: string;
 }
 
 /** Landing Board page: the two tabs (Tommy 8/12: "Greenie Board · appontaggi" and "Atterraggi"). */
+/** The tab in the link, keeping the rest (?p= on La mia Landing Board). */
+const setQ = (t: string) => { const q = new URLSearchParams(location.search); q.set("t", t); history.replaceState(null, "", `?${q}`); };
 export function LandingTabs({ lang, greenie, landings, helis, start, names }: { lang: L; greenie: React.ReactNode; landings: React.ReactNode; helis?: React.ReactNode; start?: "g" | "l" | "h"; /** Tab names (the Zona page uses its own) */ names?: [string, string] }) {
   const [tab, setTab] = useState<"g" | "l" | "h">(start ?? "g");
   return (
     <div>
       <div className="htabs ltabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "g"} className={tab === "g" ? "on" : ""} onClick={() => { setTab("g"); history.replaceState(null, "", "?t=greenie"); }}>{names?.[0] ?? "Greenie Board"}</button>
-        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); history.replaceState(null, "", "?t=atterraggi"); }}>{names?.[1] ?? "Landing Board"}</button>
-        {helis && <button type="button" role="tab" aria-selected={tab === "h"} className={tab === "h" ? "on" : ""} onClick={() => { setTab("h"); history.replaceState(null, "", "?t=elicotteri"); }}>{lang === "en" ? "Helicopters" : "Elicotteri"}</button>}
+        <button type="button" role="tab" aria-selected={tab === "g"} className={tab === "g" ? "on" : ""} onClick={() => { setTab("g"); setQ("greenie"); }}>{names?.[0] ?? "Greenie Board"}</button>
+        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); setQ("atterraggi"); }}>{names?.[1] ?? "Landing Board"}</button>
+        {helis && <button type="button" role="tab" aria-selected={tab === "h"} className={tab === "h" ? "on" : ""} onClick={() => { setTab("h"); setQ("elicotteri"); }}>{lang === "en" ? "Helicopters" : "Elicotteri"}</button>}
       </div>
       <div hidden={tab !== "g"}>{greenie}</div>
       <div hidden={tab !== "l"}>{landings}</div>

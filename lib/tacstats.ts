@@ -14,7 +14,7 @@
 //   the LSO; DCS's "no comms" is ignored: only the landing counts.
 import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
 import { withDefaults, num, range, win, type Params } from "./stats-params.ts";
-import { readLanding, type RunwayLanding } from "./landing.ts";
+import { readLanding, windows, type RunwayLanding } from "./landing.ts";
 import { nearRunway } from "./runways.ts";
 
 export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
@@ -512,11 +512,20 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
         return { gs: r1(gs, 2), lu: r1(lu, 2), h: Math.round(h), s: r1(x, 1) };
       };
       for (const [k, d] of [["X", 0.75 * NM], ["IM", 0.5 * NM], ["IC", 0.25 * NM], ["AR", 60]] as const) { const v = at(d); if (v) pts[k] = v; }
-      // AoA (when the file has it): average over each part of the groove.
-      if (o.props.AOA) for (const [k, d0, d1] of [["X", 0.9, 0.6], ["IM", 0.6, 0.35], ["IC", 0.35, 0.1], ["AR", 0.1, 0]] as const) {
-        const vs = prof.flatMap(([y], i) => (-y <= d0 * NM && -y >= d1 * NM ? [propAt(o, "AOA", ptime[i])] : [])).filter((v): v is number => v !== undefined);
-        if (vs.length && pts[k]) pts[k]!.aoa = r1(vs.reduce((x, y) => x + y, 0) / vs.length);
+      // AoA: recorded, or pitch − flight path angle (Tommy 9/12: the cursor on the glideslope chart shows it;
+      // 12/12: also for the sections and the F / SLO calls, the server's recordings never have it).
+      const aoaAt = (u: number): number | undefined => {
+        if (o.props.AOA) return propAt(o, "AOA", u);
+        const k = idxAt(o, u), pit = o.pitch?.[k]; if (pit === undefined || !isFinite(pit)) return undefined;
+        const v = velAt(o, u, 1); return v.gs > 20 ? pit - deg(Math.atan2(v.vz, v.gs)) : undefined;
+      };
+      // Median over each part of the groove: a single bad sample doesn't move it.
+      for (const [k, d0, d1] of [["X", 0.9, 0.6], ["IM", 0.6, 0.35], ["IC", 0.35, 0.1], ["AR", 0.1, 0]] as const) {
+        const vs = prof.flatMap(([y], i) => (-y <= d0 * NM && -y >= d1 * NM ? [aoaAt(ptime[i])] : [])).filter((v): v is number => v !== undefined && isFinite(v)).sort((x, y) => x - y);
+        if (vs.length && pts[k]) pts[k]!.aoa = r1(vs[Math.floor(vs.length / 2)]);
       }
+      // On-speed window of this aircraft (Standard e parametri › velivoli): F/A-18C 7.4–8.8°, F-14 9.4–11.3°…
+      const onSpeed = windows(o.name || o.type, P).aoa ?? (range(P, "aoa")[0] === range(P, "aoa")[1] ? [num(P, "aoa") - 0.7, num(P, "aoa") + 0.7] as [number, number] : range(P, "aoa"));
       let wire: number | undefined, tdY: number | undefined;
       if (onDeck !== null && stopped) {
         const f2 = frame(o, c, onDeck, angled);
@@ -524,7 +533,7 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       }
       // Grade: deviations at the ramp or in close are worse; cut for the dangerous ones.
       // At the ramp a metre is a big angle: there the deviation is judged in feet and metres.
-      const dv = (k: "X" | "IM" | "IC" | "AR") => { const v = pts[k]; if (!v) return 0; return k === "AR" ? Math.max(DEV(v.h ?? 0, 5, 10), DEV(v.s ?? 0, 3, 6)) : Math.max(DEV(v.gs, gsLo, gsHi), DEV(v.lu, luLo, luHi)); };
+      const dv = (k: "X" | "IM" | "IC" | "AR") => { const v = pts[k]; if (!v) return 0; return Math.max(k === "AR" ? Math.max(DEV(v.h ?? 0, 5, 10), DEV(v.s ?? 0, 3, 6)) : Math.max(DEV(v.gs, gsLo, gsHi), DEV(v.lu, luLo, luHi)), aoaDev(v.aoa, onSpeed)); };
       const worst = Math.max(dv("X"), dv("IM"), dv("IC"), dv("AR"));
       const ar = pts.AR;
       let grade: Grade;
@@ -629,12 +638,6 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       // Before the groove: the turn to final and the descent, every second (behind the ramp only).
       const pre: [number, number, number][] = [];
       const aoaS: [number, number][] = [], spdS: [number, number][] = [];
-      // AoA: recorded, or pitch − flight path angle (Tommy 9/12: the cursor on the glideslope chart shows it).
-      const aoaAt = (u: number): number | undefined => {
-        if (o.props.AOA) return propAt(o, "AOA", u);
-        const k = idxAt(o, u), pit = o.pitch?.[k]; if (pit === undefined || !isFinite(pit)) return undefined;
-        const v = velAt(o, u, 1); return v.gs > 20 ? pit - deg(Math.atan2(v.vz, v.gs)) : undefined;
-      };
       const ktAt = (u: number) => { const ias = o.props.IAS ? propAt(o, "IAS", u) : undefined; return Math.round((ias ?? velAt(o, u, 1).tas) * KT); };
       for (let u = Math.max(t0, start - 120); u < start; u += 1) {
         const f2 = frame(o, c, u, angled); if (!f2 || f2.y > 0 || f2.y < -4 * NM) continue;
@@ -645,14 +648,16 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       prof.forEach(([y], i) => { if (i % 2) return; const al = aoaAt(ptime[i]); if (al !== undefined) aoaS.push([y, r1(al)]); spdS.push([y, ktAt(ptime[i])]); });
       const step = Math.max(1, Math.ceil(prof.length / 60));
       out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true, ...(shitHot ? { shitHot } : {}), ...(brkKt !== undefined ? { brkKt, brkG } : {}), ...(initKt !== undefined ? { initKt, initZ } : {}),
-        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
+        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi, onSpeed), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
     }
   }
   return out;
 }
 
 /** The LSO's shorthand from the deviations: (LO)X = a little low at the start, _LUL_IC = a lot lined up left in close. */
-export function lsoComment(pts: Pass["pts"], result: Pass["result"], gsLo: number, gsHi: number, luLo: number, luHi: number) {
+/** How far the AoA is out of the on-speed window: 0 in, 1 within 1°, 2 beyond. */
+export const aoaDev = (a: number | undefined, w?: [number, number]) => (a === undefined || !w ? 0 : a < w[0] ? (w[0] - a <= 1 ? 1 : 2) : a > w[1] ? (a - w[1] <= 1 ? 1 : 2) : 0);
+export function lsoComment(pts: Pass["pts"], result: Pass["result"], gsLo: number, gsHi: number, luLo: number, luHi: number, onSpeed?: [number, number]) {
   const parts: string[] = [];
   for (const k of ["X", "IM", "IC", "AR"] as const) {
     const v = pts[k]; if (!v) continue;
@@ -660,6 +665,8 @@ export function lsoComment(pts: Pass["pts"], result: Pass["result"], gsLo: numbe
     const mark = (code: string, lvl: number) => (lvl === 1 ? `(${code})` : `_${code}_`);
     if (g) parts.push(mark(v.gs > 0 ? "HI" : "LO", g) + k);
     if (l) parts.push(mark(v.lu > 0 ? "LUR" : "LUL", l) + k);
+    const a = aoaDev(v.aoa, onSpeed);   // high AoA = slow, low AoA = fast
+    if (a) parts.push(mark(v.aoa! > onSpeed![1] ? "SLO" : "F", a) + k);
   }
   if (result === "bolter") parts.push("BOLTER");
   if (result === "wo") parts.push("WO");
