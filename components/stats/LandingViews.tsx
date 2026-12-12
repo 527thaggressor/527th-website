@@ -251,19 +251,43 @@ export function PitchView({ land, ideal, lang }: { land: RunwayLanding; ideal?: 
 /** The runway from above (Tommy 9/12, "Taratura pista ICAO"): the marks of its length class in
  *  their real size (width ×2), the bands of the touchdown point from the aiming point's centre,
  *  the whole runway above with the zoomed part boxed, the approach and the contact. */
+/** The runway's paint seen from above (ICAO marks of its class): asphalt, edges, threshold stripes,
+ *  number, centreline, aiming point and touchdown zone pairs. X and Y may be zoomed: sizes come from
+ *  their differences. Shared by the landing's detail and "Dove tocchi". */
+export function RunwayMarks({ len, wid, aim, name, end, Z1, X, Y, fs, opp, dashTo = end }: { len: number; wid: number; aim: number; name: string; end: number; Z1: number; X: (a: number) => number; Y: (c: number) => number; fs: number; /** The opposite end, drawn mirrored over the same asphalt. */ opp?: boolean; dashTo?: number }) {
+  const m = marksOf(len), half = wid / 2;
+  const R = (a0: number, l: number, c0: number, w: number, f = "#eee") => { const xa = X(a0), xb = X(a0 + l), ya = Y(c0), yb = Y(c0 + w); return <rect key={`${a0}|${c0}`} x={q(Math.min(xa, xb))} y={q(Math.min(ya, yb))} width={q(Math.abs(xb - xa))} height={Math.max(1, q(Math.abs(yb - ya)))} fill={f} />; };
+  const n = thrStripes(wid), inner = Math.min(half - 3, 27), sw = inner / (2 * n);
+  const dashes: number[] = []; for (let f = 36 + m.thL; f + m.cS <= Math.min(end - 6, dashTo); f += m.cS + m.cG) dashes.push(f);
+  return <g>
+    {!opp && <><rect x={X(0)} y={Y(-half)} width={q(X(end) - X(0))} height={q(Y(half) - Y(-half))} fill="#3b3d44" />
+    {end < Z1 && <line x1={X(end)} x2={X(end)} y1={Y(-half)} y2={Y(half)} stroke="#fff" strokeWidth={1.5} />}
+    {R(0, end, -half, 0.9)}{R(0, end, half - 0.9, 0.9)}</>}
+    {Array.from({ length: n }, (_, i) => [-1, 1].map((sd) => { const o = sw + i * 2 * sw; return R(6, m.thL, sd < 0 ? -(o + sw) : o, sw); }))}
+    <text transform={`translate(${X(m.thL + 18)},${Y(0)}) rotate(${opp ? -90 : 90})`} fill="#eee" fontFamily="var(--display)" fontWeight={700} fontSize={fs} textAnchor="middle" dominantBaseline="central">{name}</text>
+    {dashes.map((f) => R(f, m.cS, -0.45, 0.9))}
+    {[-1, 1].map((sd) => R(aim - m.aL / 2, m.aL, sd < 0 ? -(m.aS / 2 + m.aW) : m.aS / 2, m.aW, "#fff"))}
+    {tdzPairs(len, aim).flatMap((p) => m.pat === "A" ? [-1, 1].map((sd) => R(p.at, m.tL, sd < 0 ? -(m.aS / 2 + 3) : m.aS / 2, 3))
+      : Array.from({ length: p.n }, (_, j) => j).flatMap((j) => [-1, 1].map((sd) => { const o = m.aS / 2 + j * 3.3; return R(p.at, m.tL, sd < 0 ? -(o + 1.8) : o, 1.8); })))}
+  </g>;
+}
+
+/** The touchdown bands along a runway (from, to, colour, name), threshold to past the TDZ. */
+export function rwBands(len: number, aim: number, tdz: number, P: Params, Z0: number, Z1: number, lang: L): [number, number, string, string][] {
+  const W0 = V[lang], z = zonesOf(len, P);
+  const s1 = Math.max(0, aim - z.s), o1 = aim - z.ob, o2 = aim + z.oa, l2 = Math.min(tdz, aim + z.l);
+  return [[Z0, 0, C.grey, W0.off], [0, s1, C.bad, W0.short2], [s1, o1, C.warn, W0.short1], [o1, o2, C.ok, W0.ok], [o2, l2, C.warn, W0.long1], [l2, tdz, C.bad, W0.long2], [tdz, Z1, C.grey, W0.L]];
+}
+
 export function RunwayView({ land, rw, P, lang }: { land: RunwayLanding; rw: OnRunway; P: Params; lang: L }) {
   const W0 = V[lang], loc = lang === "en" ? "en-GB" : "it-IT";
-  const m = marksOf(rw.len), half = rw.wid / 2, tdz = tdzOf(rw, P), z = zonesOf(rw.len, P);
+  const half = rw.wid / 2, tdz = tdzOf(rw, P), z = zonesOf(rw.len, P);
   const W = 1140, Z0 = -120, Z1 = Math.min(rw.len + 40, Math.max(tdz + 250, rw.along + 250, rw.aim + z.l + 150));
   const sx = (W - 40) / (Z1 - Z0), sy = VIEW.rwy.sy * sx;
   const H = Math.max(230, rw.wid * sy + 170), yc = 64 + (H - 64) / 2 - 6;
   const X = (a: number) => q(20 + (a - Z0) * sx), Y = (c: number) => q(yc + c * sy);
-  const R = (a0: number, len: number, c0: number, w: number, f = "#eee") => <rect key={`${a0}|${c0}`} x={X(a0)} y={Y(c0)} width={q(len * sx)} height={Math.max(1, q(w * sy))} fill={f} />;
   const end = Math.min(rw.len, Z1);
-  const n = thrStripes(rw.wid), inner = Math.min(half - 3, 27), sw = inner / (2 * n);
-  const dashes: number[] = []; for (let f = 36 + m.thL; f + m.cS <= end - 6; f += m.cS + m.cG) dashes.push(f);
-  const s1 = Math.max(0, rw.aim - z.s), o1 = rw.aim - z.ob, o2 = rw.aim + z.oa, l2 = Math.min(tdz, rw.aim + z.l), by = Y(-half) - 26;
-  const seg: [number, number, string, string][] = [[Z0, 0, C.grey, W0.off], [0, s1, C.bad, W0.short2], [s1, o1, C.warn, W0.short1], [o1, o2, C.ok, W0.ok], [o2, l2, C.warn, W0.long1], [l2, tdz, C.bad, W0.long2], [tdz, Z1, C.grey, W0.L]];
+  const by = Y(-half) - 26, seg = rwBands(rw.len, rw.aim, tdz, P, Z0, Z1, lang);
   const pts = finalLeg(land.path ?? []).filter((p) => rw.along + p[0] >= Z0).map((p) => `${X(rw.along + p[0])},${Y(rw.cross + p[1])}`);
   const tdX = X(rw.along), tdY = Y(rw.cross), zone = zoneAt(rw, rw.along, P);
   const OW = W - 60, ox = (a: number) => q(20 + (a / rw.len) * OW), oy = 12;
@@ -275,15 +299,7 @@ export function RunwayView({ land, rw, P, lang }: { land: RunwayLanding; rw: OnR
       <rect x={ox(Math.max(0, Z0))} y={oy - 3} width={ox(Math.min(Z1, rw.len)) - ox(Math.max(0, Z0))} height={13} fill="none" stroke={C.mute} strokeDasharray="3 3" />
       <circle cx={ox(Math.max(0, Math.min(rw.len, rw.along)))} cy={oy + 3.5} r={3.5} fill="#fff" />
       <text x={20 + OW} y={oy + 20} fill={C.mute} fontSize={10} textAnchor="end">{W0.whole} {rw.len.toLocaleString(loc)} × {rw.wid} m · {W0.zoom}</text>
-      <rect x={X(0)} y={Y(-half)} width={q((end - 0) * sx)} height={q(rw.wid * sy)} fill="#3b3d44" />
-      {end < Z1 && <line x1={X(end)} x2={X(end)} y1={Y(-half)} y2={Y(half)} stroke="#fff" strokeWidth={1.5} />}
-      {R(0, end, -half, 0.9)}{R(0, end, half - 0.9, 0.9)}
-      {Array.from({ length: n }, (_, i) => [-1, 1].map((sd) => { const o = sw + i * 2 * sw; return R(6, m.thL, sd < 0 ? -(o + sw) : o, sw); }))}
-      <text transform={`translate(${X(m.thL + 18)},${yc}) rotate(90)`} fill="#eee" fontFamily="var(--display)" fontWeight={700} fontSize={Math.max(9, Math.min(9 * sx * 1.35, 22))} textAnchor="middle" dominantBaseline="central">{rw.name}</text>
-      {dashes.map((f) => R(f, m.cS, -0.45, 0.9))}
-      {[-1, 1].map((sd) => R(rw.aim - m.aL / 2, m.aL, sd < 0 ? -(m.aS / 2 + m.aW) : m.aS / 2, m.aW, "#fff"))}
-      {tdzPairs(rw.len, rw.aim).flatMap((p) => m.pat === "A" ? [-1, 1].map((sd) => R(p.at, m.tL, sd < 0 ? -(m.aS / 2 + 3) : m.aS / 2, 3))
-        : Array.from({ length: p.n }, (_, j) => j).flatMap((j) => [-1, 1].map((sd) => { const o = m.aS / 2 + j * 3.3; return R(p.at, m.tL, sd < 0 ? -(o + 1.8) : o, 1.8); })))}
+      <RunwayMarks len={rw.len} wid={rw.wid} aim={rw.aim} name={rw.name} end={end} Z1={Z1} X={X} Y={Y} fs={Math.max(9, Math.min(9 * sx * 1.35, 22))} />
       {seg.map(([a, b, c, t], k) => b > a && <g key={k}><rect x={X(a)} y={by} width={q((b - a) * sx)} height={8} fill={c} />{(b - a) * sx > 56 && <text x={(X(a) + X(b)) / 2} y={by - 6} fill={c === C.grey ? C.mute : c} fontSize={10.5} textAnchor="middle">{t}</text>}</g>)}
       {[0, tdz].map((a) => <line key={a} x1={X(a)} x2={X(a)} y1={by - 2} y2={Y(half) + 4} stroke="#fff" strokeWidth={1.2} strokeDasharray="4 4" />)}
       <text x={X(0)} y={Y(half) + 18} fill="#fff" fontSize={10.5} textAnchor="middle">{W0.thr}</text>
@@ -295,4 +311,11 @@ export function RunwayView({ land, rw, P, lang }: { land: RunwayLanding; rw: OnR
       {[0, 150, 300, 450, 600, 750, 900, 1050, 1200, 1500, 2000, 2500, 3000].filter((a) => a <= Z1).map((a) => <text key={a} x={X(a)} y={H - 6} fill={C.mute} fontSize={10} textAnchor="middle">{a} m</text>)}
     </svg>
   );
+}
+
+/** The opposite end's number: heading + 180°, L and R swapped (31L → 13R). */
+export function oppName(n: string) {
+  const m = /^(\d{1,2})([LRC]?)$/.exec(n.trim()); if (!m) return "";
+  const h = ((+m[1] + 18 - 1) % 36) + 1;
+  return `${String(h).padStart(2, "0")}${m[2] === "L" ? "R" : m[2] === "R" ? "L" : m[2]}`;
 }
