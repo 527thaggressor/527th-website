@@ -41,10 +41,10 @@ export function useZoom(W: number, H: number, max = 12) {
   };
   /** From the chart's own coordinates to the zoomed ones. */
   const zx = (x: number) => x * z.k + z.tx, zy = (y: number) => y * z.k + z.ty;
-  const controls = (en: boolean) => (
+  const controls = (en: boolean, mid: () => { x: number; y: number } = () => ({ x: W / 2, y: H / 2 })) => (
     <span className="zctl">
-      <button type="button" aria-label={en ? "Zoom in" : "Ingrandisci"} onClick={() => zoomAt({ x: W / 2, y: H / 2 }, 1.6)}>+</button>
-      <button type="button" aria-label={en ? "Zoom out" : "Rimpicciolisci"} onClick={() => zoomAt({ x: W / 2, y: H / 2 }, 1 / 1.6)} disabled={z.k === 1}>−</button>
+      <button type="button" aria-label={en ? "Zoom in" : "Ingrandisci"} onClick={() => zoomAt(mid(), 1.6)}>+</button>
+      <button type="button" aria-label={en ? "Zoom out" : "Rimpicciolisci"} onClick={() => zoomAt(mid(), 1 / 1.6)} disabled={z.k === 1}>−</button>
       <button type="button" aria-label={en ? "Back to the whole view" : "Torna alla vista intera"} onClick={() => setZ({ k: 1, tx: 0, ty: 0 })} disabled={z.k === 1}>⟲</button>
     </span>
   );
