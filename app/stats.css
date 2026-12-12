@@ -327,4 +327,5 @@
 .ztip small{display:block;margin-top:4px}
 .mygr .zf{margin:0 0 8px}
 .mygr .zover{display:block;cursor:pointer;margin:0 0 4px}
-.mygr .zscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#5b6170 transparent}
+.mygr .zscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.mygr .zscroll::-webkit-scrollbar{display:none}
