@@ -261,6 +261,15 @@ export async function confirmedOf(event: string): Promise<{ at: string; by: stri
   return r.length ? { at: r[0].at, by: r[0].by_name ?? "", count: r.length, col: r[0].col } : null;
 }
 
+/** How many attendances each mission gave (Registro dei Tacview: «togli anche le presenze»). */
+export async function attCounts(): Promise<Map<string, number>> {
+  const k = await db();
+  const r = await k.selectFrom("att_log").select(["event_id"]).where("event_id", "is not", null).execute();
+  const m = new Map<string, number>();
+  for (const x of r) if (x.event_id) m.set(x.event_id, (m.get(x.event_id) ?? 0) + 1);
+  return m;
+}
+
 export async function history(key: string) {
   const k = await db();
   return (await k.selectFrom("att_log").selectAll().where("pilot_key", "=", key).orderBy("at", "desc").limit(300).execute())

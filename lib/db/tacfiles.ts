@@ -9,18 +9,20 @@ export async function tacRows(): Promise<TacRow[]> {
   const files = await it.itemsOfKind<TacFile>(["tacfile"]);
   const posts = await it.itemsOfKind<Post>(["post"]);
   const off = new Map(posts.map((p) => [p.event, p.data.tacview]));
+  const att = await (await import("./presenze.ts")).attCounts().catch(() => new Map<string, number>());
+  const more = (e: { id: string; meta: { imported?: boolean } }) => ({ ...(e.meta.imported ? { imported: true } : {}), ...(att.get(e.id) ? { att: att.get(e.id) } : {}) });
   const rows: TacRow[] = [];
   for (const f of files) {
     const e = evs.get(f.event);
     if (!e) continue;
     const o = off.get(f.event);
-    rows.push({ ...f.data, event: f.event, title: e.event.title, date: e.event.date, at: f.at, test: !!e.meta.test || undefined, ...(o && o.name === f.data.name && (o.size ?? 0) === f.data.size ? { official: true, fileId: o.id } : {}) });
+    rows.push({ ...f.data, event: f.event, title: e.event.title, date: e.event.date, at: f.at, test: !!e.meta.test || undefined, ...more(e), ...(o && o.name === f.data.name && (o.size ?? 0) === f.data.size ? { official: true, fileId: o.id } : {}) });
   }
   // Before the registry: the official Tacview of each mission, with no fingerprint.
   for (const p of posts) {
     const t = p.data.tacview, e = evs.get(p.event);
     if (!t || !e || rows.some((r) => r.event === p.event && r.name === t.name && r.size === (t.size ?? 0))) continue;
-    rows.push({ sha: "", name: t.name, size: t.size ?? 0, origin: e.meta.imported ? "panel" : "post", event: p.event, title: e.event.title, date: e.event.date, at: p.at, test: !!e.meta.test || undefined, legacy: true, official: true, fileId: t.id });
+    rows.push({ sha: "", name: t.name, size: t.size ?? 0, origin: e.meta.imported ? "panel" : "post", event: p.event, title: e.event.title, date: e.event.date, at: p.at, test: !!e.meta.test || undefined, ...more(e), legacy: true, official: true, fileId: t.id });
   }
   return rows.sort((a, b) => b.at.localeCompare(a.at));
 }

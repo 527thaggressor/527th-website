@@ -8,7 +8,9 @@ import { GRADE_STYLE } from "@/lib/greenie";
 import { circuitStd } from "@/lib/circuit";
 import { CIRCUIT_ITEMS, type CircuitStd } from "@/lib/circuit-std";
 import { num, range, win, type Params } from "@/lib/stats-params";
+import { useId } from "react";
 import { ROUND_COLOR } from "./Landing";
+import { useZoom } from "./useZoom";
 
 type L = "it" | "en";
 type W = [number, number];
@@ -18,7 +20,8 @@ const nf = (v: number, lang: L, d = 0) => v.toLocaleString(lang === "en" ? "en-G
 const avgOf = (xs: number[]) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null);
 
 type Bar = { k: string; name: string; my: number[]; sq: number[]; w: W; unit: string; d?: number };
-type Track = { pts: [number, number][]; col: string; last?: boolean };
+/** mk: the checkpoints on the track (along, across, "name · height"). */
+type Track = { pts: [number, number][]; col: string; last?: boolean; mk?: [number, number, string][] };
 type Band = { x0: number; x1: number; w: W };
 const inW = (b: Bar, xs: number[]) => xs.filter((v) => v >= b.w[0] && v <= b.w[1]).length;
 
@@ -35,28 +38,39 @@ function Bars({ bars, lang }: { bars: Bar[]; lang: L }) {
   })}</>;
 }
 
-/** All of them from above, the same scale, the standard dashed. */
-function TopAll({ tracks, std, ground, legend, W = 640, H = 300 }: { tracks: Track[]; std: [number, number][]; ground: (X: (a: number) => number, Y: (c: number) => number, sc: number) => React.ReactNode; legend: string; W?: number; H?: number }) {
+/** All of them from above, the same scale, the standard dashed; zoom and pan (Tommy 12/12). The checkpoints
+ *  are dots on every track, with their name and height on the latest. */
+function TopAll({ tracks, std, ground, legend, lang, W = 640, H = 300 }: { tracks: Track[]; std: [number, number][]; ground: (X: (a: number) => number, Y: (c: number) => number, sc: number) => React.ReactNode; legend: string; lang: L; W?: number; H?: number }) {
+  const Z = useZoom(W, H), cid = useId().replace(/:/g, "");
   const all = [...tracks.flatMap((t) => t.pts), ...std];
   const a0 = Math.min(...all.map((p) => p[0])) - 200, a1 = Math.max(...all.map((p) => p[0])) + 200, c0 = Math.min(...all.map((p) => p[1]), 0) - 250, c1 = Math.max(...all.map((p) => p[1])) + 250;
   const sc = Math.min((W - 20) / (a1 - a0), (H - 30) / (c1 - c0));
-  const X = (a: number) => 10 + (a - a0) * sc, Y = (c: number) => H - 22 - (c - c0) * sc;
+  const X = (a: number) => Z.zx(10 + (a - a0) * sc), Y = (c: number) => Z.zy(H - 22 - (c - c0) * sc);
   const pl = (ps: [number, number][]) => ps.map(([a, c]) => `${X(a).toFixed(1)},${Y(c).toFixed(1)}`).join(" ");
-  return <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={legend}>
-    <rect x={0} y={0} width={W} height={H} fill="#22271f" />
-    {ground(X, Y, sc)}
-    <polyline points={pl(std)} fill="none" stroke="#6fd897" strokeDasharray="6 5" strokeWidth={1.6} />
-    {[...tracks].sort((a, b) => Number(!!a.last) - Number(!!b.last)).map((t, i) => <polyline key={i} points={pl(t.pts)} fill="none" stroke={t.last ? "#fff" : t.col} strokeWidth={t.last ? 2.2 : 1.3} opacity={t.last ? 1 : 0.65} />)}
-    <text x={W - 8} y={H - 7} fill="#9a9ea6" fontSize={10.5} textAnchor="end">{legend}</text>
-  </svg>;
+  const sorted = [...tracks].sort((a, b) => Number(!!a.last) - Number(!!b.last));
+  return <div className="zwrap">{Z.controls(lang === "en")}
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={legend} {...Z.bind}>
+      <defs><clipPath id={cid}><rect x={0} y={0} width={W} height={H} /></clipPath></defs>
+      <rect x={0} y={0} width={W} height={H} fill="#22271f" />
+      <g clipPath={`url(#${cid})`}>
+        {ground(X, Y, sc * Z.k)}
+        <polyline points={pl(std)} fill="none" stroke="#6fd897" strokeDasharray="6 5" strokeWidth={1.6} />
+        {sorted.map((t, i) => <polyline key={i} points={pl(t.pts)} fill="none" stroke={t.last ? "#fff" : t.col} strokeWidth={t.last ? 2.2 : 1.3} opacity={t.last ? 1 : 0.65} />)}
+        {sorted.map((t, i) => (t.mk ?? []).map(([a, c, n], j) => <g key={`${i}-${j}`}><circle cx={X(a)} cy={Y(c)} r={t.last ? 4 : 2.6} fill={t.last ? "#fff" : t.col} stroke="#111" strokeWidth={0.6} />
+          {t.last && <text x={X(a) + 7} y={Y(c) - 7} fill="#fff" fontSize={11} stroke="#22271f" strokeWidth={3} paintOrder="stroke">{n}</text>}</g>))}
+      </g>
+      <text x={W - 8} y={H - 7} fill="#9a9ea6" fontSize={10.5} textAnchor="end" stroke="#22271f" strokeWidth={3} paintOrder="stroke">{legend}</text>
+    </svg></div>;
 }
 
 /** Height along it: every one on the same axis, the standard as green bands (and a dashed profile). */
-function HAll({ series, bands, xs, x0, x1, std, W = 1140, H = 210 }: { series: { pts: [number, number][]; last?: boolean }[]; bands: Band[]; xs: [number, string][]; x0: number; x1: number; std?: [number, number][]; W?: number; H?: number }) {
+/** corr: a band that follows the standard (x, lowest, highest), like the stretches flown at a set rate. */
+function HAll({ series, bands, xs, x0, x1, std, corr, W = 1140, H = 210 }: { series: { pts: [number, number][]; last?: boolean }[]; bands: Band[]; xs: [number, string][]; x0: number; x1: number; std?: [number, number][]; corr?: [number, number, number][][]; W?: number; H?: number }) {
   const hMax = Math.ceil((Math.max(0, ...series.flatMap((s) => s.pts.filter((p) => p[0] >= x0 && p[0] <= x1).map((p) => p[1])), ...bands.map((b) => b.w[1])) + 100) / 250) * 250;
   const step = hMax > 4000 ? 2000 : 500, pl = 54, pb = 24;
-  const tx = (x: number) => pl + ((x - x0) / (x1 - x0)) * (W - pl - 16), hy = (h: number) => H - pb - (Math.min(h, hMax) / hMax) * (H - pb - 12);
+  const tx = (x: number) => pl + ((x - x0) / (x1 - x0)) * (W - pl - 16), hy = (h: number) => H - pb - (Math.max(0, Math.min(h, hMax)) / hMax) * (H - pb - 12);
   return <svg viewBox={`0 0 ${W} ${H}`} width="100%">
+    {(corr ?? []).map((c, i) => <polygon key={`c${i}`} points={[...c.map(([x, lo]) => `${tx(Math.max(x0, Math.min(x1, x))).toFixed(1)},${hy(lo).toFixed(1)}`), ...[...c].reverse().map(([x, , hi]) => `${tx(Math.max(x0, Math.min(x1, x))).toFixed(1)},${hy(hi).toFixed(1)}`)].join(" ")} fill="#1d8f4a" opacity={0.2} />)}
     {bands.map((b, i) => <rect key={i} x={tx(b.x0)} y={hy(b.w[1])} width={Math.max(2, tx(b.x1) - tx(b.x0))} height={hy(b.w[0]) - hy(b.w[1])} fill="#1d8f4a" opacity={0.25} />)}
     {Array.from({ length: Math.floor(hMax / step) + 1 }, (_, k) => k * step).map((h) => <g key={h}><line x1={pl} x2={W - 16} y1={hy(h)} y2={hy(h)} stroke="#2c2f36" /><text x={pl - 6} y={hy(h) + 4} fill="#9a9ea6" fontSize={10} textAnchor="end">{h} ft</text></g>)}
     {xs.map(([x, t], i) => <g key={t}><line x1={tx(x)} x2={tx(x)} y1={12} y2={H - pb} stroke="#5b6170" strokeDasharray="3 4" /><text x={tx(x) + (i === xs.length - 1 ? -4 : 4)} y={H - 8} fill="#9a9ea6" fontSize={10.5} textAnchor={i === xs.length - 1 ? "end" : "start"}>{t}</text></g>)}
@@ -127,7 +141,10 @@ export function CircuitTrend({ all, mine, params, lang }: { all: LogLanding[]; m
   const bars: Bar[] = items.map((x) => ({ k: x.k, name: names[x.k]?.[en ? 1 : 0] ?? (en ? x.en : x.it), unit: x.k === "brk" ? (en ? "runway" : "pista") : x.unit, d: x.unit === "nm" || x.k === "brk" ? 2 : 0, w: S[x.k]!, my: vals(my, x.k), sq: vals(sq, x.k) }));
   const len = 2500, ab = ((S.abeam[0] + S.abeam[1]) / 2) * NM, b = len * ((S.brk[0] + S.brk[1]) / 2), rollA = -((S.roll[0] + S.roll[1]) / 2) * NM;
   const sp = racetrack(-3 * NM, b, ab, rollA, 0);
-  const tracks: Track[] = my.map((r) => ({ pts: r.ci!.pts.map(([a, c]) => [a, c] as [number, number]), col: ROUND_COLOR[r.cg ?? 3]?.[0] ?? "#888", last: r === last }));
+  const MKN: Record<string, string> = { brk: "break", abeam: en ? "abeam" : "traverso", perch: "perch", roll: en ? "rolled out" : "in finale" };
+  const near = (r: LogLanding, t: number) => r.ci!.pts.reduce((b, q) => (Math.abs(q[3] - t) < Math.abs(b[3] - t) ? q : b));
+  const tracks: Track[] = my.map((r) => ({ pts: r.ci!.pts.map(([a, c]) => [a, c] as [number, number]), col: ROUND_COLOR[r.cg ?? 3]?.[0] ?? "#888", last: r === last,
+    mk: Object.entries(r.ci!.mk).map(([k, t]) => { const q = near(r, t); return [q[0], q[1], `${MKN[k] ?? k} · ${q[2]} ft`] as [number, number, string]; }) }));
   const avgT = (k: string) => avgOf(my.map((r) => r.ci!.mk[k]).filter((x): x is number => x !== undefined));
   const tB = avgT("brk"), tA = avgT("abeam") ?? -60, tP = avgT("perch") ?? -40, tR = avgT("roll") ?? -20;
   const x0 = Math.min(...my.map((r) => r.ci!.mk.brk ?? r.ci!.mk.abeam ?? -90)) - 8;
@@ -141,12 +158,13 @@ export function CircuitTrend({ all, mine, params, lang }: { all: LogLanding[]; m
       [kpiPct(bars), en ? "Points in standard" : "Punti in standard", en ? "every point of every circuit" : "tutti i punti di tutti i circuiti"],
       [`${pct(my.filter((r) => r.cg === 5).length, my.length)}%`, en ? "Circuits graded 5" : "Circuiti da 5", en ? "no point out" : "nessun punto fuori"]]}
     topT={en ? "Every circuit from above" : "Tutti i circuiti dall'alto"}
-    top={<TopAll tracks={tracks} std={sp} legend={en ? "green dashes = standard · white = the latest · colour = circuit grade" : "tratteggio verde = standard · bianco = l'ultimo · colore = voto del circuito"}
+    top={<TopAll lang={lang} tracks={tracks} std={sp} legend={en ? "green dashes = standard · white = the latest · colour = circuit grade" : "tratteggio verde = standard · bianco = l'ultimo · colore = voto del circuito"}
       ground={(X, Y, sc) => <g><rect x={X(0)} y={Y(25)} width={len * sc} height={Math.max(4, 50 * sc)} fill="#3b3d44" stroke="#fff" strokeWidth={0.6} /><text x={X(0)} y={Y(25) - 6} fill="#cacaca" fontSize={10}>{en ? "runway (all brought to the same threshold)" : "pista (tutte riportate alla stessa soglia)"}</text></g>} />}
     barsT={en ? "Circuit points in standard" : "Punti del circuito in standard"} bars={bars}
     hT={en ? "Height along the circuit" : "Quota lungo il circuito"}
-    height={<HAll series={my.map((r) => ({ pts: r.ci!.pts.map(([, , h, t]) => [t, h] as [number, number]), last: r === last }))} bands={bands} xs={xs} x0={x0} x1={2} />}
-    hcap={en ? "Across: seconds to the contact (all lined up on the contact) · green bands = standard (initial, downwind, rolled out) · white = the latest · red = the others." : "In orizzontale i secondi al contatto (tutti allineati sul contatto) · bande verdi = standard (initial, sottovento, fine virata) · bianco = l'ultimo · rosso = gli altri."}
+    height={<HAll series={my.map((r) => ({ pts: r.ci!.pts.map(([, , h, t]) => [t, h] as [number, number]), last: r === last }))} bands={bands} xs={xs} x0={x0} x1={2}
+      corr={[[[tP, S.dw[0], S.dw[1]], [tR, S.rollH[0], S.rollH[1]], [0, 0, 30]]]} />}
+    hcap={en ? "Across: seconds to the contact (all lined up on the contact) · green bands = standard (initial, downwind, rolled out) · light green = the descent from the perch to the contact · white = the latest · red = the others." : "In orizzontale i secondi al contatto (tutti allineati sul contatto) · bande verdi = standard (initial, sottovento, fine virata) · verde chiaro = la discesa dal perch al contatto · bianco = l'ultimo · rosso = gli altri."}
     faults={<Faults bars={bars} lang={lang} tips={CT_TIPS} title={en ? "Recurring faults in the circuit" : "Difetti ricorrenti del circuito"} of={en ? "of the circuits" : "dei circuiti"} />} />;
 }
 
@@ -178,7 +196,8 @@ export function PatternTrend({ mine: mineAll, all, params, lang }: { mine: LogPa
   const vals = (xs: LogPass[], k: string) => xs.filter((r) => !(r.shitHot && ["brkKt", "break", "downwind", "abeam"].includes(k))).map((r) => get(r, k)).filter((v): v is number => v !== undefined);
   const def: [string, string, string, number?][] = [["initZ", "Initial · altitude", "ft"], ["initKt", "Initial · airspeed", "kt"], ["brkKt", "Break · airspeed", "kt"], ["break", "Break · altitude", "ft"], ["downwind", "Downwind · altitude", "ft"], ["abeam", "Abeam distance", "nm", 2], ["ninety", "The 90 · altitude", "ft"], ["fortyfive", "The 45 · altitude", "ft"], ["groove", "Groove time", "s", 1]];
   const bars: Bar[] = def.map(([k, name, unit, d]) => ({ k, name, unit, d, w: std[k], my: vals(mine, k), sq: vals(sq, k) }));
-  const tracks: Track[] = mine.map((r) => ({ pts: r.trk!.map(([a, c]) => [a, c] as [number, number]), col: GRADE_STYLE[r.grade]?.bg ?? "#888", last: r === last }));
+  const tracks: Track[] = mine.map((r) => ({ pts: r.trk!.map(([a, c]) => [a, c] as [number, number]), col: GRADE_STYLE[r.grade]?.bg ?? "#888", last: r === last,
+    mk: PK.filter((k) => r.pk?.[k] !== undefined && r.trk![r.pk[k]!]).map((k) => { const q = r.trk![r.pk![k]!]; return [q[0], q[1], `${PLAB[k]} · ${q[2]} ft`] as [number, number, string]; }) }));
   const ab = ((std.abeam[0] + std.abeam[1]) / 2) * NM;
   const sp = racetrack(-3 * NM, 600, ab, -1150, 0, 0.8);
   // Height: each leg over the same width.
@@ -191,11 +210,12 @@ export function PatternTrend({ mine: mineAll, all, params, lang }: { mine: LogPa
       [g.length ? `${nf(avgOf(g.map((r) => r.groove!))!, lang, 1)} s` : "—", en ? "Average groove time" : "Groove time medio", `standard ${nf(std.groove[0], lang)}–${nf(std.groove[1], lang)} s`],
       [last.pat?.abeam !== undefined ? `${nf(last.pat.abeam, lang, 2)} nm` : "—", en ? "Latest abeam" : "Ultimo abeam", `standard ${nf(std.abeam[0], lang, 1)}–${nf(std.abeam[1], lang, 1)} nm`]]}
     topT={en ? "Pattern from above (ground track)" : "Pattern dall'alto (ground track)"}
-    top={<TopAll tracks={tracks} std={sp} legend={en ? "green dashes = standard pattern · white = the latest · colour = LSO grade" : "tratteggio verde = pattern standard · bianco = l'ultimo · colore = voto LSO"}
+    top={<TopAll lang={lang} tracks={tracks} std={sp} legend={en ? "green dashes = standard pattern · white = the latest · colour = LSO grade" : "tratteggio verde = pattern standard · bianco = l'ultimo · colore = voto LSO"}
       ground={(X, Y, sc) => <g><rect x={X(-30)} y={Y(20)} width={333 * sc} height={Math.max(4, 40 * sc)} fill="#5b6170" stroke="#fff" strokeWidth={0.6} /><text x={X(-30)} y={Y(20) - 6} fill="#cacaca" fontSize={10}>CVN</text></g>} />}
     barsT={en ? "Pattern checkpoints in standard" : "Checkpoint del pattern in standard"} bars={bars}
-    hT="Pattern altitudes" height={<HAll series={mine.map((r) => ({ pts: seg(r), last: r === last }))} bands={bands} xs={PK.map((k, j) => [j, PLAB[k]] as [number, string])} x0={-0.15} x1={5.05} />}
-    hcap={en ? "Each leg of the pattern has the same width, from the break to the groove · green bands = standard · white = the latest · red = the others. With a shit hot break, break and downwind don't count." : "Ogni leg del pattern ha la stessa larghezza, dalla break al groove · bande verdi = standard · bianco = l'ultimo · rosso = gli altri. Con lo shit hot break, break e downwind non contano."}
+    hT="Pattern altitudes" height={<HAll series={mine.map((r) => ({ pts: seg(r), last: r === last }))} bands={bands} xs={PK.map((k, j) => [j, PLAB[k]] as [number, string])} x0={-0.15} x1={5.05}
+      corr={[[[0, std.break[0], std.break[1]], [1, std.downwind[0], std.downwind[1]]], [[2, std.downwind[0], std.downwind[1]], [3, std.ninety[0], std.ninety[1]], [4, std.fortyfive[0], std.fortyfive[1]]]]} />}
+    hcap={en ? "Each leg of the pattern has the same width, from the break to the groove · green bands = standard at each checkpoint, light green = between them · white = the latest · red = the others. With a shit hot break, break and downwind don't count." : "Ogni leg del pattern ha la stessa larghezza, dalla break al groove · bande verdi = standard a ogni checkpoint, verde chiaro = tra un checkpoint e l'altro · bianco = l'ultimo · rosso = gli altri. Con lo shit hot break, break e downwind non contano."}
     faults={<Faults bars={bars} lang={lang} tips={P_TIPS} title={en ? "Recurring faults in the pattern" : "Difetti ricorrenti nel pattern"} of={en ? "of the patterns" : "dei pattern"} />} />;
 }
 
@@ -223,24 +243,26 @@ export function Case3Trend({ mine: mineAll, all, params, lang }: { mine: LogPass
     const plat = a.findIndex((q) => q[1] <= P.platform + 50), dd = a.findIndex((q) => q[1] <= P.dirty + 100);
     const rate = (i0: number, i1: number) => (i1 > i0 && a[i0][0] > a[i1][0] ? ((a[i0][1] - a[i1][1]) / (a[i0][0] - a[i1][0])) * (250 / 60) : undefined);
     const p8 = at(r, P.dirtyNm), p3 = at(r, P.intercept);
-    return { marshal: c[0] - (A + 15), com: plat > 0 ? rate(0, plat) : undefined, below: plat >= 0 && dd > plat ? rate(plat, dd) : undefined, d8: p8?.[1], i3: p3?.[1], l8: p8 ? Math.abs(p8[2]) : undefined, l3: p3 ? Math.abs(p3[2]) : undefined } as Record<string, number | undefined>;
+    return { marshal: c[0] - (A + 15), plat: plat >= 0 ? a[plat][0] - (c[0] - (A * 1000 - P.platform) / 960) : undefined, com: plat > 0 ? rate(0, plat) : undefined, below: plat >= 0 && dd > plat ? rate(plat, dd) : undefined, d8: p8?.[1], i3: p3?.[1], l8: p8 ? Math.abs(p8[2]) : undefined, l3: p3 ? Math.abs(p3[2]) : undefined } as Record<string, number | undefined>;
   };
   const C = new Map([...new Set([...mine, ...sq])].map((r) => [r, chk(r)]));
-  const def: [string, string, string, W, number?][] = [["marshal", "Marshal · distance", en ? "nm off" : "nm di scarto", [-1, 1], 1], ["com", "Commence · descent rate", "ft/min", [3500, 4500]], ["below", "Below platform · descent rate", "ft/min", [1700, 2300]],
+  const def: [string, string, string, W, number?][] = [["marshal", "Marshal · distance", en ? "nm off" : "nm di scarto", [-1, 1], 1], ["plat", "Platform · distance", en ? "nm off" : "nm di scarto", [-1, 1], 1], ["com", "Commence · descent rate", "ft/min", [3500, 4500]], ["below", "Below platform · descent rate", "ft/min", [1700, 2300]],
     ["d8", "Dirty-up · altitude", "ft", [P.dirty - 100, P.dirty + 100]], ["i3", "Glideslope intercept · altitude", "ft", [P.dirty - 100, P.dirty + 100]], ["l8", `Lineup at ${nf(P.dirtyNm, lang)} nm`, "m", [0, 150]], ["l3", `Lineup at ${nf(P.intercept, lang)} nm`, "m", [0, 50]]];
   const vals = (xs: LogPass[], k: string) => xs.map((r) => C.get(r)![k]).filter((v): v is number => v !== undefined);
   const bars: Bar[] = def.map(([k, name, unit, w, d]) => ({ k, name, unit, w, d, my: vals(mine, k), sq: vals(sq, k) }));
-  const platD = P.dirtyNm + (P.platform - P.dirty) / 480;
-  const stdP: [number, number][] = [[-(platD + 5000 / 960), 10000], [-platD, P.platform], [-P.dirtyNm, P.dirty], [-P.intercept, P.dirty], [0, 50]];
-  const x0 = -Math.min(32, Math.max(...mine.map((r) => r.c3![0][0])) + 0.5);
-  const LW = 560, LH = 230, lx = (nm: number) => 30 + ((nm - x0) / (0 - x0)) * (LW - 44), ly = (m: number) => LH / 2 - (m / 400) * (LH / 2 - 20);
-  const top = <svg viewBox={`0 0 ${LW} ${LH}`} width="100%" role="img" aria-label="Final bearing"><rect width={LW} height={LH} fill="#22271f" />
-    <path d={`M${lx(x0)},${ly(150)} L${lx(-P.intercept)},${ly(50)} L${lx(0)},${ly(12)} L${lx(0)},${ly(-12)} L${lx(-P.intercept)},${ly(-50)} L${lx(x0)},${ly(-150)} Z`} fill="#1d8f4a" opacity={0.22} />
-    <line x1={lx(x0)} x2={lx(0)} y1={ly(0)} y2={ly(0)} stroke="#6fd897" strokeDasharray="6 5" />
-    {[-20, -15, -10, -P.dirtyNm, -P.intercept].filter((v, i, xs) => v > x0 && xs.indexOf(v) === i).map((v) => <g key={v}><line x1={lx(v)} x2={lx(v)} y1={14} y2={LH - 18} stroke="#5b6170" strokeDasharray="3 4" /><text x={lx(v)} y={LH - 5} fill="#9a9ea6" fontSize={10} textAnchor="middle">{nf(-v, lang)} nm</text></g>)}
-    {[...mine].sort((a, b) => Number(a === last) - Number(b === last)).map((r, i) => <polyline key={i} points={r.c3!.filter((q) => q[0] <= -x0).map((q) => `${lx(-q[0]).toFixed(1)},${ly(Math.max(-400, Math.min(400, q[2]))).toFixed(1)}`).join(" ")} fill="none" stroke={r === last ? "#fff" : GRADE_STYLE[r.grade]?.bg ?? "#888"} strokeWidth={r === last ? 2.2 : 1.3} opacity={r === last ? 1 : 0.65} />)}
-    <text x={8} y={ly(380)} fill="#9a9ea6" fontSize={10}>400 m</text><text x={8} y={ly(-380)} fill="#9a9ea6" fontSize={10}>400 m</text>
-    <text x={LW - 8} y={14} fill="#9a9ea6" fontSize={10.5} textAnchor="end">CVN →</text></svg>;
+  // The standard profile from the latest marshal: commence at angels + 15 nm, 4,000 ft/min (250 kt) to the
+  // platform, 2,000 ft/min to 1,200 ft, level through the dirty-up to the intercept, then the glideslope.
+  const A = Math.round(last.c3![0][1] / 1000), cm = A + 15, pD = cm - (A * 1000 - P.platform) / 960, lv = pD - (P.platform - P.dirty) / 480;
+  const gsFt = (d: number) => P.dirty * (d / P.intercept);
+  const stdP: [number, number][] = [[-cm, A * 1000], [-pD, P.platform], [-lv, P.dirty], [-P.intercept, P.dirty], [0, 40]];
+  const corr: [number, number, number][][] = [
+    [[-cm, A * 1000 - 400, A * 1000 + 400], [-pD, P.platform - 400, P.platform + 400]],
+    [[-pD, P.platform - 300, P.platform + 300], [-lv, P.dirty - 300, P.dirty + 300]],
+    [[-lv, P.dirty - 100, P.dirty + 100], [-P.intercept, P.dirty - 100, P.dirty + 100]],
+    Array.from({ length: 13 }, (_, i) => { const d = P.intercept * (1 - i / 12); return [-d, gsFt(d) - 20 - 30 * d, gsFt(d) + 20 + 30 * d] as [number, number, number]; }),
+  ];
+  const x0 = -Math.min(32, Math.max(cm, ...mine.map((r) => r.c3![0][0])) + 1);
+  const top = <FinalBearing mine={mine} last={last} x0={x0} P={P} lang={lang} />;
   const l3 = vals(mine, "l3");
   return <Section lang={lang} title="Case III approach"
     sub={en ? "The last 20 Case III, from the commence to the groove, against the standard (P-1211 and JATF OM R04 §3.7, in Standards and parameters). The groove and the ball call are in the LSO sections above." : "Gli ultimi 20 Case III, dal commence al groove, confrontati con lo standard (P-1211 e JATF OM R04 §3.7, in Standard e parametri). Il groove e la ball call sono nelle sezioni LSO sopra."}
@@ -250,8 +272,26 @@ export function Case3Trend({ mine: mineAll, all, params, lang }: { mine: LogPass
     topT={en ? "Final bearing from above (lineup ×10)" : "Final bearing dall'alto (lineup ×10)"} top={top}
     barsT={en ? "Approach checkpoints in standard" : "Checkpoint dell'approach in standard"} bars={bars}
     hT="Approach profile" height={<HAll series={mine.map((r) => ({ pts: r.c3!.map((q) => [-q[0], q[1]] as [number, number]), last: r === last }))} std={stdP}
-      bands={[{ x0: -P.dirtyNm - 0.3, x1: -P.dirtyNm + 0.3, w: [P.dirty - 100, P.dirty + 100] }, { x0: -P.intercept - 0.3, x1: -P.intercept + 0.3, w: [P.dirty - 100, P.dirty + 100] }]}
-      xs={[[-platD, "platform"], [-P.dirtyNm, "dirty-up"], [-P.intercept, "glideslope intercept"], [0, "CVN"]]} x0={x0} x1={0.2} />}
-    hcap={en ? "Across: nm from the ship · green dashes = standard profile (commence 4,000 ft/min, platform 5,000 ft, 2,000 ft/min, 1,200 ft to the intercept) · green bands = dirty-up and intercept · white = the latest." : "In orizzontale le nm dalla nave · tratteggio verde = profilo standard (commence 4.000 ft/min, platform 5.000 ft, 2.000 ft/min, 1.200 ft fino all'intercetto) · bande verdi = dirty-up e intercetto · bianco = l'ultimo."}
+      corr={corr} bands={[{ x0: -cm - 1, x1: -cm + 1, w: [A * 1000 - 500, A * 1000 + 500] }, { x0: -pD - 1, x1: -pD + 1, w: [P.platform - 200, P.platform + 200] }, { x0: -P.dirtyNm - 0.3, x1: -P.dirtyNm + 0.3, w: [P.dirty - 100, P.dirty + 100] }, { x0: -P.intercept - 0.3, x1: -P.intercept + 0.3, w: [P.dirty - 100, P.dirty + 100] }]}
+      xs={[[-cm, `marshal · angels ${A}`], [-pD, "platform"], [-P.dirtyNm, "dirty-up"], [-P.intercept, "glideslope intercept"], [0, "CVN"]]} x0={x0} x1={0.2} />}
+    hcap={en ? "Across: nm from the ship · green dashes = standard profile from the latest marshal (commence 4,000 ft/min, platform 5,000 ft, 2,000 ft/min, 1,200 ft to the intercept, glideslope) · light green = its window, darker boxes = marshal, platform, dirty-up and intercept · white = the latest." : "In orizzontale le nm dalla nave · tratteggio verde = profilo standard dall'ultimo marshal (commence 4.000 ft/min, platform 5.000 ft, 2.000 ft/min, 1.200 ft fino all'intercetto, glideslope) · verde chiaro = la sua finestra, riquadri più scuri = marshal, platform, dirty-up e intercetto · bianco = l'ultimo."}
     faults={<Faults bars={bars} lang={lang} tips={C3_TIPS} title={en ? "Recurring faults in the approach" : "Difetti ricorrenti nell'approach"} of={en ? "of the approaches" : "degli approach"} />} />;
+}
+
+/** Case III final bearing from above, the lineup ×10, with zoom (Tommy 12/12). */
+function FinalBearing({ mine, last, x0, P, lang }: { mine: LogPass[]; last: LogPass; x0: number; P: { dirtyNm: number; intercept: number }; lang: L }) {
+  const LW = 560, LH = 230, Z = useZoom(LW, LH), cid = useId().replace(/:/g, "");
+  const lx = (nm: number) => Z.zx(30 + ((nm - x0) / (0 - x0)) * (LW - 44)), ly = (m: number) => Z.zy(LH / 2 - (m / 400) * (LH / 2 - 20));
+  const ticks = [-25, -20, -15, -10, -P.dirtyNm, -P.intercept, -1].filter((v, i, xs) => v > x0 && xs.indexOf(v) === i);
+  return <div className="zwrap">{Z.controls(lang === "en")}
+    <svg viewBox={`0 0 ${LW} ${LH}`} width="100%" role="img" aria-label="Final bearing" {...Z.bind}><defs><clipPath id={cid}><rect width={LW} height={LH} /></clipPath></defs><rect width={LW} height={LH} fill="#22271f" />
+      <g clipPath={`url(#${cid})`}>
+        <path d={`M${lx(x0)},${ly(150)} L${lx(-P.intercept)},${ly(50)} L${lx(0)},${ly(12)} L${lx(0)},${ly(-12)} L${lx(-P.intercept)},${ly(-50)} L${lx(x0)},${ly(-150)} Z`} fill="#1d8f4a" opacity={0.22} />
+        <line x1={lx(x0)} x2={lx(0)} y1={ly(0)} y2={ly(0)} stroke="#6fd897" strokeDasharray="6 5" />
+        {ticks.map((v) => <g key={v}><line x1={lx(v)} x2={lx(v)} y1={0} y2={LH - 18} stroke="#5b6170" strokeDasharray="3 4" /><text x={lx(v)} y={LH - 5} fill="#9a9ea6" fontSize={10} textAnchor="middle">{nf(-v, lang)} nm</text></g>)}
+        {[...mine].sort((a, b) => Number(a === last) - Number(b === last)).map((r, i) => <polyline key={i} points={r.c3!.filter((q) => q[0] <= -x0).map((q) => `${lx(-q[0]).toFixed(1)},${ly(Math.max(-400, Math.min(400, q[2]))).toFixed(1)}`).join(" ")} fill="none" stroke={r === last ? "#fff" : GRADE_STYLE[r.grade]?.bg ?? "#888"} strokeWidth={r === last ? 2.2 : 1.3} opacity={r === last ? 1 : 0.65} />)}
+        {mine.map((r, i) => [P.dirtyNm, P.intercept].map((d) => { const q = r.c3!.find((x) => x[0] <= d); return q ? <circle key={`${i}-${d}`} cx={lx(-q[0])} cy={ly(Math.max(-400, Math.min(400, q[2])))} r={r === last ? 4 : 2.6} fill={r === last ? "#fff" : GRADE_STYLE[r.grade]?.bg ?? "#888"} stroke="#111" strokeWidth={0.6} /> : null; }))}
+      </g>
+      <text x={8} y={ly(380)} fill="#9a9ea6" fontSize={10}>400 m</text><text x={8} y={ly(-380)} fill="#9a9ea6" fontSize={10}>400 m</text>
+      <text x={LW - 8} y={ly(0) - 6} fill="#9a9ea6" fontSize={10.5} textAnchor="end">CVN →</text></svg></div>;
 }
