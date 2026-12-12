@@ -36,6 +36,15 @@ const toIso = (d: string, keep?: string) => {
   return new Date(`${d}T${t}`).toISOString();
 };
 
+/** The server's messages (lib/gulag.ts, the route) in English for /en. */
+const errEn = (e: string) => ({
+  "Bot Discord non collegato": "Discord bot not connected",
+  "Discord non risponde": "Discord isn't answering",
+  "Non è nel Gulag": "Not in the Gulag",
+  "La data d'ingresso non può essere nel futuro": "The date in can't be in the future",
+  "Al bot del sito manca \"Gestisci ruoli\" o il suo ruolo non è sopra \"Presto nel gulag\"": "The site's bot is missing \"Manage Roles\", or its role isn't above \"Presto nel gulag\"",
+} as Record<string, string>)[e] ?? e.replace(/^Discord ha risposto (\d+)$/, "Discord answered $1");
+
 export function AdminGulag({ lang }: { lang: string }) {
   const en = lang === "en";
   const L = en ? TX.en : TX.it;
@@ -64,7 +73,7 @@ export function AdminGulag({ lang }: { lang: string }) {
     const r = await fetch("/api/zone/admin/gulag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
-    if (!r?.ok) { setMsg(`${L.fail}: ${j.error ?? ""}`); return; }
+    if (!r?.ok) { setMsg(`${L.fail}: ${lang === "en" ? errEn(j.error ?? "") : j.error ?? ""}`); return; }
     setPick(null); setQ(""); setEdit(null); setAsk(null); setDay(romeDay()); setN((x) => x + 1);
   }
 
