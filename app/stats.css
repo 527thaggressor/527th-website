@@ -293,3 +293,6 @@
 /* Where a helicopter landed (Tommy 11/12, option C): dashed brown = field, full blue = ship. */
 .lrd .cb.sf{background:repeating-linear-gradient(90deg,#8a6a3c 0 4px,transparent 4px 7px)}
 .lrd .cb.ss{background:#2f7fd8}
+/* Shared kills (Tommy 12/12): the part each shooter gets, in colour */
+.mshare{color:#3fbf6a}
+.mshleg{margin:8px 0 0;font-size:13px}
