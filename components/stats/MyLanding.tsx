@@ -4,6 +4,7 @@
 // their window against the squadron, where you touch (or the slide), rate at the contact, the visual circuit,
 // bases and aircraft, recurring faults with advice and the trend sheet (a row opens the landing's detail).
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Dropdown } from "./Dropdown";
 import { useZoom } from "./useZoom";
 import { ord, type FlightLog, type LogLanding } from "@/lib/flight-log";
@@ -169,16 +170,20 @@ function useHover(pos: Map<string, [number, number]>, toSvg: (cx: number, cy: nu
   return { hov, setHov, ev };
 }
 
-function Tip({ hov, rows, W, H, L, log, en, onOpen, line }: { hov: Hov; rows: LogLanding[]; W: number; H: number; L: TL; log: FlightLog; en: boolean; onOpen: (x: LogLanding) => void; line: (x: LogLanding) => string }) {
+/** The hover box: drawn over the page (a portal on the body), so the card's edges and its sideways
+ *  scroll never cut it (Tommy 12/12/2026). Anchored on the dot, turned towards the room left. */
+function Tip({ hov, rows, W, H, L, log, en, onOpen, line, el }: { hov: Hov; rows: LogLanding[]; W: number; H: number; L: TL; log: FlightLog; en: boolean; onOpen: (x: LogLanding) => void; line: (x: LogLanding) => string; el: SVGSVGElement | null }) {
+  if (!el || typeof document === "undefined") return null;
+  const r = el.getBoundingClientRect(), px = r.left + (hov.x / W) * r.width, py = r.top + (hov.y / H) * r.height;
   const xs = hov.ids.map((id) => rows.find((r) => r.id === id)!).filter(Boolean);
   const date = (x: LogLanding) => new Date(log.events[x.e]?.date ?? x.at).toLocaleDateString(en ? "en-GB" : "it-IT", { day: "numeric", month: "numeric", year: "2-digit" });
-  return <div className={`ztip${hov.pin ? " pin" : ""}`} style={{ left: `${(hov.x / W) * 100}%`, top: `${(hov.y / H) * 100}%`, transform: `translate(${hov.x > W * 0.6 ? "-100%" : "0"}, ${hov.y > H * 0.55 ? "-100%" : "0"})` }}>
+  return createPortal(<div className={`ztip${hov.pin ? " pin" : ""}`} style={{ left: px + window.scrollX, top: py + window.scrollY, transform: `translate(${px > window.innerWidth * 0.6 ? "-100%" : "0"}, ${py > window.innerHeight * 0.6 ? "-100%" : "0"})` }}>
     {xs.length > 1 && <b className="ztn">{xs.length} {L.here}</b>}
     {xs.slice(0, 8).map((x) => <button key={x.id} type="button" onClick={() => onOpen(x)}><span className="zg" style={{ background: ROUND_COLOR[Math.max(1, x.pts ?? 1)][0] }}>{x.crash ? "D" : x.pts}</span>
       <span><b>{date(x)}</b> · {log.events[x.e]?.title ?? ""}<br />{line(x)}</span></button>)}
     {xs.length > 8 && <small className="meta">+{xs.length - 8}</small>}
     <small className="meta">{hov.pin ? L.tipOpen : L.tipPin}</small>
-  </div>;
+  </div>, document.body);
 }
 
 /** Filters of the chart: runway (or where) and aircraft, only when there is more than one. */
@@ -237,7 +242,7 @@ function TouchAll({ rows, L, log, en, onOpen, P }: { rows: LogLanding[]; L: TL; 
         <text x={W - 20} y={37} fill="#9a9ea6" fontSize={10.5} textAnchor="end">{ref ? `${ref.place} · ` : ""}{L.wholeV} {len.toLocaleString(en ? "en-GB" : "it-IT")} × {wid} m · {L.across} ×2 · {L.scrollH}</text>
       </svg>
       <div className="zwrap">{Z.controls(en, mid)}
-        <div className="zscroll" ref={sc} onScroll={seen}>
+        <div className="zscroll" ref={sc} onScroll={() => { seen(); if (H2.hov) H2.setHov(null); }}>
           <div style={{ position: "relative", width: `${(TW / W) * 100}%` }}>
             <svg viewBox={`0 0 ${TW} ${H}`} width="100%" role="img" aria-label={L.where} {...Z.bind} style={{ ...Z.bind.style, touchAction: Z.k > 1 ? "none" : "pan-x pan-y", cursor: Z.k > 1 ? "grab" : "ew-resize" }}
               onPointerDown={(e) => { Z.bind.onPointerDown(e); if (Z.k === 1 && e.pointerType === "mouse") drag.current = { x: e.clientX, l: sc.current?.scrollLeft ?? 0 }; }}
@@ -260,7 +265,7 @@ function TouchAll({ rows, L, log, en, onOpen, P }: { rows: LogLanding[]; L: TL; 
               </g>
               {Z.k > 1 && <text x={mid().x} y={H - 4} fill="#9a9ea6" fontSize={10.5} textAnchor="middle">zoom ×{Z.k.toFixed(1).replace(".0", "")}</text>}
             </svg>
-            {H2.hov && <Tip hov={H2.hov} rows={xs} W={TW} H={H} L={L} log={log} en={en} onOpen={onOpen} line={line} />}
+            {H2.hov && <Tip hov={H2.hov} rows={xs} W={TW} H={H} L={L} log={log} en={en} onOpen={onOpen} line={line} el={Z.bind.ref.current} />}
           </div>
         </div>
       </div>
@@ -290,7 +295,7 @@ function SlideAll({ rows, L, log, en, onOpen }: { rows: LogLanding[]; L: TL; log
           {xs.map((r) => { const [cx, cy] = pos.get(r.id)!, on = H2.hov?.ids.includes(r.id), f = r.sv![0];
             return f > 8 ? <path key={r.id} d={`M${cx - 4},${cy + 3} L${cx},${cy - 4} L${cx + 4},${cy + 3} Z`} fill="none" stroke="#fff" strokeWidth={on ? 2 : 1.2} /> : <circle key={r.id} cx={cx} cy={cy} r={on ? 5 : 3.5} fill={r.hk === "hover" ? "#fff" : "transparent"} stroke={on ? "#ec1b30" : "#fff"} strokeWidth={on ? 2 : 1.2} />; })}
         </svg>
-        {H2.hov && <Tip hov={H2.hov} rows={xs} W={S} H={S} L={L} log={log} en={en} onOpen={onOpen} line={line} />}
+        {H2.hov && <Tip hov={H2.hov} rows={xs} W={S} H={S} L={L} log={log} en={en} onOpen={onOpen} line={line} el={Z.bind.ref.current} />}
       </div>
       <p className="cap">{L.slideD}</p></div>
   );
