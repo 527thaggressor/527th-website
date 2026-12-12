@@ -294,5 +294,13 @@
 .lrd .cb.sf{background:repeating-linear-gradient(90deg,#8a6a3c 0 4px,transparent 4px 7px)}
 .lrd .cb.ss{background:#2f7fd8}
 /* Shared kills (Tommy 12/12): the part each shooter gets, in colour */
-.mshare{color:#3fbf6a}
+.mshare{color:#4d9be6}
 .mshleg{margin:8px 0 0;font-size:13px}
+/* Key moments on a phone: time and kind on the first line, the description below at full width, wrapping (Tommy 12/12) */
+@media (max-width:640px){
+  .mtbl,.mtbl tbody{display:block}
+  .mtbl tr{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:8px 10px;border-bottom:1px solid #2f3136}
+  .mtbl td{display:block;padding:0;border:0}
+  .mtbl td:nth-child(3){grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+  .mtbl td:nth-child(4){grid-column:1/-1}
+}
