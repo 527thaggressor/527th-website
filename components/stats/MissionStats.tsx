@@ -40,7 +40,7 @@ export async function tacviewStats(event: string, text: string, fileName: string
 
 const T = {
   it: { title: "Statistiche della missione", none: "Ancora nessuna statistica: si calcolano da sole quando si carica il Tacview ufficiale.", files: "Dai Tacview", add: "Aggiungi un altro Tacview", addD: "Unito per orario: lo stesso evento non viene mai contato due volte.", reading: "Leggo il Tacview…", bad: "Non riesco a leggere questo Tacview.",
-    pilot: "Pilota", ac: "Velivolo", sorties: "Sortite", hours: "Ore", aa: "Abb. A/A", ag: "Bersagli", ships: "Navi", lost: "Perso", aar: "Rifornimenti", traps: "Appontaggi", notMatched: "non abbinato",
+    pilot: "Pilota", ac: "Velivolo", sorties: "Sortite", hours: "Ore", aa: "Abb. A/A", ag: "Bers. A/G", ships: "Navi", lost: "Morti", aar: "Rifornimenti", traps: "Appontaggi", notMatched: "non abbinato",
     moments: "Momenti chiave", all: "Tutti", fAA: "A/A", fAG: "A/G", fTo: "Decolli", fLand: "Atterraggi", fLoss: "Perdite ed eiezioni", fFF: "Fuoco amico", fAar: "Rifornimenti", fTrap: "Appontaggi", fDel: "Eliminati", fEd: "Modificati",
     kinds: { takeoff: "DECOLLO", landing: "ATTERR.", aa: "A/A", ag: "A/G", ship: "NAVE", loss: "PERSO", eject: "EIEZIONE", refuel: "AAR", trap: "TRAP", manual: "A MANO" } as Record<string, string>,
     from: "da", shared: "condiviso", at: "a", del: "Elimina", restore: "Ripristina", edit: "Modifica", addM: "Aggiungi momento", fromTac: "Collega un evento del Tacview", byHand: "A mano", pick: "— scegli un lancio del Tacview —",
@@ -51,7 +51,7 @@ const T = {
     ends: { landed: "Rientrato", lost: "Abbattuto", crash: "Schianto", ejected: "Eiettato", disconnected: "Disconnesso", open: "Fine registrazione" } as Record<string, string>,
     clear: "Ricalcola da capo", clearSure: "Cancellare le statistiche di questa missione? Si rifanno ricaricando il Tacview.", edited: "modificato da {by}", manual: "aggiunto a mano", sortHidden: "Sortita eliminata" },
   en: { title: "Mission statistics", none: "No statistics yet: they're worked out when the official Tacview is uploaded.", files: "From the Tacviews", add: "Add another Tacview", addD: "Merged by time: the same event is never counted twice.", reading: "Reading the Tacview…", bad: "Can't read this Tacview.",
-    pilot: "Pilot", ac: "Aircraft", sorties: "Sorties", hours: "Hours", aa: "A/A kills", ag: "Targets", ships: "Ships", lost: "Lost", aar: "Refuellings", traps: "Traps", notMatched: "not matched",
+    pilot: "Pilot", ac: "Aircraft", sorties: "Sorties", hours: "Hours", aa: "A/A kills", ag: "A/G tgts", ships: "Ships", lost: "Deaths", aar: "Refuellings", traps: "Traps", notMatched: "not matched",
     moments: "Key moments", all: "All", fAA: "A/A", fAG: "A/G", fTo: "Take-offs", fLand: "Landings", fLoss: "Losses and ejections", fFF: "Friendly fire", fAar: "Refuelling", fTrap: "Traps", fDel: "Deleted", fEd: "Modified",
     kinds: { takeoff: "TAKE-OFF", landing: "LANDING", aa: "A/A", ag: "A/G", ship: "SHIP", loss: "LOST", eject: "EJECTION", refuel: "AAR", trap: "TRAP", manual: "BY HAND" } as Record<string, string>,
     from: "from", shared: "shared", at: "at", del: "Delete", restore: "Restore", edit: "Edit", addM: "Add a moment", fromTac: "Link a Tacview event", byHand: "By hand", pick: "— pick a launch from the Tacview —",
