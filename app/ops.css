@@ -944,3 +944,31 @@ a.mdout{text-decoration:none}
 .tmmore .tmrows .isai>span{opacity:.6}
 @media (max-width:600px){.tmmore .tmrows{grid-template-columns:1fr}.tmmore .tmrows label{grid-template-columns:1fr}.tmmore .tmrows label>select,.tmmore .tmrows label>.btn,.tmmore .tmrows label>.tmcrew{grid-column:1}}
 .tmmore .tmrows label>.btn{justify-content:center;text-align:center}
+/* Registro dei Tacview › Elimina (Tommy 12/12/2026) */
+.tacregt td.tracts{white-space:nowrap;text-align:right}.tacregt td.tracts .tdel{margin-left:10px;border-color:#ff2a3d;color:#ff6b78}
+.tacdel .fn{color:#fff;font-weight:600;word-break:break-all}
+.dopts{display:grid;gap:8px;margin:12px 0}
+.dopt{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:12px;border:1px solid var(--line);border-radius:3px;background:var(--bg3);align-items:start;cursor:pointer}
+.dopt.on{border-color:var(--red);background:rgba(236,27,48,.12)}
+.dopt b{font:600 15px var(--display)}.dopt small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.dopt input,.tdatt input{accent-color:#ec1b30;margin-top:4px}
+.tdatt{display:flex;gap:8px;align-items:flex-start;margin:8px 0 12px;font-size:14px}
+/* Member menu of the Tacview matching (Tommy 12/12/2026): opens from the top, «— nessuno —» fixed, search */
+.mpick{position:relative;min-width:0}
+.mpick>button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:28px;padding:0 8px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:3px;font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.mpick>button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mpick>button.nobody{color:var(--mute)}
+.mpick.open>button,.mpick>button:hover{border-color:#8a8d96}
+.mpanel{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 3px);min-width:220px;background:var(--bg3);border:1px solid #8a8d96;border-radius:3px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:flex;flex-direction:column;max-height:340px}
+.mpick.up .mpanel{top:auto;bottom:calc(100% + 3px)}
+.mphead{padding:6px;border-bottom:1px solid var(--line);display:grid;gap:4px}
+.mphead input{height:28px;background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:0 8px;font:inherit;font-size:13px}
+.mpnone{all:unset;cursor:pointer;padding:5px 8px;font-size:13px;color:var(--mute);border-radius:2px}.mpnone:hover,.mpnone.sel{background:rgba(236,27,48,.12);color:#fff}
+.mpanel ul{list-style:none;margin:0;padding:4px 0;overflow-y:auto}
+.mpanel li{padding:5px 12px;font-size:13px;cursor:pointer}.mpanel li:hover{background:#3a3c44}.mpanel li.sel{background:rgba(236,27,48,.12);color:#fff}
+.mpanel li.g{cursor:default;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:8px 10px 3px}.mpanel li.g:hover{background:none}.mpanel li.g.sep{padding:0;margin:4px 0;border-top:1px solid var(--line)}
+.tmmore .tmrows label>.mpick{grid-column:2}.tmmore .tmrows label>.tmcrew .mpick{flex:1}
+@media (max-width:600px){.tmmore .tmrows label>.mpick{grid-column:1}.mphead input{font-size:16px}}
+/* Dissocia un membro */
+.tmdis{border:1px solid var(--line);border-radius:3px;background:var(--bg2);padding:14px 16px;margin:12px 0 4px}
+.tmdis .meta{margin:0 0 10px}.tmdis .wrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.tmdis .wrow .mpick{width:260px}
+.tmdchips{display:flex;flex-wrap:wrap;gap:6px}
