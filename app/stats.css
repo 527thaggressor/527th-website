@@ -318,7 +318,7 @@
 .zctl{position:absolute;top:6px;right:6px;display:flex;gap:4px;z-index:2}
 .zctl button{width:26px;height:26px;border:1px solid #8a8d96;background:rgba(20,21,24,.85);color:#fff;font:600 15px/1 var(--display);border-radius:2px;cursor:pointer;padding:0}
 .zctl button:disabled{opacity:.35;cursor:default}
-.ztip{position:absolute;z-index:3;min-width:220px;max-width:300px;background:#141518;border:1px solid #5b6170;border-radius:2px;padding:8px;font-size:12.5px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.5);margin:8px}
+.ztip{position:absolute;z-index:60;min-width:220px;max-width:300px;background:#141518;border:1px solid #5b6170;border-radius:2px;padding:8px;font-size:12.5px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.5);margin:8px}
 .ztip.pin{pointer-events:auto;border-color:#ec1b30}
 .ztip .ztn{display:block;margin-bottom:4px;font:600 12px var(--display);color:#cacaca}
 .ztip button{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;color:#e8e8e8;padding:4px 2px;cursor:pointer;font:inherit;white-space:pre-line;line-height:1.35}
@@ -327,4 +327,5 @@
 .ztip small{display:block;margin-top:4px}
 .mygr .zf{margin:0 0 8px}
 .mygr .zover{display:block;cursor:pointer;margin:0 0 4px}
-.mygr .zscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#5b6170 transparent}
+.mygr .zscroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.mygr .zscroll::-webkit-scrollbar{display:none}
