@@ -22,7 +22,7 @@ const MX = {
     sec: "Sezione", newSec: "+ Nuova sezione…", secName: "Nome della nuova sezione (o Sezione/Sottosezione)", file: "File", any: "Qualsiasi file: PDF, Word, Excel, immagini… I Word diventano manuali divisi in paragrafi.",
     title: "Titolo", rev: "Revisione", date: "Data di uscita", note: "Cosa cambia", auto: "Se li lasci vuoti li leggo dalla tabella delle revisioni del documento.", send: "Carica", cancel: "Annulla", sending: "Caricamento… {p}%", convert: "Divido il Word in paragrafi…",
     done: "Caricato ✓", fail: "Caricamento non riuscito: riprova.", failConv: "File caricato, ma non sono riuscito a dividerlo in paragrafi.", driveOff: "Per caricare serve il collegamento del sito al Drive del 527 (lo script dei debrief).",
-    pub: "Pubblicazione", revCol: "Revisione", receipts: "Ricevute", cadets: "Cadetti", receiptsT: "Ricevute di lettura", cadetsT: "Visibile ai cadetti", cls: "Segna come CLASSIFIED", uncls: "Togli CLASSIFIED", clsCad: "CLASSIFIED: mai visibile ai cadetti", book: "Word, diviso in paragrafi", split: "Dividi in paragrafi", names: "Titolo e codice", redo: "Ridividi dal Word", code: "Codice", save: "Salva", del: "Elimina", delSure: "Spostarlo nel cestino del Drive?", yes: "Sì, elimina",
+    pub: "Pubblicazione", revCol: "Revisione", receipts: "Ricevute", cadets: "Cadetti", receiptsT: "Ricevute di lettura", cadetsT: "Visibile ai cadetti", cls: "Segna come CLASSIFIED", uncls: "Togli CLASSIFIED", book: "Word, diviso in paragrafi", split: "Dividi in paragrafi", names: "Titolo e codice", redo: "Ridividi dal Word", code: "Codice", save: "Salva", del: "Elimina", delSure: "Spostarlo nel cestino del Drive?", yes: "Sì, elimina",
     none: "La cartella Hangar › Pubblicazioni non c'è ancora: crea la prima sezione e la faccio io.", create: "Crea", empty: "Cartella vuota.", err: "Non riuscito: riprova.", big: "Troppo grande: massimo 100 MB (mod e livree vanno sull'FTP).",
     newSection: "+ Nuova sezione", addDir: "+ Cartella", upHere: "Carica qui", dirName: "Nome della cartella", inside: "dentro {d}", topLevel: "nuova sezione", mkdir: "Crea cartella", share: "Condividi", copyLink: "Copia il link",
     rename: "Rinomina", move: "Sposta in…", moveTo: "Sposta in", moveBtn: "Sposta", rmdir: "Elimina cartella", rmdirSure: "Eliminare la cartella vuota «{n}»?", notEmpty: "La cartella non è vuota: sposta o elimina prima quello che c'è dentro.", menu: "Altre azioni",
@@ -31,7 +31,7 @@ const MX = {
     sec: "Section", newSec: "+ New section…", secName: "Name of the new section (or Section/Subsection)", file: "File", any: "Any file: PDF, Word, Excel, pictures… Word files become manuals split into paragraphs.",
     title: "Title", rev: "Revision", date: "Release date", note: "What changes", auto: "Leave them empty and I read them from the document's revision table.", send: "Upload", cancel: "Cancel", sending: "Uploading… {p}%", convert: "Splitting the Word file into paragraphs…",
     done: "Uploaded ✓", fail: "Upload failed: try again.", failConv: "File uploaded, but I couldn't split it into paragraphs.", driveOff: "Uploading needs the site's link to the 527 Drive (the debrief script).",
-    pub: "Publication", revCol: "Revision", receipts: "Receipts", cadets: "Cadets", receiptsT: "Read receipts", cadetsT: "Visible to cadets", cls: "Mark as CLASSIFIED", uncls: "Remove CLASSIFIED", clsCad: "CLASSIFIED: never visible to cadets", book: "Word, split into paragraphs", split: "Split into paragraphs", names: "Title and code", redo: "Split again from Word", code: "Code", save: "Save", del: "Delete", delSure: "Move it to the Drive bin?", yes: "Yes, delete",
+    pub: "Publication", revCol: "Revision", receipts: "Receipts", cadets: "Cadets", receiptsT: "Read receipts", cadetsT: "Visible to cadets", cls: "Mark as CLASSIFIED", uncls: "Remove CLASSIFIED", book: "Word, split into paragraphs", split: "Split into paragraphs", names: "Title and code", redo: "Split again from Word", code: "Code", save: "Save", del: "Delete", delSure: "Move it to the Drive bin?", yes: "Yes, delete",
     none: "The Hangar › Pubblicazioni folder isn't there yet: create the first section and I'll make it.", create: "Create", empty: "Empty folder.", err: "Didn't work: try again.", big: "Too big: 100 MB at most (mods and liveries go on the FTP).",
     newSection: "+ New section", addDir: "+ Folder", upHere: "Upload here", dirName: "Folder name", inside: "inside {d}", topLevel: "new section", mkdir: "Create folder", share: "Share", copyLink: "Copy the link",
     rename: "Rename", move: "Move to…", moveTo: "Move to", moveBtn: "Move", rmdir: "Delete folder", rmdirSure: "Delete the empty folder “{n}”?", notEmpty: "The folder isn't empty: move or delete what's inside first.", menu: "More actions",
@@ -122,10 +122,6 @@ export function PubManage({ lang }: { lang: string }) {
   const sw = (k: string, on: boolean, body: Record<string, unknown>, label: string) => (
     <input type="checkbox" className="pswitch" checked={on} disabled={busy === k} onChange={(e) => act(k, { ...body, on: e.target.checked })} aria-label={label} title={label} />
   );
-  // CLASSIFIED (Tommy 14/12/2026): never to cadets, so its cadets switch stays off and locked.
-  const cadSw = (k: string, on: boolean, cls: boolean | undefined, body: Record<string, unknown>) => cls
-    ? <input type="checkbox" className="pswitch" checked={false} disabled aria-label={M.clsCad} title={M.clsCad} />
-    : sw(k, on, body, M.cadetsT);
   const clsItem = (k: string, id: string, kind: "book" | "file", name: string, on?: boolean) => mi(busy === `s${k}` ? "…" : on ? M.uncls : M.cls, () => act(`s${k}`, { op: "flag", id, kind, flag: "classified", on: !on, name }), on ? "" : "red");
   const dirOn = (path: string) => !!d.dirs.find((x) => x.path === path)?.cadets;
   const allDirs = d.dirs.map((x) => x.path);
@@ -219,7 +215,7 @@ export function PubManage({ lang }: { lang: string }) {
           <div className="ptn"><span className="pti" aria-hidden>📘</span><a href={`/${lang}/zona/pubblicazioni/${b.key}`}><b>{b.title}</b></a>{b.classified && <Classified />}<span className="ptag">{M.book}</span></div>
           <div className="ptr">{[b.rev, b.date].filter(Boolean).join(" · ") || "—"}{refChip(b.driveId)}</div>
           <div className="ptc">{sw(`r${b.key}`, b.receipts, { op: "flag", id: b.driveId, kind: "book", flag: "receipts" }, M.receiptsT)}</div>
-          <div className="ptc">{cadSw(`c${b.key}`, b.cadets, b.classified, { op: "flag", id: b.driveId, kind: "book", flag: "cadets" })}</div>
+          <div className="ptc">{sw(`c${b.key}`, b.cadets, { op: "flag", id: b.driveId, kind: "book", flag: "cadets" }, M.cadetsT)}</div>
           <div className="pta">
             <button type="button" className="ptb ptnr" onClick={() => setForm({ replace: { id: b.driveId, name: b.name, dir: b.dir }, n: Date.now() })}>{M.newRev}</button>
             <ShareButton lang={lang} className="ptb ptsh" plain url={link} />
@@ -249,7 +245,7 @@ export function PubManage({ lang }: { lang: string }) {
           <div className="ptn"><span className="pti" aria-hidden>📄</span><FileLink f={f} onView={setView} />{f.classified && <Classified />}</div>
           <div className="ptr">{refChip(f.path) ?? "—"}</div>
           <div className="ptc">—</div>
-          <div className="ptc">{cadSw(`c${f.path}`, f.cadets, f.classified, { op: "flag", id: f.path, kind: "file", flag: "cadets" })}</div>
+          <div className="ptc">{sw(`c${f.path}`, f.cadets, { op: "flag", id: f.path, kind: "file", flag: "cadets" }, M.cadetsT)}</div>
           <div className="pta">
             {f.word && <button type="button" className="ptb psplit" disabled={busy === `i${f.path}`} onClick={() => act(`i${f.path}`, { op: "import", id: f.path, name: f.name, dir: f.dir })}>{busy === `i${f.path}` ? "…" : M.split}</button>}
             <button type="button" className="ptb ptnr" onClick={() => setForm({ replace: { id: f.path, name: f.name, dir: f.dir }, n: Date.now() })}>{M.newRev}</button>

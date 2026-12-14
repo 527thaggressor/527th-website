@@ -43,8 +43,8 @@ export async function GET(req: NextRequest) {
   const flags = flagsOf(rows);
   const on = (id: string) => !!flags.get(id)?.cadets;
   const cls = (id: string) => !!flags.get(id)?.meta.classified;
-  // A CLASSIFIED file is never shown to cadets, whatever its switch or its folder's says.
-  const cadetSees = (id: string, dir: string, o: typeof on) => !cls(id) && seesCadet(id, dir, o);
+  // CLASSIFIED is only a label (Tommy 14/12/2026): the cadets switch decides, as for any file.
+  const cadetSees = seesCadet;
   const cadet = s.level === "cadet";
 
   // GET ?notams=1 (&live=1)  the NOTAM (Tommy 14/12/2026): all of them for Pubblicazioni, only the
