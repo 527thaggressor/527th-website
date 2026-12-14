@@ -35,6 +35,7 @@ const TX = {
     dyn: "Voli dinamici", openFl: "Apri un volo", openD: "Scegli aereo e callsign: gli altri si uniscono ai posti liberi.", aircraft: "Aereo", callsign: "Callsign", number: "N°", size: "Aerei", task: "Ruolo", objective: "Obiettivo (facoltativo)", pos: "Il tuo posto", create: "Apri e prendi il posto {p}", maxReached: "Numero massimo di voli raggiunto.", noLimit: "senza limite",
     err: { reserved: "Posto riservato a un altro gruppo.", taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", dks: "I posti si prendono su DKS.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
     yourCoal: "La tua coalizione:", objectiveL: "Obiettivo",
+    fe: { btn: "✎ Modifica volo", title: "Modifica {f}", sizeMin: "Minimo {n}: i posti già presi", lock: "Volo con altri piloti: il cambio di aereo o task richiede l'approvazione dell'editor.", why: "Perché (facoltativo)", ask: "Salva e chiedi all'editor", save: "Salva", was: "Cambiato: era {x}", pending: "In attesa dell'editor: {x}", reqT: "Richieste di modifica dei voli", reqBy: "chiesta da {n}", ok: "Approva", no: "Rifiuta", noMod: "{n}: non ha l'{a} tra i moduli.", asked: "Richiesta inviata all'editor.", taken: "Callsign e numero già usati da un altro volo.", size: "Non puoi scendere sotto i posti già presi.", forbidden: "Solo chi ha aperto il volo, l'editor, gli officer e i warrant." },
     kept: "riservato a {g}", notForYou: "Riservato a {g}", jointWith: "Evento congiunto con {g}", guestsFrom: "Aperto a {g}", collabs: "Collaboratori", you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
     otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, i collaboratori, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.", apollo: "Importa risposte da Apollo", apolloD: "Incolla il link del messaggio dell'evento Apollo (tasto destro sul messaggio › Copia link messaggio). Ci sono / Non ci sono / Forse passano qui per chi è nel Discord e può partecipare; chi ha già risposto sul sito resta com'è.", apolloGo: "Importa", apolloDone: "Importati", apolloAlready: "Già risposto sul sito", apolloDenied: "Non ammessi a questo evento", apolloNone: "Non trovati nel Discord", apolloErr: "Non riesco a leggere quel messaggio: dev'essere un evento del bot Apollo.", seeAll: "Vede tutto", seeAllT: "Vede i briefing e i file di entrambe le coalizioni (lo vedi solo tu come editor)", seeAllAlso: "Vedono tutto anche",
     clsNote: "Classified: file riservati alla coalizione {c}, si aprono per tutti a fine missione.", guide: "Guida", filter: "Filtra", jets: "Aerei", helos: "Elicotteri", all: "tutti", onlyFree: "Solo posti liberi", modsFrom: "I tuoi moduli vengono dal profilo", haveSeat: "{n} con un posto", allowedMine: "solo quelli ammessi, prima i tuoi",
@@ -50,13 +51,15 @@ const TX = {
     dyn: "Dynamic flights", openFl: "Open a flight", openD: "Pick aircraft and callsign: the others join the open seats.", aircraft: "Aircraft", callsign: "Callsign", number: "No.", size: "Aircraft", task: "Role", objective: "Objective (optional)", pos: "Your seat", create: "Open and take seat {p}", maxReached: "Most flights already open.", noLimit: "no limit",
     err: { reserved: "Seat kept for another group.", taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", dks: "Seats are taken on DKS.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
     yourCoal: "Your coalition:", objectiveL: "Objective",
+    fe: { btn: "✎ Edit flight", title: "Edit {f}", sizeMin: "At least {n}: the seats already taken", lock: "Flight with other pilots: a change of aircraft or task needs the editor's approval.", why: "Why (optional)", ask: "Save and ask the editor", save: "Save", was: "Changed: was {x}", pending: "Waiting for the editor: {x}", reqT: "Flight change requests", reqBy: "asked by {n}", ok: "Approve", no: "Reject", noMod: "{n}: hasn't got the {a} among their modules.", asked: "Request sent to the editor.", taken: "Callsign and number already used by another flight.", size: "You can't go below the seats already taken.", forbidden: "Only who opened the flight, the editor, officers and warrants." },
     kept: "kept for {g}", notForYou: "Kept for {g}", jointWith: "Joint event with {g}", guestsFrom: "Open to {g}", collabs: "Collaborators", you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
     otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, collaborators, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.", apollo: "Import answers from Apollo", apolloD: "Paste the link of the Apollo event message (right click on the message › Copy Message Link). Attending / Not attending / Maybe come here for who is in the Discord and may join; who already answered on the site stays as is.", apolloGo: "Import", apolloDone: "Imported", apolloAlready: "Already answered on the site", apolloDenied: "Not allowed in this event", apolloNone: "Not found in the Discord", apolloErr: "Can't read that message: it must be an Apollo bot event.", seeAll: "Sees all", seeAllT: "Sees both coalitions' briefings and files (only you as the editor see this)", seeAllAlso: "Also seeing all",
     clsNote: "Classified: files for the {c} coalition only; they open for everyone when the mission ends.", guide: "Guide", filter: "Filter", jets: "Aircraft", helos: "Helicopters", all: "all", onlyFree: "Only open seats", modsFrom: "Your modules come from your profile", haveSeat: "{n} with a seat", allowedMine: "only the allowed ones, yours first",
   },
 };
 type Me = { id: string; name: string; level: string; modules: string[]; roles?: string[]; edit?: boolean };
-type State = OpState & { me?: Me; allies?: { role: string; name: string; short: string; color?: string }[]; collab?: { id: string; name: string }[]; see?: { all: boolean; editor: boolean; list?: SeeAll; lab?: boolean } };
+type FlightReqView = { id: string; flight: string; by: string; at: string; aircraft: string; task: string; from: { aircraft: string; task: string }; why?: string; byName: string; label: string; missing?: string[] };
+type State = OpState & { reqs?: FlightReqView[]; me?: Me; allies?: { role: string; name: string; short: string; color?: string }[]; collab?: { id: string; name: string }[]; see?: { all: boolean; editor: boolean; list?: SeeAll; lab?: boolean } };
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const ext = (n: string) => (n.split(".").pop() ?? "").toLowerCase();
 const viewable = (n: string) => ["png", "jpg", "jpeg", "webp", "gif", "pdf"].includes(ext(n));
@@ -110,12 +113,16 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     setBusy(false);
   };
   const [form, setForm] = useState<null | { coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective: string; pos: number }>(null);
+  // "Modifica volo" (Tommy 14/12): the flight being edited and the values in the form.
+  const [fe, setFe] = useState<null | { key: string; coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective: string; why: string }>(null);
+  const [feMsg, setFeMsg] = useState("");
   const end = endsAt(ev.date, op.hours);
   const [over, setOver] = useState(() => Date.now() >= end);
   useEffect(() => { if (over) return; const t = setTimeout(() => setOver(true), Math.min(2 ** 31 - 1, end - Date.now())); return () => clearTimeout(t); }, [end, over]);
+  const loadOp = () => fetch(`/api/zone/signup?op=1&event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setSt(j)).catch(() => {});
   useEffect(() => {
     if (!me) return;
-    const load = () => fetch(`/api/zone/signup?op=1&event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setSt(j)).catch(() => {});
+    const load = loadOp;
     load();
     const t = setInterval(load, 30_000);
     return () => clearInterval(t);
@@ -252,6 +259,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     const full = Array.from({ length: f.size }).every((_, i) => who(f.key, i));
     const mineHere = mine?.flight === f.key;
     const by = f.opened ? st.flights.find((x) => x.key === f.key)?.by : undefined;
+    const pend = f.opened ? st.reqs?.find((x) => x.flight === f.key) : undefined;
     return (
       <article key={f.key} className={`flc${mineHere ? " mine" : ""}${onlyOwned && !has ? " dim" : ""}`}>
         <h4><span>{flightName(f)}{keptTag(f.key)}</span>{me && st.me && <span className={has ? "own" : "own no"}>{has ? L.owned : L.notOwned}</span>}</h4>
@@ -259,6 +267,8 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         {f.objective && <p className="obj">{L.objectiveL}: {f.objective}</p>}
         {Array.from({ length: f.size }, (_, i) => seatRow(f.key, i, f.coal, `${flightName(f)}-${i + 1}`, `${flightName(f)}-${i + 1}`))}
         {reserveLine(f.key, f.coal, full)}
+        {pend && <p className="fepend">⏳ {L.fe.pending.replace("{x}", `${pend.aircraft} · ${pend.task}`)}</p>}
+        {f.opened && open && me && (by === me.id || st.me?.edit) && <button type="button" className="btn s o fedit" onClick={() => { setFeMsg(""); setFe({ key: f.key, coal: f.coal, aircraft: f.aircraft, name: f.name, number: f.number, size: f.size, task: f.task, objective: f.objective ?? "", why: "" }); }}>{L.fe.btn}</button>}
       </article>
     );
   };
@@ -410,6 +420,16 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
           {me && <span className="meta fr">{L.modsFrom}</span>}
         </div>
         {err && <p className="warn">{err}</p>}
+        {st.me?.edit && !!st.reqs?.length && <div className="fereq" data-guide="event/flightreq">
+          <h3>{L.fe.reqT} · {st.reqs.length}</h3>
+          {st.reqs.map((q) => <div key={q.id} className="fereqi">
+            <span><b>{q.label}</b> · {L.fe.reqBy.replace("{n}", q.byName)}, {fmtWhen(Date.parse(q.at))}</span>
+            <span className="arr">{[q.aircraft !== q.from.aircraft ? `${q.from.aircraft} → ${q.aircraft}` : "", q.task !== q.from.task ? `${q.from.task} → ${q.task}` : ""].filter(Boolean).join(" · ")}</span>
+            {q.why && <span className="meta">«{q.why}»</span>}
+            {q.missing?.map((n) => <span key={n} className="warnx">⚠ {L.fe.noMod.replace("{n}", n).replace("{a}", q.aircraft)}</span>)}
+            <div className="wrow"><button type="button" className="btn s" disabled={busy} onClick={() => void send({ act: "flight-req", id: q.id, ok: true }).then(loadOp)}>{L.fe.ok}</button><button type="button" className="btn s o" disabled={busy} onClick={() => void send({ act: "flight-req", id: q.id, ok: false }).then(loadOp)}>{L.fe.no}</button></div>
+          </div>)}
+        </div>}
         <div id="voli-posti" className={`sides${pvp ? "" : " one"}`} data-guide="event/seats">{op.coals.map(coalCol)}</div>
         <h2 className="disp sub">{L.answered}</h2>
         <div className="opwho" data-guide="event/answers">
@@ -432,6 +452,47 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
           </div>
         </div>
       )}
+      {fe && (() => {
+        const f = st.flights.find((x) => x.key === fe.key);
+        if (!f) return null;
+        const rule = op.dyn.find((r) => r.coal === fe.coal) ?? op.dyn[0];
+        const others = st.rows.some((r) => r.flight === f.key && r.id !== me?.id);
+        const staffHere = !!st.me?.edit;
+        const lockAc = others && !staffHere;
+        const used = Math.max(1, ...st.rows.filter((r) => r.flight === f.key && r.slot != null).map((r) => r.slot! + 1));
+        const changed = fe.aircraft !== f.aircraft || fe.task !== f.task;
+        const acs = [...new Set([f.aircraft, ...(rule?.aircraft.length ? rule.aircraft : myAc.length ? myAc : ["F/A-18C", "F-16C", "A-10C II", "AH-64D"])])];
+        const save = async () => {
+          setBusy(true); setFeMsg("");
+          const r = await fetch("/api/zone/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "flight-edit", flight: f.key, why: fe.why, patch: { name: fe.name, number: fe.number, size: fe.size, objective: fe.objective, aircraft: fe.aircraft, task: fe.task } }) }).catch(() => null);
+          const j = await r?.json().catch(() => null);
+          setBusy(false);
+          if (!r?.ok) return setFeMsg((L.fe as Record<string, string>)[j?.error] ?? L.err[j?.error] ?? L.err.source);
+          setFe(null); void loadOp();
+        };
+        return <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setFe(null)}>
+          <div className="opmodal-box opopen feedit">
+            <h3>{L.fe.title.replace("{f}", flightName(f))}</h3>
+            <div className="wgrid2 two">
+              <label>{L.callsign}<CallsignMenu aircraft={fe.aircraft} access={ev.access ?? []} value={fe.name} lang={lang} used={allFlights.filter((x) => x.key !== f.key).map((x) => x.name)} onChange={(name) => setFe({ ...fe, name })} /></label>
+              <label>{L.number}<select value={fe.number} onChange={(e) => setFe({ ...fe, number: +e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n} disabled={allFlights.some((x) => x.key !== f.key && x.name === fe.name && x.number === n)}>{n}</option>)}</select></label>
+              <label className="full">{L.objective}<input value={fe.objective} onChange={(e) => setFe({ ...fe, objective: e.target.value })} /></label>
+              <label>{L.size}<select value={fe.size} onChange={(e) => setFe({ ...fe, size: +e.target.value })}>{Array.from({ length: rule?.perFlight ?? 4 }, (_, i) => <option key={i} disabled={i + 1 < used}>{i + 1}</option>)}</select>{used > 1 && <small className="meta">{L.fe.sizeMin.replace("{n}", String(used))}</small>}</label>
+            </div>
+            <div className="fld"><span>{L.aircraft}</span>
+              <div className="acs">{acs.map((a) => <button type="button" key={a} className={`chip${fe.aircraft === a ? " on" : ""}`} onClick={() => setFe({ ...fe, aircraft: a })}>{a}{ownsAircraft(a, modules) ? " ✓" : ""}</button>)}</div>
+              {fe.aircraft !== f.aircraft && <small className="chg">{L.fe.was.replace("{x}", f.aircraft)}</small>}</div>
+            <div className="wgrid2 two">
+              <label>{L.task}<TaskPicker value={fe.task} lang={lang} onChange={(task) => setFe({ ...fe, task })} />{fe.task !== f.task && <small className="chg">{L.fe.was.replace("{x}", f.task)}</small>}</label>
+              {lockAc && changed && <label>{L.fe.why}<input value={fe.why} maxLength={200} onChange={(e) => setFe({ ...fe, why: e.target.value })} /></label>}
+            </div>
+            {lockAc && <p className="felock">⚠ {L.fe.lock}</p>}
+            {feMsg && <p className="warn">{feMsg}</p>}
+            <div className="wrow"><button type="button" className="btn s o" onClick={() => setFe(null)}>{L.no}</button>
+              <button type="button" className="btn s" disabled={busy || !fe.name} onClick={() => void save()}>{lockAc && changed ? L.fe.ask : L.fe.save}</button></div>
+          </div>
+        </div>;
+      })()}
       {form && formRule && (
         <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setForm(null)}>
           <div className="opmodal-box opopen">
