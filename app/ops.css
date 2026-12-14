@@ -972,3 +972,10 @@ a.mdout{text-decoration:none}
 .tmdis{border:1px solid var(--line);border-radius:3px;background:var(--bg2);padding:14px 16px;margin:12px 0 4px}
 .tmdis .meta{margin:0 0 10px}.tmdis .wrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.tmdis .wrow .mpick{width:260px}
 .tmdchips{display:flex;flex-wrap:wrap;gap:6px}
+/* Stats DCS in Post missione (Tommy 14/12/2026): under the Tacview, same box. */
+.aftgrid>.dcsbox{grid-column:1/-1}
+.dcsseq{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dcscnt{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px;color:var(--grey)}.dcscnt b{color:var(--ink)}
+.dcsbox .meta.sm{font-size:12.5px;margin:0}
+.dcsmatch{padding:10px 12px}
+.ucid{font:11.5px ui-monospace,monospace;color:var(--mute)}
