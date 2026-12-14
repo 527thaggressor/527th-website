@@ -3,7 +3,7 @@ import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
 import { driveReady } from "@/lib/gdrive";
 import { driveWriteReady } from "@/lib/drive-write";
-import { READERS, canPublish, canDeletePub, cadetSees, dirKey, isWord, pairedPdf } from "@/lib/pubs";
+import { READERS, canPublish, canDeletePub, cadetSees as seesCadet, dirKey, isWord, pairedPdf } from "@/lib/pubs";
 import { importBook } from "@/lib/pubs-import";
 import { withImages } from "@/lib/pubs-convert";
 import type { PubRow } from "@/lib/db/pubs";
@@ -42,6 +42,9 @@ export async function GET(req: NextRequest) {
   const rows = await store.allPubs();
   const flags = flagsOf(rows);
   const on = (id: string) => !!flags.get(id)?.cadets;
+  const cls = (id: string) => !!flags.get(id)?.meta.classified;
+  // A CLASSIFIED file is never shown to cadets, whatever its switch or its folder's says.
+  const cadetSees = (id: string, dir: string, o: typeof on) => !cls(id) && seesCadet(id, dir, o);
   const cadet = s.level === "cadet";
 
   // GET ?notams=1 (&live=1)  the NOTAM (Tommy 14/12/2026): all of them for Pubblicazioni, only the
@@ -68,7 +71,7 @@ export async function GET(req: NextRequest) {
     };
     const out = await Promise.all(shown.slice(0, 300).map(async (x) => ({
       ref: x.ref, sec: x.sec, at: x.at, temp: x.temp, must: x.must, notes: x.notes, by: x.by, cancelled: x.cancelled ?? null,
-      files: x.files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, rev: f.rev ?? "", changes: f.changes ?? "", key: f.key ?? null, sid: f.sid ?? null })),
+      files: x.files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, classified: cls(f.id), rev: f.rev ?? "", changes: f.changes ?? "", key: f.key ?? null, sid: f.sid ?? null })),
       unread: await unread(x),
     })));
     return NextResponse.json({ notams: out }, { headers: NO_STORE });
@@ -85,7 +88,7 @@ export async function GET(req: NextRequest) {
       const text = r.html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
       const i = text.toLowerCase().indexOf(lw);
       const bit = i < 0 ? text.slice(0, 160) : `${i > 60 ? "…" : ""}${text.slice(Math.max(0, i - 60), i + lw.length + 100)}…`;
-      return { key: r.pub_key, sid: r.sid, title: r.title, book: name.get(r.pub_key) ?? "", bit };
+      return { key: r.pub_key, sid: r.sid, title: r.title, book: name.get(r.pub_key) ?? "", bit, classified: !!books.find((b) => b.key === r.pub_key)?.meta.classified };
     });
     return NextResponse.json({ hits }, { headers: NO_STORE });
   }
@@ -128,7 +131,7 @@ export async function GET(req: NextRequest) {
     const mine = b.receipts ? (await store.reads(b.key)).filter((r) => r.discord_id === s.id) : [];
     const hash = new Map(toc.map((t) => [t.sid, t.hash]));
     const f = tree.files.find((x) => x.path === b.driveId)!;
-    return { key: b.key, driveId: b.driveId, at: b.meta.upAt ?? b.at, title: b.meta.title ?? f.name, code: b.meta.code ?? "", rev: b.meta.rev ?? "", date: b.meta.date ?? "", dir: f.dir, name: f.name, receipts: b.receipts, cadets: b.cadets,
+    return { key: b.key, driveId: b.driveId, at: b.meta.upAt ?? b.at, title: b.meta.title ?? f.name, code: b.meta.code ?? "", rev: b.meta.rev ?? "", date: b.meta.date ?? "", dir: f.dir, name: f.name, receipts: b.receipts, cadets: b.cadets, classified: !!b.meta.classified,
       // Each part with its chapters and how many pages are under it (the columns A/B/C/D).
       parts: toc.filter((t) => t.depth === 0).map((t) => {
         const under = new Set([t.sid]);
@@ -140,7 +143,7 @@ export async function GET(req: NextRequest) {
   }));
   // The PDF that goes with a manual (lib/pubs.ts pairedPdf) is its download, not a file of its own.
   const paired = new Set(bookData.map((b) => b.pdf).filter(Boolean));
-  const files = tree.files.filter((f) => !bookIds.has(f.path) && !paired.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), word: isWord(f.name) }));
+  const files = tree.files.filter((f) => !bookIds.has(f.path) && !paired.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), classified: cls(f.path), word: isWord(f.name) }));
   const dirs = tree.dirs.filter((d) => !cadet || files.some((f) => f.dir === d || f.dir.startsWith(`${d}/`)) || bookData.some((b) => b.dir === d || b.dir.startsWith(`${d}/`)))
     .map((d) => ({ path: d, cadets: on(dirKey(d)) }));
   // For the publishers: the NOTAM number that comes next, the channel, the NOTAM of each file (Gestisci).
@@ -186,10 +189,16 @@ export async function POST(req: NextRequest) {
   const w = await who(s);
   if (!w.manage) return bad("forbidden", 403);
   if (b.op === "flag") {
-    const flag = b.flag === "receipts" ? "receipts" : b.flag === "cadets" ? "cadets" : null;
+    const flag = b.flag === "receipts" ? "receipts" : b.flag === "cadets" ? "cadets" : b.flag === "classified" ? "classified" : null;
     const kind = b.kind === "dir" ? "dir" : b.kind === "book" ? "book" : "file";
     const id = str("id", 400);
     if (!flag || !id) return bad("flag");
+    if (flag === "classified") {
+      if (kind === "dir") return bad("flag");
+      await store.setClassified(id, kind, !!b.on, s.name);
+      await audit(s, { section: "pubblicazioni", action: "pub-classified", target: `${str("name") || id} · ${b.on ? "CLASSIFIED" : "—"}`, targetId: id });
+      return NextResponse.json({ ok: true });
+    }
     await store.setFlag(id, kind, flag, !!b.on, s.name);
     return NextResponse.json({ ok: true });
   }
@@ -256,7 +265,9 @@ export async function POST(req: NextRequest) {
     }
     if (!files.length) return bad("files");
     const tag = b.tag === "agg" || b.tag === "cad" ? b.tag : "none";
-    const r = await sendNotam({ sec: str("dir").split("/")[0] || "Pubblicazioni", temp: b.temp === true, must: b.must === true, tag, notes: str("notes", 600), files, by: s.name }, s.id);
+    // CLASSIFIED: one classified file makes the whole NOTAM classified ("//// CLASSIFIED ////").
+    const classified = files.some((f) => rows.find((r) => r.driveId === f.id)?.meta.classified);
+    const r = await sendNotam({ classified, sec: str("dir").split("/")[0] || "Pubblicazioni", temp: b.temp === true, must: b.must === true, tag, notes: str("notes", 600), files, by: s.name }, s.id);
     await audit(s, { section: "pubblicazioni", action: "notam-send", target: `${r.ref} · ${files.map((f) => f.name).join(", ")}`.slice(0, 300), targetId: r.ref });
     return NextResponse.json({ ok: true, ...r });
   }
