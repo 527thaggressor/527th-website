@@ -6,10 +6,11 @@
 // - NotamPreview: the Discord message as it will look, while the upload form is filled in.
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Classified } from "./Classified";
 import { dtg, heading, notamText, titleOf, type Notam } from "@/lib/notam-text";
 
 export type NotamItem = { ref: string; sec: string; at: string; temp: boolean; must: boolean; notes: string; by: string; cancelled: string | null; unread: boolean;
-  files: { id: string; name: string; kind: "pub" | "file" | "rev"; rev: string; changes: string; key: string | null; sid: string | null }[] };
+  files: { id: string; name: string; kind: "pub" | "file" | "rev"; rev: string; changes: string; key: string | null; sid: string | null; classified?: boolean }[] };
 
 const NX = {
   it: { title: "NOTAM", no: "NOTAM", sec: "Sezione", when: "Data e ora", file: "File", desc: "Descrizione", open: "Apri", tempo: "TEMPO", must: "LETTURA OBBLIGATORIA", unread: "DA LEGGERE", files: "{n} file", rev: "rev", cancelled: "Annullato da {r}",
@@ -68,7 +69,7 @@ export function NotamTable({ lang, live, list: given }: { lang: string; live?: b
               <td className="n">{x.ref}</td>
               <td className="a">{x.sec.toLocaleUpperCase("it-IT")}</td>
               <td className="b">{dtg(x.at)}</td>
-              <td className="f">{fileName(x)}</td>
+              <td className="f">{fileName(x)}{x.files.some((f) => f.classified) && <Classified />}</td>
               <td className="d">{desc(x)}{!x.cancelled && x.temp && <span className="ntag y">{L.tempo}</span>}{!x.cancelled && x.must && <span className="ntag">{x.unread ? L.unread : L.must}</span>}</td>
               <td className="o">{x.cancelled ? "—" : <Link href={notamHref(x, lang)}>{L.open} ›</Link>}</td>
             </tr>

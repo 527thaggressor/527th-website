@@ -68,3 +68,13 @@ test("the message: tag, button to the changed paragraph, cancelled version", () 
   assert.match(c.embeds[0].description, /527\/0029\/26 NOTAMC 527\/0026\/26\nB\) 261214 1410Z\nE\) NOTAM ANNULLATO\./);
   assert.deepEqual(c.components, []);
 });
+
+test("CLASSIFIED opens and closes the code (option A), the NOTAMC too", () => {
+  const t = notamText({ ...base, classified: true }).split("\n");
+  assert.equal(t[0], "//// CLASSIFIED ////");
+  assert.equal(t[2], "527/0026/26 NOTAMN");
+  assert.equal(t[t.length - 1], "//// CLASSIFIED ////");
+  assert.ok(!notamText(base).includes("CLASSIFIED"));
+  const c = cancelledMessage({ ...base, classified: true }, { n: 27, y: 26, cancels: "527/0026/26", at: "2026-12-15T08:00:00Z", by: "ienatom" }, "https://527th.it");
+  assert.match(c.embeds[0].description, /```\n\/\/\/\/ CLASSIFIED \/\/\/\/\n\n527\/0027\/26 NOTAMC/);
+});

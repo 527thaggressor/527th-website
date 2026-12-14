@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { viewOf } from "@/lib/hangar";
 import type { HangarFile } from "@/lib/ftp";
+import { Classified } from "./Classified";
+export { Classified };
 import { NotamTable } from "./Notams";
 
 export const PX = {
@@ -25,8 +27,8 @@ const size = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? 
 export const isFresh = (iso?: string) => !!iso && Date.now() - Date.parse(iso) < 31 * 86400_000;
 export const fileUrl = (id: string, inline = false) => `/api/zone/files/download?src=drive&path=${encodeURIComponent(id)}${inline ? "&inline=1" : ""}`;
 
-export type PubFile = HangarFile & { cadets: boolean; word: boolean };
-export type PubBook = { key: string; driveId: string; at?: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; parts: { sid: string; title: string; n: number; chapters: { sid: string; title: string }[] }[]; pdf: string | null; first: string | null; pages: number; read: number };
+export type PubFile = HangarFile & { cadets: boolean; word: boolean; classified?: boolean };
+export type PubBook = { key: string; driveId: string; at?: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; classified?: boolean; parts: { sid: string; title: string; n: number; chapters: { sid: string; title: string }[] }[]; pdf: string | null; first: string | null; pages: number; read: number };
 export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean }[]; dirIds?: Record<string, string>; manage: boolean; staff: boolean; write: boolean;
   /** For the publishers: next NOTAM number, the channel, the NOTAM of each file (Tommy 14/12/2026). */
   notam?: { next: string; ch: { id: string; name: string; cadets: boolean } | null; byFile: Record<string, { ref: string; temp: boolean; cancelled: string | null }[]> } | null };
@@ -47,12 +49,12 @@ export function FileLink({ f, onView }: { f: HangarFile; onView: (f: HangarFile)
   return <a href={fileUrl(f.path)} download><b>{f.name}</b></a>;
 }
 
-export function Viewer({ f, L, onClose }: { f: HangarFile; L: Lx; onClose: () => void }) {
+export function Viewer({ f, L, onClose }: { f: HangarFile & { classified?: boolean }; L: Lx; onClose: () => void }) {
   useEffect(() => { const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [onClose]);
   return (
     <div className="opmodal" role="dialog" aria-modal aria-label={f.name} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="opmodal-box wide viewer">
-        <div className="vh"><b>{f.name}</b><span className="wrow"><a className="btn s o" href={fileUrl(f.path, true)} target="_blank" rel="noopener noreferrer">{L.newTab} ↗</a><a className="btn s o" href={fileUrl(f.path)} download>{L.download}</a><button type="button" className="x" onClick={onClose} aria-label={L.close}>×</button></span></div>
+        <div className="vh"><b>{f.name}{f.classified && <Classified />}</b><span className="wrow"><a className="btn s o" href={fileUrl(f.path, true)} target="_blank" rel="noopener noreferrer">{L.newTab} ↗</a><a className="btn s o" href={fileUrl(f.path)} download>{L.download}</a><button type="button" className="x" onClick={onClose} aria-label={L.close}>×</button></span></div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {viewOf(f.name) === "image" ? <img src={fileUrl(f.path, true)} alt={f.name} /> : <iframe src={fileUrl(f.path, true)} title={f.name} />}
       </div>
@@ -64,7 +66,7 @@ export function Viewer({ f, L, onClose }: { f: HangarFile; L: Lx; onClose: () =>
 // As the approved preview (pubblicazioni-v3/v4, 8/12): search on top, the manuals as a big card
 // with one column per part (A/B/C/D, a part not written yet is dashed), then the Drive folders
 // as sections that open and close, files in a grid of cards, subfolders as rows inside.
-type Hit = { key: string; sid: string; title: string; book: string; bit: string };
+type Hit = { key: string; sid: string; title: string; book: string; bit: string; classified?: boolean };
 
 export function PubsIndex({ lang, title, lead }: { lang: string; title: string; lead: string }) {
   const L = PX[lang === "en" ? "en" : "it"];
@@ -109,7 +111,7 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
         <div className="psearch">
           {hits === null ? <p className="meta">…</p> : !hits.length && !fileHits.length ? <p className="meta">{L.noHits}</p> : null}
           {!!hits?.length && <ul className="phits">{hits.map((h) => (
-            <li key={`${h.key}/${h.sid}`}><Link href={`${base}/${h.key}/${h.sid}`}><b>{h.title}</b><span className="meta">{h.book}</span></Link><p>{h.bit}</p></li>
+            <li key={`${h.key}/${h.sid}`}><Link href={`${base}/${h.key}/${h.sid}`}><b>{h.title}</b><span className="meta">{h.book}{h.classified && <Classified />}</span></Link><p>{h.bit}</p></li>
           ))}</ul>}
           {fileHits.length > 0 && <Files list={fileHits} onView={setView} lang={lang} L={L} />}
         </div>
@@ -147,6 +149,7 @@ function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
       <div className="pbh">
         <span className="pcode">{b.code || "DOC"}</span>
         <Link className="pbt" href={`${base}/${b.key}${b.first ? `/${b.first}` : ""}`}><h3 className="disp">{b.title}</h3></Link>
+        {b.classified && <Classified />}
         {isFresh(b.at) && <span className="ntag">{L.nuovo}</span>}
         {(b.rev || b.date) && <span className="prevpill">{[b.rev && `REV ${b.rev}`, b.date && dayOf(b.date, L === PX.it)].filter(Boolean).join(" · ")}</span>}
         {b.pdf && <a className="btn s o pfull" href={fileUrl(b.pdf)} download>{L.full}</a>}
@@ -202,7 +205,7 @@ const KIND: Record<string, [string, string]> = { pdf: ["PDF", ""], doc: ["DOC", 
 const TYPE: Record<string, { it: string; en: string }> = { PDF: { it: "PDF", en: "PDF" }, DOC: { it: "Documento", en: "Document" }, TXT: { it: "Testo", en: "Text" }, XLS: { it: "Excel", en: "Spreadsheet" }, CSV: { it: "Tabella", en: "Table" },
   PPT: { it: "Presentazione", en: "Presentation" }, IMG: { it: "Immagine", en: "Picture" }, ZIP: { it: "Archivio", en: "Archive" }, MIZ: { it: "Missione DCS", en: "DCS mission" }, WEB: { it: "Modulo online", en: "Online form" } };
 
-function Files({ list, onView, lang, L }: { list: HangarFile[]; onView: (f: HangarFile) => void; lang: string; L: Lx }) {
+function Files({ list, onView, lang, L }: { list: (HangarFile & { classified?: boolean })[]; onView: (f: HangarFile) => void; lang: string; L: Lx }) {
   const it = L === PX.it;
   return (
     <div className="pfiles">{list.map((f) => {
@@ -210,7 +213,7 @@ function Files({ list, onView, lang, L }: { list: HangarFile[]; onView: (f: Hang
       const [k, cls] = f.url ? ["WEB", "web"] : KIND[ext] ?? [ext.toUpperCase().slice(0, 4) || "FILE", "zip"];
       const name = f.url ? f.name : f.name.replace(/\.[a-z0-9]+$/i, "");
       const sub = [TYPE[k]?.[it ? "it" : "en"] ?? k, !f.url && f.size ? size(f.size) : ""].filter(Boolean).join(" · ");
-      const inner = <><span className={`pic ${cls}`}>{k}</span><span className="pft"><b>{name}{!f.url && isFresh(f.date) && <span className="ntag">{L.nuovo}</span>}</b><i>{sub}</i></span></>;
+      const inner = <><span className={`pic ${cls}`}>{k}</span><span className="pft"><b>{name}{f.classified && <Classified />}{!f.url && isFresh(f.date) && <span className="ntag">{L.nuovo}</span>}</b><i>{sub}</i></span></>;
       const id = `pf-${f.path}`;
       if (f.url) return <a key={f.path} id={id} className="pfile" href={f.url} target="_blank" rel="noopener noreferrer" lang={lang}>{inner}</a>;
       if (viewOf(f.name)) return <a key={f.path} id={id} className="pfile" href={fileUrl(f.path, true)} onClick={(e) => { e.preventDefault(); onView(f); }}>{inner}</a>;
@@ -221,7 +224,7 @@ function Files({ list, onView, lang, L }: { list: HangarFile[]; onView: (f: Hang
 
 // ---------- reading a manual ----------
 type TocItem = { sid: string; depth: number; parent: string | null; title: string };
-type BookData = { key: string; driveId: string; meta: { title?: string; code?: string; rev?: string; date?: string; file?: string; pdf?: string; revs?: { rev: string; date: string; note: string; by?: string; at?: string }[] }; receipts: boolean; toc: TocItem[]; read: string[]; uploaded?: { by: string | null; at: string } };
+type BookData = { key: string; driveId: string; meta: { title?: string; code?: string; rev?: string; date?: string; file?: string; pdf?: string; classified?: boolean; revs?: { rev: string; date: string; note: string; by?: string; at?: string }[] }; receipts: boolean; toc: TocItem[]; read: string[]; uploaded?: { by: string | null; at: string } };
 type Page = { sid: string; title: string; hash: string; html: string; readers: { total: number; list: { id: string; name: string; avatar: string | null; at: string | null }[] } | null };
 const HL = "527-pubs-hl";
 
@@ -320,7 +323,7 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
       <div className="pgrid">
         <aside className="ptree">{tree(null)}</aside>
         <main className={`pbody${hl ? " hlchg" : ""}${loading && page ? " pload" : ""}`}>
-          <h1 className="disp ptitle">{here ? name(here) : ""}</h1>
+          <h1 className="disp ptitle">{here ? name(here) : ""}{m.classified && <Classified />}</h1>
           {page === "gone" ? <p className="meta">{L.gone}</p> : !page ? <p className="meta">…</p> : <>
             <div ref={body} className="phtml" onClick={onClick} dangerouslySetInnerHTML={{ __html: page.html }} />
             {empty && kids(page.sid).length > 0 && <div className="pkids"><p className="k">{L.contents}</p><ul>{kids(page.sid).map((k) => <li key={k.sid}><P s={k.sid}>{name(k)}</P></li>)}</ul></div>}
@@ -332,7 +335,7 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
         </main>
         <aside className="pside">
           <div className="zcard"><h4>{L.doc}</h4>
-            <div className="kv"><span className="meta">{L.docT}</span><b>{m.title}</b></div>
+            <div className="kv"><span className="meta">{L.docT}</span><b>{m.title}{m.classified && <Classified />}</b></div>
             {m.code && <div className="kv"><span className="meta">{L.code}</span><span>{m.code}</span></div>}
             {m.rev && <div className="kv"><span className="meta">{L.rev}</span><b>{m.rev}</b></div>}
             {m.date && <div className="kv"><span className="meta">{L.released}</span><span>{m.date}</span></div>}
