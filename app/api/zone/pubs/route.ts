@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
   const { listPubs } = await import("@/lib/gdrive");
   const tree = await listPubs().catch(() => undefined);
   if (tree === undefined) return bad("source", 502);
-  if (!tree) return NextResponse.json({ folder: null, books: [], files: [], dirs: [], manage: w.manage, staff: w.staff, write: driveWriteReady() }, { headers: NO_STORE });
+  if (!tree) return NextResponse.json({ folder: null, books: [], files: [], dirs: [], dirIds: {}, manage: w.manage, staff: w.staff, write: driveWriteReady() }, { headers: NO_STORE });
   const visible = (id: string, dir: string) => !cadet || cadetSees(id, dir, on);
   const ids = new Set(tree.files.map((f) => f.path));
   const books = rows.filter((r) => r.kind === "book" && ids.has(r.driveId));
@@ -113,7 +113,7 @@ export async function GET(req: NextRequest) {
   const files = tree.files.filter((f) => !bookIds.has(f.path) && !paired.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), word: isWord(f.name) }));
   const dirs = tree.dirs.filter((d) => !cadet || files.some((f) => f.dir === d || f.dir.startsWith(`${d}/`)) || bookData.some((b) => b.dir === d || b.dir.startsWith(`${d}/`)))
     .map((d) => ({ path: d, cadets: on(dirKey(d)) }));
-  return NextResponse.json({ folder: { id: tree.id, url: `https://drive.google.com/drive/folders/${tree.id}` }, books: bookData, files, dirs, manage: w.manage, staff: w.staff, write: driveWriteReady() }, { headers: NO_STORE });
+  return NextResponse.json({ folder: { id: tree.id, url: `https://drive.google.com/drive/folders/${tree.id}` }, books: bookData, files, dirs, dirIds: w.manage ? tree.dirIds : {}, manage: w.manage, staff: w.staff, write: driveWriteReady() }, { headers: NO_STORE });
 }
 
 // POST { op: "read", key, sid }                 a page read (only when read receipts are on)
@@ -122,6 +122,9 @@ export async function GET(req: NextRequest) {
 // POST { op: "names", key, title, code }         title and code of a manual, by hand (publishers)
 // POST { op: "mkdir", path }                    a new section (folder) (publishers)
 // POST { op: "trash", id }                      a file to the Drive bin (officers and warrants)
+// POST { op: "rename", id, name, dir? }          a file, or the folder <dir>, gets a new name (publishers; 14/12/2026)
+// POST { op: "move", id, to, dir? }              a file, or the folder <dir>, goes into the folder <to> (publishers)
+// POST { op: "rmdir", id, dir }                  an empty folder to the Drive bin (publishers)
 export async function POST(req: NextRequest) {
   const s = await readSession(req);
   if (!s || !READERS.includes(s.level)) return bad("unauthorized", 401);
@@ -180,6 +183,41 @@ export async function POST(req: NextRequest) {
     const row = (await store.allPubs()).find((r) => r.driveId === id);
     if (row) await store.dropPub(row.key);
     await audit(s, { section: "pubblicazioni", action: "pub-trash", target: str("name") || id, targetId: id });
+    return NextResponse.json({ ok: true });
+  }
+  // Gestisci pubblicazioni (Tommy 14/12/2026): rename and move files and folders, remove empty
+  // folders, all on Drive through the 527 script; the switches kept by folder path follow them.
+  if (b.op === "rename" || b.op === "move" || b.op === "rmdir") {
+    const id = str("id", 100), dir = str("dir"), seg = (x: string) => x.replace(/[\\/:*?"<>|]+/g, "-").trim();
+    if (!/^[\w-]+$/.test(id)) return bad("file");
+    const dw = await import("@/lib/drive-write");
+    const fail = (r: string) => (r === "script-old" ? bad("script-old", 501) : r === "not-empty" ? bad("not-empty", 409) : bad("drive", 502));
+    const up = (p: string) => p.split("/").slice(0, -1).join("/");
+    if (b.op === "rmdir") {
+      if (!dir) return bad("dir");
+      const r = await dw.driveRmdir(id);
+      if (r !== "ok") return fail(r);
+      await audit(s, { section: "pubblicazioni", action: "pub-rmdir", target: dir, targetId: id });
+      return NextResponse.json({ ok: true });
+    }
+    if (b.op === "rename") {
+      const name = seg(str("name", 150));
+      if (!name) return bad("name");
+      const r = await dw.driveRename(id, name);
+      if (r !== "ok") return fail(r);
+      if (dir) await store.renameDir(dir, [up(dir), name].filter(Boolean).join("/"));
+      else await store.setBookFile(id, { file: name });
+      await audit(s, { section: "pubblicazioni", action: "pub-rename", target: `${dir || str("old") || id} → ${name}`, targetId: id });
+      return NextResponse.json({ ok: true });
+    }
+    const to = str("to").split("/").map(seg).filter(Boolean);
+    if (!to.length) return bad("to");
+    if (dir && (to.join("/") === dir || to.join("/").startsWith(`${dir}/`))) return bad("inside");
+    const r = await dw.driveMove(id, ["Pubblicazioni", ...to]);
+    if (r !== "ok") return fail(r);
+    if (dir) await store.renameDir(dir, [...to, dir.split("/").pop()!].join("/"));
+    else await store.setBookFile(id, { dir: to.join("/") });
+    await audit(s, { section: "pubblicazioni", action: "pub-move", target: `${dir || str("old") || id} → ${to.join("/")}`, targetId: id });
     return NextResponse.json({ ok: true });
   }
   return bad("op");
