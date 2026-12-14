@@ -1416,10 +1416,11 @@ nav.ztabs{flex-wrap:nowrap;margin-left:0;gap:2px;font-weight:600}
 /* «Cerca nel manuale» (Tommy 14/12/2026, preview ricerca-manuale-v1 B). */
 .pfind h4{margin:0 0 10px;font:600 12px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between;align-items:center;gap:8px}.pfesc{letter-spacing:0;text-transform:none;font-size:11.5px;font-weight:500;font-family:inherit;color:var(--mute)}
 .pfind .x{background:none;border:0;color:var(--mute);cursor:pointer;font-size:14px;padding:0 2px}
-.pfin{display:flex;align-items:center;gap:8px;background:#17181b;border:1px solid #4a4d55;border-radius:2px;padding:0 10px}
-.pfin:focus-within{border-color:var(--red)}.pfin > span{color:var(--mute)}
-.pfin input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:14.5px;padding:7px 0}
-.pfin input::-webkit-search-cancel-button{display:none}
+/* Solo dentro la card Cerca nel manuale: ".pfin" è anche il contenuto delle cartelle in Gestisci pubblicazioni (14/12/2026). */
+.pfind .pfin{display:flex;align-items:center;gap:8px;background:#17181b;border:1px solid #4a4d55;border-radius:2px;padding:0 10px}
+.pfind .pfin:focus-within{border-color:var(--red)}.pfind .pfin > span{color:var(--mute)}
+.pfind .pfin input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:14.5px;padding:7px 0}
+.pfind .pfin input::-webkit-search-cancel-button{display:none}
 .pfopts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pfopts .ch{font:inherit;font-size:12px;padding:2px 8px;border:1px solid var(--line);border-radius:2px;color:#cfd2d8;background:#1c1d20;cursor:pointer}
 .pfopts .ch.on{border-color:var(--red);color:#fff;background:rgba(236,27,48,.16)}
