@@ -19,6 +19,12 @@ export const dirChain = (dir: string) => dir.split("/").filter(Boolean).map((_, 
 export const cadetSees = (id: string, dir: string, on: (driveId: string) => boolean) =>
   on(id) || dirChain(dir).some((d) => on(dirKey(d)));
 
+/** Hidden (Tommy 14/12/2026): a file, a manual or a folder that the publishers switched off. Only
+ *  they still see it, in Pubblicazioni and in Gestisci; for everybody else it, or anything inside a
+ *  hidden folder, does not exist (list, search, manual, NOTAM, download). */
+export const hiddenIn = (id: string, dir: string, hid: (driveId: string) => boolean) =>
+  hid(id) || dirChain(dir).some((d) => hid(dirKey(d)));
+
 /** Word files become manuals split into pages. */
 export const isWord = (name: string) => /\.docx$/i.test(name);
 

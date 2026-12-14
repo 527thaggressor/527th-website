@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ftpReady, fileStream, safePath } from "@/lib/ftp";
 import { driveReady, driveFile, isPubsFolder } from "@/lib/gdrive";
 import { dbReady } from "@/lib/db";
-import { cadetSees } from "@/lib/pubs";
+import { cadetSees, canPublish, hiddenIn } from "@/lib/pubs";
 import { canSee, dirsOf, extOf, INLINE } from "@/lib/hangar";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +37,12 @@ export async function GET(req: NextRequest) {
         const rows = await (await import("@/lib/db/pubs")).allPubs();
         // A Word split into pages is read on the site, not downloaded (Tommy 8/12): its PDF is.
         if (rows.some((r) => r.driveId === id && r.kind === "book") && !["officer", "warrant"].includes(s.level)) return false;
+        // Hidden in Pubblicazioni (Tommy 14/12/2026): only the publishers get it.
+        const hid = (k: string) => !!rows.find((r) => r.driveId === k)?.meta.hidden;
+        if (hiddenIn(id, dirs.slice(1).join("/"), hid)) {
+          const me = (await (await import("@/lib/data")).pilots().catch(() => [])).find((p) => p.discordId === s.id);
+          if (!canPublish(s.level, me?.qualifications ?? [])) return false;
+        }
         // Hangar › Pubblicazioni: cadets only get what is switched on for them (lib/pubs.ts).
         if (s.level !== "cadet") return true;
         return cadetSees(id, dirs.slice(1).join("/"), (k) => !!rows.find((r) => r.driveId === k)?.cadets);

@@ -16,11 +16,11 @@ export const PX = {
   it: { title: "Pubblicazioni", lead: "Manuali, procedure e documenti della squadriglia.", off: "Le Pubblicazioni hanno bisogno del Drive e del database del sito.", err: "Non riesco a leggere le Pubblicazioni: riprova tra poco.", none: "Ancora niente qui: le pubblicazioni arrivano dalla cartella Hangar › Pubblicazioni del Drive.",
     open: "Apri", rev: "Revisione", released: "Uscita", read: "Hai letto {n} paragrafi su {t}", files: "file", other: "Altri file", front: "Frontespizio",
     doc: "Documento", docT: "Titolo", code: "Codice", uploaded: "Caricato", pdf: "Scarica il PDF completo", revs: "Revisioni", hl: "Evidenzia le modifiche dell'ultima versione",
-    nuovo: "NUOVO", nuovo1: "1 nuovo", nuovi: "{n} nuovi", who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", emptyDir: "Ancora niente qui.", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
+    nuovo: "NUOVO", nuovo1: "1 nuovo", nuovi: "{n} nuovi", who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", emptyDir: "Ancora niente qui.", hiddenTag: "NASCOSTA", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
   en: { title: "Publications", lead: "The squadron's manuals, procedures and documents.", off: "Publications need the site's Drive and database.", err: "Couldn't read the Publications: try again shortly.", none: "Nothing here yet: publications come from the Hangar › Pubblicazioni folder on Drive.",
     open: "Open", rev: "Revision", released: "Released", read: "You read {n} of {t} paragraphs", files: "files", other: "Other files", front: "Front matter",
     doc: "Document", docT: "Title", code: "Code", uploaded: "Uploaded", pdf: "Download the full PDF", revs: "Revisions", hl: "Highlight the changes of the latest version",
-    nuovo: "NEW", nuovo1: "1 new", nuovi: "{n} new", who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", emptyDir: "Nothing here yet.", gone: "This page is gone: maybe it changed with a new revision." },
+    nuovo: "NEW", nuovo1: "1 new", nuovi: "{n} new", who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", emptyDir: "Nothing here yet.", hiddenTag: "HIDDEN", gone: "This page is gone: maybe it changed with a new revision." },
 };
 type Lx = (typeof PX)["it"];
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
@@ -29,9 +29,9 @@ const size = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? 
 export const isFresh = (iso?: string) => !!iso && Date.now() - Date.parse(iso) < 31 * 86400_000;
 export const fileUrl = (id: string, inline = false) => `/api/zone/files/download?src=drive&path=${encodeURIComponent(id)}${inline ? "&inline=1" : ""}`;
 
-export type PubFile = HangarFile & { cadets: boolean; word: boolean; classified?: boolean };
-export type PubBook = { key: string; driveId: string; at?: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; classified?: boolean; parts: { sid: string; title: string; n: number; chapters: { sid: string; title: string }[] }[]; pdf: string | null; first: string | null; pages: number; read: number };
-export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean }[]; dirIds?: Record<string, string>; manage: boolean; staff: boolean; write: boolean;
+export type PubFile = HangarFile & { cadets: boolean; word: boolean; classified?: boolean; hidden?: boolean };
+export type PubBook = { key: string; driveId: string; at?: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; classified?: boolean; hidden?: boolean; parts: { sid: string; title: string; n: number; chapters: { sid: string; title: string }[] }[]; pdf: string | null; first: string | null; pages: number; read: number };
+export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean; hidden?: boolean }[]; dirIds?: Record<string, string>; manage: boolean; staff: boolean; write: boolean;
   /** For the publishers: next NOTAM number, the channel, the NOTAM of each file (Tommy 14/12/2026). */
   notam?: { next: string; ch: { id: string; name: string; cadets: boolean } | null; byFile: Record<string, { ref: string; temp: boolean; cancelled: string | null }[]> } | null };
 
@@ -196,10 +196,10 @@ function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
 
 // Blocchi apribili del sito (Tommy 11/12): capitolo = sezione (.foldh), sottocartella = gruppo (.fold);
 // il numero solo se il blocco contiene direttamente i file, non se ha sottocartelle.
-function Section({ name, n, crumb, open, sub, fresh, children }: { name: string; n?: number; crumb?: string; open?: boolean; sub?: boolean; fresh?: string; children: React.ReactNode }) {
+function Section({ name, n, crumb, open, sub, fresh, hid, children }: { name: string; n?: number; crumb?: string; open?: boolean; sub?: boolean; fresh?: string; hid?: string; children: React.ReactNode }) {
   return (
     <details className={sub ? "psub fold" : "psec foldh"} open={open}>
-      <summary><span>{name}</span>{n !== undefined && <span className="fold-n">{n}</span>}{fresh && <span className="ntag">{fresh}</span>}{crumb && <span className="pcrumb meta">{crumb}</span>}</summary>
+      <summary><span>{name}</span>{n !== undefined && <span className="fold-n">{n}</span>}{fresh && <span className="ntag">{fresh}</span>}{hid && <span className="ntag pthid">{hid}</span>}{crumb && <span className="pcrumb meta">{crumb}</span>}</summary>
       <div className="pbody">{children}</div>
     </details>
   );
@@ -215,7 +215,7 @@ function Folder({ path, d, L, lang, onView, mark }: { path: string; d: PubIndex;
   const n = subs.length || !total ? undefined : here.length;
   const fresh = d.files.filter((f) => (f.dir === path || f.dir.startsWith(`${path}/`)) && isFresh(f.date)).length;
   return (
-    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} sub={!top} fresh={fresh ? (fresh === 1 ? L.nuovo1 : fill(L.nuovi, { n: fresh })) : undefined}
+    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} hid={d.dirs.find((x) => x.path === path)?.hidden ? L.hiddenTag : undefined} sub={!top} fresh={fresh ? (fresh === 1 ? L.nuovo1 : fill(L.nuovi, { n: fresh })) : undefined}
       open={!!mark && d.files.some((f) => mark.has(f.path) && (f.dir === path || f.dir.startsWith(`${path}/`)))}>
       {subs.map((s) => <Folder key={s} path={s} d={d} L={L} lang={lang} onView={onView} mark={mark} />)}
       {here.length > 0 && <Files list={here} onView={onView} lang={lang} L={L} mark={mark} />}
@@ -230,7 +230,7 @@ const KIND: Record<string, [string, string]> = { pdf: ["PDF", ""], doc: ["DOC", 
 const TYPE: Record<string, { it: string; en: string }> = { PDF: { it: "PDF", en: "PDF" }, DOC: { it: "Documento", en: "Document" }, TXT: { it: "Testo", en: "Text" }, XLS: { it: "Excel", en: "Spreadsheet" }, CSV: { it: "Tabella", en: "Table" },
   PPT: { it: "Presentazione", en: "Presentation" }, IMG: { it: "Immagine", en: "Picture" }, ZIP: { it: "Archivio", en: "Archive" }, MIZ: { it: "Missione DCS", en: "DCS mission" }, WEB: { it: "Modulo online", en: "Online form" } };
 
-function Files({ list, onView, lang, L, mark }: { list: (HangarFile & { classified?: boolean })[]; onView: (f: HangarFile) => void; lang: string; L: Lx; mark?: Set<string> }) {
+function Files({ list, onView, lang, L, mark }: { list: (HangarFile & { classified?: boolean; hidden?: boolean })[]; onView: (f: HangarFile) => void; lang: string; L: Lx; mark?: Set<string> }) {
   const it = L === PX.it;
   return (
     <div className="pfiles">{list.map((f) => {
@@ -238,7 +238,7 @@ function Files({ list, onView, lang, L, mark }: { list: (HangarFile & { classifi
       const [k, cls] = f.url ? ["WEB", "web"] : KIND[ext] ?? [ext.toUpperCase().slice(0, 4) || "FILE", "zip"];
       const name = f.url ? f.name : f.name.replace(/\.[a-z0-9]+$/i, "");
       const sub = [TYPE[k]?.[it ? "it" : "en"] ?? k, !f.url && f.size ? size(f.size) : ""].filter(Boolean).join(" · ");
-      const inner = <><span className={`pic ${cls}`}>{k}</span><span className="pft"><b>{name}{f.classified && <Classified />}{!f.url && isFresh(f.date) && <span className="ntag">{L.nuovo}</span>}</b><i>{sub}</i></span></>;
+      const inner = <><span className={`pic ${cls}`}>{k}</span><span className="pft"><b>{name}{f.classified && <Classified />}{!f.url && isFresh(f.date) && <span className="ntag">{L.nuovo}</span>}{f.hidden && <span className="ntag pthid">{L.hiddenTag}</span>}</b><i>{sub}</i></span></>;
       const id = `pf-${f.path}`;
       const c = mark?.has(f.path) ? "pfile hl" : "pfile";
       if (f.url) return <a key={f.path} id={id} className={c} href={f.url} target="_blank" rel="noopener noreferrer" lang={lang}>{inner}</a>;

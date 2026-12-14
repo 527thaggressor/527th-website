@@ -61,3 +61,14 @@ test("a picture anchored to a heading stays in the page", () => {
   const p = s.find((x) => x.title === "4.1 – Discord event")!;
   assert.match(p.html, /^<a id="x"><\/a><p><img src="__IMG0__" \/><\/p><p>Text/);
 });
+
+test("a hidden folder hides everything inside it, a hidden file only itself", async () => {
+  const { hiddenIn } = await import("./pubs.ts");
+  const hid = (k: string) => k === "dir:Comms" || k === "f9";
+  assert.equal(hiddenIn("f1", "Comms", hid), true);
+  assert.equal(hiddenIn("f2", "Comms/Radio", hid), true);
+  assert.equal(hiddenIn("f3", "Cartine", hid), false);
+  assert.equal(hiddenIn("f9", "Cartine", hid), true);
+  assert.equal(hiddenIn("", "Comms/Radio", hid), true);
+  assert.equal(hiddenIn("", "Commsx", hid), false);
+});
