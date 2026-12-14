@@ -1806,7 +1806,7 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 
 /* ---------- Gestisci pubblicazioni come albero (Tommy 14/12/2026, anteprima gestisci-pubblicazioni-v1) ----------
    Sezioni (.fold.top) e cartelle (.fold annidate) apribili; righe in griglia a colonne fisse che stanno nella pagina. */
-.pgtree{--pcols:minmax(0,1fr) 128px 76px 76px 76px 300px;--ind:22px;display:grid;gap:8px;margin-top:12px}
+.pgtree{--pcols:minmax(0,1fr) 128px 76px 76px 76px 384px;--ind:22px;display:grid;gap:8px;margin-top:12px}
 .pgtree .pthead{display:grid;grid-template-columns:var(--pcols);gap:10px;padding:0 12px;font:600 13px var(--text);color:var(--grey)}
 .pgtree .pthead .c{text-align:center}
 .pf>summary{display:grid;grid-template-columns:var(--pcols);gap:10px;align-items:center;position:relative}
@@ -1984,3 +1984,12 @@ input[type=checkbox]:not(.pswitch):not(.navt):focus-visible{outline:2px solid va
 .showbox.flash{box-shadow:0 0 0 3px rgba(255,42,61,.35)}
 @media(max-width:600px){.showbox{left:8px;bottom:8px;max-width:240px;padding:7px 10px}.showbox b{font-size:12px}.showbox span{font-size:11.5px}}
 @media print{.showbox{display:none!important}}
+
+/* Popup "Anteprima non disponibile" (components/AskDownload.tsx, Tommy 14/12/2026) */
+.opmodal-box.nodlbox{width:min(460px,100%)}
+.nodlbox p{margin:0;color:var(--grey);font-size:15px}
+.nodl{display:flex;gap:14px;align-items:center;padding:12px 14px;background:var(--bg3);border:1px solid var(--line);border-radius:2px}
+.nodl>div{min-width:0}
+.nodl .ext{flex:none;width:44px;height:52px;display:grid;place-items:center;border:1px solid #8a8d96;border-radius:2px;font:700 12px var(--display);color:var(--ink);text-transform:uppercase}
+.nodl b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nodl .meta{font-size:13px}
