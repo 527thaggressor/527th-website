@@ -1413,6 +1413,39 @@ nav.ztabs{flex-wrap:nowrap;margin-left:0;gap:2px;font-weight:600}
 .pface img{width:100%;height:100%;border-radius:50%;display:block}
 .pface.no{opacity:.28;filter:grayscale(1)}
 .ptip{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);background:#0d0d0d;border:1px solid #444;color:#ddd;font:500 12px var(--text);white-space:nowrap;padding:3px 8px;border-radius:2px;z-index:5;opacity:1}
+/* «Cerca nel manuale» (Tommy 14/12/2026, preview ricerca-manuale-v1 B). */
+.pfind h4{margin:0 0 10px;font:600 12px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);display:flex;justify-content:space-between;align-items:center;gap:8px}.pfesc{letter-spacing:0;text-transform:none;font-size:11.5px;font-weight:500;font-family:inherit;color:var(--mute)}
+.pfind .x{background:none;border:0;color:var(--mute);cursor:pointer;font-size:14px;padding:0 2px}
+.pfin{display:flex;align-items:center;gap:8px;background:#17181b;border:1px solid #4a4d55;border-radius:2px;padding:0 10px}
+.pfin:focus-within{border-color:var(--red)}.pfin > span{color:var(--mute)}
+.pfin input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:14.5px;padding:7px 0}
+.pfin input::-webkit-search-cancel-button{display:none}
+.pfopts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pfopts .ch{font:inherit;font-size:12px;padding:2px 8px;border:1px solid var(--line);border-radius:2px;color:#cfd2d8;background:#1c1d20;cursor:pointer}
+.pfopts .ch.on{border-color:var(--red);color:#fff;background:rgba(236,27,48,.16)}
+.pfopts .ch.sel{display:inline-flex;align-items:center;gap:4px;cursor:default}
+.pfind .pfopts select{background:none!important;border:0!important;color:#fff;font:inherit;font-size:12px!important;padding:0 2px!important;margin:0;height:auto;min-height:0;min-width:0;width:auto;box-shadow:none;cursor:pointer}.pfopts select option{background:#25262a}
+.pftot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.pftot button{background:none;border:0;padding:0;color:var(--mute);font:inherit;cursor:pointer}.pftot button:hover{color:#fff}
+.pfres{max-height:min(52vh,560px);overflow:auto;margin:0 -6px;padding:0 6px}
+.pfpart{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:10px 0 2px}
+.pfg{border-top:1px solid #33353b;padding:6px 0}
+.pfgh{display:flex;align-items:baseline;gap:6px}
+.pfgh .ar{background:none;border:0;color:var(--red);font-size:11px;width:14px;padding:0;cursor:pointer}
+.pfname{background:none;border:0;padding:0;text-align:left;white-space:normal;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:underline;text-decoration-color:#6b232b;text-underline-offset:3px}
+.pfname:hover{text-decoration-color:var(--red)}.pfgh .fold-n{margin-left:auto}
+.pfhit{display:block;width:calc(100% - 16px);white-space:normal;overflow-wrap:anywhere;text-align:left;background:none;border:0;border-left:2px solid #3a3c42;margin:4px 0 2px 16px;padding:1px 0 1px 8px;color:#c9ccd2;font:inherit;font-size:13px;line-height:1.4;cursor:pointer}
+.pfhit:hover{background:#2b2c31}.pfhit.cur{border-left-color:var(--red);background:#2b2c31}.pfhit.t{font-style:italic;color:var(--mute)}
+.pfhit mark,.phtml mark.fhit{background:rgba(243,178,35,.2);color:#ffd36b;border-bottom:1px solid var(--yel);padding:0 1px}
+.phtml mark.fhit.cur{background:var(--red);color:#fff;border-bottom-color:var(--red)}
+.pfmore{display:block;background:none;border:0;padding:0;margin:4px 0 0 16px;color:var(--red);font:inherit;font-size:13px;cursor:pointer}
+.pfbar{position:sticky;top:76px;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#2b1a1d;border:1px solid #6b232b;border-radius:2px;padding:5px 10px;font-size:13.5px;margin-bottom:12px}
+.pfnav{display:flex;align-items:center;gap:5px}.pfnav button{background:none;border:1px solid var(--line);border-radius:2px;color:#fff;padding:0 8px;cursor:pointer;font:inherit}.pfnav button:disabled{opacity:.4}
+.pfnav button.x{border:0;color:var(--mute)}
+.pfbtn{display:none;margin-left:10px;vertical-align:middle;background:none;border:1px solid var(--line);border-radius:2px;color:#fff;font-size:18px;line-height:1;padding:4px 9px;cursor:pointer}
+@media (max-width:1100px){.pfind{display:none}.pfbtn{display:inline-block}
+  .pfind.show{display:block;min-height:100%;border-radius:0;margin:0;border:0}.pfind.show .pfres{max-height:none}}
+.pfind-ov{position:fixed;inset:0;z-index:200;overflow:auto;background:var(--bg2)}
 @media (max-width:1100px){.pgrid{grid-template-columns:220px minmax(0,1fr)}.pside{grid-column:1/-1;position:static;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}}
 @media (max-width:760px){.pgrid{grid-template-columns:1fr}.ptree{position:static;max-height:none;border:1px solid var(--line);padding:8px;border-radius:3px}}
 
@@ -1852,6 +1885,16 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .nt td.o{white-space:nowrap;text-align:right}.nt td.o a{color:var(--red);text-decoration:none}
 .nt tr.unread td{background:rgba(236,27,48,.06)}
 .nt tr.x td{color:#7c7f87;text-decoration:line-through}.nt tr.x td.o{text-decoration:none}
+/* NOTAM with more files (v10): «N file ▾» opens the list of its files under the row. */
+.ntmore{background:none;border:0;padding:0;font:inherit;font-weight:600;color:#fff;cursor:pointer;white-space:nowrap}.ntmore .ar{color:var(--red);font-size:11px}
+.nt tr.open td{background:rgba(255,255,255,.02)}
+.nt tr.nsub td{border-top:1px dashed #2c2e33;padding-top:5px;padding-bottom:5px;background:rgba(255,255,255,.02)}
+.nt tr.nsub td.f{font-weight:500;color:#e8e9ec}.nsubn{display:block}.nsubc{display:block;font-size:13px;margin-top:1px}
+@media (max-width:760px){.nt tr.nsub td:first-child{display:none}.nt tr.nsub td.f{grid-row:1;grid-column:1/3}.nt tr.nsub td.o{grid-row:1;grid-column:3}}
+/* The files of a NOTAM opened from its button: marked in their folder. */
+.pfile.hl{border-color:var(--red);box-shadow:inset 3px 0 0 var(--red);background:rgba(236,27,48,.07)}
+.viewer .vnav{display:inline-flex;align-items:center;gap:4px;margin-right:6px;font:600 13px var(--display);color:var(--mute)}
+.viewer .vnav button{background:none;border:1px solid var(--line);border-radius:2px;color:#fff;padding:1px 9px;cursor:pointer;font:inherit}.viewer .vnav button:disabled{opacity:.35;cursor:default}
 .ntpg{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px}
 .ntseg{display:inline-flex;border:1px solid var(--line);border-radius:2px;margin-left:6px;vertical-align:middle}
 .ntseg button,.ntp button{background:none;border:0;border-left:1px solid var(--line);color:#ddd;padding:2px 10px;font:inherit;font-size:13.5px;cursor:pointer}
