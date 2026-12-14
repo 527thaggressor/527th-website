@@ -35,19 +35,22 @@ export function SiteEvents({ t, lang }: { t: DbT; lang: string }) {
     load();
   };
   return (
-    <div className="siteev">
-      <h2 className="disp">{t.evList}</h2>
+    // Closed at first: the list grows with every event (Tommy 14/12/2026).
+    <details className="siteev foldh">
+      <summary>{t.evList} <span className="fold-n">{list.length}</span></summary>
       {!list.length && <p className="meta">{t.evNone}</p>}
       <ul>{list.map((e) => (
         <li key={e.id}>
           <span className={e.cancelled ? "tag no" : e.published ? "tag yes" : "tag"}>{e.cancelled ? t.evCancelled : e.published ? t.evPub : t.evDraft}</span>
           <b>{e.title}</b> <When iso={e.date} lang={lang} />{e.by && <small className="meta"> · {e.by}</small>}
-          <Link className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(e.id)}`}>{t.evEdit}</Link>
-          {e.published && <button type="button" className="btn s o" onClick={() => cancel(e.id, !e.cancelled)}>{e.cancelled ? t.evRestore : t.evCancel}</button>}
-          <button type="button" className="btn s o" onClick={() => del(e.id)}>{t.evDel}</button>
+          <span className="sevact">
+            <Link className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(e.id)}`}>{t.evEdit}</Link>
+            {e.published && <button type="button" className="btn s o" onClick={() => cancel(e.id, !e.cancelled)}>{e.cancelled ? t.evRestore : t.evCancel}</button>}
+            <button type="button" className="btn s o" onClick={() => del(e.id)}>{t.evDel}</button>
+          </span>
         </li>
       ))}</ul>
-    </div>
+    </details>
   );
 }
 
