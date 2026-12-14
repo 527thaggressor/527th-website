@@ -13,6 +13,8 @@ import { DropPick } from "@/components/DropPick";
 import { ShareButton, shareUrl, copyText } from "@/components/ShareLink";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePubIndex, FileLink, Viewer, PX, type PubIndex, type PubBook, type PubFile } from "./Pubs";
+import { Upload, type Existing } from "./PubUpload";
+import { openGuide } from "@/components/guide/Guide";
 import type { HangarFile } from "@/lib/ftp";
 
 const MX = {
@@ -24,7 +26,7 @@ const MX = {
     none: "La cartella Hangar › Pubblicazioni non c'è ancora: crea la prima sezione e la faccio io.", create: "Crea", empty: "Cartella vuota.", err: "Non riuscito: riprova.", big: "Troppo grande: massimo 100 MB (mod e livree vanno sull'FTP).",
     newSection: "+ Nuova sezione", addDir: "+ Cartella", upHere: "Carica qui", dirName: "Nome della cartella", inside: "dentro {d}", topLevel: "nuova sezione", mkdir: "Crea cartella", share: "Condividi", copyLink: "Copia il link",
     rename: "Rinomina", move: "Sposta in…", moveTo: "Sposta in", moveBtn: "Sposta", rmdir: "Elimina cartella", rmdirSure: "Eliminare la cartella vuota «{n}»?", notEmpty: "La cartella non è vuota: sposta o elimina prima quello che c'è dentro.", menu: "Altre azioni",
-    scriptOld: "Per rinominare, spostare ed eliminare cartelle serve la versione nuova dello script del Drive (Codice.gs del 14/12): incollala in Apps Script e pubblica una nuova versione.", root: "Pubblicazioni", loose: "Senza sezione", search: "Cerca file e cartelle…", noHits: "Niente trovato.", details: "Dettagli", size: "Dimensione", modified: "Modificato", by: "Caricato da", dropHere: "Rilascia per caricarlo in {d}" },
+    scriptOld: "Per rinominare, spostare ed eliminare cartelle serve la versione nuova dello script del Drive (Codice.gs del 14/12): incollala in Apps Script e pubblica una nuova versione.", root: "Pubblicazioni", loose: "Senza sezione", search: "Cerca file e cartelle…", noHits: "Niente trovato.", details: "Dettagli", size: "Dimensione", modified: "Modificato", by: "Caricato da", dropHere: "Rilascia per caricarlo in {d}", announce: "Annuncia NOTAM", yesN: "Sì, annulla il NOTAM", cancelN: "Annulla NOTAM {r}", cancelSure: "Annullare il NOTAM {r}? Su Discord diventa barrato con il NOTAMC sotto.", guide: "Guida ai NOTAM" },
   en: { lead: "Officers, warrants and instructors. The sections are the folders of Hangar › Pubblicazioni on Drive.", drive: "Open on Drive", up: "Upload to Publications", upAt: "Upload to {d}", newRev: "New revision", newRevOf: "New revision of “{n}”",
     sec: "Section", newSec: "+ New section…", secName: "Name of the new section (or Section/Subsection)", file: "File", any: "Any file: PDF, Word, Excel, pictures… Word files become manuals split into paragraphs.",
     title: "Title", rev: "Revision", date: "Release date", note: "What changes", auto: "Leave them empty and I read them from the document's revision table.", send: "Upload", cancel: "Cancel", sending: "Uploading… {p}%", convert: "Splitting the Word file into paragraphs…",
@@ -33,7 +35,7 @@ const MX = {
     none: "The Hangar › Pubblicazioni folder isn't there yet: create the first section and I'll make it.", create: "Create", empty: "Empty folder.", err: "Didn't work: try again.", big: "Too big: 100 MB at most (mods and liveries go on the FTP).",
     newSection: "+ New section", addDir: "+ Folder", upHere: "Upload here", dirName: "Folder name", inside: "inside {d}", topLevel: "new section", mkdir: "Create folder", share: "Share", copyLink: "Copy the link",
     rename: "Rename", move: "Move to…", moveTo: "Move to", moveBtn: "Move", rmdir: "Delete folder", rmdirSure: "Delete the empty folder “{n}”?", notEmpty: "The folder isn't empty: move or delete what's inside first.", menu: "More actions",
-    scriptOld: "Renaming, moving and deleting folders need the new version of the Drive script (Codice.gs of 14/12): paste it in Apps Script and deploy a new version.", root: "Publications", loose: "No section", search: "Search files and folders…", noHits: "Nothing found.", details: "Details", size: "Size", modified: "Modified", by: "Uploaded by", dropHere: "Drop to upload it to {d}" },
+    scriptOld: "Renaming, moving and deleting folders need the new version of the Drive script (Codice.gs of 14/12): paste it in Apps Script and deploy a new version.", root: "Publications", loose: "No section", search: "Search files and folders…", noHits: "Nothing found.", details: "Details", size: "Size", modified: "Modified", by: "Uploaded by", dropHere: "Drop to upload it to {d}", announce: "Announce NOTAM", yesN: "Yes, withdraw it", cancelN: "Withdraw NOTAM {r}", cancelSure: "Withdraw NOTAM {r}? On Discord it gets struck through with the NOTAMC under it.", guide: "NOTAM guide" },
 };
 type Mx = (typeof MX)["it"];
 const CHUNK = 3.5 * 1024 * 1024;
@@ -72,12 +74,12 @@ function filterTree(n: Node, q: string): Node | null {
 }
 const sizeOf = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 
-type Edit = { kind: "rename" | "move"; key: string; id: string; dir?: string; old: string; value: string } | { kind: "names"; key: string; title: string; code: string } | { kind: "mkdir"; at: string; value: string } | { kind: "del"; key: string; id: string; name: string; dir?: string } | { kind: "info"; key: string; lines: [string, string][] };
+type Edit = { kind: "rename" | "move"; key: string; id: string; dir?: string; old: string; value: string } | { kind: "names"; key: string; title: string; code: string } | { kind: "mkdir"; at: string; value: string } | { kind: "del"; key: string; id: string; name: string; dir?: string } | { kind: "info"; key: string; lines: [string, string][] } | { kind: "ncancel"; key: string; ref: string };
 
 export function PubManage({ lang }: { lang: string }) {
   const M = MX[lang === "en" ? "en" : "it"], L = PX[lang === "en" ? "en" : "it"];
   const [d, reload] = usePubIndex();
-  const [form, setForm] = useState<{ replace?: { id: string; name: string; dir: string }; at?: string; file?: File; n: number } | null>(null);
+  const [form, setForm] = useState<{ replace?: { id: string; name: string; dir: string }; at?: string; files?: File[]; existing?: Existing[]; n: number } | null>(null);
   const [view, setView] = useState<HangarFile | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState("");
@@ -167,6 +169,13 @@ export function PubManage({ lang }: { lang: string }) {
         <button type="button" className="btn s o" onClick={() => setEdit(null)}>{L.close}</button>
       </div>
     );
+    if (edit.kind === "ncancel") return (
+      <div className="ptedit warnrow" style={pad}>
+        <span className="warn">{fill(M.cancelSure, { r: edit.ref })}</span>
+        <button type="button" className="btn s danger" onClick={() => { const x = edit; setEdit(null); act(`x${k}`, { op: "notam-cancel", ref: x.ref }); }}>{M.yesN}</button>
+        <button type="button" className="btn s o" onClick={() => setEdit(null)}>{M.cancel}</button>
+      </div>
+    );
     if (edit.kind === "del") return (
       <div className="ptedit warnrow" style={pad}>
         <span className="warn">{edit.dir ? fill(M.rmdirSure, { n: edit.name }) : `${edit.name}: ${M.delSure}`}</span>
@@ -184,6 +193,18 @@ export function PubManage({ lang }: { lang: string }) {
     </form>
   );
 
+  // NOTAM of a file (Tommy 14/12/2026): the last one shows next to the revision; a TEMPO still in
+  // force can be withdrawn from the menu; any file can be announced (again) from the menu.
+  const notamsOf = (id: string) => d.notam?.byFile?.[id] ?? [];
+  const lastRef = (id: string) => notamsOf(id).find((x) => !x.cancelled)?.ref;
+  const liveTemp = (id: string) => notamsOf(id).filter((x) => x.temp && !x.cancelled);
+  const announce = (e: Existing) => { setEdit(null); setForm({ existing: [e], n: Date.now() }); };
+  const notamItems = (k: string, e: Existing) => <>
+    <hr />{mi(M.announce, () => announce(e))}
+    {liveTemp(e.id).map((x) => <Fragment key={x.ref}>{mi(fill(M.cancelN, { r: x.ref }), () => setEdit({ kind: "ncancel", key: k, ref: x.ref }))}</Fragment>)}
+  </>;
+  const refChip = (id: string) => { const r = lastRef(id); return r ? <span className="ptref">{r}{liveTemp(id).some((x) => x.ref === r) ? " · TEMPO" : ""}</span> : null; };
+
   const bookRow = (b: PubBook, depth: number) => {
     const k = `b${b.key}`;
     const link = `${typeof window === "undefined" ? "" : window.location.origin}/${lang}/zona/pubblicazioni/${b.key}`;
@@ -191,7 +212,7 @@ export function PubManage({ lang }: { lang: string }) {
       <Fragment key={k}>
         <div className="ptrow" style={{ "--d": depth } as React.CSSProperties} onContextMenu={(e) => { e.preventDefault(); setMenu(k); }}>
           <div className="ptn"><span className="pti" aria-hidden>📘</span><a href={`/${lang}/zona/pubblicazioni/${b.key}`}><b>{b.title}</b></a><span className="ptag">{M.book}</span></div>
-          <div className="ptr">{[b.rev, b.date].filter(Boolean).join(" · ") || "—"}</div>
+          <div className="ptr">{[b.rev, b.date].filter(Boolean).join(" · ") || "—"}{refChip(b.driveId)}</div>
           <div className="ptc">{sw(`r${b.key}`, b.receipts, { op: "flag", id: b.driveId, kind: "book", flag: "receipts" }, M.receiptsT)}</div>
           <div className="ptc">{sw(`c${b.key}`, b.cadets, { op: "flag", id: b.driveId, kind: "book", flag: "cadets" }, M.cadetsT)}</div>
           <div className="pta">
@@ -205,6 +226,7 @@ export function PubManage({ lang }: { lang: string }) {
               {mi(busy === `i${b.driveId}` ? "…" : M.redo, () => act(`i${b.driveId}`, { op: "import", id: b.driveId, name: b.name, dir: b.dir }))}
               {mi(M.rename, () => setEdit({ kind: "rename", key: k, id: b.driveId, old: b.name, value: b.name }))}
               {mi(M.move, () => setEdit({ kind: "move", key: k, id: b.driveId, old: b.name, value: b.dir }))}
+              {notamItems(k, { id: b.driveId, name: b.name, dir: b.dir, cadets: b.cadets, book: { key: b.key, title: b.title, rev: b.rev, pdf: b.pdf } })}
               {d.staff && <><hr />{mi(M.del, () => setEdit({ kind: "del", key: k, id: b.driveId, name: b.name }), "red")}</>}
             </Menu>
           </div>
@@ -219,7 +241,7 @@ export function PubManage({ lang }: { lang: string }) {
       <Fragment key={k}>
         <div className="ptrow" style={{ "--d": depth } as React.CSSProperties} onContextMenu={(e) => { e.preventDefault(); setMenu(k); }}>
           <div className="ptn"><span className="pti" aria-hidden>📄</span><FileLink f={f} onView={setView} /></div>
-          <div className="ptr">—</div>
+          <div className="ptr">{refChip(f.path) ?? "—"}</div>
           <div className="ptc">—</div>
           <div className="ptc">{sw(`c${f.path}`, f.cadets, { op: "flag", id: f.path, kind: "file", flag: "cadets" }, M.cadetsT)}</div>
           <div className="pta">
@@ -233,6 +255,7 @@ export function PubManage({ lang }: { lang: string }) {
               {mi(M.details, () => setEdit({ kind: "info", key: k, lines: [[M.size, f.url ? "—" : sizeOf(f.size)], [M.modified, day(f.date)], [M.sec, f.dir.replace(/\//g, " › ")]] }))}
               {mi(M.rename, () => setEdit({ kind: "rename", key: k, id: f.path, old: f.name, value: f.name }))}
               {mi(M.move, () => setEdit({ kind: "move", key: k, id: f.path, old: f.name, value: f.dir }))}
+              {notamItems(k, { id: f.path, name: f.name, dir: f.dir, cadets: f.cadets, date: f.date })}
               {d.staff && <><hr />{mi(M.del, () => setEdit({ kind: "del", key: k, id: f.path, name: f.name }), "red")}</>}
             </Menu>
           </div>
@@ -250,7 +273,7 @@ export function PubManage({ lang }: { lang: string }) {
         // Files dragged from the computer onto a folder are uploaded there (like Drive).
         onDragOver={(e) => { if (!d.write || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); e.stopPropagation(); setOver(n.path); }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setOver((o) => (o === n.path ? null : o)); }}
-        onDrop={(e) => { if (!d.write || !e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); setOver(null); setEdit(null); setForm({ at: n.path, file: e.dataTransfer.files[0], n: Date.now() }); toggle(n.path, true); }}>
+        onDrop={(e) => { if (!d.write || !e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); setOver(null); setEdit(null); setForm({ at: n.path, files: [...e.dataTransfer.files], n: Date.now() }); toggle(n.path, true); }}>
         <summary onContextMenu={(e) => { e.preventDefault(); setMenu(k); }} data-drop={over === n.path ? fill(M.dropHere, { d: n.name }) : undefined}>
           <span className="ptfn"><span aria-hidden>📁</span> {n.name}{!n.dirs.length && items > 0 && <span className="fold-n">{items}</span>}</span>
           <span className="ptfa">
@@ -271,7 +294,7 @@ export function PubManage({ lang }: { lang: string }) {
         <div className="pfin">
           {editRow(k, depth + 1)}
           {mkdirRow(n.path, depth + 1)}
-          {form?.at === n.path && <div ref={formRef} className="ptup" style={{ "--d": depth + 1 } as React.CSSProperties}><Upload lang={lang} key={form.n} M={M} d={d} at={n.path} first={form.file} onClose={() => setForm(null)} onDone={reload} /></div>}
+          {form?.at === n.path && <div ref={formRef} className="ptup" style={{ "--d": depth + 1 } as React.CSSProperties}><Upload lang={lang} key={form.n} d={d} at={n.path} first={form.files} onClose={() => setForm(null)} onDone={reload} /></div>}
           {n.dirs.map((x) => folder(x, depth + 1))}
           {n.books.map((b) => bookRow(b, depth + 1))}
           {n.files.map((f) => fileRow(f, depth + 1))}
@@ -287,11 +310,12 @@ export function PubManage({ lang }: { lang: string }) {
         <p className="meta">{M.lead}</p>
         {d.folder && <a className="btn s o" href={d.folder.url} target="_blank" rel="noopener noreferrer">{M.drive} ↗</a>}
         {d.folder && <button type="button" className="btn s o" onClick={() => { setForm(null); setEdit({ kind: "mkdir", at: "", value: "" }); }}>{M.newSection}</button>}
+        <button type="button" className="btn s o" data-guide="hangar-pubs/notam" data-guide-open onClick={() => openGuide("hangar-pubs", "notam")}>{M.guide}</button>
         <button type="button" className="btn s" onClick={() => setForm(form && !form.at && !form.replace ? null : { n: Date.now() })} disabled={!d.write} title={d.write ? undefined : M.driveOff}>{M.up}</button>
       </div>
       {d.folder && <input className="hsearch ptsearch" type="search" placeholder={M.search} value={q} onChange={(e) => setQ(e.target.value)} />}
       {!d.write && <p className="meta">{M.driveOff}</p>}
-      {form && !form.at && <div ref={formRef}><Upload lang={lang} key={form.n} M={M} d={d} replace={form.replace} onClose={() => setForm(null)} onDone={reload} /></div>}
+      {form && !form.at && <div ref={formRef}><Upload lang={lang} key={form.n} d={d} replace={form.replace} existing={form.existing} onClose={() => setForm(null)} onDone={reload} /></div>}
       {note && <p className="warn">{note}</p>}
       {!d.folder ? <NewSection M={M} onDone={reload} /> : (
         <div className="pgtree">
@@ -316,56 +340,4 @@ function NewSection({ M, onDone }: { M: Mx; onDone: () => void }) {
     if (r?.ok) { setV(""); setSt(""); onDone(); } else setSt("err");
   };
   return <div className="zcard"><p className="meta">{M.none}</p><p className="wrow"><input value={v} onChange={(e) => setV(e.target.value)} placeholder={M.secName} /><button type="button" className="btn s" disabled={!v.trim() || st === "busy"} onClick={go}>{M.create}</button></p>{st === "err" && <p className="warn">{M.err}</p>}</div>;
-}
-
-function Upload({ M, lang, d, replace, at, first, onClose, onDone }: { M: Mx; lang: string; d: PubIndex; replace?: { id: string; name: string; dir: string }; at?: string; first?: File; onClose: () => void; onDone: () => void }) {
-  const [dir, setDir] = useState(replace?.dir ?? at ?? d.dirs[0]?.path ?? "");
-  const [nd, setNd] = useState<string | null>(d.dirs.length ? null : "");
-  const [file, setFile] = useState<File | null>(first ?? null);
-  const [f, setF] = useState({ title: "", rev: "", date: "", note: "" });
-  const [st, setSt] = useState<{ s: "" | "up" | "conv" | "ok" | "err" | "conv-err" | "big"; p: number }>({ s: "", p: 0 });
-  const stop = useRef(false);
-  const word = !!file && /\.docx$/i.test(file.name);
-  const where = replace?.dir ?? (nd !== null ? nd.trim() : dir);
-  const send = async () => {
-    if (!file || !where) return;
-    if (file.size > 100 * 1024 * 1024) return setSt({ s: "big", p: 0 });
-    const u = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-    const parts = Math.max(1, Math.ceil(file.size / CHUNK));
-    stop.current = false;
-    for (let n = 0; n < parts; n++) {
-      if (stop.current) return setSt({ s: "", p: 0 });
-      const last = n === parts - 1;
-      const q = new URLSearchParams({ u, n: String(n), ...(last ? { last: "1", name: file.name, dir: where, mime: file.type, ...(replace ? { replace: replace.id } : {}), ...f } : {}) });
-      setSt({ s: last && word ? "conv" : "up", p: Math.round((n / parts) * 100) });
-      const r = await fetch(`/api/zone/pubs/upload?${q}`, { method: "POST", body: file.slice(n * CHUNK, (n + 1) * CHUNK) }).catch(() => null);
-      if (!r?.ok) return setSt({ s: "err", p: 0 });
-      if (last) { const j = await r.json().catch(() => ({})); setSt({ s: j.error === "convert" ? "conv-err" : "ok", p: 100 }); onDone(); }
-    }
-  };
-  const working = st.s === "up" || st.s === "conv";
-  return (
-    <div className="zcard pupl">
-      <h4>{replace ? fill(M.newRevOf, { n: replace.name }) : at ? fill(M.upAt, { d: at.replace(/\//g, " › ") }) : M.up}</h4>
-      {!replace && !at && <label>{M.sec}
-        {nd === null
-          ? <select value={dir} onChange={(e) => (e.target.value === "+" ? setNd("") : setDir(e.target.value))}>{d.dirs.map((x) => <option key={x.path} value={x.path}>{x.path.replace(/\//g, " / ")}</option>)}<option value="+">{M.newSec}</option></select>
-          : <input autoFocus value={nd} onChange={(e) => setNd(e.target.value)} placeholder={M.secName} />}
-      </label>}
-      <div className="flab">{M.file}<DropPick lang={lang} label={lang === "en" ? "Choose a file" : "Scegli il file"} hint={file ? <>✓ <b>{file.name}</b></> : M.any} onFiles={(fs) => setFile(fs[0] ?? null)} /></div>
-      {word && <div className="pupw">
-        <label>{M.title}<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-        <label>{M.rev}<input value={f.rev} onChange={(e) => setF({ ...f, rev: e.target.value })} /></label>
-        <label>{M.date}<input value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} placeholder="29/04/2025" /></label>
-        <label className="wide">{M.note}<input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
-        <small className="meta wide">{M.auto}</small>
-      </div>}
-      <p className="wrow">
-        <button type="button" className="btn s" disabled={!file || !where || working} onClick={send}>{M.send}</button>
-        <button type="button" className="btn s o" onClick={() => { stop.current = true; onClose(); }}>{M.cancel}</button>
-        <span className="meta">{st.s === "up" ? fill(M.sending, { p: st.p }) : st.s === "conv" ? M.convert : st.s === "ok" ? M.done : ""}</span>
-        {(st.s === "err" || st.s === "conv-err" || st.s === "big") && <span className="warn">{st.s === "err" ? M.fail : st.s === "big" ? M.big : M.failConv}</span>}
-      </p>
-    </div>
-  );
 }

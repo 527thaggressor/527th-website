@@ -6,25 +6,30 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { viewOf } from "@/lib/hangar";
 import type { HangarFile } from "@/lib/ftp";
+import { NotamTable } from "./Notams";
 
 export const PX = {
   it: { title: "Pubblicazioni", lead: "Manuali, procedure e documenti della squadriglia.", off: "Le Pubblicazioni hanno bisogno del Drive e del database del sito.", err: "Non riesco a leggere le Pubblicazioni: riprova tra poco.", none: "Ancora niente qui: le pubblicazioni arrivano dalla cartella Hangar › Pubblicazioni del Drive.",
     open: "Apri", rev: "Revisione", released: "Uscita", read: "Hai letto {n} paragrafi su {t}", files: "file", other: "Altri file", front: "Frontespizio",
     doc: "Documento", docT: "Titolo", code: "Codice", uploaded: "Caricato", pdf: "Scarica il PDF completo", revs: "Revisioni", hl: "Evidenzia le modifiche dell'ultima versione",
-    who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
+    nuovo: "NUOVO", nuovo1: "1 nuovo", nuovi: "{n} nuovi", who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
   en: { title: "Publications", lead: "The squadron's manuals, procedures and documents.", off: "Publications need the site's Drive and database.", err: "Couldn't read the Publications: try again shortly.", none: "Nothing here yet: publications come from the Hangar › Pubblicazioni folder on Drive.",
     open: "Open", rev: "Revision", released: "Released", read: "You read {n} of {t} paragraphs", files: "files", other: "Other files", front: "Front matter",
     doc: "Document", docT: "Title", code: "Code", uploaded: "Uploaded", pdf: "Download the full PDF", revs: "Revisions", hl: "Highlight the changes of the latest version",
-    who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", gone: "This page is gone: maybe it changed with a new revision." },
+    nuovo: "NEW", nuovo1: "1 new", nuovi: "{n} new", who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", gone: "This page is gone: maybe it changed with a new revision." },
 };
 type Lx = (typeof PX)["it"];
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
 const size = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+/** NUOVO (Tommy 14/12/2026): uploaded or revised in the last month. */
+export const isFresh = (iso?: string) => !!iso && Date.now() - Date.parse(iso) < 31 * 86400_000;
 export const fileUrl = (id: string, inline = false) => `/api/zone/files/download?src=drive&path=${encodeURIComponent(id)}${inline ? "&inline=1" : ""}`;
 
 export type PubFile = HangarFile & { cadets: boolean; word: boolean };
-export type PubBook = { key: string; driveId: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; parts: { sid: string; title: string; n: number; chapters: { sid: string; title: string }[] }[]; pdf: string | null; first: string | null; pages: number; read: number };
-export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean }[]; dirIds?: Record<string, string>; manage: boolean; staff: boolean; write: boolean };
+export type PubBook = { key: string; driveId: string; at?: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; parts: { sid: string; title: string; n: number; chapters: { sid: string; title: string }[] }[]; pdf: string | null; first: string | null; pages: number; read: number };
+export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean }[]; dirIds?: Record<string, string>; manage: boolean; staff: boolean; write: boolean;
+  /** For the publishers: next NOTAM number, the channel, the NOTAM of each file (Tommy 14/12/2026). */
+  notam?: { next: string; ch: { id: string; name: string; cadets: boolean } | null; byFile: Record<string, { ref: string; temp: boolean; cancelled: string | null }[]> } | null };
 
 export function usePubIndex(): [PubIndex | null | "off" | "err", () => void] {
   const [d, setD] = useState<PubIndex | null | "off" | "err">(null);
@@ -68,6 +73,14 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const base = `/${lang}/zona/pubblicazioni`;
+  // ?apri=<drive id>: the button of a NOTAM opens that file in the viewer.
+  useEffect(() => {
+    if (!d || typeof d !== "object") return;
+    const id = new URLSearchParams(window.location.search).get("apri");
+    const f = id ? d.files.find((x) => x.path === id) : null;
+    if (f && viewOf(f.name)) setView(f);
+    else if (f) document.getElementById(`pf-${f.path}`)?.scrollIntoView({ block: "center" });
+  }, [d]);
   useEffect(() => {
     const w = q.trim();
     if (w.length < 2) { setHits(null); return; }
@@ -101,6 +114,7 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
           {fileHits.length > 0 && <Files list={fileHits} onView={setView} lang={lang} L={L} />}
         </div>
       ) : <>
+        <NotamTable lang={lang} />
         {!d.books.length && !d.files.length && <p className="meta">{L.none}</p>}
         {d.books.map((b) => <BookCard key={b.key} b={b} base={base} L={L} />)}
         {tops.map((t) => <Folder key={t} path={t} d={d} L={L} lang={lang} onView={setView} />)}
@@ -133,6 +147,7 @@ function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
       <div className="pbh">
         <span className="pcode">{b.code || "DOC"}</span>
         <Link className="pbt" href={`${base}/${b.key}${b.first ? `/${b.first}` : ""}`}><h3 className="disp">{b.title}</h3></Link>
+        {isFresh(b.at) && <span className="ntag">{L.nuovo}</span>}
         {(b.rev || b.date) && <span className="prevpill">{[b.rev && `REV ${b.rev}`, b.date && dayOf(b.date, L === PX.it)].filter(Boolean).join(" · ")}</span>}
         {b.pdf && <a className="btn s o pfull" href={fileUrl(b.pdf)} download>{L.full}</a>}
       </div>
@@ -154,10 +169,10 @@ function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
 
 // Blocchi apribili del sito (Tommy 11/12): capitolo = sezione (.foldh), sottocartella = gruppo (.fold);
 // il numero solo se il blocco contiene direttamente i file, non se ha sottocartelle.
-function Section({ name, n, crumb, open, sub, children }: { name: string; n?: number; crumb?: string; open?: boolean; sub?: boolean; children: React.ReactNode }) {
+function Section({ name, n, crumb, open, sub, fresh, children }: { name: string; n?: number; crumb?: string; open?: boolean; sub?: boolean; fresh?: string; children: React.ReactNode }) {
   return (
     <details className={sub ? "psub fold" : "psec foldh"} open={open}>
-      <summary><span>{name}</span>{n !== undefined && <span className="fold-n">{n}</span>}{crumb && <span className="pcrumb meta">{crumb}</span>}</summary>
+      <summary><span>{name}</span>{n !== undefined && <span className="fold-n">{n}</span>}{fresh && <span className="ntag">{fresh}</span>}{crumb && <span className="pcrumb meta">{crumb}</span>}</summary>
       <div className="pbody">{children}</div>
     </details>
   );
@@ -172,8 +187,9 @@ function Folder({ path, d, L, lang, onView }: { path: string; d: PubIndex; L: Lx
   if (!total) return null;
   const top = !path.includes("/");
   const n = subs.length ? undefined : here.length;
+  const fresh = d.files.filter((f) => (f.dir === path || f.dir.startsWith(`${path}/`)) && isFresh(f.date)).length;
   return (
-    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} open={top} sub={!top}>
+    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} open={top} sub={!top} fresh={fresh ? (fresh === 1 ? L.nuovo1 : fill(L.nuovi, { n: fresh })) : undefined}>
       {subs.map((s) => <Folder key={s} path={s} d={d} L={L} lang={lang} onView={onView} />)}
       {here.length > 0 && <Files list={here} onView={onView} lang={lang} L={L} />}
     </Section>
@@ -194,10 +210,11 @@ function Files({ list, onView, lang, L }: { list: HangarFile[]; onView: (f: Hang
       const [k, cls] = f.url ? ["WEB", "web"] : KIND[ext] ?? [ext.toUpperCase().slice(0, 4) || "FILE", "zip"];
       const name = f.url ? f.name : f.name.replace(/\.[a-z0-9]+$/i, "");
       const sub = [TYPE[k]?.[it ? "it" : "en"] ?? k, !f.url && f.size ? size(f.size) : ""].filter(Boolean).join(" · ");
-      const inner = <><span className={`pic ${cls}`}>{k}</span><span className="pft"><b>{name}</b><i>{sub}</i></span></>;
-      if (f.url) return <a key={f.path} className="pfile" href={f.url} target="_blank" rel="noopener noreferrer" lang={lang}>{inner}</a>;
-      if (viewOf(f.name)) return <a key={f.path} className="pfile" href={fileUrl(f.path, true)} onClick={(e) => { e.preventDefault(); onView(f); }}>{inner}</a>;
-      return <a key={f.path} className="pfile" href={fileUrl(f.path)} download>{inner}</a>;
+      const inner = <><span className={`pic ${cls}`}>{k}</span><span className="pft"><b>{name}{!f.url && isFresh(f.date) && <span className="ntag">{L.nuovo}</span>}</b><i>{sub}</i></span></>;
+      const id = `pf-${f.path}`;
+      if (f.url) return <a key={f.path} id={id} className="pfile" href={f.url} target="_blank" rel="noopener noreferrer" lang={lang}>{inner}</a>;
+      if (viewOf(f.name)) return <a key={f.path} id={id} className="pfile" href={fileUrl(f.path, true)} onClick={(e) => { e.preventDefault(); onView(f); }}>{inner}</a>;
+      return <a key={f.path} id={id} className="pfile" href={fileUrl(f.path)} download>{inner}</a>;
     })}</div>
   );
 }
@@ -216,7 +233,8 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
   const [hl, setHl] = useState(true);
   const [tip, setTip] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
-  useEffect(() => { try { setHl(localStorage.getItem(HL) !== "0"); } catch { /* */ } }, []);
+  // ?hl=1 (the button of a NOTAM): highlight the changes, whatever was chosen before.
+  useEffect(() => { try { setHl(new URLSearchParams(window.location.search).get("hl") === "1" || localStorage.getItem(HL) !== "0"); } catch { /* */ } }, []);
   useEffect(() => {
     fetch(`/api/zone/pubs?book=${encodeURIComponent(bookKey)}`, { cache: "no-store" }).then(async (r) => setBook(r.ok ? await r.json() : "err")).catch(() => setBook("err"));
   }, [bookKey]);

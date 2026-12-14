@@ -34,7 +34,17 @@ export async function GET(req: NextRequest) {
       const allies = list.map((a) => ({ role: a.role, name: a.name, short: a.short, color: a.color }));
       const edit = (await import("@/lib/ops")).mayEdit(op, s);
       const collab = edit && op?.collab?.length ? await (await import("@/lib/allies-store")).namesOf(op.collab) : undefined;
-      return NextResponse.json({ ...state, see, allies, collab, me: { id: s.id, name: s.name, level: s.level, modules: mods, roles, edit } }, { headers: NO_STORE });
+      // "Modifica volo" (Tommy 14/12): the requests waiting, for who decides and for who asked.
+      const reqs = (await (await import("@/lib/db/items")).items<import("@/lib/flight-edit").FlightReq>(event, ["flightreq"])).filter((x) => edit || x.owner === s.id).map((x) => ({ id: x.id, flight: x.ref, by: x.owner, at: x.at, ...x.data, missing: [] as string[] }));
+      // For who decides: who in the flight hasn't got the new aircraft.
+      if (edit && reqs.length) {
+        const [{ modulesOf }, { ownsAircraft }] = await Promise.all([import("@/lib/modules-store"), import("@/lib/ops")]);
+        for (const q of reqs) for (const r of state.rows.filter((x) => x.flight === q.flight && x.id !== q.by)) {
+          const m = await modulesOf({ discordId: r.id, callsign: r.name }).catch(() => null);
+          if (m && !ownsAircraft(q.aircraft, m)) q.missing.push(r.name);
+        }
+      }
+      return NextResponse.json({ ...state, reqs, see, allies, collab, me: { id: s.id, name: s.name, level: s.level, modules: mods, roles, edit } }, { headers: NO_STORE });
     } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
   }
   try { return NextResponse.json(await (await import("@/lib/db/signups")).readSignups(event), { headers: NO_STORE }); }
@@ -100,6 +110,23 @@ export async function POST(req: NextRequest) {
       await m.saveEvent({ id: e.id, published: e.published, draft: { ...e.draft, seeAll }, event: { ...e.event, op: { ...e.event.op, seeAll } } }, s.name);
       const v = await (await import("@/lib/see-all")).viewer({ ...e.event.op, seeAll }, s);
       return NextResponse.json({ ...(await db.readOpState(ev.id)), see: { all: v.all, editor: v.editor, list: seeAll } }, { headers: NO_STORE });
+    }
+    // "Modifica volo" (Tommy 14/12): who opened a dynamic flight, the editor, officers and warrants.
+    if ((b as { act?: unknown }).act === "flight-edit") {
+      const x = b as unknown as { flight?: unknown; patch?: import("@/lib/flight-edit").FlightPatch; why?: string };
+      const staff = (await import("@/lib/ops")).mayEdit(ev.op, s);
+      const r = await (await import("@/lib/db/flight-edit")).editFlight(ev, { id: s.id, name: s.name, staff }, String(x.flight ?? ""), x.patch ?? {}, x.why);
+      const state = await db.readOpState(ev.id);
+      if (r.ok) after(() => refreshAnnouncement(ev.id).catch(() => {}));
+      if (r.ok && staff && ev.op.editor !== s.id && !state.flights.some((f) => f.key === x.flight && f.by === s.id)) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: "flight-edit", target: ev.title, targetId: ev.id, after: String(x.flight ?? "") });
+      return NextResponse.json(r.ok ? { ...state, asked: r.asked } : { error: r.error, ...state }, { status: r.ok ? 200 : r.error === "forbidden" ? 403 : r.error === "bad" ? 400 : 409, headers: NO_STORE });
+    }
+    if ((b as { act?: unknown }).act === "flight-req") {
+      const x = b as unknown as { id?: unknown; ok?: unknown };
+      if (!(await import("@/lib/ops")).mayEdit(ev.op, s)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+      const r = await (await import("@/lib/db/flight-edit")).answerFlightReq(ev, String(x.id ?? ""), x.ok === true, { id: s.id, name: s.name });
+      if (r.ok && x.ok === true) after(() => refreshAnnouncement(ev.id).catch(() => {}));
+      return NextResponse.json(r.ok ? await db.readOpState(ev.id) : { error: r.error, ...(await db.readOpState(ev.id)) }, { status: r.ok ? 200 : 409, headers: NO_STORE });
     }
     // The editor, officers and warrants can move or remove someone else ({ as: <user id>, act: "take" | "leave" }),
     // also to the other coalition in PvP (Tommy 6/12). Only people who already answered the event.

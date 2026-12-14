@@ -35,6 +35,16 @@ export async function writeSignup(event: string, r: SignupRow, flight?: ExtraFli
   });
 }
 
+/** "Modifica volo" (Tommy 14/12): changes a flight opened on the site. */
+export async function updateFlight(event: string, key: string, p: Partial<ExtraFlight>) {
+  const set: Record<string, string | number | null> = {};
+  for (const k of ["name", "number", "aircraft", "task", "size"] as const) if (p[k] !== undefined) set[k] = p[k] as string | number;
+  if (p.objective !== undefined) set.objective = p.objective || null;
+  if (!Object.keys(set).length) return;
+  const k = await db();
+  await k.updateTable("event_flights").set(set).where("event_id", "=", event).where("fkey", "=", key).execute();
+}
+
 /** How many pilots said "yes" to each event (for the archive of past events). */
 export async function yesCounts(events: string[]): Promise<Record<string, number>> {
   if (!events.length) return {};
