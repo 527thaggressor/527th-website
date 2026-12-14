@@ -167,9 +167,9 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
       )}
       {st && <>
         <Sec title={L.pilots} n={rows.length}>
-        <div className="swrap"><table className="stbl">
+        <div className="swrap"><table className="stbl pstbl">
           <thead><tr><th>{L.pilot}</th><th>{L.ac}</th><th className="r">{L.sorties}</th><th className="r">{L.hours}</th><th className="r">{L.aa}</th><th className="r">{L.ag}</th><th className="r">{L.ships}</th><th className="r">{L.lost}</th><th className="r">{L.aar}</th><th className="r">{L.traps}</th><th>{L.end}</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.tac}><td>{member(r.tac) ?? <>{r.tac} <span className="meta">({L.notMatched})</span></>}{crewLine(r.tac, r.ac)}</td><td>{acName(r.ac)}</td><td className="r">{r.sorties}</td><td className="r">{r.hours.toFixed(1).replace(".", ",")}</td><td className="r">{num(r.aa, r.shAa)}</td><td className="r">{num(r.ag, r.shAg)}</td><td className="r">{num(r.ship, r.shShip)}</td><td className="r">{r.lost}</td><td className="r">{r.aar}</td><td className="r">{r.traps}</td><td className="meta">{endsText(r.ends)}</td></tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={r.tac}><td>{member(r.tac) ?? <>{r.tac} <span className="meta">({L.notMatched})</span></>}{crewLine(r.tac, r.ac)}<small className="pac">{acName(r.ac)}</small></td><td>{acName(r.ac)}</td><td className="r">{r.sorties}</td><td className="r">{r.hours.toFixed(1).replace(".", ",")}</td><td className="r">{num(r.aa, r.shAa)}</td><td className="r">{num(r.ag, r.shAg)}</td><td className="r">{num(r.ship, r.shShip)}</td><td className="r">{r.lost}</td><td className="r">{r.aar}</td><td className="r">{r.traps}</td><td className="meta">{endsText(r.ends)}</td></tr>)}</tbody>
         </table></div>
         {rows.some((r) => r.shAa || r.shAg || r.shShip) && <p className="meta mshleg"><span className="mshare">■</span> {L.sharedLeg}</p>}
         </Sec>
