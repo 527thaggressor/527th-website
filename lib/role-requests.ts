@@ -16,7 +16,7 @@ export { policy } from "./role-policy.ts";
 export type RoleRequest = { id: string; targetId: string; targetName: string; from: string | null; to: string | null; blocked: boolean; via: Via; by: string; byId: string; at: string; state: string; who: string | null; done: string | null };
 
 export const EXPIRES_H = 48;
-const LABEL: Record<string, string> = { officer: "Officer", warrant: "Warrant Officer", aggressor: "Aggressor", cadet: "Cadetto", guest: "Ospite" };
+const LABEL: Record<string, string> = { officer: "Officer", warrant: "Warrant Officer", aggressor: "Aggressor", cadet: "Cadetto", guest: "Ospite", showcase: "Showcase" };
 export const label = (l: string | null | undefined) => (l ? LABEL[l] ?? l : "nessun ruolo");
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
 

@@ -39,8 +39,11 @@ export async function readSession(req: NextRequest): Promise<Session | null> {
   // Guests of an allied group (Tommy 8/12): a group added in Gruppi alleati, or someone who
   // came in through their own server (our bot there), stays a guest while that holds.
   if (now === "" && s.level === "guest") now = (await stillGuest(s)) ? "guest" : "";
-  const out = await applyPermissions(now === undefined ? s : { ...s, level: now });
-  return out?.level ? out : null;
+  const out = await applyPermissions(now === undefined ? { ...s, showcase: undefined } : { ...s, level: now, showcase: undefined });
+  if (!out?.level) return null;
+  // Showcase: reads as an officer, writes with the real level (the client fakes the refusals).
+  if (out.showcase !== undefined && req.method !== "GET" && req.method !== "HEAD") return out.showcase ? { ...out, level: out.showcase } : null;
+  return out;
 }
 
 async function stillGuest(s: Session): Promise<boolean> {
