@@ -1345,7 +1345,9 @@ nav.ztabs{flex-wrap:nowrap;margin-left:0;gap:2px;font-weight:600}
 
 /* ---------- Hangar: guides, tools, "Gestisci pubblicazioni" (Tommy 8/12/2026) ---------- */
 .hk{margin:6px 0 8px}
-.hguides{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 26px}
+.hguides{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 10px}
+.hgidx{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0 0 26px;font-size:13.5px}
+.hgidx button{background:none;border:0;padding:0;color:#d3d5d9;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#6b232b;text-underline-offset:3px}.hgidx button:hover{color:#fff;text-decoration-color:var(--red)}
 .hgc{display:flex;gap:14px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-left:3px solid var(--red);border-radius:2px;padding:14px 16px;cursor:pointer;text-align:left;color:var(--ink);font:inherit}
 .hgc:hover{border-color:#555;border-left-color:var(--red)}
 .hgc .ic{width:40px;height:40px;flex:none;display:grid;place-items:center;background:var(--bg3);color:var(--red);font:700 12px var(--display);border-radius:2px}
@@ -1353,7 +1355,7 @@ nav.ztabs{flex-wrap:nowrap;margin-left:0;gap:2px;font-weight:600}
 .hgc .go{margin-left:auto;color:var(--grey);font:600 13px var(--display);white-space:nowrap}
 .htool{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.htool .hsearch{margin:0;flex:1 1 260px}.htool .sp{flex:1}.htool > .meta{margin:0;flex:1 1 300px}
 .htabs button.pub{color:var(--yel)}.htabs button.pub.on{color:var(--ink);border-bottom-color:var(--yel)}
-.gwin .body ol{padding-left:22px;margin:8px 0}.gwin .body ol li{margin:6px 0}.gwin .body code{background:var(--bg3);padding:1px 5px;border-radius:2px;font-size:.92em}.gwin .body a{color:#ff3b4e}
+.gwin .body ol{padding-left:22px;margin:8px 0}.gwin .body ol li{margin:6px 0}.gwin .body code{background:var(--bg3);padding:1px 5px;border-radius:2px;font-size:.92em;overflow-wrap:anywhere}.gwin .body a{color:#ff3b4e}
 @media (max-width:760px){.hguides{grid-template-columns:1fr}}
 
 /* switch (checkbox) */
