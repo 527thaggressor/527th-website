@@ -32,6 +32,16 @@ export async function GET(req: NextRequest) {
     matrixRows().catch(() => []), permissions().catch(() => ({} as Awaited<ReturnType<typeof permissions>>)), readLastSeen().catch(() => ({} as Record<string, string>)),
     readVisits().catch(() => ({} as Record<string, Visits>)), readRejects().catch(() => [] as Reject[]), signupCounts().catch(() => ({} as Record<string, number>)),
   ]);
+  // A squadron level set by hand to someone without the Discord role (Tommy 14/12/2026: Joker, an
+  // ally made cadet on the site) puts him in the squadron list; before he was in no list at all.
+  const inSquad = new Set(squad.map((m) => m.id));
+  for (const m of members) {
+    const lv = perms[m.user.id]?.level;
+    if (inSquad.has(m.user.id) || !lv || !rank.includes(lv) || perms[m.user.id]?.blocked) continue;
+    const n = parseNickname(m.nick || m.user.global_name || m.user.username);
+    squad.push({ id: m.user.id, name: n.callsign, modex: n.modex ?? null, level: lv as (typeof squad)[number]["level"], quals: [], joined: m.joined_at ?? null, lastSeen: null, avatar: avatarUrl(m, guild, 64) ?? null });
+  }
+  squad.sort((a, b) => rank.indexOf(a.level) - rank.indexOf(b.level) || a.name.localeCompare(b.name));
   for (const m of squad) m.lastSeen = seen[m.id] ?? null;
   // Membri e accessi (8/12/2026): guests only if they really used the site.
   const access = (id: string) => ({ lastSeen: seen[id] ?? null, first: visits[id]?.first ?? null, days: visits[id]?.days ?? 0, events: signups[id] ?? 0 });
