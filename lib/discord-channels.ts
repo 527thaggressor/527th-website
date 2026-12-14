@@ -6,6 +6,8 @@
 // editor ticks one or more in Crea evento > Pubblica; DISCORD_EVENTS_CHANNEL_ID
 // is always on the list and is the default unless another one is marked.
 
+import { CADET_ROLE } from "./notam-text.ts";
+
 const API = "https://discord.com/api/v10";
 
 export type DChannel = {
@@ -18,6 +20,10 @@ export type DChannel = {
   env?: boolean;
   /** The bot announces new medals here (Tommy 8/12/2026, the «medagliere» channel). */
   medals?: boolean;
+  /** The bot announces the NOTAM of Pubblicazioni here (Tommy 14/12/2026): one channel only. */
+  pubs?: boolean;
+  /** The Cadetti role can see the channel (a warning on the card and when sending a NOTAM). */
+  cadets?: boolean;
   /** The bot may open a thread under its announcement (Create Public Threads); unknown for channels added before 7/12. */
   threads?: boolean;
 };
@@ -56,9 +62,10 @@ export function targetsOf(chosen: string[] | undefined, list: Pick<DChannel, "id
   return def.length ? def : list.slice(0, 1).map((x) => x.id);
 }
 
-/** The channels events can go to: the «Medagliere» ones are only for the medals (Tommy 8/12/2026). */
-export const eventChannels = <C extends Pick<DChannel, "medals">>(list: C[]) => list.filter((c) => !c.medals);
-export const eventServers = <S extends { channels: Pick<DChannel, "medals">[] }>(gs: S[]) =>
+/** The channels events can go to: the «Medagliere» ones are only for the medals (Tommy 8/12/2026),
+ *  the «Pubblicazioni» one only for the NOTAM (14/12/2026). */
+export const eventChannels = <C extends Pick<DChannel, "medals" | "pubs">>(list: C[]) => list.filter((c) => !c.medals && !c.pubs);
+export const eventServers = <S extends { channels: Pick<DChannel, "medals" | "pubs">[] }>(gs: S[]) =>
   gs.map((g) => ({ ...g, channels: eventChannels(g.channels) })).filter((g) => g.channels.length) as S[];
 
 /** Servers first ours (the env channel's), then by name; inside, by section and channel. */
@@ -102,7 +109,11 @@ export async function resolveChannel(id: string): Promise<Omit<DChannel, "def"> 
     ? channelPerms({ guild: guild.id, everyone: guild.id, roles: guild.roles, memberRoles: member.roles, member: botId, overwrites: ch.permission_overwrites ?? [] })
     : null;
   const missing = perms === null ? ["?"] : missingPerms(perms);
-  return { id: ch.id, guild: guild.id, guildName: guild.name, category: cat?.id, categoryName: cat?.name, name: ch.name, ok: !missing.length, missing: missing.length ? missing : undefined, threads: perms === null ? undefined : !!(perms & P.THREADS) };
+  // Whether the cadets see it: @everyone + the Cadetti role, with the channel's overwrites.
+  const cadets = guild.roles.some((r) => r.id === CADET_ROLE)
+    ? !!(channelPerms({ guild: guild.id, everyone: guild.id, roles: guild.roles, memberRoles: [CADET_ROLE], member: "-", overwrites: ch.permission_overwrites ?? [] }) & P.VIEW)
+    : undefined;
+  return { id: ch.id, cadets, guild: guild.id, guildName: guild.name, category: cat?.id, categoryName: cat?.name, name: ch.name, ok: !missing.length, missing: missing.length ? missing : undefined, threads: perms === null ? undefined : !!(perms & P.THREADS) };
 }
 
 // ——— list (event_items: event "-", kind "dchan", ref = channel id) ———
@@ -122,7 +133,7 @@ export async function listChannels(): Promise<DChannel[]> {
     const mine = stored.find((c) => c.id === env);
     if (!envCache || Date.now() - envCache.at > 600_000) envCache = { at: Date.now(), v: await resolveChannel(env) };
     const r = envCache.v;
-    out.unshift({ ...(r ?? { id: env, guild: process.env.DISCORD_GUILD_ID ?? "", guildName: "Discord", name: env, ok: false }), env: true, def: mine ? mine.def : !stored.some((c) => c.def), medals: mine?.medals });
+    out.unshift({ ...(r ?? { id: env, guild: process.env.DISCORD_GUILD_ID ?? "", guildName: "Discord", name: env, ok: false }), env: true, def: mine ? mine.def : !stored.some((c) => c.def), medals: mine?.medals, pubs: mine?.pubs });
   }
   return out;
 }
@@ -134,7 +145,7 @@ export async function addChannel(id: string): Promise<{ ok: true; channel: DChan
   if (!process.env.DATABASE_URL) return { ok: false, error: "db" };
   const m = await import("./db/items.ts");
   const old = (await m.items<Stored>("-", ["dchan"])).find((i) => i.ref === id);
-  const ch: Stored = { ...r, def: old?.data.def ?? false, medals: old?.data.medals };
+  const ch: Stored = { ...r, def: old?.data.def ?? false, medals: old?.data.medals, pubs: old?.data.pubs };
   if (old) await m.updateItem(old.id, ch); else await m.addItem("-", "dchan", null, ch, id);
   if (id === process.env.DISCORD_EVENTS_CHANNEL_ID) envCache = null;
   return { ok: true, channel: ch };
@@ -159,6 +170,19 @@ export async function setMedals(id: string, medals: boolean) {
   if (id === process.env.DISCORD_EVENTS_CHANNEL_ID) {
     const r = await resolveChannel(id);
     if (r) await m.addItem("-", "dchan", null, { ...r, def: !(await listChannels()).some((c) => c.def && !c.env), medals }, id);
+  }
+}
+
+/** Marks the channel of the Pubblicazioni NOTAM: only one, so marking it unmarks the others. */
+export async function setPubs(id: string, pubs: boolean) {
+  const m = await import("./db/items.ts");
+  const all = await m.items<Stored>("-", ["dchan"]);
+  if (pubs) for (const o of all) if (o.ref !== id && o.data.pubs) await m.updateItem(o.id, { ...o.data, pubs: false });
+  const old = all.find((i) => i.ref === id);
+  if (old) return m.updateItem(old.id, { ...old.data, pubs });
+  if (id === process.env.DISCORD_EVENTS_CHANNEL_ID) {
+    const r = await resolveChannel(id);
+    if (r) await m.addItem("-", "dchan", null, { ...r, def: !(await listChannels()).some((c) => c.def && !c.env), pubs }, id);
   }
 }
 
