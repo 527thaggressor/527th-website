@@ -3,7 +3,7 @@ import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
 import { driveReady } from "@/lib/gdrive";
 import { driveWriteReady } from "@/lib/drive-write";
-import { READERS, canPublish, canDeletePub, cadetSees as seesCadet, dirKey, isWord, pairedPdf } from "@/lib/pubs";
+import { READERS, canPublish, canDeletePub, cadetSees as seesCadet, dirKey, dirChain, hiddenIn, isWord, pairedPdf } from "@/lib/pubs";
 import { importBook } from "@/lib/pubs-import";
 import { withImages } from "@/lib/pubs-convert";
 import type { PubRow } from "@/lib/db/pubs";
@@ -46,6 +46,9 @@ export async function GET(req: NextRequest) {
   // CLASSIFIED is only a label (Tommy 14/12/2026): the cadets switch decides, as for any file.
   const cadetSees = seesCadet;
   const cadet = s.level === "cadet";
+  // Hidden (Tommy 14/12/2026): the publishers still see it, marked; nobody else does.
+  const hid = (id: string) => !!flags.get(id)?.meta.hidden;
+  const gone = (id: string, dir: string) => !w.manage && hiddenIn(id, dir, hid);
 
   // GET ?notams=1 (&live=1)  the NOTAM (Tommy 14/12/2026): all of them for Pubblicazioni, only the
   // ones in force for the Ops desk. A cadet sees those whose files he may open. "unread": reading is
@@ -56,6 +59,7 @@ export async function GET(req: NextRequest) {
     const dirOf = new Map(rows.map((r) => [r.driveId, r.meta.dir ?? ""]));
     let shown = q.get("live") ? liveFor(list) : list;
     if (cadet) shown = shown.filter((x) => x.files.every((f) => cadetSees(f.id, dirOf.get(f.id) ?? "", on)));
+    shown = shown.filter((x) => !x.files.length || x.files.some((f) => !gone(f.id, dirOf.get(f.id) ?? "")));
     const unread = async (x: (typeof shown)[number]) => {
       if (!x.must || x.cancelled) return false;
       for (const f of x.files) {
@@ -81,7 +85,7 @@ export async function GET(req: NextRequest) {
   const words = (q.get("q") ?? "").trim().slice(0, 80);
   if (words) {
     if (words.length < 2) return NextResponse.json({ hits: [] }, { headers: NO_STORE });
-    const books = rows.filter((r) => r.kind === "book" && (!cadet || cadetSees(r.driveId, r.meta.dir ?? "", on)));
+    const books = rows.filter((r) => r.kind === "book" && (!cadet || cadetSees(r.driveId, r.meta.dir ?? "", on)) && !gone(r.driveId, r.meta.dir ?? ""));
     const name = new Map(books.map((b) => [b.key, b.meta.title ?? ""]));
     const lw = words.toLowerCase();
     const hits = (await store.search(books.map((b) => b.key), words)).map((r) => {
@@ -96,7 +100,7 @@ export async function GET(req: NextRequest) {
   const bookKey = q.get("book");
   if (bookKey) {
     const b = rows.find((r) => r.key === bookKey && r.kind === "book");
-    if (!b || (cadet && !cadetSees(b.driveId, b.meta.dir ?? "", on))) return bad("not found", 404);
+    if (!b || (cadet && !cadetSees(b.driveId, b.meta.dir ?? "", on)) || gone(b.driveId, b.meta.dir ?? "")) return bad("not found", 404);
     // &find=words (&mode=all|phrase|near &whole=1 &case=1 &fmt=b|i|h|table|a &in=sid): the search inside
     // the manual (Tommy 14/12/2026, card «Cerca nel manuale»). Hits by page, in the manual's order, each
     // with its part; in the text the n-th hit (k) is the n-th the browser marks; -1 = in the title.
@@ -152,7 +156,7 @@ export async function GET(req: NextRequest) {
   const tree = await listPubs().catch(() => undefined);
   if (tree === undefined) return bad("source", 502);
   if (!tree) return NextResponse.json({ folder: null, books: [], files: [], dirs: [], dirIds: {}, manage: w.manage, staff: w.staff, write: driveWriteReady(), notam: null }, { headers: NO_STORE });
-  const visible = (id: string, dir: string) => !cadet || cadetSees(id, dir, on);
+  const visible = (id: string, dir: string) => (!cadet || cadetSees(id, dir, on)) && !gone(id, dir);
   const ids = new Set(tree.files.map((f) => f.path));
   const books = rows.filter((r) => r.kind === "book" && ids.has(r.driveId));
   const bookIds = new Set(books.map((b) => b.driveId));
@@ -162,7 +166,7 @@ export async function GET(req: NextRequest) {
     const mine = b.receipts ? (await store.reads(b.key)).filter((r) => r.discord_id === s.id) : [];
     const hash = new Map(toc.map((t) => [t.sid, t.hash]));
     const f = tree.files.find((x) => x.path === b.driveId)!;
-    return { key: b.key, driveId: b.driveId, at: b.meta.upAt ?? b.at, title: b.meta.title ?? f.name, code: b.meta.code ?? "", rev: b.meta.rev ?? "", date: b.meta.date ?? "", dir: f.dir, name: f.name, receipts: b.receipts, cadets: b.cadets, classified: !!b.meta.classified,
+    return { key: b.key, driveId: b.driveId, at: b.meta.upAt ?? b.at, title: b.meta.title ?? f.name, code: b.meta.code ?? "", rev: b.meta.rev ?? "", date: b.meta.date ?? "", dir: f.dir, name: f.name, receipts: b.receipts, cadets: b.cadets, classified: !!b.meta.classified, hidden: !!b.meta.hidden,
       // Each part with its chapters and how many pages are under it (the columns A/B/C/D).
       parts: toc.filter((t) => t.depth === 0).map((t) => {
         const under = new Set([t.sid]);
@@ -174,9 +178,9 @@ export async function GET(req: NextRequest) {
   }));
   // The PDF that goes with a manual (lib/pubs.ts pairedPdf) is its download, not a file of its own.
   const paired = new Set(bookData.map((b) => b.pdf).filter(Boolean));
-  const files = tree.files.filter((f) => !bookIds.has(f.path) && !paired.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), classified: cls(f.path), word: isWord(f.name) }));
-  const dirs = tree.dirs.filter((d) => !cadet || files.some((f) => f.dir === d || f.dir.startsWith(`${d}/`)) || bookData.some((b) => b.dir === d || b.dir.startsWith(`${d}/`)))
-    .map((d) => ({ path: d, cadets: on(dirKey(d)) }));
+  const files = tree.files.filter((f) => !bookIds.has(f.path) && !paired.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), classified: cls(f.path), hidden: hid(f.path), word: isWord(f.name) }));
+  const dirs = tree.dirs.filter((d) => w.manage || !dirChain(d).some((x) => hid(dirKey(x)))).filter((d) => !cadet || files.some((f) => f.dir === d || f.dir.startsWith(`${d}/`)) || bookData.some((b) => b.dir === d || b.dir.startsWith(`${d}/`)))
+    .map((d) => ({ path: d, cadets: on(dirKey(d)), hidden: hid(dirKey(d)) }));
   // For the publishers: the NOTAM number that comes next, the channel, the NOTAM of each file (Gestisci).
   let notam = null;
   if (w.manage) {
@@ -220,7 +224,7 @@ export async function POST(req: NextRequest) {
   const w = await who(s);
   if (!w.manage) return bad("forbidden", 403);
   if (b.op === "flag") {
-    const flag = b.flag === "receipts" ? "receipts" : b.flag === "cadets" ? "cadets" : b.flag === "classified" ? "classified" : null;
+    const flag = b.flag === "receipts" ? "receipts" : b.flag === "cadets" ? "cadets" : b.flag === "classified" ? "classified" : b.flag === "hidden" ? "hidden" : null;
     const kind = b.kind === "dir" ? "dir" : b.kind === "book" ? "book" : "file";
     const id = str("id", 400);
     if (!flag || !id) return bad("flag");
@@ -228,6 +232,11 @@ export async function POST(req: NextRequest) {
       if (kind === "dir") return bad("flag");
       await store.setClassified(id, kind, !!b.on, s.name);
       await audit(s, { section: "pubblicazioni", action: "pub-classified", target: `${str("name") || id} · ${b.on ? "CLASSIFIED" : "—"}`, targetId: id });
+      return NextResponse.json({ ok: true });
+    }
+    if (flag === "hidden") {
+      await store.setMetaFlag(id, kind, "hidden", !!b.on, s.name);
+      await audit(s, { section: "pubblicazioni", action: "pub-hidden", target: `${str("name") || id.replace(/^dir:/, "")} · ${b.on ? "nascosto" : "visibile"}`, targetId: id });
       return NextResponse.json({ ok: true });
     }
     await store.setFlag(id, kind, flag, !!b.on, s.name);

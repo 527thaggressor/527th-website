@@ -22,7 +22,7 @@ const MX = {
     sec: "Sezione", newSec: "+ Nuova sezione…", secName: "Nome della nuova sezione (o Sezione/Sottosezione)", file: "File", any: "Qualsiasi file: PDF, Word, Excel, immagini… I Word diventano manuali divisi in paragrafi.",
     title: "Titolo", rev: "Revisione", date: "Data di uscita", note: "Cosa cambia", auto: "Se li lasci vuoti li leggo dalla tabella delle revisioni del documento.", send: "Carica", cancel: "Annulla", sending: "Caricamento… {p}%", convert: "Divido il Word in paragrafi…",
     done: "Caricato ✓", fail: "Caricamento non riuscito: riprova.", failConv: "File caricato, ma non sono riuscito a dividerlo in paragrafi.", driveOff: "Per caricare serve il collegamento del sito al Drive del 527 (lo script dei debrief).",
-    pub: "Pubblicazione", revCol: "Revisione", receipts: "Ricevute", cadets: "Cadetti", receiptsT: "Ricevute di lettura", cadetsT: "Visibile ai cadetti", cls: "Segna come CLASSIFIED", uncls: "Togli CLASSIFIED", book: "Word, diviso in paragrafi", split: "Dividi in paragrafi", names: "Titolo e codice", redo: "Ridividi dal Word", code: "Codice", save: "Salva", del: "Elimina", delSure: "Spostarlo nel cestino del Drive?", yes: "Sì, elimina",
+    pub: "Pubblicazione", revCol: "Revisione", receipts: "Ricevute", cadets: "Cadetti", receiptsT: "Ricevute di lettura", cadetsT: "Visibile ai cadetti", vis: "Visibile", visT: "Visibile a tutti in Pubblicazioni (spento: lo vedete solo voi che gestite)", hiddenTag: "NASCOSTA", cls: "Segna come CLASSIFIED", uncls: "Togli CLASSIFIED", book: "Word, diviso in paragrafi", split: "Dividi in paragrafi", names: "Titolo e codice", redo: "Ridividi dal Word", code: "Codice", save: "Salva", del: "Elimina", delSure: "Spostarlo nel cestino del Drive?", yes: "Sì, elimina",
     none: "La cartella Hangar › Pubblicazioni non c'è ancora: crea la prima sezione e la faccio io.", create: "Crea", empty: "Cartella vuota.", err: "Non riuscito: riprova.", big: "Troppo grande: massimo 100 MB (mod e livree vanno sull'FTP).",
     newSection: "+ Nuova sezione", addDir: "+ Cartella", upHere: "Carica qui", dirName: "Nome della cartella", inside: "dentro {d}", topLevel: "nuova sezione", mkdir: "Crea cartella", share: "Condividi", copyLink: "Copia il link",
     rename: "Rinomina", move: "Sposta in…", moveTo: "Sposta in", moveBtn: "Sposta", rmdir: "Elimina cartella", rmdirSure: "Eliminare la cartella vuota «{n}»?", notEmpty: "La cartella non è vuota: sposta o elimina prima quello che c'è dentro.", menu: "Altre azioni",
@@ -31,7 +31,7 @@ const MX = {
     sec: "Section", newSec: "+ New section…", secName: "Name of the new section (or Section/Subsection)", file: "File", any: "Any file: PDF, Word, Excel, pictures… Word files become manuals split into paragraphs.",
     title: "Title", rev: "Revision", date: "Release date", note: "What changes", auto: "Leave them empty and I read them from the document's revision table.", send: "Upload", cancel: "Cancel", sending: "Uploading… {p}%", convert: "Splitting the Word file into paragraphs…",
     done: "Uploaded ✓", fail: "Upload failed: try again.", failConv: "File uploaded, but I couldn't split it into paragraphs.", driveOff: "Uploading needs the site's link to the 527 Drive (the debrief script).",
-    pub: "Publication", revCol: "Revision", receipts: "Receipts", cadets: "Cadets", receiptsT: "Read receipts", cadetsT: "Visible to cadets", cls: "Mark as CLASSIFIED", uncls: "Remove CLASSIFIED", book: "Word, split into paragraphs", split: "Split into paragraphs", names: "Title and code", redo: "Split again from Word", code: "Code", save: "Save", del: "Delete", delSure: "Move it to the Drive bin?", yes: "Yes, delete",
+    pub: "Publication", revCol: "Revision", receipts: "Receipts", cadets: "Cadets", receiptsT: "Read receipts", cadetsT: "Visible to cadets", vis: "Visible", visT: "Visible to everyone in Publications (off: only you who manage see it)", hiddenTag: "HIDDEN", cls: "Mark as CLASSIFIED", uncls: "Remove CLASSIFIED", book: "Word, split into paragraphs", split: "Split into paragraphs", names: "Title and code", redo: "Split again from Word", code: "Code", save: "Save", del: "Delete", delSure: "Move it to the Drive bin?", yes: "Yes, delete",
     none: "The Hangar › Pubblicazioni folder isn't there yet: create the first section and I'll make it.", create: "Create", empty: "Empty folder.", err: "Didn't work: try again.", big: "Too big: 100 MB at most (mods and liveries go on the FTP).",
     newSection: "+ New section", addDir: "+ Folder", upHere: "Upload here", dirName: "Folder name", inside: "inside {d}", topLevel: "new section", mkdir: "Create folder", share: "Share", copyLink: "Copy the link",
     rename: "Rename", move: "Move to…", moveTo: "Move to", moveBtn: "Move", rmdir: "Delete folder", rmdirSure: "Delete the empty folder “{n}”?", notEmpty: "The folder isn't empty: move or delete what's inside first.", menu: "More actions",
@@ -124,6 +124,12 @@ export function PubManage({ lang }: { lang: string }) {
   );
   const clsItem = (k: string, id: string, kind: "book" | "file", name: string, on?: boolean) => mi(busy === `s${k}` ? "…" : on ? M.uncls : M.cls, () => act(`s${k}`, { op: "flag", id, kind, flag: "classified", on: !on, name }), on ? "" : "red");
   const dirOn = (path: string) => !!d.dirs.find((x) => x.path === path)?.cadets;
+  const dirHid = (path: string) => !!d.dirs.find((x) => x.path === path)?.hidden;
+  // Visibile (Tommy 14/12/2026): the switch is on when the thing is shown; off = hidden to the readers.
+  const vis = (k: string, hidden: boolean | undefined, id: string, kind: "book" | "file" | "dir", name: string) => (
+    <input type="checkbox" className="pswitch" checked={!hidden} disabled={busy === k} onChange={(e) => act(k, { op: "flag", id, kind, flag: "hidden", on: !e.target.checked, name })} aria-label={`${M.visT}: ${name}`} title={M.visT} />
+  );
+  const HidTag = () => <span className="ptag pthid">{M.hiddenTag}</span>;
   const allDirs = d.dirs.map((x) => x.path);
   const day = (x?: string) => (x && !isNaN(Date.parse(x)) ? new Date(x).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
   const upload = (at: string) => { setEdit(null); setForm({ at, n: Date.now() }); toggle(at, true); };
@@ -211,10 +217,11 @@ export function PubManage({ lang }: { lang: string }) {
     const link = `${typeof window === "undefined" ? "" : window.location.origin}/${lang}/zona/pubblicazioni/${b.key}`;
     return (
       <Fragment key={k}>
-        <div className="ptrow" style={{ "--d": depth } as React.CSSProperties} onContextMenu={(e) => { e.preventDefault(); setMenu(k); }}>
-          <div className="ptn"><span className="pti" aria-hidden>📘</span><a href={`/${lang}/zona/pubblicazioni/${b.key}`}><b>{b.title}</b></a>{b.classified && <Classified />}<span className="ptag">{M.book}</span></div>
+        <div className={`ptrow${b.hidden ? " hid" : ""}`} style={{ "--d": depth } as React.CSSProperties} onContextMenu={(e) => { e.preventDefault(); setMenu(k); }}>
+          <div className="ptn"><span className="pti" aria-hidden>📘</span><a href={`/${lang}/zona/pubblicazioni/${b.key}`}><b>{b.title}</b></a>{b.classified && <Classified />}<span className="ptag">{M.book}</span>{b.hidden && <HidTag />}</div>
           <div className="ptr">{[b.rev, b.date].filter(Boolean).join(" · ") || "—"}{refChip(b.driveId)}</div>
           <div className="ptc">{sw(`r${b.key}`, b.receipts, { op: "flag", id: b.driveId, kind: "book", flag: "receipts" }, M.receiptsT)}</div>
+          <div className="ptc ptv">{vis(`h${b.key}`, b.hidden, b.driveId, "book", b.title)}</div>
           <div className="ptc">{sw(`c${b.key}`, b.cadets, { op: "flag", id: b.driveId, kind: "book", flag: "cadets" }, M.cadetsT)}</div>
           <div className="pta">
             <button type="button" className="ptb ptnr" onClick={() => setForm({ replace: { id: b.driveId, name: b.name, dir: b.dir }, n: Date.now() })}>{M.newRev}</button>
@@ -241,10 +248,11 @@ export function PubManage({ lang }: { lang: string }) {
     const k = `f${f.path}`;
     return (
       <Fragment key={k}>
-        <div className="ptrow" style={{ "--d": depth } as React.CSSProperties} onContextMenu={(e) => { e.preventDefault(); setMenu(k); }}>
-          <div className="ptn"><span className="pti" aria-hidden>📄</span><FileLink f={f} onView={setView} />{f.classified && <Classified />}</div>
+        <div className={`ptrow${f.hidden ? " hid" : ""}`} style={{ "--d": depth } as React.CSSProperties} onContextMenu={(e) => { e.preventDefault(); setMenu(k); }}>
+          <div className="ptn"><span className="pti" aria-hidden>📄</span><FileLink f={f} onView={setView} />{f.classified && <Classified />}{f.hidden && <HidTag />}</div>
           <div className="ptr">{refChip(f.path) ?? "—"}</div>
           <div className="ptc">—</div>
+          <div className="ptc ptv">{vis(`h${f.path}`, f.hidden, f.path, "file", f.name)}</div>
           <div className="ptc">{sw(`c${f.path}`, f.cadets, { op: "flag", id: f.path, kind: "file", flag: "cadets" }, M.cadetsT)}</div>
           <div className="pta">
             {f.word && <button type="button" className="ptb psplit" disabled={busy === `i${f.path}`} onClick={() => act(`i${f.path}`, { op: "import", id: f.path, name: f.name, dir: f.dir })}>{busy === `i${f.path}` ? "…" : M.split}</button>}
@@ -271,18 +279,19 @@ export function PubManage({ lang }: { lang: string }) {
     const k = `d${n.path}`, id = d.dirIds?.[n.path];
     const items = n.books.length + n.files.length;
     return (
-      <details key={k} className={`fold pf${depth ? "" : " top"}${over === n.path ? " over" : ""}`} style={{ "--d": depth } as React.CSSProperties} open={!!ql || open.has(n.path)}
+      <details key={k} className={`fold pf${depth ? "" : " top"}${over === n.path ? " over" : ""}${dirHid(n.path) ? " hid" : ""}`} style={{ "--d": depth } as React.CSSProperties} open={!!ql || open.has(n.path)}
         onToggle={(e) => { if (!ql) toggle(n.path, (e.currentTarget as HTMLDetailsElement).open); }}
         // Files dragged from the computer onto a folder are uploaded there (like Drive).
         onDragOver={(e) => { if (!d.write || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); e.stopPropagation(); setOver(n.path); }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setOver((o) => (o === n.path ? null : o)); }}
         onDrop={(e) => { if (!d.write || !e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); setOver(null); setEdit(null); setForm({ at: n.path, files: [...e.dataTransfer.files], n: Date.now() }); toggle(n.path, true); }}>
         <summary onContextMenu={(e) => { e.preventDefault(); setMenu(k); }} data-drop={over === n.path ? fill(M.dropHere, { d: n.name }) : undefined}>
-          <span className="ptfn"><span aria-hidden>📁</span> {n.name}{!n.dirs.length && items > 0 && <span className="fold-n">{items}</span>}</span>
+          <span className="ptfn"><span aria-hidden>📁</span> {n.name}{!n.dirs.length && items > 0 && <span className="fold-n">{items}</span>}{dirHid(n.path) && <HidTag />}</span>
           <span className="ptfa">
             <button type="button" className="ptb" onClick={(e) => { e.preventDefault(); setForm(null); setEdit({ kind: "mkdir", at: n.path, value: "" }); toggle(n.path, true); }}>{M.addDir}</button>
             <button type="button" className="ptb" disabled={!d.write} onClick={(e) => { e.preventDefault(); upload(n.path); }}>{M.upHere}</button>
           </span>
+          <span className="ptc ptv">{vis(`h${k}`, dirHid(n.path), `dir:${n.path}`, "dir", n.name)}</span>
           <span className="ptc">{sw(`c${k}`, dirOn(n.path), { op: "flag", id: `dir:${n.path}`, kind: "dir", flag: "cadets" }, `${M.cadetsT}: ${n.name}`)}</span>
           <span className="pta">
             <Menu k={k}>
@@ -322,7 +331,7 @@ export function PubManage({ lang }: { lang: string }) {
       {note && <p className="warn">{note}</p>}
       {!d.folder ? <NewSection M={M} onDone={reload} /> : (
         <div className="pgtree">
-          <div className="pthead"><span>{M.pub}</span><span>{M.revCol}</span><span className="c">{M.receipts}</span><span className="c">{M.cadets}</span><span /></div>
+          <div className="pthead"><span>{M.pub}</span><span>{M.revCol}</span><span className="c">{M.receipts}</span><span className="c">{M.vis}</span><span className="c">{M.cadets}</span><span /></div>
           {mkdirRow("", 0)}
           {shown.map((n) => folder(n, 0))}
           {ql && !shown.length && <p className="meta">{M.noHits}</p>}
