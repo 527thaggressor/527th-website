@@ -86,14 +86,14 @@ export function DcsLoad({ event, date, lang, editor, tm, users, tacnames, groups
     if (r?.ok) { setMeta(null); await onDone({ people: [], crew: {}, ucids: {} }); }
   };
   if (!editor && meta) return (
-    <div className="aftbox dcsbox"><p className="wlab">{L.title}</p><p className="meta">{L.loaded.replace("{f}", meta.file).replace("{s}", meta.seq)}</p></div>
+    <div className="aftbox dcsbox" data-guide="after/dcs"><p className="wlab">{L.title}</p><p className="meta">{L.loaded.replace("{f}", meta.file).replace("{s}", meta.seq)}</p></div>
   );
   const day = date.slice(0, 10);
   const label = (p: DcsPlay) => `${p.seq} · ${p.date.split("-").reverse().slice(0, 2).join("/")}${p.start ? ` ${new Date(p.start).toISOString().slice(11, 16)}Z` : ""} · ${/R\d/i.test(p.seq) ? L.replay : p.campaign ? L.camp : L.notCamp}${p.definitive ? ` · ${L.def}` : ""} · ${p.pilots} ${L.pilots}`;
   const cur = plays.find((p) => p.seq === seq);
   const known = people.filter((p) => idOf(p.ucid)).length;
   return (
-    <div className="aftbox dcsbox">
+    <div className="aftbox dcsbox" data-guide="after/dcs">
       <p className="wlab">{L.title}</p>
       {meta && !doc && <p className="meta">✓ {L.loaded.replace("{f}", meta.file).replace("{s}", meta.seq)}{meta.by ? ` · ${L.by.replace("{b}", meta.by).replace("{d}", new Date(meta.at).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT"))}` : ""}
         {editor && <> · <button type="button" className="btn s o" onClick={() => void remove()}>{L.remove}</button></>}</p>}
