@@ -9,12 +9,13 @@ const TX = {
   en: { drop: "Drop the Tacview here", or: "or", choose: "Choose from the computer", hint: ".acmi or .zip.acmi, as Tacview saves it", release: "Drop to upload", change: "Change", discard: "Discard", other: "or drop another file here" },
 };
 
-export function TacDrop({ lang, name, info, disabled, onPick, onDiscard }: { lang: string; name?: string | null; info?: ReactNode; disabled?: boolean; onPick: (f: File) => void; /** "Scarta" (Tommy 11/12): drop the file read and start again */ onDiscard?: () => void }) {
-  const L = TX[lang === "en" ? "en" : "it"];
+export function TacDrop({ lang, name, info, disabled, onPick, onDiscard, texts, accept = ".acmi,.zip" }: { lang: string; name?: string | null; info?: ReactNode; disabled?: boolean; onPick: (f: File) => void; /** "Scarta" (Tommy 11/12): drop the file read and start again */ onDiscard?: () => void;
+  /** The same box for other files (Stats DCS, Tommy 14/12): its own words and file types. */ texts?: Partial<(typeof TX)["it"]>; accept?: string }) {
+  const L = { ...TX[lang === "en" ? "en" : "it"], ...texts };
   const [over, setOver] = useState(false);
   const inp = useRef<HTMLInputElement>(null);
   const take = (fs: FileList | null) => { const f = fs?.[0]; if (f && !disabled) onPick(f); };
-  const input = <input ref={inp} type="file" hidden accept=".acmi,.zip" disabled={disabled} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />;
+  const input = <input ref={inp} type="file" hidden accept={accept} disabled={disabled} onChange={(e) => { take(e.target.files); e.target.value = ""; }} />;
   const drag = {
     onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (!disabled) setOver(true); },
     // Leaving for a child of the box is not leaving the box (Tommy 11/12: it flickered).

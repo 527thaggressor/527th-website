@@ -31,7 +31,12 @@ export type Moment = {
   place?: string; text?: string;
   /** Edits (editor and admins, Tommy 8/12): hidden = deleted, but kept to restore; manual = added by hand. */
   hidden?: boolean; edited?: { by: string; at: string }; manual?: boolean; ref?: string;
+  /** Stats DCS (Tommy 14/12): where it comes from (none = Tacview), the weapon guessed by the script
+   *  (est), a static or a map building (cls). */
+  src?: Src; est?: boolean; cls?: "static" | "scenery";
 };
+/** Where a record comes from, once a Stats DCS file is merged: dcs = only the script, both = matched. */
+export type Src = "dcs" | "both";
 export type Refuel = { tanker: string; at: number; contact: number; hooks: number; fuel?: number };
 /** A landing: on a carrier only rate and G (the trap is in passes); on a runway everything the
  *  Landing Board grades (lib/landing.ts). */
@@ -41,12 +46,12 @@ export type Sortie = {
   /** lost = shot down, crash = destroyed with nobody's weapon, disconnected = left the server
    *  in the air (not a loss, Tommy 8/12), open = still flying when the recording ends. */
   end: "landed" | "lost" | "crash" | "ejected" | "disconnected" | "open";
-  maxAlt: number; maxMach: number; maxG: number; gEst: boolean; refuels: Refuel[]; land?: Landing; hidden?: boolean;
+  maxAlt: number; maxMach: number; maxG: number; gEst: boolean; refuels: Refuel[]; land?: Landing; hidden?: boolean; src?: Src;
 };
 export type Launch = { id: string; at: number; pilot: string; ac: string; weapon: string; aa: boolean; hit: boolean; target?: string;
   dist?: number; aspect?: number; tAlt?: number; tSpd?: number; alt?: number; spd?: number;
   /** Air-to-surface that missed: how far from the target it landed (m). */
-  miss?: number };
+  miss?: number; src?: Src };
 export type PassPoint = { gs: number; lu: number; aoa?: number; h?: number; s?: number };   // h: ft above/below the glideslope, s: m right/left of the centreline
 export type Grade = "_OK_" | "OK" | "(OK)" | "B" | "---" | "B---" | "WO" | "OWO" | "C" | "FD" | "NH";
 export type Pass = {
@@ -78,18 +83,22 @@ export type Pass = {
   ramp?: number;
   /** LSO corrections: who and when. */
   by?: string; byAt?: string; hidden?: boolean;
+  /** Stats DCS: grade, wire and result from the DCS LSO (dcs = no Tacview pass, both = on the Tacview's). */
+  src?: Src;
 };
 export type MissionStats = {
   v: 1; files: { name: string; ref: string; dur: number }[]; start: number;
   pilots: Record<string, { ac: string; coal: string }>;
   sorties: Sortie[]; moments: Moment[]; launches: Launch[]; passes: Pass[];
+  /** Stats DCS merged in (lib/dcs-merge.ts): which file and sequence, and the doubtful matches. */
+  dcs?: import("./dcs-merge.ts").DcsMeta; review?: import("./dcs-merge.ts").Review[];
 };
 
 const KT = 1.943844, FT = 3.28084, NM = 1852;
 const TANKER = /KC-?135|KC-?10\b|KC-?130|KC-?46|S-3B Tanker|IL-?78|A400|Texaco|Arco|Shell\b|Tanker/i;
 const CARRIER = /AircraftCarrier|CVN|Stennis|Roosevelt|Lincoln|Washington|Truman|Forrestal|Vinson|Kuznetsov|Tarawa|LHA|Supercarrier/i;
-const SEAD = /AntiAircraft|\bSA-?\d|S-300|S-400|Buk|Kub|Tor\b|Osa|Strela|Tunguska|Shilka|ZSU|Patriot|Hawk|Roland|Rapier|NASAMS|SAM|EWR|radar|\bSR\b|\bTR\b|Flap Lid|Clam Shell|Big Bird|Snow Drift|Straight Flush|Dog Ear/i;
-const AA_WPN = /AIM[-_]|\bR[-_]?\d|Magic|Matra|MICA|Super[ _]?530|PL[-_]|SD[-_]10|Python|Derby|IRIS|Meteor|ASRAAM|Sidewinder|Sparrow|Phoenix|AMRAAM/i;
+export const SEAD = /AntiAircraft|\bSA-?\d|S-300|S-400|Buk|Kub|Tor\b|Osa|Strela|Tunguska|Shilka|ZSU|Patriot|Hawk|Roland|Rapier|NASAMS|SAM|EWR|radar|\bSR\b|\bTR\b|Flap Lid|Clam Shell|Big Bird|Snow Drift|Straight Flush|Dog Ear/i;
+export const AA_WPN = /AIM[-_]|\bR[-_]?\d|Magic|Matra|MICA|Super[ _]?530|PL[-_]|SD[-_]10|Python|Derby|IRIS|Meteor|ASRAAM|Sidewinder|Sparrow|Phoenix|AMRAAM/i;
 
 const sound = (alt: number) => 340.3 * Math.sqrt(Math.max(216.65, 288.15 - 0.0065 * alt) / 288.15);
 const r1 = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
