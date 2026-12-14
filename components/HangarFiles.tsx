@@ -5,6 +5,7 @@ import { KINDS, kindOf, viewOf, canUpload, type Kind } from "@/lib/hangar";
 import { useMe } from "./Zone";
 import { FtpBrowser } from "./FtpBrowser";
 import { PubManage } from "./pubs/PubManage";
+import { ShareButton } from "./ShareLink";
 
 type Ftp = ReturnType<typeof import("@/lib/zone").zt>["adm"]["ftp"];
 
@@ -121,6 +122,7 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
               ) : (
                 <a href={fileUrl(f, false)} download><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}</a>
               )}
+              <ShareButton lang={lang} className="dcsend" plain src={f.source === "drive" ? "drive" : "ftp"} path={f.path} url={f.url} />
               {!f.url && <button type="button" className={`dcsend ${dc[f.path] ?? ""}`} disabled={dc[f.path] === "sending"} onClick={() => toDiscord(f)} title={dcText(dc[f.path])} aria-label={`${t.dc}: ${f.name}`}>{dcText(dc[f.path])}</button>}
               <span className="meta">{f.url ? "" : size(f.size)}</span>
               <span className="meta">{day(f.date)}</span>
@@ -140,7 +142,7 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
       {view && (
         <div className="opmodal" role="dialog" aria-modal aria-label={view.name} onClick={(e) => e.target === e.currentTarget && setView(null)}>
           <div className="opmodal-box wide viewer">
-            <div className="vh"><b>{view.name}</b><span className="wrow"><a className="btn s o" href={fileUrl(view, true)} target="_blank" rel="noopener noreferrer">{t.newTab} ↗</a><a className="btn s o" href={fileUrl(view, false)} download>{t.download}</a><button type="button" className="x" onClick={() => setView(null)} aria-label={t.close}>×</button></span></div>
+            <div className="vh"><b>{view.name}</b><span className="wrow"><a className="btn s o" href={fileUrl(view, true)} target="_blank" rel="noopener noreferrer">{t.newTab} ↗</a><a className="btn s o" href={fileUrl(view, false)} download>{t.download}</a><ShareButton lang={lang} className="btn s o" plain src={view.source === "drive" ? "drive" : "ftp"} path={view.path} /><button type="button" className="x" onClick={() => setView(null)} aria-label={t.close}>×</button></span></div>
             {viewOf(view.name) === "image" ? <img src={fileUrl(view, true)} alt={view.name} /> : <iframe src={fileUrl(view, true)} title={view.name} />}
           </div>
         </div>

@@ -83,23 +83,23 @@ export const isPubsFolder = (name: string) => name.trim().toLowerCase() === PUBS
 
 /** Hangar › Pubblicazioni: its id, every file (dir relative to it) and every folder, empty ones too.
  *  null when the folder isn't there yet. */
-export async function listPubs(): Promise<{ id: string; files: HangarFile[]; dirs: string[] } | null> {
+export async function listPubs(): Promise<{ id: string; files: HangarFile[]; dirs: string[]; dirIds: Record<string, string> } | null> {
   const t = await token();
   const root = (await children(process.env.DRIVE_FOLDER_ID!, t)).find((f) => f.mimeType === FOLDER && isPubsFolder(f.name));
   if (!root) return null;
-  const files: HangarFile[] = [], dirs: string[] = [];
+  const files: HangarFile[] = [], dirs: string[] = [], dirIds: Record<string, string> = {};
   const walk = async (id: string, dir: string, d: number): Promise<void> => {
     const sub: Promise<void>[] = [];
     for (const f of await children(id, t)) {
       const path = dir ? `${dir}/${f.name}` : f.name;
-      if (f.mimeType === FOLDER) { dirs.push(path); if (d > 0) sub.push(walk(f.id, path, d - 1)); }
+      if (f.mimeType === FOLDER) { dirs.push(path); dirIds[path] = f.id; if (d > 0) sub.push(walk(f.id, path, d - 1)); }
       else if (f.mimeType === FORM) files.push({ path: f.id, name: f.name, dir, size: 0, date: f.modifiedTime, source: "drive", url: `https://docs.google.com/forms/d/${f.id}/viewform` });
       else files.push({ path: f.id, name: isGoogleDoc(f.mimeType) ? `${f.name}.pdf` : f.name, dir, size: +(f.size ?? 0), date: f.modifiedTime, source: "drive" });
     }
     await Promise.all(sub);
   };
   await walk(root.id, "", DRIVE_DEPTH);
-  return { id: root.id, files: files.sort((a, b) => a.dir.localeCompare(b.dir) || a.name.localeCompare(b.name)), dirs: dirs.sort() };
+  return { id: root.id, files: files.sort((a, b) => a.dir.localeCompare(b.dir) || a.name.localeCompare(b.name)), dirs: dirs.sort(), dirIds };
 }
 
 /** The PDF next to a Word manual (same folder), for "Scarica il PDF completo": the one whose

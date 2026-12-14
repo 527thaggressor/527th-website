@@ -980,7 +980,7 @@ dialog.login .lnote a{color:var(--ink)}
 .hpath button{background:none;border:0;padding:0;color:var(--ink);cursor:pointer;font:inherit}
 .hpath button:hover{color:var(--red)}
 .hlist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:3px;overflow:hidden}
-.hlist li{display:grid;grid-template-columns:1fr auto auto auto;gap:14px;align-items:center;padding:9px 12px;background:var(--bg2);border-top:1px solid var(--line)}
+.hlist li{display:grid;grid-template-columns:1fr auto auto auto auto;gap:14px;align-items:center;padding:9px 12px;background:var(--bg2);border-top:1px solid var(--line)}
 .hlist li:first-child{border-top:0}
 .hlist li a{display:grid;text-decoration:none;color:var(--ink);min-width:0}
 .hlist li a b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -988,7 +988,7 @@ dialog.login .lnote a{color:var(--ink)}
 .hlist li.hdir{grid-template-columns:1fr}
 .hlist li.hdir button{background:none;border:0;padding:0;text-align:left;color:var(--ink);cursor:pointer;font:inherit}
 .hlist li.hdir button:hover b{color:var(--red)}
-@media (max-width:640px){.hlist li{grid-template-columns:1fr auto auto}.hlist li>span:last-child{display:none}}
+@media (max-width:640px){.hlist li{grid-template-columns:1fr auto auto auto;gap:8px}.hlist li>span:last-child{display:none}}
 /* Operazioni: subscribe to the calendar, add one event */
 .phead-act{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
 .calsub{position:relative}
@@ -1765,3 +1765,70 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 /* Small red "?" with an explanation on hover / tap (components/Qhelp.tsx) */
 .qhelp{position:relative;display:inline-grid;place-items:center;width:14px;height:14px;margin-left:6px;border:1px solid var(--red);border-radius:50%;color:var(--red);font:700 10px/1 var(--text);cursor:help;vertical-align:1px;user-select:none}
 .qhelp>.qtip{display:block!important;position:fixed;z-index:200;width:max-content;max-width:260px;padding:8px 10px;background:var(--bg);border:1px solid var(--red);border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.6);color:#fff;font:400 13px/1.4 var(--text);text-transform:none;letter-spacing:0;white-space:normal;text-align:left;pointer-events:none}
+
+/* ---------- Gestisci pubblicazioni come albero (Tommy 14/12/2026, anteprima gestisci-pubblicazioni-v1) ----------
+   Sezioni (.fold.top) e cartelle (.fold annidate) apribili; righe in griglia a colonne fisse che stanno nella pagina. */
+.pgtree{--pcols:minmax(0,1fr) 128px 76px 76px 300px;--ind:22px;display:grid;gap:8px;margin-top:12px}
+.pgtree .pthead{display:grid;grid-template-columns:var(--pcols);gap:10px;padding:0 12px;font:600 13px var(--text);color:var(--grey)}
+.pgtree .pthead .c{text-align:center}
+.pf>summary{display:grid;grid-template-columns:var(--pcols);gap:10px;align-items:center;position:relative}
+.pf>summary::before{position:absolute;left:calc(var(--d)*var(--ind) + 12px)}
+.pf.top>summary{padding:8px 12px}
+.pf.top[open]>summary{margin-bottom:4px}
+.pf:not(.top)>summary{background:transparent;border:0;border-bottom:1px solid #2c2e33;border-radius:0;text-transform:none;letter-spacing:0;font:600 15px var(--text);padding:6px 12px;margin:0}
+.pf:not(.top)>summary:hover{background:var(--bg2)}
+.pf .ptfn{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;padding-left:calc(var(--d)*var(--ind) + 12px)}
+.pf.top>summary>.ptfn{padding-left:12px}
+.pf .ptfa{grid-column:2/4;display:flex;gap:6px;justify-content:flex-end}
+.pf:not(.top)>summary .ptfa{visibility:hidden}.pf:not(.top)>summary:hover .ptfa,.pf:not(.top)>summary:focus-within .ptfa{visibility:visible}
+.pf>summary>.ptc{grid-column:4}.pf>summary>.pta{grid-column:5}
+.pgtree .ptc{display:flex;justify-content:center;color:var(--mute)}
+.pgtree .pta{display:flex;gap:6px;justify-content:flex-end;align-items:center;position:relative}
+.pgtree .ptb,.pgtree .ptdots{display:inline-flex;align-items:center;height:26px;padding:0 9px;border:1px solid #8a8d96;border-radius:2px;color:var(--ink);font:500 12.5px var(--text);background:none;cursor:pointer;white-space:nowrap;letter-spacing:0;text-transform:none}
+.pgtree .ptb:hover,.pgtree .ptdots:hover{border-color:var(--ink)}
+.pgtree .ptb:disabled{opacity:.45;cursor:not-allowed}
+.pgtree .ptb.ok{border-color:#2e9d5f;color:#7fe0a4}
+.pgtree .ptb.psplit{background:var(--red);border-color:var(--red);color:#fff}
+.pgtree .ptdots{width:28px;justify-content:center;padding:0;font-size:16px}
+.pf>summary .ptdots{border-color:transparent}.pf>summary .ptdots:hover{border-color:#8a8d96}
+.pgtree .ptdots.on{border-color:var(--ink);background:var(--bg3)}
+.ptmenu{position:absolute;right:0;top:30px;z-index:20;background:#26272c;border:1px solid #55585f;border-radius:3px;box-shadow:0 8px 24px #0009;display:grid;min-width:200px;padding:4px 0;text-align:left}
+.ptmenu button{background:none;border:0;color:var(--ink);height:32px;padding:0 14px;font:400 14px var(--text);text-align:left;cursor:pointer;white-space:nowrap;letter-spacing:0;text-transform:none}
+.ptmenu button:hover{background:var(--bg3)}
+.ptmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.ptmenu .red{color:#ff6b78}
+.ptmenu .mo{display:none}
+.ptrow{display:grid;grid-template-columns:var(--pcols);gap:10px;align-items:center;padding:5px 12px;border-bottom:1px solid #2c2e33;font-size:15px}
+.ptrow:hover{background:var(--bg2)}
+.ptrow .ptn{display:flex;align-items:center;gap:8px;min-width:0;padding-left:calc(var(--d)*var(--ind) + 12px)}
+.ptrow .ptn a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.ptrow .ptn b{font-weight:600}
+.ptrow .pti{font-size:14px;flex:none}
+.ptrow .ptr{color:var(--grey);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptrow .ptag{flex:none;font:600 11.5px var(--display);padding:1px 7px;border:1px solid var(--line);color:var(--grey);border-radius:2px;white-space:nowrap}
+.ptnew,.ptedit{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px;margin:4px 0 4px calc(var(--d)*var(--ind));border:1px solid var(--line);border-radius:2px;background:var(--bg2)}
+.ptnew{background:#2a1a1d;border-color:var(--red)}
+.ptnew input,.ptedit input,.ptedit select{background:var(--bg3);border:1px solid var(--line);color:var(--ink);padding:5px 9px;font:inherit;font-size:14px;border-radius:2px;width:280px;max-width:100%}
+.ptedit input.short{width:140px}
+.ptedit label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--grey)}
+.ptedit .btn,.ptnew .btn{margin:0}
+.ptedit.warnrow{border-color:var(--red)}
+.ptup{margin:6px 0 6px calc(var(--d)*var(--ind))}
+.ptempty{margin:4px 0;padding-left:calc(var(--d)*var(--ind) + 12px)}
+.ptloose{margin-top:6px}.ptloose>.meta{margin:0 0 4px 12px}
+@media (max-width:1000px){.pgtree{--pcols:minmax(0,1fr) 110px 70px 70px 200px}.pgtree .ptsh,.pgtree .ptnr{display:none}.ptmenu .ptmsh,.ptmenu .ptmnr{display:block}}
+.pgtree .pswitch{width:36px;min-width:36px;height:20px;flex:none}
+@media (max-width:760px){
+  .pgtree{--pcols:minmax(0,1fr) 58px 34px;--ind:14px}
+  .pgtree .pthead>span:nth-child(2),.pgtree .pthead>span:nth-child(3),.ptrow .ptr,.ptrow>.ptc:nth-child(3){display:none}
+  .pgtree .pthead>span:nth-child(5){display:none}
+  .pf .ptfa,.ptrow .pta>.ptb{display:none!important}
+  .pf>summary>.ptc{grid-column:2}.pf>summary>.pta{grid-column:3}
+  .ptmenu .mo{display:block}
+  .ptrow .ptag{display:none}
+  .ptnew input,.ptedit input,.ptedit select{width:100%}
+}
+.pman .ptsearch{height:30px;padding:0 10px;font-size:14px;max-width:420px;width:100%;background:var(--bg3);border:1px solid var(--line);color:var(--ink);border-radius:2px}
+.pf.over>summary{outline:2px dashed var(--red);outline-offset:-2px;background:#2a1a1d}
+.pf.over>summary::after{content:attr(data-drop);position:absolute;right:110px;color:#fff;font:600 13px var(--text);letter-spacing:0;text-transform:none;background:#2a1a1d;padding:0 8px}
+.ptinfo{gap:18px}.ptinfo>span{font-size:14px}
