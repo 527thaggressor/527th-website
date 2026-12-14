@@ -44,6 +44,36 @@ export async function GET(req: NextRequest) {
   const on = (id: string) => !!flags.get(id)?.cadets;
   const cadet = s.level === "cadet";
 
+  // GET ?notams=1 (&live=1)  the NOTAM (Tommy 14/12/2026): all of them for Pubblicazioni, only the
+  // ones in force for the Ops desk. A cadet sees those whose files he may open. "unread": reading is
+  // mandatory and I haven't read the changed paragraphs (or, for a new manual, all of it) yet.
+  if (q.get("notams")) {
+    const { listNotams, liveFor } = await import("@/lib/notam");
+    const { list } = await listNotams();
+    const dirOf = new Map(rows.map((r) => [r.driveId, r.meta.dir ?? ""]));
+    let shown = q.get("live") ? liveFor(list) : list;
+    if (cadet) shown = shown.filter((x) => x.files.every((f) => cadetSees(f.id, dirOf.get(f.id) ?? "", on)));
+    const unread = async (x: (typeof shown)[number]) => {
+      if (!x.must || x.cancelled) return false;
+      for (const f of x.files) {
+        const b = f.key ? rows.find((r) => r.key === f.key && r.receipts) : null;
+        if (!b) continue;
+        const [toc, mine, chg] = await Promise.all([store.toc(b.key), store.reads(b.key), store.changedSids(b.key)]);
+        const need = chg.length && f.kind === "rev" ? chg : toc.map((t) => t.sid);
+        const hash = new Map(toc.map((t) => [t.sid, t.hash]));
+        const ok = new Set(mine.filter((r) => r.discord_id === s.id && hash.get(r.sid) === r.hash).map((r) => r.sid));
+        if (need.some((sid) => !ok.has(sid))) return true;
+      }
+      return false;
+    };
+    const out = await Promise.all(shown.slice(0, 300).map(async (x) => ({
+      ref: x.ref, sec: x.sec, at: x.at, temp: x.temp, must: x.must, notes: x.notes, by: x.by, cancelled: x.cancelled ?? null,
+      files: x.files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, rev: f.rev ?? "", changes: f.changes ?? "", key: f.key ?? null, sid: f.sid ?? null })),
+      unread: await unread(x),
+    })));
+    return NextResponse.json({ notams: out }, { headers: NO_STORE });
+  }
+
   // GET ?q=words  pages of the manuals that hold them, with a bit of text around the first hit.
   const words = (q.get("q") ?? "").trim().slice(0, 80);
   if (words) {
@@ -87,7 +117,7 @@ export async function GET(req: NextRequest) {
   const { listPubs } = await import("@/lib/gdrive");
   const tree = await listPubs().catch(() => undefined);
   if (tree === undefined) return bad("source", 502);
-  if (!tree) return NextResponse.json({ folder: null, books: [], files: [], dirs: [], dirIds: {}, manage: w.manage, staff: w.staff, write: driveWriteReady() }, { headers: NO_STORE });
+  if (!tree) return NextResponse.json({ folder: null, books: [], files: [], dirs: [], dirIds: {}, manage: w.manage, staff: w.staff, write: driveWriteReady(), notam: null }, { headers: NO_STORE });
   const visible = (id: string, dir: string) => !cadet || cadetSees(id, dir, on);
   const ids = new Set(tree.files.map((f) => f.path));
   const books = rows.filter((r) => r.kind === "book" && ids.has(r.driveId));
@@ -98,7 +128,7 @@ export async function GET(req: NextRequest) {
     const mine = b.receipts ? (await store.reads(b.key)).filter((r) => r.discord_id === s.id) : [];
     const hash = new Map(toc.map((t) => [t.sid, t.hash]));
     const f = tree.files.find((x) => x.path === b.driveId)!;
-    return { key: b.key, driveId: b.driveId, title: b.meta.title ?? f.name, code: b.meta.code ?? "", rev: b.meta.rev ?? "", date: b.meta.date ?? "", dir: f.dir, name: f.name, receipts: b.receipts, cadets: b.cadets,
+    return { key: b.key, driveId: b.driveId, at: b.meta.upAt ?? b.at, title: b.meta.title ?? f.name, code: b.meta.code ?? "", rev: b.meta.rev ?? "", date: b.meta.date ?? "", dir: f.dir, name: f.name, receipts: b.receipts, cadets: b.cadets,
       // Each part with its chapters and how many pages are under it (the columns A/B/C/D).
       parts: toc.filter((t) => t.depth === 0).map((t) => {
         const under = new Set([t.sid]);
@@ -113,7 +143,16 @@ export async function GET(req: NextRequest) {
   const files = tree.files.filter((f) => !bookIds.has(f.path) && !paired.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), word: isWord(f.name) }));
   const dirs = tree.dirs.filter((d) => !cadet || files.some((f) => f.dir === d || f.dir.startsWith(`${d}/`)) || bookData.some((b) => b.dir === d || b.dir.startsWith(`${d}/`)))
     .map((d) => ({ path: d, cadets: on(dirKey(d)) }));
-  return NextResponse.json({ folder: { id: tree.id, url: `https://drive.google.com/drive/folders/${tree.id}` }, books: bookData, files, dirs, dirIds: w.manage ? tree.dirIds : {}, manage: w.manage, staff: w.staff, write: driveWriteReady() }, { headers: NO_STORE });
+  // For the publishers: the NOTAM number that comes next, the channel, the NOTAM of each file (Gestisci).
+  let notam = null;
+  if (w.manage) {
+    const { listNotams, pubChannel } = await import("@/lib/notam");
+    const [{ list, next }, ch] = await Promise.all([listNotams().catch(() => ({ list: [], next: "" })), pubChannel().catch(() => null)]);
+    const byFile: Record<string, { ref: string; temp: boolean; cancelled: string | null }[]> = {};
+    for (const x of list) for (const f of x.files) (byFile[f.id] ??= []).push({ ref: x.ref, temp: x.temp, cancelled: x.cancelled ?? null });
+    notam = { next, ch, byFile };
+  }
+  return NextResponse.json({ folder: { id: tree.id, url: `https://drive.google.com/drive/folders/${tree.id}` }, books: bookData, files, dirs, dirIds: w.manage ? tree.dirIds : {}, manage: w.manage, staff: w.staff, write: driveWriteReady(), notam }, { headers: NO_STORE });
 }
 
 // POST { op: "read", key, sid }                 a page read (only when read receipts are on)
@@ -125,6 +164,8 @@ export async function GET(req: NextRequest) {
 // POST { op: "rename", id, name, dir? }          a file, or the folder <dir>, gets a new name (publishers; 14/12/2026)
 // POST { op: "move", id, to, dir? }              a file, or the folder <dir>, goes into the folder <to> (publishers)
 // POST { op: "rmdir", id, dir }                  an empty folder to the Drive bin (publishers)
+// POST { op: "notam", files, dir, temp, must, tag, notes }  announce files with a NOTAM (publishers; 14/12/2026)
+// POST { op: "notam-cancel", ref }               withdraw a NOTAM with a NOTAMC (publishers)
 export async function POST(req: NextRequest) {
   const s = await readSession(req);
   if (!s || !READERS.includes(s.level)) return bad("unauthorized", 401);
@@ -183,7 +224,49 @@ export async function POST(req: NextRequest) {
     const row = (await store.allPubs()).find((r) => r.driveId === id);
     if (row) await store.dropPub(row.key);
     await audit(s, { section: "pubblicazioni", action: "pub-trash", target: str("name") || id, targetId: id });
+    const { fileGone } = await import("@/lib/notam");
+    for (const ref of await fileGone(id, s.name, s.id)) await audit(s, { section: "pubblicazioni", action: "notam-cancel", target: `${ref} · file eliminato`, targetId: ref });
     return NextResponse.json({ ok: true });
+  }
+  // NOTAM (Tommy 14/12/2026, preview annuncio-pubblicazioni-v8). files: [{ id, name, replaced?, changes? }].
+  // The site fills the number, the section (A), date and time (B), the names (title and revision of
+  // a manual, no extension) and, for a manual, the first changed paragraph for the button.
+  if (b.op === "notam") {
+    const { bare, opensOnSite } = await import("@/lib/notam-text");
+    const { sendNotam } = await import("@/lib/notam");
+    const list = Array.isArray(b.files) ? (b.files as Record<string, unknown>[]).slice(0, 30) : [];
+    const rows = await store.allPubs();
+    const files = [];
+    for (const f of list) {
+      const id = typeof f.id === "string" && /^[\w-]+$/.test(f.id) ? f.id : "";
+      if (!id) continue;
+      const name = typeof f.name === "string" ? f.name.slice(0, 150) : "";
+      const replaced = f.replaced === true;
+      let changes = typeof f.changes === "string" ? f.changes.replace(/[\x00-\x09\x0b-\x1f]/g, " ").trim().slice(0, 600) : "";
+      const book = rows.find((r) => r.driveId === id && r.kind === "book");
+      let sid: string | undefined;
+      if (book) {
+        // What changes: as typed, else the last line of the manual's own list of revisions.
+        if (replaced && !changes) changes = book.meta.revs?.[book.meta.revs.length - 1]?.note ?? "";
+        sid = replaced ? (await store.changedSids(book.key))[0] : (await store.toc(book.key))[0]?.sid;
+        if (b.must === true && !book.receipts) await store.setFlag(id, "book", "receipts", true, s.name);
+      }
+      files.push({ id, name: book?.meta.title || bare(name), kind: (replaced ? "rev" : opensOnSite(name) ? "pub" : "file") as "rev" | "pub" | "file",
+        ...(book?.meta.rev ? { rev: book.meta.rev } : {}), ...(changes ? { changes } : {}), ...(book ? { key: book.key } : {}), ...(sid ? { sid } : {}) });
+    }
+    if (!files.length) return bad("files");
+    const tag = b.tag === "agg" || b.tag === "cad" ? b.tag : "none";
+    const r = await sendNotam({ sec: str("dir").split("/")[0] || "Pubblicazioni", temp: b.temp === true, must: b.must === true, tag, notes: str("notes", 600), files, by: s.name }, s.id);
+    await audit(s, { section: "pubblicazioni", action: "notam-send", target: `${r.ref} · ${files.map((f) => f.name).join(", ")}`.slice(0, 300), targetId: r.ref });
+    return NextResponse.json({ ok: true, ...r });
+  }
+  if (b.op === "notam-cancel") {
+    const { cancelNotam } = await import("@/lib/notam");
+    const ref = str("ref", 20);
+    const c = await cancelNotam(ref, s.name, s.id);
+    if (!c) return bad("not found", 404);
+    await audit(s, { section: "pubblicazioni", action: "notam-cancel", target: `${ref} → ${c}`, targetId: ref });
+    return NextResponse.json({ ok: true, ref: c });
   }
   // Gestisci pubblicazioni (Tommy 14/12/2026): rename and move files and folders, remove empty
   // folders, all on Drive through the 527 script; the switches kept by folder path follow them.

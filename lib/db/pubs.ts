@@ -87,6 +87,12 @@ export async function image(key: string, n: number) {
   return (await db()).selectFrom("pub_images").select(["mime", "data"]).where("pub_key", "=", key).where("n", "=", n).executeTakeFirst();
 }
 
+/** The pages of a manual with a red bar (changed in the last revision); none for a first upload. */
+export async function changedSids(key: string): Promise<string[]> {
+  const rows = await (await db()).selectFrom("pub_sections").select(["sid", "html"]).where("pub_key", "=", key).orderBy("pos").execute();
+  return rows.filter((r) => r.html.includes('class="chg"')).map((r) => r.sid);
+}
+
 export async function markRead(key: string, sid: string, who: string, hash: string) {
   const d = await db();
   await d.transaction().execute(async (t) => {
