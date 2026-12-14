@@ -51,7 +51,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
   const week = all.filter((m) => m.lastSeen && Date.now() - Date.parse(m.lastSeen) <= 7 * 864e5).length;
   const neverN = all.filter((m) => !m.lastSeen).length;
   const lvl = (id: string, l: string | null) => perms[id]?.level ?? l ?? "";
-  const lvlName = (l: string) => levelNames[l] ?? (l === "guest" ? "Guest" : l || t.db.noRole);
+  const lvlName = (l: string) => levelNames[l] ?? (l === "guest" ? "Guest" : l === "showcase" ? "Showcase" : l || t.db.noRole);
   const saved = (id: string) => (p: Perm | null) => { if (p) setPerms((x) => ({ ...x, [id]: p })); onChanged(); };
   const used = (r: Acc) => <small className="meta since">{c.first} {day(r.first)}<br />{c.days}: <b>{r.days}</b> · {c.events}: <b>{r.events}</b></small>;
   const manage = (id: string) => <button type="button" className="btn s o" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>{open === id ? `${c.close} ▴` : `${c.manage} ▾`}</button>;

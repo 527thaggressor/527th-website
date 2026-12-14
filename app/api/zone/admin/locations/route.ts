@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { dbReady } from "@/lib/db";
 import { panelSession } from "@/lib/admin-guard";
 import { audit, actorOf } from "@/lib/audit";
-import { toPlace, setBy, approve, dropPending, remove, placeLabel } from "@/lib/locations-core";
+import { maskLocations, toPlace, setBy, approve, dropPending, remove, placeLabel } from "@/lib/locations-core";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -14,7 +14,8 @@ export async function GET(req: NextRequest) {
   const s = await panelSession(req, "membri");
   if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
-  return NextResponse.json(await (await import("@/lib/locations")).readLocations(), { headers: NO_STORE });
+  const st = await (await import("@/lib/locations")).readLocations();
+  return NextResponse.json(s.showcase !== undefined ? maskLocations(st) : st, { headers: NO_STORE });
 }
 
 export async function POST(req: NextRequest) {
