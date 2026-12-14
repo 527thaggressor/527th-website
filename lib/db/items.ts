@@ -15,7 +15,9 @@ export type ItemKind =
    *  Tacview statistics before the merge ("tacraw"), UCID → Discord id for every mission ("ucids", event "-"). */
   | "dcs" | "tacraw" | "ucids"
   /** NOTAM of the Pubblicazioni (lib/notam.ts), event "-", ref = its number. */
-  | "notam";
+  | "notam"
+  /** "Modifica volo" (lib/flight-edit.ts): a change of aircraft/task waiting for the editor, ref = flight key. */
+  | "flightreq";
 export type Item<D = Record<string, unknown>> = { id: string; event: string; kind: ItemKind; owner: string | null; ref: string | null; data: D; at: string };
 
 const toItem = <D,>(r: { id: string; event_id: string; kind: string; owner: string | null; ref: string | null; data: string; at: string }): Item<D> =>
