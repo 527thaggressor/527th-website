@@ -39,7 +39,6 @@ export async function GET(req: NextRequest) {
         if (rows.some((r) => r.driveId === id && r.kind === "book") && !["officer", "warrant"].includes(s.level)) return false;
         // Hangar › Pubblicazioni: cadets only get what is switched on for them (lib/pubs.ts).
         if (s.level !== "cadet") return true;
-        if (rows.some((r) => r.driveId === id && r.meta.classified)) return false; // CLASSIFIED: never to cadets
         return cadetSees(id, dirs.slice(1).join("/"), (k) => !!rows.find((r) => r.driveId === k)?.cadets);
       });
       return f ? send(f.body, f.name) : NextResponse.json({ error: "not found" }, { status: 404 });
