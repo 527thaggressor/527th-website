@@ -1974,3 +1974,13 @@ input[type=checkbox]:not(.pswitch):not(.navt):focus-visible{outline:2px solid va
 .pthid{display:inline-block;flex:none;font:600 11.5px var(--display)!important;letter-spacing:.04em!important;text-transform:uppercase;padding:1px 7px;border:1px solid #8a8d96!important;border-radius:2px;color:#cfd0d4!important;background:#2a2b30;white-space:nowrap}
 @media (max-width:760px){.pf>summary .pthid{display:none}}
 .ptrow.hid .ptn>a,.pf.hid .ptrow .ptn>a{opacity:.6}
+/* Site level under the Discord role when they differ (Tommy 14/12/2026). */
+.mcards .lvl .onsite{display:block;font:400 11.5px var(--text);letter-spacing:0;text-transform:none;color:var(--grey);margin-top:2px}
+.mcards .lvl .onsite.lv-officer{color:#ff6b78}.mcards .lvl .onsite.lv-warrant{color:var(--yel)}
+/* Showcase (Tommy 14/12/2026): red warning box, bottom left, lights up after a click that did nothing. */
+.showbox{position:fixed;left:16px;bottom:16px;z-index:90;max-width:300px;background:rgba(40,12,16,.92);border:1px solid #ff2a3d;border-left:4px solid #ff2a3d;border-radius:3px;padding:10px 14px;backdrop-filter:blur(6px);transition:box-shadow .2s}
+.showbox b{display:block;font:600 14px var(--display);letter-spacing:.06em;text-transform:uppercase;color:#ff2a3d}
+.showbox span{display:block;font:400 12.5px/1.4 var(--text);color:#e6e6e6;margin-top:3px}
+.showbox.flash{box-shadow:0 0 0 3px rgba(255,42,61,.35)}
+@media(max-width:600px){.showbox{left:8px;bottom:8px;max-width:240px;padding:7px 10px}.showbox b{font-size:12px}.showbox span{font-size:11.5px}}
+@media print{.showbox{display:none!important}}

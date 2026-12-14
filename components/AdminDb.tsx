@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Section } from "@/lib/module-matrix";
 import { ModulePicker } from "./ModulePicker";
 import { canActOn } from "@/lib/admin-rights";
+import { RoleCell } from "./AdminAccess";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type DbT = T["db"];
@@ -44,7 +45,7 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
         return (
           <li key={m.id}>
             <Who m={m} />
-            <span className={`lvl lv-${p?.level ?? m.level}`}>{levelNames[p?.level ?? m.level] ?? p?.level ?? m.level}</span>
+            <RoleCell discord={m.level} site={p?.level ?? m.level} name={(l) => levelNames[l] ?? (l === "guest" ? "Guest" : l === "showcase" ? "Showcase" : l || t.noRole)} label={t.onSite} />
             <span className="qs">{p?.level && <em>{t.changed}</em>}{p?.blocked && <em className="warn">{t.isBlocked}</em>}</span>
             {m.id === me ? <small className="meta">{t.self}</small> : supers.includes(m.id) ? <small className="meta">{t.isSuper}</small> : !canActOn(officer ? "officer" : "warrant", p?.level ?? m.level) ? <small className="meta">{t.onlyOfficer}</small> : (
               <PermForm t={t} m={m} p={p} levelNames={levelNames} officer={officer} onSaved={(np) => { if (np) setAll((x) => ({ ...x, [m.id]: np })); setReload((n) => n + 1); }} />
@@ -81,6 +82,7 @@ export function PermForm({ t, m, p, levelNames, officer, onSaved }: { t: DbT; m:
         <option value="">{t.fromDiscord} ({levelNames[m.level] ?? (m.level === "guest" ? "Guest" : m.level || t.noRole)})</option>
         {Object.entries(levelNames).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         <option value="guest">Guest</option>
+        <option value="showcase">{t.showcaseOpt}</option>
       </select></label>
       <label className="chk"><input type="checkbox" name="blocked" defaultChecked={!!p?.blocked} /> {t.blocked}</label>
       <label>{t.note}<input name="note" defaultValue={p?.note ?? ""} placeholder={t.noteHint} maxLength={200} /></label>
@@ -93,7 +95,7 @@ export function PermForm({ t, m, p, levelNames, officer, onSaved }: { t: DbT; m:
 type RoleReq = { id: string; targetName: string; from: string | null; to: string | null; blocked: boolean; via: string; by: string; byId: string; at: string; state: string; who: string | null; done: string | null };
 
 const when = (d: string | null) => (d ? new Date(d).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "—");
-const lvlName = (t: DbT, levelNames: Record<string, string>, l: string | null) => (l ? levelNames[l] ?? (l === "guest" ? "Guest" : l) : t.noRole);
+const lvlName = (t: DbT, levelNames: Record<string, string>, l: string | null) => (l ? levelNames[l] ?? (l === "guest" ? "Guest" : l === "showcase" ? "Showcase" : l) : t.noRole);
 const what = (t: DbT, levelNames: Record<string, string>, r: RoleReq) => {
   const done = r.via === "direct";   // made at once: "ha cambiato", not "chiede"
   return (r.from !== r.to

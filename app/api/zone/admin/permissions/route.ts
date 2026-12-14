@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { readSession } from "@/lib/revoke";
 import { dbReady } from "@/lib/db";
 import { STAFF } from "@/lib/hangar";
-import { LEVELS, permissions, savePermission } from "@/lib/permissions";
+import { LEVELS, SHOWCASE, permissions, savePermission } from "@/lib/permissions";
 import { guildMembers } from "@/lib/discord";
 import { levelOf, nameOf } from "@/lib/members";
 import { policy, createRequest, logDirect, label, officersChannel } from "@/lib/role-requests";
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const id = typeof b.id === "string" && /^\d{5,25}$/.test(b.id) ? b.id : null;
   if (!id) return NextResponse.json({ error: "bad-id" }, { status: 400 });
   if (id === s.id) return NextResponse.json({ error: "self" }, { status: 400 });   // nobody locks themselves out
-  const level = typeof b.level === "string" && LEVELS.includes(b.level) ? b.level : null;
+  const level = typeof b.level === "string" && (LEVELS.includes(b.level) || b.level === SHOWCASE) ? b.level : null;
   const blocked = b.blocked === true;
   const note = typeof b.note === "string" ? b.note.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 200) || null : null;
   const before = (await permissions())[id];

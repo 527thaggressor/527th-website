@@ -5,6 +5,7 @@ import { LANGS, isLang } from "@/lib/i18n";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { GulagCorner } from "@/components/Gulag";
+import { ShowcaseBox } from "@/components/Showcase";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "../globals.css";
@@ -63,6 +64,7 @@ export default async function LangLayout({ children, params }: { children: React
         <main>{children}</main>
         <Footer lang={lang} />
         <GulagCorner lang={lang} />
+        <ShowcaseBox lang={lang} />
         <Analytics />
         <SpeedInsights />
       </body>

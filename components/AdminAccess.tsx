@@ -11,7 +11,7 @@ type T = ReturnType<typeof import("@/lib/zone").zt>;
 type Perm = { level: string | null; blocked: boolean; note: string | null; by: string | null; at: string };
 type Acc = { lastSeen: string | null; first: string | null; days: number; events: number };
 export type SquadRow = Acc & { id: string; name: string; modex: string | null; level: string; quals: string[]; joined: string | null; avatar: string | null };
-export type GuestRow = Acc & { id: string; name: string; avatar: string | null; groups: string[]; byHand: boolean };
+export type GuestRow = Acc & { id: string; name: string; avatar: string | null; groups: string[]; byHand: boolean; site?: string };
 export type BlockedRow = Acc & { id: string; name: string; avatar: string | null; level: string | null; note: string | null };
 export type RejectRow = { id: string; name: string; inServer: boolean; tries: number; first: string; last: string; dismissed: boolean };
 export type AccessData = { groupNames?: Record<string, string>; members: SquadRow[]; guests?: GuestRow[]; blocked?: BlockedRow[]; rejects?: RejectRow[]; counts?: { used: number; active: number }; perms: Record<string, Perm>; bot: boolean };
@@ -51,7 +51,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
   const week = all.filter((m) => m.lastSeen && Date.now() - Date.parse(m.lastSeen) <= 7 * 864e5).length;
   const neverN = all.filter((m) => !m.lastSeen).length;
   const lvl = (id: string, l: string | null) => perms[id]?.level ?? l ?? "";
-  const lvlName = (l: string) => levelNames[l] ?? (l === "guest" ? "Guest" : l || t.db.noRole);
+  const lvlName = (l: string) => levelNames[l] ?? (l === "guest" ? "Guest" : l === "showcase" ? "Showcase" : l || t.db.noRole);
   const saved = (id: string) => (p: Perm | null) => { if (p) setPerms((x) => ({ ...x, [id]: p })); onChanged(); };
   const used = (r: Acc) => <small className="meta since">{c.first} {day(r.first)}<br />{c.days}: <b>{r.days}</b> · {c.events}: <b>{r.events}</b></small>;
   const manage = (id: string) => <button type="button" className="btn s o" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>{open === id ? `${c.close} ▴` : `${c.manage} ▾`}</button>;
@@ -98,7 +98,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
         <ul className="mcards acc">{rows.map((m) => (
           <li key={m.id}>
             <Who name={m.name} sub={m.modex} avatar={m.avatar} />
-            <span className={`lvl lv-${lvl(m.id, m.level)}`}>{lvlName(lvl(m.id, m.level))}</span>
+            <RoleCell discord={m.level} site={lvl(m.id, m.level)} name={lvlName} label={c.onSite} />
             <span className="qs">{m.quals.length ? m.quals.map((x) => <em key={x}>{qualNames[x] ?? x}</em>) : <small className="meta">—</small>}</span>
             <small className="meta since">{a.joined} {day(m.joined)}{m.first && <><br />{c.first} {day(m.first)} · {c.days}: <b>{m.days}</b></>}</small>
             <LastSeen at={m.lastSeen} t={a.seen} lang={lang} />
@@ -114,7 +114,7 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
         <ul className="mcards acc">{rows.map((g) => (
           <li key={g.id} className={open === g.id ? "open" : ""}>
             <Who name={g.name} sub={`ID ${g.id}`} avatar={g.avatar} />
-            <span className="lvl lv-guest">Guest{g.byHand && <em className="hand">{c.byHand}</em>}</span>
+            <span className="lvl lv-guest">Guest{g.byHand && <em className="hand">{c.byHand}</em>}{g.site && g.site !== "guest" && <small className={`onsite lv-${g.site}`}>{c.onSite} {lvlName(g.site)}</small>}</span>
             <span className="qs">{g.groups.length ? <><em>{groupName(g.groups[0], lang, data.groupNames)}</em>{g.groups.length > 1 && <em className="more" title={`${c.groupsT}: ${g.groups.map((x) => groupName(x, lang, data.groupNames)).join(", ")}`}>+{g.groups.length - 1}</em>}</> : <small className="meta">—</small>}</span>
             {used(g)}
             <LastSeen at={g.lastSeen} t={a.seen} lang={lang} />
@@ -185,4 +185,9 @@ export function LastSeen({ at, t, lang }: { at: string | null; t: T["adm"]["seen
   const rel = now.getTime() - d.getTime() < 10 * 60e3 ? t.now : days <= 0 ? t.today.replace("{t}", hm) : days === 1 ? t.yday.replace("{t}", hm) : t.days.replace("{n}", String(days));
   const short = `${d.toLocaleDateString(loc, { day: "numeric", month: "numeric" })}, ${hm}`;
   return <span className={`seen ${now.getTime() - d.getTime() <= 7 * 864e5 ? "ok" : "old"}`} title={d.toLocaleString(loc)}><b>{rel}</b><small>{short}</small></span>;
+}
+
+/** Discord role first; the level set on the site, when different, below it (Tommy 14/12/2026). */
+export function RoleCell({ discord, site, name, label }: { discord: string; site: string; name: (l: string) => string; label: string }) {
+  return <span className={`lvl lv-${discord || "none"}`}>{name(discord)}{site && site !== discord && <small className={`onsite lv-${site}`}>{label} {name(site)}</small>}</span>;
 }
