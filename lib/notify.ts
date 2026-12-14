@@ -126,7 +126,9 @@ export async function notifyReminder3h(users: string[], ev: SquadEvent) {
   await dmMany(users, "remind3h", (lang) => ({ title: `🗓️ ${lang === "en" ? "In 3 hours" : "Tra 3 ore"} · ${ev.title}`, text: `${when(ev.date, lang)}${place(ev, lang)}`, url: url(ev, lang), color: YEL }));
 }
 export async function notifyReminder(users: string[], ev: SquadEvent) {
-  await dmMany(users, "remind", (lang) => ({ title: `⏰ ${lang === "en" ? "In 15 minutes" : "Tra 15 minuti"} · ${ev.title}`, text: `${when(ev.date, lang)}${place(ev, lang)}`, url: url(ev, lang), color: RED }));
+  // The muster time, once in the channel reminder (removed 14/12/2026), now in the DM.
+  const muster = (lang: L) => (ev.muster ? `\n${lang === "en" ? `Muster on Discord ${ev.muster} minutes before` : `Ritrovo su Discord ${ev.muster} minuti prima`} (<t:${Math.floor(Date.parse(ev.date) / 1000) - ev.muster * 60}:t>).` : "");
+  await dmMany(users, "remind", (lang) => ({ title: `⏰ ${lang === "en" ? "In 15 minutes" : "Tra 15 minuti"} · ${ev.title}`, text: `${when(ev.date, lang)}${place(ev, lang)}${muster(lang)}`, url: url(ev, lang), color: RED }));
 }
 
 export async function notifyDebrief(users: string[], ev: SquadEvent, flight: string, force = false) {
