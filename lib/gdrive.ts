@@ -123,6 +123,18 @@ export async function driveDownload(id: string): Promise<Buffer | null> {
   return r.ok ? Buffer.from(await r.arrayBuffer()) : null;
 }
 
+/** The picture Drive makes of a file (pictures, first page of PDFs and Word files), `px` on the long side.
+ *  Drive may still be making it right after an upload: then null. Never for visitors. */
+export async function driveThumb(id: string, px = 800): Promise<Buffer | null> {
+  if (!/^[\w-]+$/.test(id)) return null;
+  const t = await token();
+  const m = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=thumbnailLink&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` } });
+  const link = m.ok ? ((await m.json()) as { thumbnailLink?: string }).thumbnailLink : undefined;
+  if (!link) return null;
+  const r = await fetch(link.replace(/=s\d+$/, `=s${px}`), { headers: { Authorization: `Bearer ${t}` } }).catch(() => null);
+  return r?.ok ? Buffer.from(await r.arrayBuffer()) : null;
+}
+
 /** Download a file, only if it sits under the Hangar folder. */
 export async function driveFile(id: string, allow: (dirs: string[]) => boolean | Promise<boolean> = () => true): Promise<{ body: ReadableStream; name: string } | null> {
   if (!/^[\w-]+$/.test(id)) return null;

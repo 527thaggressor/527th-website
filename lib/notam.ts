@@ -2,7 +2,7 @@
 // kind "notam", ref = "527/0026/26"); a NOTAMC is an item of the same kind with `cancels`.
 // The channel is the one marked "Pubblicazioni" in Pannello admin › Integrazioni. Without a
 // channel or the bot a NOTAM is still stored (it shows on the site), just not posted.
-import { notamNo, notamMessage, cancelledMessage, nextNo, inForce, type Notam, type NotamC } from "./notam-text.ts";
+import { GALLERY, notamNo, notamMessage, cancelledMessage, nextNo, inForce, type Notam, type NotamC } from "./notam-text.ts";
 
 const API = "https://discord.com/api/v10";
 const SITE = () => process.env.SITE_URL ?? "https://527th.it";
@@ -15,7 +15,9 @@ const isC = (x: Stored): x is NotamC => "cancels" in x;
 async function bot(path: string, init: RequestInit): Promise<Response | null> {
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token) return null;
-  try { return await fetch(`${API}${path}`, { ...init, headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json", ...(init.headers ?? {}) }, signal: AbortSignal.timeout(15_000) }); }
+  const headers: Record<string, string> = { Authorization: `Bot ${token}` };
+  if (typeof init.body === "string") headers["Content-Type"] = "application/json";
+  try { return await fetch(`${API}${path}`, { ...init, headers, signal: AbortSignal.timeout(20_000) }); }
   catch { return null; }
 }
 
@@ -54,7 +56,16 @@ export async function sendNotam(x: Omit<Notam, "n" | "y" | "at">, byId: string):
   const ch = await pubChannel();
   const posted: { ch: string; msg: string }[] = [];
   if (ch) {
-    const r = await bot(`/channels/${ch.id}/messages`, { method: "POST", body: JSON.stringify(notamMessage(full, SITE(), LOGO())) });
+    // The square gallery of the files (v10): made here, sent as an attachment of the message.
+    const { renderGallery } = await import("./notam-gallery.ts");
+    const png = await renderGallery(full.files);
+    let body: string | FormData = JSON.stringify(notamMessage(full, SITE(), LOGO()));
+    if (png) {
+      body = new FormData();
+      body.append("payload_json", JSON.stringify(notamMessage(full, SITE(), LOGO(), true)));
+      body.append("files[0]", new Blob([new Uint8Array(png)], { type: "image/png" }), GALLERY);
+    }
+    const r = await bot(`/channels/${ch.id}/messages`, { method: "POST", body });
     if (r?.ok) posted.push({ ch: ch.id, msg: ((await r.json()) as { id: string }).id });
     else console.error("[notam] invio non riuscito", r?.status);
   }

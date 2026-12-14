@@ -5,9 +5,9 @@
 //   of 5/10/20/25 kept on this device; in the Ops desk only those in force, and nothing if none.
 // - NotamPreview: the Discord message as it will look, while the upload form is filled in.
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Classified } from "./Classified";
-import { dtg, heading, notamText, titleOf, type Notam } from "@/lib/notam-text";
+import { byName, dtg, heading, notamText, titleOf, type Notam } from "@/lib/notam-text";
 
 export type NotamItem = { ref: string; sec: string; at: string; temp: boolean; must: boolean; notes: string; by: string; cancelled: string | null; unread: boolean;
   files: { id: string; name: string; kind: "pub" | "file" | "rev"; rev: string; changes: string; key: string | null; sid: string | null; classified?: boolean }[] };
@@ -30,13 +30,17 @@ export function useNotams(live: boolean): NotamItem[] | null | "err" {
   return d;
 }
 
-/** Where a NOTAM opens: the changed paragraph of a manual (highlight on), the file, or Pubblicazioni. */
-export function notamHref(x: NotamItem, lang: string) {
+/** Where a file of a NOTAM opens: the changed paragraph of a manual (highlight on), else the file. */
+export function fileHref(f: NotamItem["files"][number], lang: string) {
   const base = `/${lang}/zona/pubblicazioni`;
-  const f = x.files.length === 1 ? x.files[0] : null;
-  if (f?.key) return `${base}/${f.key}${f.sid ? `/${f.sid}` : ""}?hl=1`;
-  if (f) return `${base}?apri=${encodeURIComponent(f.id)}`;
-  return base;
+  if (f.key) return `${base}/${f.key}${f.sid ? `/${f.sid}` : ""}?hl=1`;
+  return `${base}?apri=${encodeURIComponent(f.id)}`;
+}
+/** Where a NOTAM opens: its only file, or (more files, v10) Pubblicazioni with the section open, the
+ *  files marked and the first one in the viewer. */
+export function notamHref(x: NotamItem, lang: string) {
+  if (x.files.length === 1) return fileHref(x.files[0], lang);
+  return `/${lang}/zona/pubblicazioni?notam=${encodeURIComponent(x.ref)}`;
 }
 
 export function NotamTable({ lang, live, list: given }: { lang: string; live?: boolean; list?: NotamItem[] }) {
@@ -45,17 +49,20 @@ export function NotamTable({ lang, live, list: given }: { lang: string; live?: b
   const list = given ?? fetched;
   const [per, setPer] = useState(5);
   const [page, setPage] = useState(0);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const flip = (ref: string) => setOpen((o) => { const n = new Set(o); if (n.has(ref)) n.delete(ref); else n.add(ref); return n; });
   useEffect(() => { try { const v = Number(localStorage.getItem(PER)); if ([5, 10, 20, 25].includes(v)) setPer(v); } catch { /* */ } }, []);
   if (list === null || list === "err") return null;
   if (live && !list.length) return null;
   const shown = live ? list : list.slice(page * per, page * per + per);
   const pages = Math.max(1, Math.ceil(list.length / per));
+  // Description = the note only (v10); for one file what changes in it, if there's no note.
   const desc = (x: NotamItem) => {
     if (x.cancelled) return fill(L.cancelled, { r: x.cancelled });
-    if (x.files.length > 1) return [x.files.map((f) => `${f.name}${f.kind === "rev" ? ` (${L.rev})` : ""}`).join(", "), x.notes].filter(Boolean).join(" · ");
+    if (x.files.length > 1) return x.notes;
     return x.files[0]?.changes || x.notes || "";
   };
-  const fileName = (x: NotamItem) => (x.files.length === 1 ? [x.files[0].name, x.files[0].rev && `${L.rev} ${x.files[0].rev}`].filter(Boolean).join(" ") : fill(L.files, { n: x.files.length }));
+  const nameOf = (f: NotamItem["files"][number]) => [f.name, f.rev && `${L.rev} ${f.rev}`].filter(Boolean).join(" ");
   const go = (n: number) => setPage(Math.min(pages - 1, Math.max(0, n)));
   const nums = [...new Set([0, page - 1, page, page + 1, pages - 1])].filter((n) => n >= 0 && n < pages).sort((a, b) => a - b);
   return (
@@ -64,16 +71,30 @@ export function NotamTable({ lang, live, list: given }: { lang: string; live?: b
       {!list.length ? <p className="meta">{L.none}</p> : (
         <div className="ntwrap"><table className="nt">
           <thead><tr><th>{L.no}</th><th>{L.sec}</th><th>{L.when}</th><th>{L.file}</th><th>{L.desc}</th><th /></tr></thead>
-          <tbody>{shown.map((x) => (
-            <tr key={x.ref} className={`${x.cancelled ? "x" : ""}${x.unread ? " unread" : ""}`}>
-              <td className="n">{x.ref}</td>
-              <td className="a">{x.sec.toLocaleUpperCase("it-IT")}</td>
-              <td className="b">{dtg(x.at)}</td>
-              <td className="f">{fileName(x)}{x.files.some((f) => f.classified) && <Classified />}</td>
-              <td className="d">{desc(x)}{!x.cancelled && x.temp && <span className="ntag y">{L.tempo}</span>}{!x.cancelled && x.must && <span className="ntag">{x.unread ? L.unread : L.must}</span>}</td>
-              <td className="o">{x.cancelled ? "—" : <Link href={notamHref(x, lang)}>{L.open} ›</Link>}</td>
-            </tr>
-          ))}</tbody>
+          <tbody>{shown.map((x) => {
+            const many = x.files.length > 1, on = open.has(x.ref);
+            return (
+              <Fragment key={x.ref}>
+                <tr className={`${x.cancelled ? "x" : ""}${x.unread ? " unread" : ""}${on ? " open" : ""}`}>
+                  <td className="n">{x.ref}</td>
+                  <td className="a">{x.sec.toLocaleUpperCase("it-IT")}</td>
+                  <td className="b">{dtg(x.at)}</td>
+                  <td className="f">{many
+                    ? <button type="button" className="ntmore" aria-expanded={on} onClick={() => flip(x.ref)}>{fill(L.files, { n: x.files.length })} <span className="ar">{on ? "▴" : "▾"}</span></button>
+                    : nameOf(x.files[0])}{x.files.some((f) => f.classified) && <Classified />}</td>
+                  <td className="d">{desc(x)}{!x.cancelled && x.temp && <span className="ntag y">{L.tempo}</span>}{!x.cancelled && x.must && <span className="ntag">{x.unread ? L.unread : L.must}</span>}</td>
+                  <td className="o">{x.cancelled ? "—" : <Link href={notamHref(x, lang)}>{L.open} ›</Link>}</td>
+                </tr>
+                {many && on && byName(x.files).map((f) => (
+                  <tr key={`${x.ref}/${f.id}`} className={`nsub${x.cancelled ? " x" : ""}`}>
+                    <td colSpan={3} />
+                    <td className="f" colSpan={2}><span className="nsubn">{nameOf(f)}{f.kind === "rev" && <span className="meta"> · {L.newRev}</span>}{f.classified && <Classified />}</span>{f.changes && <span className="meta nsubc">{f.changes}</span>}</td>
+                    <td className="o">{x.cancelled ? "" : <Link href={fileHref(f, lang)}>{L.open} ›</Link>}</td>
+                  </tr>
+                ))}
+              </Fragment>
+            );
+          })}</tbody>
         </table></div>
       )}
       {live && <p><Link className="zlink" href={`/${lang}/zona/pubblicazioni`}>{L.all} →</Link></p>}
