@@ -30,6 +30,7 @@ import { DKS_TX } from "./dks-text";
 import { useTacDup, recordTac } from "../stats/TacDup";
 import { tacSha, tacFacts, type TacOrigin } from "@/lib/tacfile";
 import { MemberPick, type MPGroup } from "./MemberPick";
+import { DcsLoad } from "../stats/DcsLoad";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null;
   att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string };
@@ -262,6 +263,14 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
             <button type="button" className="btn s o" disabled={!/^https?:\/\//.test(link)} onClick={() => { savePost({ ...(post ?? { files: [], links: [] }), links: [...(post?.links ?? []), { url: link }] }); setLink(""); }}>+</button>
           </div>}
         </div>
+        <DcsLoad event={ev.id} date={ev.date} lang={lang} editor={d.editor} tm={tm} users={users()} tacnames={d.tacnames ?? []} groups={() => pickGroups()} onDone={async (r) => {
+          // The names the DCS file adds (pilots, crew, connected only) join the matching, with their member: attendance comes from there.
+          const t: TacMap = tm ? { ...tm, pilots: [...tm.pilots], map: { ...tm.map }, crew: { ...tm.crew } } : { pilots: [], map: {} };
+          for (const p of r.people) if (!t.pilots.some((x) => x.name === p.name)) { t.pilots.push({ name: p.name, aircraft: p.ac, coal: p.coal || undefined }); if (!t.map[p.name]) t.map[p.name] = r.ucids[p.ucid] ?? ""; }
+          for (const [k, ids] of Object.entries(r.crew)) if (!t.crew?.[k]?.length) t.crew = { ...t.crew, [k]: ids };
+          if (r.people.length || Object.keys(r.crew).length) await postTm(t);
+          setStatsKey((k) => k + 1);
+        }} />
       </div>
       <MissionShots ev={ev} lang={lang} />
       {d.editor && tm && tm.pilots.length > 0 && <details className="tacmatch foldh" data-guide="after/tacview" open={!conf}>

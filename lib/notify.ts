@@ -19,7 +19,9 @@ async function bot(path: string, method: string, body?: unknown): Promise<Respon
   catch { return null; }
 }
 
-export type Dm = { title: string; text: string; url?: string; color?: number; button?: string };
+export type Dm = { title: string; text: string; url?: string; color?: number; button?: string;
+  /** Buttons answered by the bot (app/api/discord/interactions), before the link: Modifica volo (Tommy 14/12). */
+  actions?: { id: string; label: string; style: 3 | 4 }[] };
 /** One DM (an embed with a link button). False when the bot can't write to that person (DMs closed). */
 export async function dm(user: string, m: Dm): Promise<boolean> {
   const ch = await bot("/users/@me/channels", "POST", { recipient_id: user });
@@ -27,7 +29,7 @@ export async function dm(user: string, m: Dm): Promise<boolean> {
   const { id } = (await ch.json()) as { id: string };
   const r = await bot(`/channels/${id}/messages`, "POST", {
     embeds: [{ title: m.title.slice(0, 256), description: m.text.slice(0, 4000), color: m.color ?? RED, url: m.url }],
-    components: m.url ? [{ type: 1, components: [{ type: 2, style: 5, label: m.button ?? "Apri sul sito", url: m.url }] }] : [],
+    components: m.url || m.actions?.length ? [{ type: 1, components: [...(m.actions ?? []).map((a) => ({ type: 2, style: a.style, label: a.label, custom_id: a.id })), ...(m.url ? [{ type: 2, style: 5, label: m.button ?? "Apri sul sito", url: m.url }] : [])] }] : [],
   });
   return !!r?.ok;
 }
@@ -142,4 +144,32 @@ export async function notifyDebriefDeleted(user: string, ev: SquadEvent, flight:
 
 export async function notifyFeedback(editor: string, ev: SquadEvent, flight: string, vote: number, comment?: string) {
   await dmMany([editor], "feedback", (lang) => ({ title: `⭐ ${vote}/10 ${lang === "en" ? "from" : "da"} ${flight} · ${ev.title}`, text: comment || (lang === "en" ? "No comment." : "Nessun commento."), url: url(ev, lang, "#debrief"), color: vote <= 7 ? YEL : GREEN }));
+}
+
+/** "Modifica volo" (Tommy 14/12): who opened a dynamic flight asks the editor to change aircraft or task. Always sent. */
+export async function notifyFlightReq(editor: string, ev: SquadEvent, reqId: string, r: { byName: string; label: string; from: { aircraft: string; task: string }; aircraft: string; task: string; why?: string }) {
+  const chg = (lang: L) => [r.aircraft !== r.from.aircraft ? `${r.from.aircraft} → **${r.aircraft}**` : "", r.task !== r.from.task ? `${r.from.task} → **${r.task}**` : ""].filter(Boolean).join(" · ") || (lang === "en" ? "no change" : "nessun cambio");
+  await dmMany([editor], "updated", (lang) => ({
+    title: lang === "en" ? `⚠️ Change request · ${r.label}` : `⚠️ Richiesta di modifica · ${r.label}`,
+    text: `${lang === "en" ? `${r.byName} asks to change the flight in **${ev.title}**:` : `${r.byName} chiede di cambiare il volo in **${ev.title}**:`}\n${chg(lang)}${r.why ? `\n«${r.why}»` : ""}`,
+    url: url(ev, lang, "#voli"), color: YEL, button: lang === "en" ? "Open the event" : "Apri l'evento",
+    actions: [{ id: `fr:ok:${ev.id}:${reqId}`, label: lang === "en" ? "Approve" : "Approva", style: 3 }, { id: `fr:no:${ev.id}:${reqId}`, label: lang === "en" ? "Reject" : "Rifiuta", style: 4 }],
+  }), true);
+}
+/** The flight changed (approved request, or changed by the editor/staff): to the others in it. `missing`: who hasn't got the new aircraft. */
+export async function notifyFlightChanged(users: string[], ev: SquadEvent, label: string, from: { aircraft: string; task: string }, to: { aircraft: string; task: string }, missing: string[] = []) {
+  for (const u of users) await dmMany([u], "updated", (lang) => ({
+    title: lang === "en" ? `✈️ Your flight changed · ${label}` : `✈️ Il tuo volo è cambiato · ${label}`,
+    text: (lang === "en" ? `${ev.title}: now ${to.aircraft} · ${to.task} (was ${from.aircraft} · ${from.task}). Your seat stays yours.` : `${ev.title}: ora ${to.aircraft} · ${to.task} (prima ${from.aircraft} · ${from.task}). Il posto resta tuo.`)
+      + (missing.includes(u) ? (lang === "en" ? ` You don't have the ${to.aircraft} in your modules: if you can't fly it, leave the seat and pick another one.` : ` Non hai l'${to.aircraft} tra i tuoi moduli: se non puoi volarlo, lascia il posto e scegline un altro.`) : ""),
+    url: url(ev, lang, "#voli"), color: YEL,
+  }));
+}
+/** The editor answered a request: to who asked. */
+export async function notifyFlightReqDone(user: string, ev: SquadEvent, label: string, ok: boolean, by: string) {
+  await dmMany([user], "updated", (lang) => ({
+    title: lang === "en" ? `${ok ? "✅ Approved" : "❌ Rejected"} · ${label}` : `${ok ? "✅ Approvata" : "❌ Rifiutata"} · ${label}`,
+    text: lang === "en" ? `${by} ${ok ? "approved" : "rejected"} your change of aircraft/task in ${ev.title}.` : `${by} ha ${ok ? "approvato" : "rifiutato"} il cambio di aereo/task in ${ev.title}.`,
+    url: url(ev, lang, "#voli"), color: ok ? GREEN : GREY,
+  }), true);
 }

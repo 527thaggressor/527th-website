@@ -1,4 +1,5 @@
 "use client";
+import { NotamTable } from "@/components/pubs/Notams";
 // Zona Aggressors › I miei voli and the Plancia (Tommy 8/12/2026, layout B): only the events that
 // concern me. Seats are taken on the event page (Flight Ops › Operazioni), never here.
 import Link from "next/link";
@@ -115,6 +116,8 @@ export function Plancia({ items, lang, pilots, count, fcount, t }: { items: List
       <DebriefBar lang={lang} />
       <GulagBar lang={lang} />
       {next && <div className="zcard znext"><span><b>{L.next}</b> · {next.title} · <When iso={next.date} lang={lang} />{seatName(next, mine.st[next.id]) && ` · ${seatName(next, mine.st[next.id]).toUpperCase()}`}</span><Link className="btn s" href={next.href ?? "#"}>{L.open}</Link></div>}
+      {/* NOTAM in force (Tommy 14/12/2026): under the next flight, nothing when there are none. */}
+      {me.level !== "guest" && <NotamTable lang={lang} live />}
       <div className="ztiles">
         {tile("profilo", t.profile, mine.modules.length, L.tiles.profilo)}
         {tile("moduli", t.modules, count, L.tiles.moduli)}

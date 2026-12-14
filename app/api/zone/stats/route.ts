@@ -63,6 +63,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ rows: rows.map((r) => ({ event: r.event, title: r.title, date: r.date, at: r.at, byName: r.byName, name: r.name, origin: r.origin })) }, { headers: NO_STORE });
   }
   const fs = await import("@/lib/db/flight-stats");
+  // Stats DCS: who each UCID is (remembered for every mission), to propose the matching.
+  if (q.get("ucids") === "1") return NextResponse.json({ map: await (await import("@/lib/db/dcs")).ucidMap() }, { headers: NO_STORE });
   if (q.get("params") === "1") return NextResponse.json({ ...(await fs.readParams()), staff: isStaff(s.level) }, { headers: NO_STORE });
   const ev = await load(q.get("event") ?? "");
   if (!ev) return NextResponse.json({ error: "not-found" }, { status: 404 });
@@ -161,8 +163,11 @@ export async function POST(req: NextRequest) {
     if (official) {
       await dropFile();
       await it.updateItem(post.id, { ...post.data, tacview: undefined });
-      await it.deleteItems(ev.id, ["stats", "tacmap"]);
+      await it.deleteItems(ev.id, ["stats", "tacmap", "tacraw"]);
       await it.deleteItems(ev.id, ["tacfile"]);
+      // A Stats DCS stays: the statistics go back to DCS alone.
+      const dx = await import("@/lib/db/dcs");
+      if (await dx.dcsItem(ev.id)) await dx.remerge(ev.id, { tac: null, by: s.name });
     }
     await undoAtt();
     await audit(s, { section: "tacview", action: "tacview-delete", target: name || ev.event.title, targetId: ev.id, before: ev.event.title, details: b.att ? "anche le presenze confermate" : null });
@@ -201,8 +206,49 @@ export async function POST(req: NextRequest) {
     const st = b.stats as MissionStats;
     if (!st || st.v !== 1 || !Array.isArray(st.sorties) || !Array.isArray(st.moments)) return NextResponse.json({ error: "bad" }, { status: 400 });
     if (JSON.stringify(st).length > 4_000_000) return NextResponse.json({ error: "too-big" }, { status: 413 });
-    await fs.saveStats(ev.id, st);
+    // With a Stats DCS already loaded the new Tacview is merged with it (Tommy 14/12).
+    const dx = await import("@/lib/db/dcs");
+    if (await dx.dcsItem(ev.id)) await dx.remerge(ev.id, { tac: { ...st, dcs: undefined, review: undefined }, by: s.name });
+    else await fs.saveStats(ev.id, st);
     if (cur) await log("stats-replace", "statistiche ricaricate da un nuovo Tacview");
+    return done();
+  }
+  // Stats DCS (Tommy 14/12/2026): one sequence of the <Mission>_Stats.json, read in the browser.
+  // Who may load it: as for the Tacview (the first one anybody who may upload it, then editor and admins).
+  if (b.act === "dcs-save") {
+    const dx = await import("@/lib/db/dcs");
+    const old = await dx.dcsItem(ev.id);
+    if ((old || cur) && !editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const sub = b.dcs as import("@/lib/dcsstats").DcsSubset;
+    if (!sub || sub.v !== 1 || !Array.isArray(sub.sorties) || !Array.isArray(sub.kills) || typeof sub.seq !== "string") return NextResponse.json({ error: "bad" }, { status: 400 });
+    if (JSON.stringify(sub).length > 1_500_000) return NextResponse.json({ error: "too-big" }, { status: 413 });
+    if (b.ucids && typeof b.ucids === "object") await dx.saveUcids(Object.fromEntries(Object.entries(b.ucids as Record<string, unknown>).slice(0, 300).map(([u, id]) => [u, clip(id, 32)])));
+    // Same sequence loaded again: the answers already given stay.
+    const dec = old && old.data.sub.seq === sub.seq ? old.data.dec : {};
+    const r = await dx.remerge(ev.id, { dcs: { sub, dec, by: s.name, at: stamp.at }, by: s.name });
+    await dx.saveDcs(ev.id, { sub, dec, by: s.name, at: stamp.at });
+    await log(old ? "dcs-replace" : "dcs-load", `${sub.file} · ${sub.seq}`);
+    revalidatePath(`/it/operazioni/${ev.id}`); revalidatePath(`/en/operazioni/${ev.id}`); fs.touchStats();
+    return NextResponse.json({ ok: true, people: r.people, crew: r.crew }, { headers: NO_STORE });
+  }
+  if (b.act === "dcs-decide" || b.act === "dcs-remove") {
+    if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+    const dx = await import("@/lib/db/dcs");
+    const di = await dx.dcsItem(ev.id);
+    if (!di) return NextResponse.json({ error: "no-dcs" }, { status: 404 });
+    if (b.act === "dcs-remove") {
+      await dx.dropDcs(ev.id);
+      await dx.remerge(ev.id, { dcs: null, by: s.name });
+      await log("dcs-remove", di.data.sub.file);
+      return done();
+    }
+    const id = clip(b.id, 300), v = clip(b.v, 200);
+    const rv = cur?.data.review?.find((x) => x.id === id);
+    if (!rv || !rv.opts.some((o) => o.v === v)) return NextResponse.json({ error: "bad" }, { status: 400 });
+    const dec = { ...di.data.dec, [id]: { v, by: s.name, at: stamp.at } };
+    await dx.saveDcs(ev.id, { ...di.data, dec });
+    await dx.remerge(ev.id, { dcs: { ...di.data, dec }, by: s.name });
+    await log("dcs-decide", `${rv.pilot} · ${rv.what.it} → ${rv.opts.find((o) => o.v === v)!.it}`);
     return done();
   }
   if (!cur) return NextResponse.json({ error: "no-stats" }, { status: 404 });
@@ -276,6 +322,7 @@ export async function POST(req: NextRequest) {
     if (!editor) return NextResponse.json({ error: "forbidden" }, { status: 403 });
     const { deleteItem } = await import("@/lib/db/items");
     await deleteItem(cur.id);
+    await (await import("@/lib/db/items")).deleteItems(ev.id, ["dcs", "tacraw"]);
     await log("stats-clear", "statistiche della missione cancellate");
     return done();
   }
