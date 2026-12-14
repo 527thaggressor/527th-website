@@ -162,7 +162,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
   const shown = per ? list.slice(page * per, page * per + per) : list;
   const endsText = (es: string[]) => { const c = new Map<string, number>(); for (const e of es) c.set(e, (c.get(e) ?? 0) + 1); return [...c.entries()].map(([e, n]) => `${L.ends[e] ?? e}${n > 1 ? ` ×${n}` : ""}`).join(" · "); };
   return (
-    <div className="stx" id="statistiche">
+    <div className="stx" id="statistiche" data-guide="after/stats">
       {dup.dialog}
       <h3>{L.title}</h3>
       <StatsNote lang={lang} />
@@ -251,6 +251,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
         {d.editor && st.dcs && (() => {
           const R = L.rv, all = st.review ?? [], todo = all.filter((r) => !r.pick), list = rvAll || !todo.length ? all : todo;
           return <Sec title={R.title} n={todo.length} open={false}>
+            <div data-guide="after/review">
             <p className="meta">{all.length ? R.intro : R.none}</p>
             {all.length > 0 && <>
               <div className="sfilt"><div className="schips"><button type="button" className={rvAll || !todo.length ? "" : "on"} onClick={() => setRvAll(false)}>{R.todo} <span className="meta">{todo.length}</span></button><button type="button" className={rvAll || !todo.length ? "on" : ""} onClick={() => setRvAll(true)}>{R.all} <span className="meta">{all.length}</span></button></div></div>
@@ -260,6 +261,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
                     <td>{o ? <span className="vst ok" title={r.by ? R.decided.replace("{b}", r.by) : undefined}>✓ {lang === "en" ? o.en : o.it}</span> : <span className="vst todo">{R.pending}</span>}</td>
                     <td><button type="button" className="btn s o" onClick={() => setRvOpen(r)}>{r.pick ? R.again : R.open}</button></td></tr>); })}</tbody></table></div>
             </>}
+          </div>
           </Sec>;
         })()}
 
