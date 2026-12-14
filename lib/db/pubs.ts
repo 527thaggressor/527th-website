@@ -89,6 +89,10 @@ export type Toc = { sid: string; depth: number; parent: string | null; title: st
 export async function toc(key: string): Promise<Toc> {
   return (await db()).selectFrom("pub_sections").select(["sid", "depth", "parent", "title", "hash"]).where("pub_key", "=", key).orderBy("pos").execute();
 }
+/** Every page of a manual in order, with its text (the search inside the manual). */
+export async function sections(key: string) {
+  return (await db()).selectFrom("pub_sections").select(["sid", "depth", "parent", "title", "html"]).where("pub_key", "=", key).orderBy("pos").execute();
+}
 export async function section(key: string, sid: string) {
   return (await db()).selectFrom("pub_sections").select(["sid", "title", "html", "hash"]).where("pub_key", "=", key).where("sid", "=", sid).executeTakeFirst();
 }
