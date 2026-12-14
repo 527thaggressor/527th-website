@@ -121,3 +121,23 @@ export async function takeParts(upload: string, by: string): Promise<Buffer | nu
 export async function moveFlags(key: string, driveId: string) {
   await (await db()).updateTable("pubs").set({ drive_id: driveId, updated_at: now() }).where("key", "=", key).execute();
 }
+
+/** A folder renamed or moved on Drive (Tommy 14/12/2026): the switches of it and of the folders
+ *  inside follow it ("dir:<path>"), and so does the folder kept with each manual. */
+export async function renameDir(from: string, to: string) {
+  const d = await db();
+  const under = (p: string) => p === from || p.startsWith(`${from}/`);
+  const moved = (p: string) => to + p.slice(from.length);
+  for (const r of await d.selectFrom("pubs").selectAll().execute()) {
+    const meta = parse<PubMeta>(r.data, {});
+    if (r.drive_id.startsWith("dir:") && under(r.drive_id.slice(4))) await d.updateTable("pubs").set({ drive_id: `dir:${moved(r.drive_id.slice(4))}` }).where("key", "=", r.key).execute();
+    else if (r.kind === "book" && meta.dir && under(meta.dir)) await d.updateTable("pubs").set({ data: json({ ...meta, dir: moved(meta.dir) }) }).where("key", "=", r.key).execute();
+  }
+}
+
+/** A manual moved to another folder, or renamed: what the database keeps of it follows. */
+export async function setBookFile(driveId: string, o: { dir?: string; file?: string }) {
+  const d = await db();
+  const r = await d.selectFrom("pubs").select(["key", "data"]).where("drive_id", "=", driveId).where("kind", "=", "book").executeTakeFirst();
+  if (r) await d.updateTable("pubs").set({ data: json({ ...parse<PubMeta>(r.data, {}), ...o }) }).where("key", "=", r.key).execute();
+}
