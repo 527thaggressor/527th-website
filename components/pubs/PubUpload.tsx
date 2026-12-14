@@ -14,6 +14,8 @@ import { dirChain } from "@/lib/pubs";
 import { viewOf } from "@/lib/hangar";
 import { fileUrl, type PubIndex } from "./Pubs";
 import { NotamPreview } from "./Notams";
+import { Classified } from "./Pubs";
+import { scanFile, type ScanResult } from "@/lib/classified-scan";
 
 const UX = {
   it: { sec: "Sezione", newSec: "+ Nuova sezione…", secName: "Nome della nuova sezione (o Sezione/Sottosezione)", file: "File", files: "File", any: "Qualsiasi file: PDF, Word, Excel, immagini… anche più di uno. I Word diventano manuali divisi in paragrafi.",
@@ -26,7 +28,7 @@ const UX = {
     cadWarn: "I cadetti vedono #{c}, ma «{f}» non è visibile ai cadetti: lo vedranno nel NOTAM ma non potranno aprirlo.", makeVis: "Rendi visibile ai cadetti", makeVisN: "Rendili visibili ai cadetti", cadWarnN: "I cadetti vedono #{c}, ma questi file non sono visibili ai cadetti: li vedranno nel NOTAM ma non potranno aprirli.", skip: "Togli dal NOTAM", skipped: "fuori dal NOTAM", inNotam: "Rimetti nel NOTAM",
     sending: "Caricamento di «{f}»… {p}%", convert: "Divido il Word in paragrafi…", notamSending: "Mando il NOTAM…", done: "Caricato ✓", doneN: "Caricato ✓ · NOTAM {r} mandato", doneNoPost: "Caricato ✓ · NOTAM {r} salvato sul sito (non mandato su Discord: controlla il canale e il bot)",
     fail: "Caricamento non riuscito: riprova.", failConv: "File caricato, ma non sono riuscito a dividerlo in paragrafi.", failNotam: "File caricati, ma il NOTAM non è partito: riprova da ⋯ › Annuncia NOTAM.", big: "Troppo grande: massimo 100 MB (mod e livree vanno sull'FTP).",
-    isRev: "È una revisione", announceT: "Annuncia NOTAM", sentOnly: "NOTAM {r} mandato ✓",
+    isRev: "È una revisione", cls: "CLASSIFIED", clsName: "trovato nel nome", clsText: "trovato nel testo", clsHeader: "trovato nell'intestazione", clsFooter: "trovato nel piè di pagina", clsCad: "un file CLASSIFIED non è mai visibile ai cadetti", clsWarn: "I cadetti vedono #{c}: leggeranno il NOTAM anche di questi file CLASSIFIED (sul sito non possono aprirli).", announceT: "Annuncia NOTAM", sentOnly: "NOTAM {r} mandato ✓",
     pickT: "Scegli il file da sostituire", pickFor: "per {n}", up: "..", search: "Cerca in tutte le Pubblicazioni…", eye: "Anteprima", select: "Sostituisci {n}", noPrev: "Scegli l'occhio di un file per vederlo qui.", noView: "Anteprima non disponibile per questo tipo di file.", book: "Manuale diviso in paragrafi", openBook: "Apri il manuale ↗", empty: "Cartella vuota.", files_n: "{n} file" },
   en: { sec: "Section", newSec: "+ New section…", secName: "Name of the new section (or Section/Subsection)", file: "File", files: "Files", any: "Any file: PDF, Word, Excel, pictures… more than one too. Word files become manuals split into paragraphs.",
     pick: "Choose the files", more: "+ Add files", title: "Title", rev: "Revision", date: "Release date", wordAuto: "Title, revision and date: leave them empty and I read them from the Word file.",
@@ -38,7 +40,7 @@ const UX = {
     cadWarn: "Cadets see #{c}, but “{f}” isn't visible to cadets: they'll see it in the NOTAM but won't be able to open it.", makeVis: "Make it visible to cadets", makeVisN: "Make them visible to cadets", cadWarnN: "Cadets see #{c}, but these files aren't visible to cadets: they'll see them in the NOTAM but won't be able to open them.", skip: "Leave out of the NOTAM", skipped: "left out of the NOTAM", inNotam: "Put back in the NOTAM",
     sending: "Uploading “{f}”… {p}%", convert: "Splitting the Word file into paragraphs…", notamSending: "Sending the NOTAM…", done: "Uploaded ✓", doneN: "Uploaded ✓ · NOTAM {r} sent", doneNoPost: "Uploaded ✓ · NOTAM {r} saved on the site (not sent on Discord: check the channel and the bot)",
     fail: "Upload failed: try again.", failConv: "File uploaded, but I couldn't split it into paragraphs.", failNotam: "Files uploaded, but the NOTAM didn't go: try again from ⋯ › Announce NOTAM.", big: "Too big: 100 MB at most (mods and liveries go on the FTP).",
-    isRev: "It's a revision", announceT: "Announce NOTAM", sentOnly: "NOTAM {r} sent ✓",
+    isRev: "It's a revision", cls: "CLASSIFIED", clsName: "found in the name", clsText: "found in the text", clsHeader: "found in the header", clsFooter: "found in the footer", clsCad: "a CLASSIFIED file is never visible to cadets", clsWarn: "Cadets see #{c}: they'll read the NOTAM of these CLASSIFIED files (they can't see them on the site). If they mustn't know, leave them out of the NOTAM.", announceT: "Announce NOTAM", sentOnly: "NOTAM {r} sent ✓",
     pickT: "Choose the file to replace", pickFor: "for {n}", up: "..", search: "Search all Publications…", eye: "Preview", select: "Replace {n}", noPrev: "Press the eye of a file to see it here.", noView: "No preview for this kind of file.", book: "Manual split into paragraphs", openBook: "Open the manual ↗", empty: "Empty folder.", files_n: "{n} files" },
 };
 type Ux = (typeof UX)["it"];
@@ -47,15 +49,15 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 const isWord = (n: string) => /\.docx$/i.test(n);
 
 /** A file of Pubblicazioni, as the picker and the form see it (manuals and plain files alike). */
-type Entry = { id: string; name: string; dir: string; book?: { key: string; title: string; rev: string; pdf: string | null }; cadets: boolean; date?: string };
+type Entry = { id: string; name: string; dir: string; book?: { key: string; title: string; rev: string; pdf: string | null }; cadets: boolean; classified?: boolean; date?: string };
 export type Existing = Entry;
 type Rep = { id: string; name: string; dir: string; title: string; auto?: boolean };
-type Row = { k: number; file?: File; ex?: Entry; rep: Rep | null; changes: string; title: string; rev: string; date: string; skip: boolean; isRev: boolean };
+type Row = { k: number; file?: File; ex?: Entry; rep: Rep | null; changes: string; title: string; rev: string; date: string; skip: boolean; isRev: boolean; cls: boolean; found?: ScanResult["where"] };
 
 function entries(d: PubIndex): Entry[] {
   return [
-    ...d.books.map((b) => ({ id: b.driveId, name: b.name, dir: b.dir, book: { key: b.key, title: b.title, rev: b.rev, pdf: b.pdf }, cadets: b.cadets, date: b.at })),
-    ...d.files.map((f) => ({ id: f.path, name: f.name, dir: f.dir, cadets: f.cadets, date: f.date })),
+    ...d.books.map((b) => ({ id: b.driveId, name: b.name, dir: b.dir, book: { key: b.key, title: b.title, rev: b.rev, pdf: b.pdf }, cadets: b.cadets, classified: b.classified, date: b.at })),
+    ...d.files.map((f) => ({ id: f.path, name: f.name, dir: f.dir, cadets: f.cadets, classified: f.classified, date: f.date })),
   ];
 }
 const label = (e: Pick<Entry, "name" | "book">) => e.book?.title || bare(e.name);
@@ -75,9 +77,13 @@ export function Upload({ lang, d, replace, at, first, existing, onClose, onDone 
     let rep: Rep | null = null;
     if (replace) { const e = all.find((x) => x.id === replace.id); rep = e ? repOf(e) : { ...replace, title: bare(replace.name) }; }
     else { const e = likelyReplace(file.name, all.filter((x) => x.dir === w).map((x) => ({ id: x.id, name: x.name }))); const en = e && all.find((x) => x.id === e.id); if (en) rep = repOf(en, true); }
-    return { k: ++seq.current, file, rep, changes: "", title: "", rev: "", date: "", skip: false, isRev: false };
+    const k = ++seq.current;
+    // CLASSIFIED: the site looks for the word in the name and, for Word and PDF, in the text; when it
+    // finds it the tick goes on by itself. A replaced file that was classified stays so.
+    void file.arrayBuffer().then((b) => scanFile(file.name, new Uint8Array(b))).then((x) => { if (x.found) set(k, { cls: true, found: x.where }); }).catch(() => {});
+    return { k, file, rep, changes: "", title: "", rev: "", date: "", skip: false, isRev: false, cls: !!(rep && all.find((x) => x.id === rep!.id)?.classified) };
   };
-  const [rows, setRows] = useState<Row[]>(() => existing ? existing.map((e) => ({ k: ++seq.current, ex: e, rep: null, changes: "", title: "", rev: "", date: "", skip: false, isRev: false })) : (first ?? []).map((f) => make(f, replace?.dir ?? at ?? "")));
+  const [rows, setRows] = useState<Row[]>(() => existing ? existing.map((e) => ({ k: ++seq.current, ex: e, rep: null, changes: "", title: "", rev: "", date: "", skip: false, isRev: false, cls: !!e.classified })) : (first ?? []).map((f) => make(f, replace?.dir ?? at ?? "")));
   const ch = d.notam?.ch ?? null;
   const [nt, setNt] = useState({ on: !!ch || !!existing, temp: false, must: false, tag: "none" as "none" | "agg" | "cad", notes: "" });
   const [pick, setPick] = useState<number | null>(null);
@@ -90,6 +96,7 @@ export function Upload({ lang, d, replace, at, first, existing, onClose, onDone 
   const cadetOk = (r: Row) => {
     const e = r.ex ?? (r.rep ? all.find((x) => x.id === r.rep!.id) : undefined);
     const dirp = e?.dir ?? where;
+    if (r.cls) return false; // CLASSIFIED: never to cadets
     return (!!e?.cadets) || dirChain(dirp).some(dirOn);
   };
   const inN = rows.filter((r) => !r.skip);
@@ -104,8 +111,8 @@ export function Upload({ lang, d, replace, at, first, existing, onClose, onDone 
   const wordRep = (r: Row) => !!r.rep && !!r.file && isWord(r.file.name);
   const preview: Notam = {
     n: Number(d.notam?.next?.split("/")[1] ?? 0), y: Number(d.notam?.next?.split("/")[2] ?? 0), sec: (where || "").split("/")[0], at: new Date().toISOString(),
-    temp: nt.temp, must: nt.must, tag, notes: nt.notes, by: lang === "en" ? "you" : "te",
-    files: (inN.length ? inN : [{ k: 0, rep: null, changes: "", title: "", rev: "", date: "", skip: false, isRev: false, file: new File([], "…") } as Row]).map((r) => ({
+    temp: nt.temp, must: nt.must, tag, notes: nt.notes, by: lang === "en" ? "you" : "te", classified: inN.some((r) => r.cls),
+    files: (inN.length ? inN : [{ k: 0, rep: null, changes: "", title: "", rev: "", date: "", skip: false, isRev: false, cls: false, file: new File([], "…") } as Row]).map((r) => ({
       id: String(r.k), name: nameOf(r), kind: kindOf(r), rev: r.rev || (r.ex?.book?.rev ?? "") || undefined,
       changes: r.changes || (wordRep(r) || (r.ex?.book && r.isRev) ? U.fromWord : "") || undefined })),
   };
@@ -136,7 +143,7 @@ export function Upload({ lang, d, replace, at, first, existing, onClose, onDone 
         if (stop.current) return setSt({ s: "", p: 0 });
         const last = n === parts - 1;
         const extra: Record<string, string> = word ? { title: row.title, rev: row.rev, date: row.date, note: row.changes } : {};
-        const q = new URLSearchParams({ u, n: String(n), ...(last ? { last: "1", name: file.name, dir: where, mime: file.type, ...(row.rep ? { replace: row.rep.id } : {}), ...extra } : {}) });
+        const q = new URLSearchParams({ u, n: String(n), ...(last ? { last: "1", name: file.name, dir: where, mime: file.type, ...(row.rep ? { replace: row.rep.id } : {}), classified: row.cls ? "1" : "0", ...extra } : {}) });
         setSt({ s: last && word ? "conv" : "up", p: Math.round((n / parts) * 100), f: file.name });
         const r = await fetch(`/api/zone/pubs/upload?${q}`, { method: "POST", body: file.slice(n * CHUNK, (n + 1) * CHUNK) }).catch(() => null);
         if (!r?.ok) { onDone(); return setSt({ s: "err", p: 0 }); }
@@ -190,6 +197,8 @@ export function Upload({ lang, d, replace, at, first, existing, onClose, onDone 
               {r.skip && <small className="meta">{U.skipped}</small>}
               {r.file && !replace && <button type="button" className={`nrep${r.rep ? " on" : ""}`} onClick={() => setPick(r.k)}>{r.rep ? <>{fill(U.replacing, { p: [r.rep.dir.replace(/\//g, " › "), r.rep.title].filter(Boolean).join(" › ") })}{r.rep.auto && <i> · {U.proposed}</i>}</> : U.replaces}</button>}
               {r.rep && r.file && !replace && <button type="button" className="nx" aria-label={U.unpick} title={U.unpick} onClick={() => set(r.k, { rep: null })}>✕</button>}
+              {r.file && <label className={`ncls${r.cls ? " on" : ""}`} title={U.clsCad} data-guide="hangar-pubs/classified"><input type="checkbox" checked={r.cls} onChange={(e) => set(r.k, { cls: e.target.checked })} /> {U.cls}{r.cls && r.found && <i> · {r.found === "name" ? U.clsName : r.found === "header" ? U.clsHeader : r.found === "footer" ? U.clsFooter : U.clsText}</i>}</label>}
+              {r.ex?.classified && <Classified />}
               {r.ex && <label className="nisrev"><input type="checkbox" checked={r.isRev} onChange={(e) => set(r.k, { isRev: e.target.checked })} /> {U.isRev}</label>}
               {!replace && !existing && <button type="button" className="ptb" onClick={() => setRows((rs) => rs.filter((x) => x.k !== r.k))}>{U.remove}</button>}
             </div>
@@ -226,16 +235,23 @@ export function Upload({ lang, d, replace, at, first, existing, onClose, onDone 
             </div>
           </div>
           {ch?.cadets && (() => {
-            const hid = rows.filter((r) => !r.skip && !cadetOk(r));
-            if (!hid.length) return null;
+            const hid = rows.filter((r) => !r.skip && !r.cls && !cadetOk(r));
+            const cls = rows.filter((r) => !r.skip && r.cls);
             const nm = (r: Row) => (r.ex ? label(r.ex) : bare(r.file!.name));
-            return (
+            const clsWarn = cls.length > 0 && (
+              <div className="warn nwarn">
+                <span>⚠ {fill(U.clsWarn, { c: ch.name })}</span>
+                <ul>{cls.map((r) => <li key={r.k}>{nm(r)}<Classified />{(rows.length > 1 || existing) && <button type="button" className="ptb" onClick={() => set(r.k, { skip: true })}>{U.skip}</button>}</li>)}</ul>
+              </div>
+            );
+            if (!hid.length) return clsWarn || null;
+            return (<>{clsWarn}
               <div className="warn nwarn">
                 <span>⚠ {fill(hid.length === 1 ? U.cadWarn : U.cadWarnN, { c: ch.name, f: nm(hid[0]) })}</span>
                 {hid.length > 1 && <ul>{hid.map((r) => <li key={r.k}>{nm(r)}<button type="button" className="ptb" onClick={() => set(r.k, { skip: true })}>{U.skip}</button></li>)}</ul>}
                 <span><button type="button" className="ptb" onClick={() => hid.forEach(flagOn)}>{hid.length === 1 ? U.makeVis : U.makeVisN}</button>{hid.length === 1 && rows.length > 1 && <button type="button" className="ptb" onClick={() => set(hid[0].k, { skip: true })}>{U.skip}</button>}</span>
               </div>
-            );
+            </>);
           })()}
           <p className="nlab">{U.prev}</p>
           <NotamPreview x={preview} tag={tag} channel={ch?.name} />
@@ -281,7 +297,7 @@ function Picker({ U, d, all, start, forName, sel: first, onPick, onClose }: { U:
             {w.length < 2 && kids.map((p) => <button key={p} type="button" className="npi dir" onClick={() => setPath(p)}><span className="nic dir">▸</span><span>{p.split("/").pop()}</span><small className="meta">{fill(U.files_n, { n: count(p) })}</small></button>)}
             {list.map((e) => (
               <div key={e.id} className={`npi${sel === e.id ? " sel" : ""}`} onDoubleClick={() => onPick(e)}>
-                <button type="button" className="npn" onClick={() => setSel(e.id)}><span className="nic">{e.book ? "DOC" : (/\.([a-z0-9]+)$/i.exec(e.name)?.[1] ?? "").toUpperCase().slice(0, 4)}</span><span>{label(e)}{w.length >= 2 && <small className="meta"> · {e.dir.replace(/\//g, " › ")}</small>}</span>
+                <button type="button" className="npn" onClick={() => setSel(e.id)}><span className="nic">{e.book ? "DOC" : (/\.([a-z0-9]+)$/i.exec(e.name)?.[1] ?? "").toUpperCase().slice(0, 4)}</span><span>{label(e)}{e.classified && <Classified />}{w.length >= 2 && <small className="meta"> · {e.dir.replace(/\//g, " › ")}</small>}</span>
                   <small className="meta">{e.book?.rev ? `rev ${e.book.rev}` : e.date ? new Date(e.date).toLocaleDateString("it-IT") : ""}</small></button>
                 <button type="button" className={`neye${eye === e.id ? " on" : ""}`} aria-label={U.eye} title={U.eye} onClick={() => setEye(e.id)}>👁</button>
               </div>

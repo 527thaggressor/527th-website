@@ -33,13 +33,17 @@ export type NotamFile = {
   key?: string;
   sid?: string;
 };
-export type Notam = { n: number; y: number; sec: string; at: string; temp: boolean; must: boolean; tag: NotamTag; notes: string; files: NotamFile[]; by: string };
+export type Notam = { n: number; y: number; sec: string; at: string; temp: boolean; must: boolean; tag: NotamTag; notes: string; files: NotamFile[]; by: string; classified?: boolean };
 export type NotamC = { n: number; y: number; cancels: string; at: string; by: string };
 
 export const AGGRESSOR_ROLE = "978783760608804894";
 export const CADET_ROLE = "978788184618061904";
 export const GREY = 0x80848e;
 export const RED = 0xec1b30;
+
+/** CLASSIFIED (Tommy 14/12/2026, option A): the code of the NOTAM opens and closes with it. */
+export const CLASSIFIED_LINE = "//// CLASSIFIED ////";
+const sealed = (classified: boolean | undefined, lines: string[]) => (classified ? [CLASSIFIED_LINE, "", ...lines, "", CLASSIFIED_LINE] : lines);
 
 /** 527/0026/26 */
 export const notamNo = (n: number, y: number) => `527/${String(n).padStart(4, "0")}/${String(y % 100).padStart(2, "0")}`;
@@ -83,14 +87,14 @@ export function notamText(x: Notam) {
   if (x.must) paras.push("LETTURA OBBLIGATORIA.");
   const e = fileLine(x.files[0]);
   const body = paras.filter(Boolean).map((p) => p.split("\n").map((l) => `   ${l}`).join("\n"));
-  return [
+  return sealed(x.classified, [
     `${notamNo(x.n, x.y)} NOTAMN`,
     `A) ${up(x.sec || "PUBBLICAZIONI")}`,
     `B) ${dtg(x.at)}`,
     `C) ${x.temp ? "TEMPO" : "PERM"}`,
     `E) ${e}`,
     ...body.flatMap((b) => ["", b]),
-  ].join("\n");
+  ]).join("\n");
 }
 
 /** The link of the button: the first changed paragraph of a manual (highlight on), else Pubblicazioni. */
@@ -130,7 +134,7 @@ export function notamMessage(x: Notam, site: string, logo?: string) {
 export function cancelledMessage(x: Notam, c: NotamC, site: string, logo?: string) {
   const m = mentionOf(x.tag);
   const strike = notamText(x).split("\n").map((l) => (l.trim() ? `~~\`${l.replace(/`/g, "'").replace(/^ +/, (s) => " ".repeat(s.length))}\`~~` : "")).join("\n");
-  const cc = [`${notamNo(c.n, c.y)} NOTAMC ${notamNo(x.n, x.y)}`, `B) ${dtg(c.at)}`, "E) NOTAM ANNULLATO."].join("\n");
+  const cc = sealed(x.classified, [`${notamNo(c.n, c.y)} NOTAMC ${notamNo(x.n, x.y)}`, `B) ${dtg(c.at)}`, "E) NOTAM ANNULLATO."]).join("\n");
   return {
     content: m.content || undefined,
     allowed_mentions: { parse: [] as string[], roles: [] as string[] },

@@ -55,7 +55,12 @@ export async function POST(req: NextRequest) {
     try {
       key = await importBook({ bytes: all, driveId: id, name, dir: dir.join("/"), by: s.name, key: prev?.kind === "book" ? prev.key : undefined,
         title: clean(q.get("title")), rev: clean(q.get("rev"), 20), date: clean(q.get("date"), 30), note: clean(q.get("note"), 500) });
-    } catch { return NextResponse.json({ ok: true, id, book: false, error: "convert" }); }
+    } catch {
+      if (q.has("classified")) await store.setClassified(id, "file", q.get("classified") === "1", s.name);
+      return NextResponse.json({ ok: true, id, book: false, error: "convert" });
+    }
   }
+  // CLASSIFIED (Tommy 14/12/2026): the tick of the form (ticked by itself when the site finds the word).
+  if (q.has("classified")) await store.setClassified(id, isWord(name) && key ? "book" : "file", q.get("classified") === "1", s.name);
   return NextResponse.json({ ok: true, id, key });
 }
