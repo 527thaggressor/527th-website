@@ -1633,7 +1633,7 @@ select[multiple]{height:auto;background-image:none!important;padding:4px!importa
   /* empty livery slots: one line instead of a 16:9 box */
   .livcard.empty{aspect-ratio:auto;padding:10px}
   /* check boxes big enough for a finger */
-  input[type=checkbox],input[type=radio]{width:18px;height:18px}
+  input[type=checkbox]:not(.pswitch),input[type=radio]{width:18px;height:18px}
 }
 /* ---- Desktop touch-ups (Tommy 10/12/2026) ---- */
 /* Integrazioni: status on the name line, report button at the bottom of every card, inputs as tall as the buttons */
@@ -1804,7 +1804,7 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 
 /* ---------- Gestisci pubblicazioni come albero (Tommy 14/12/2026, anteprima gestisci-pubblicazioni-v1) ----------
    Sezioni (.fold.top) e cartelle (.fold annidate) apribili; righe in griglia a colonne fisse che stanno nella pagina. */
-.pgtree{--pcols:minmax(0,1fr) 128px 76px 76px 300px;--ind:22px;display:grid;gap:8px;margin-top:12px}
+.pgtree{--pcols:minmax(0,1fr) 128px 76px 76px 76px 300px;--ind:22px;display:grid;gap:8px;margin-top:12px}
 .pgtree .pthead{display:grid;grid-template-columns:var(--pcols);gap:10px;padding:0 12px;font:600 13px var(--text);color:var(--grey)}
 .pgtree .pthead .c{text-align:center}
 .pf>summary{display:grid;grid-template-columns:var(--pcols);gap:10px;align-items:center;position:relative}
@@ -1817,7 +1817,7 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .pf.top>summary>.ptfn{padding-left:12px}
 .pf .ptfa{grid-column:2/4;display:flex;gap:6px;justify-content:flex-end}
 .pf:not(.top)>summary .ptfa{visibility:hidden}.pf:not(.top)>summary:hover .ptfa,.pf:not(.top)>summary:focus-within .ptfa{visibility:visible}
-.pf>summary>.ptc{grid-column:4}.pf>summary>.pta{grid-column:5}
+.pf>summary>.ptv{grid-column:4}.pf>summary>.ptc:not(.ptv){grid-column:5}.pf>summary>.pta{grid-column:6}
 .pgtree .ptc{display:flex;justify-content:center;color:var(--mute)}
 .pgtree .pta{display:flex;gap:6px;justify-content:flex-end;align-items:center;position:relative}
 .pgtree .ptb,.pgtree .ptdots{display:inline-flex;align-items:center;height:26px;padding:0 9px;border:1px solid #8a8d96;border-radius:2px;color:var(--ink);font:500 12.5px var(--text);background:none;cursor:pointer;white-space:nowrap;letter-spacing:0;text-transform:none}
@@ -1852,13 +1852,13 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .ptup{margin:6px 0 6px calc(var(--d)*var(--ind))}
 .ptempty{margin:4px 0;padding-left:calc(var(--d)*var(--ind) + 12px)}
 .ptloose{margin-top:6px}.ptloose>.meta{margin:0 0 4px 12px}
-@media (max-width:1000px){.pgtree{--pcols:minmax(0,1fr) 110px 70px 70px 200px}.pgtree .ptsh,.pgtree .ptnr{display:none}.ptmenu .ptmsh,.ptmenu .ptmnr{display:block}}
+@media (max-width:1000px){.pgtree{--pcols:minmax(0,1fr) 110px 70px 70px 70px 200px}.pgtree .ptsh,.pgtree .ptnr{display:none}.ptmenu .ptmsh,.ptmenu .ptmnr{display:block}}
 @media (max-width:760px){
-  .pgtree{--pcols:minmax(0,1fr) 58px 34px;--ind:14px}
+  .pgtree{--pcols:minmax(0,1fr) 54px 54px 34px;--ind:14px}
   .pgtree .pthead>span:nth-child(2),.pgtree .pthead>span:nth-child(3),.ptrow .ptr,.ptrow>.ptc:nth-child(3){display:none}
-  .pgtree .pthead>span:nth-child(5){display:none}
+  .pgtree .pthead>span:nth-child(6){display:none}
   .pf .ptfa,.ptrow .pta>.ptb{display:none!important}
-  .pf>summary>.ptc{grid-column:2}.pf>summary>.pta{grid-column:3}
+  .pf>summary>.ptv{grid-column:2}.pf>summary>.ptc:not(.ptv){grid-column:3}.pf>summary>.pta{grid-column:4}
   .ptmenu .mo{display:block}
   .ptrow .ptag{display:none}
   .ptnew input,.ptedit input,.ptedit select{width:100%}
@@ -1967,3 +1967,8 @@ input[type=checkbox]:not(.pswitch):not(.navt):disabled{opacity:.5;cursor:default
 input[type=checkbox]:not(.pswitch):not(.navt):focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .ncls.on input[type=checkbox]:checked{border-color:#fff;background-color:rgba(0,0,0,.2)}
 @media (max-width:640px){input[type=checkbox]:not(.pswitch):not(.navt){width:18px;height:18px;min-width:18px}}
+
+/* Nascosti in Pubblicazioni (Tommy 14/12/2026): nome spento + etichetta, anche per ciò che sta in una cartella nascosta. */
+.pthid{display:inline-block;flex:none;font:600 11.5px var(--display)!important;letter-spacing:.04em!important;text-transform:uppercase;padding:1px 7px;border:1px solid #8a8d96!important;border-radius:2px;color:#cfd0d4!important;background:#2a2b30;white-space:nowrap}
+@media (max-width:760px){.pf>summary .pthid{display:none}}
+.ptrow.hid .ptn>a,.pf.hid .ptrow .ptn>a{opacity:.6}
