@@ -97,6 +97,37 @@ export async function GET(req: NextRequest) {
   if (bookKey) {
     const b = rows.find((r) => r.key === bookKey && r.kind === "book");
     if (!b || (cadet && !cadetSees(b.driveId, b.meta.dir ?? "", on))) return bad("not found", 404);
+    // &find=words (&mode=all|phrase|near &whole=1 &case=1 &fmt=b|i|h|table|a &in=sid): the search inside
+    // the manual (Tommy 14/12/2026, card «Cerca nel manuale»). Hits by page, in the manual's order, each
+    // with its part; in the text the n-th hit (k) is the n-th the browser marks; -1 = in the title.
+    const find = (q.get("find") ?? "").trim().slice(0, 120);
+    if (find) {
+      const { htmlSegs, findIn, around, optsFrom, terms } = await import("@/lib/pubs-find");
+      const o = optsFrom(q);
+      const secs = await store.sections(b.key);
+      const by = new Map(secs.map((x) => [x.sid, x]));
+      const top = (x: (typeof secs)[number]) => { let t = x; for (let i = 0; t.parent && by.get(t.parent) && i < 20; i++) t = by.get(t.parent)!; return t; };
+      const inside = q.get("in");
+      const under = (x: (typeof secs)[number]) => { for (let t: (typeof secs)[number] | undefined = x, i = 0; t && i < 20; t = t.parent ? by.get(t.parent) : undefined, i++) if (t.sid === inside) return true; return false; };
+      const out = [];
+      let total = 0;
+      for (const x of secs) {
+        if (inside && !under(x)) continue;
+        const segs = htmlSegs(x.html);
+        const text = segs.map((g) => g.t).join("");
+        const rs = findIn(segs, find, o);
+        const tseg = [{ t: x.title, f: 4 }];
+        const inTitle = o.fmt === "any" || o.fmt === "h" ? findIn(tseg, find, o.mode === "all" && terms(find).length > 1 ? { ...o, mode: "near" } : o).length > 0 : false;
+        if (!rs.length && !inTitle) continue;
+        const n = rs.length + (inTitle ? 1 : 0);
+        total += n;
+        const p = top(x);
+        out.push({ sid: x.sid, title: x.title, part: p.sid === x.sid ? "" : p.title, n, title_hit: inTitle,
+          hits: rs.slice(0, 25).map((r, k) => ({ k, ...around(text, r, 45, 70) })) });
+        if (out.length >= 300) break;
+      }
+      return NextResponse.json({ total, pages: out }, { headers: NO_STORE });
+    }
     const sid = q.get("s");
     if (sid) {
       const sec = await store.section(b.key, sid);
