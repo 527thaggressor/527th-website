@@ -14,11 +14,11 @@ export const PX = {
   it: { title: "Pubblicazioni", lead: "Manuali, procedure e documenti della squadriglia.", off: "Le Pubblicazioni hanno bisogno del Drive e del database del sito.", err: "Non riesco a leggere le Pubblicazioni: riprova tra poco.", none: "Ancora niente qui: le pubblicazioni arrivano dalla cartella Hangar › Pubblicazioni del Drive.",
     open: "Apri", rev: "Revisione", released: "Uscita", read: "Hai letto {n} paragrafi su {t}", files: "file", other: "Altri file", front: "Frontespizio",
     doc: "Documento", docT: "Titolo", code: "Codice", uploaded: "Caricato", pdf: "Scarica il PDF completo", revs: "Revisioni", hl: "Evidenzia le modifiche dell'ultima versione",
-    nuovo: "NUOVO", nuovo1: "1 nuovo", nuovi: "{n} nuovi", who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
+    nuovo: "NUOVO", nuovo1: "1 nuovo", nuovi: "{n} nuovi", who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", emptyDir: "Ancora niente qui.", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
   en: { title: "Publications", lead: "The squadron's manuals, procedures and documents.", off: "Publications need the site's Drive and database.", err: "Couldn't read the Publications: try again shortly.", none: "Nothing here yet: publications come from the Hangar › Pubblicazioni folder on Drive.",
     open: "Open", rev: "Revision", released: "Released", read: "You read {n} of {t} paragraphs", files: "files", other: "Other files", front: "Front matter",
     doc: "Document", docT: "Title", code: "Code", uploaded: "Uploaded", pdf: "Download the full PDF", revs: "Revisions", hl: "Highlight the changes of the latest version",
-    nuovo: "NEW", nuovo1: "1 new", nuovi: "{n} new", who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", gone: "This page is gone: maybe it changed with a new revision." },
+    nuovo: "NEW", nuovo1: "1 new", nuovi: "{n} new", who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", emptyDir: "Nothing here yet.", gone: "This page is gone: maybe it changed with a new revision." },
 };
 type Lx = (typeof PX)["it"];
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
@@ -183,18 +183,18 @@ function Section({ name, n, crumb, open, sub, fresh, children }: { name: string;
 
 function Folder({ path, d, L, lang, onView }: { path: string; d: PubIndex; L: Lx; lang: string; onView: (f: HangarFile) => void }) {
   const name = path.split("/").pop()!;
-  const subs = d.dirs.map((x) => x.path).filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes("/"))
-    .filter((p) => d.files.some((f) => f.dir === p || f.dir.startsWith(`${p}/`)));
+  // Le cartelle vuote si vedono lo stesso (Tommy 14/12/2026: aveva creato "Comms" e non la trovava).
+  const subs = d.dirs.map((x) => x.path).filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes("/"));
   const here = d.files.filter((f) => f.dir === path);
   const total = d.files.filter((f) => f.dir === path || f.dir.startsWith(`${path}/`)).length;
-  if (!total) return null;
   const top = !path.includes("/");
-  const n = subs.length ? undefined : here.length;
+  const n = subs.length || !total ? undefined : here.length;
   const fresh = d.files.filter((f) => (f.dir === path || f.dir.startsWith(`${path}/`)) && isFresh(f.date)).length;
   return (
-    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} open={top} sub={!top} fresh={fresh ? (fresh === 1 ? L.nuovo1 : fill(L.nuovi, { n: fresh })) : undefined}>
+    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} sub={!top} fresh={fresh ? (fresh === 1 ? L.nuovo1 : fill(L.nuovi, { n: fresh })) : undefined}>
       {subs.map((s) => <Folder key={s} path={s} d={d} L={L} lang={lang} onView={onView} />)}
       {here.length > 0 && <Files list={here} onView={onView} lang={lang} L={L} />}
+      {!total && !subs.length && <p className="meta">{L.emptyDir}</p>}
     </Section>
   );
 }
