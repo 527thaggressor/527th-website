@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { dbReady } from "@/lib/db";
 import { panelSession } from "@/lib/admin-guard";
 import { isSuper } from "@/lib/permissions";
+import { MASK } from "@/lib/locations-core";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
@@ -24,7 +25,10 @@ export async function GET(req: NextRequest) {
     outcome: list(q.get("outcome")), requests: q.get("requests") === "1", q: q.get("q")?.slice(0, 60) || undefined, before: q.get("before") ?? undefined, limit: xlsx ? 5000 : 150,
   };
   try {
-    const { rows, more } = await listAudit(f);
+    const got = await listAudit(f);
+    const { more } = got;
+    // Showcase viewers don't read where the members live (Tommy 14/12/2026).
+    const rows = s.showcase !== undefined ? got.rows.map((r) => (r.action.startsWith("loc-") ? { ...r, before: r.before ? MASK : r.before, after: r.after ? MASK : r.after } : r)) : got.rows;
     if (xlsx) {
       const [{ xlsx: write }, { sectionLabel, actionLabel }] = await Promise.all([import("@/lib/xlsx-write"), import("@/lib/audit-labels")]);
       const lang = q.get("lang") === "en" ? "en" : "it";

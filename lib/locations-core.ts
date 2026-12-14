@@ -62,3 +62,9 @@ const without = (s: LocState, id: string) => { const n = { ...s }; delete n[id];
 
 /** The map's city string ("Name (lat, lon)", read by lib/cities.ts locate()). */
 export const mapCity = (p: Place) => `${p.name} (${p.lat}, ${p.lon})`;
+
+/** Showcase viewers (Tommy 14/12/2026): the place name hidden, the position kept. */
+export const MASK = "••••••";
+const maskPlace = <T extends Place>(p: T): T => ({ ...p, name: MASK, area: p.area ? MASK : undefined, country: p.country ? MASK : undefined });
+export const maskLocations = (st: LocState): LocState =>
+  Object.fromEntries(Object.entries(st).map(([id, e]) => [id, { ...e, ...(e.place ? { place: maskPlace(e.place) } : {}), ...(e.pending ? { pending: maskPlace(e.pending) } : {}) }]));
