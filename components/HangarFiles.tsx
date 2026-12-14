@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { HangarFile } from "@/lib/ftp";
 import { KINDS, kindOf, viewOf, canUpload, type Kind } from "@/lib/hangar";
+import { AskDownload } from "@/components/AskDownload";
 import { useMe } from "./Zone";
 import { FtpBrowser } from "./FtpBrowser";
 import { PubManage } from "./pubs/PubManage";
@@ -117,10 +118,8 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
             <li key={f.path}>
               {f.url ? (
                 <a href={f.url} target="_blank" rel="noopener noreferrer"><b>{f.name}</b> ↗{searching && <span className="meta">{f.dir || "/"}</span>}</a>
-              ) : viewOf(f.name) ? (
-                <a href={fileUrl(f, true)} onClick={(e) => { e.preventDefault(); setView(f); }} title={t.open}><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}</a>
               ) : (
-                <a href={fileUrl(f, false)} download><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}</a>
+                <a href={fileUrl(f, !!viewOf(f.name))} onClick={(e) => { e.preventDefault(); setView(f); }} title={viewOf(f.name) ? t.open : undefined}><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}</a>
               )}
               <ShareButton lang={lang} className="dcsend" plain src={f.source === "drive" ? "drive" : "ftp"} path={f.path} url={f.url} />
               {!f.url && <button type="button" className={`dcsend ${dc[f.path] ?? ""}`} disabled={dc[f.path] === "sending"} onClick={() => toDiscord(f)} title={dcText(dc[f.path])} aria-label={`${t.dc}: ${f.name}`}>{dcText(dc[f.path])}</button>}
@@ -139,7 +138,8 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
           </div>
         </div>
       )}
-      {view && (
+      {view && !viewOf(view.name) && <AskDownload f={view} href={fileUrl(view, false)} lang={lang} onClose={() => setView(null)} />}
+      {view && viewOf(view.name) && (
         <div className="opmodal" role="dialog" aria-modal aria-label={view.name} onClick={(e) => e.target === e.currentTarget && setView(null)}>
           <div className="opmodal-box wide viewer">
             <div className="vh"><b>{view.name}</b><span className="wrow"><a className="btn s o" href={fileUrl(view, true)} target="_blank" rel="noopener noreferrer">{t.newTab} ↗</a><a className="btn s o" href={fileUrl(view, false)} download>{t.download}</a><ShareButton lang={lang} className="btn s o" plain src={view.source === "drive" ? "drive" : "ftp"} path={view.path} /><button type="button" className="x" onClick={() => setView(null)} aria-label={t.close}>×</button></span></div>
