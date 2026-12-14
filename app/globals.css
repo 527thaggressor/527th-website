@@ -1974,3 +1974,6 @@ input[type=checkbox]:not(.pswitch):not(.navt):focus-visible{outline:2px solid va
 .pthid{display:inline-block;flex:none;font:600 11.5px var(--display)!important;letter-spacing:.04em!important;text-transform:uppercase;padding:1px 7px;border:1px solid #8a8d96!important;border-radius:2px;color:#cfd0d4!important;background:#2a2b30;white-space:nowrap}
 @media (max-width:760px){.pf>summary .pthid{display:none}}
 .ptrow.hid .ptn>a,.pf.hid .ptrow .ptn>a{opacity:.6}
+/* Site level under the Discord role when they differ (Tommy 14/12/2026). */
+.mcards .lvl .onsite{display:block;font:400 11.5px var(--text);letter-spacing:0;text-transform:none;color:var(--grey);margin-top:2px}
+.mcards .lvl .onsite.lv-officer{color:#ff6b78}.mcards .lvl .onsite.lv-warrant{color:var(--yel)}
