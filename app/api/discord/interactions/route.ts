@@ -34,6 +34,9 @@ async function publicKey(): Promise<string | null> {
 type Interaction = {
   type: number; data?: { custom_id?: string; values?: string[] }; locale?: string; guild_id?: string; application_id?: string; token?: string;
   member?: { user: { id: string; username: string; global_name?: string | null }; nick?: string | null; roles?: string[] };
+  /** In a DM there is no member, only the user. */
+  user?: { id: string; username: string; global_name?: string | null };
+  message?: { embeds?: Record<string, unknown>[] };
 };
 
 const MSG = {
@@ -57,6 +60,7 @@ export async function POST(req: Request) {
   if (!key || !validSignature(body, sig, ts, key)) return new NextResponse("invalid request signature", { status: 401 });
   const i = JSON.parse(body) as Interaction;
   if (i.type === 1) return NextResponse.json({ type: 1 });   // PING when the URL is saved
+  if (i.type === 3 && (i.data?.custom_id ?? "").startsWith("fr:")) return flightReq(i);
   if (i.type !== 3 || !i.member) return NextResponse.json({ type: 1 });
   const t = MSG[i.locale?.startsWith("it") ? "it" : "en"];
 
@@ -132,4 +136,31 @@ export async function POST(req: Request) {
   // Answer by redrawing the announcement with the new sign-up.
   const img = typeof stored.draft.image === "string" && stored.draft.image.startsWith("data:") ? `/api/events/${stored.id}/image?v=${Date.parse(stored.at)}` : ev.image;
   return NextResponse.json({ type: 7, data: announcement({ ...ev, image: img }, ev.op ? await withDiscordNames(await readSignups(id)) : await readSignups(id), "it", Date.now(), ev.op ? await quickEmoji() : {}, ev.op ? await (await import("@/lib/discord-events")).seatGroups() : []) });
+}
+
+// "Modifica volo" (Tommy 14/12/2026): Approva / Rifiuta in the editor's DM. Only the editor of the
+// event, its collaborators, officers and warrants; the message loses its buttons and says the outcome.
+async function flightReq(i: Interaction) {
+  const it = !!i.locale?.startsWith("it");
+  const [, verdict, ev, req] = (i.data?.custom_id ?? "").split(":");
+  const u = i.user ?? i.member?.user;
+  const no = (txt: string) => ephemeral(txt);
+  if (!u || !ev || !req || !process.env.DATABASE_URL) return no(it ? "Non sono riuscito a registrare la scelta." : "Couldn't save your choice.");
+  const stored = await (await import("@/lib/db/events")).getEvent(ev).catch(() => null);
+  const op = stored?.event.op;
+  if (!stored || !op) return no(it ? "Evento non trovato." : "Event not found.");
+  const home = process.env.DISCORD_GUILD_ID;
+  const roles = home ? await homeRoles(home, u.id) : null;
+  const level = fromRoles(roles ?? []).level ?? "";
+  if (!(await import("@/lib/ops")).mayEdit(op, { id: u.id, level })) return no(it ? "Solo l'editor dell'evento, gli officer e i warrant possono rispondere." : "Only the event's editor, officers and warrants can answer.");
+  const known = Object.entries(DISCORD_IDS).find(([, d]) => d === u.id)?.[0];
+  const name = known ?? u.global_name ?? u.username;
+  const r = await (await import("@/lib/db/flight-edit")).answerFlightReq(stored.event, req, verdict === "ok", { id: u.id, name }).catch(() => ({ ok: false as const, error: "gone" as const }));
+  if (r.ok) {
+    after(() => revalidatePath("/", "layout"));
+    if (verdict === "ok") after(async () => { try { await (await import("@/lib/discord-events")).refreshAnnouncement(ev); } catch { /* Discord down */ } });
+  }
+  const line = !r.ok ? (it ? "Richiesta già decisa o volo non più esistente." : "Request already answered or flight gone.") : verdict === "ok" ? (it ? "✅ Approvata" : "✅ Approved") : (it ? "❌ Rifiutata" : "❌ Rejected");
+  const embeds = (i.message?.embeds ?? []).slice(0, 1).map((e) => ({ ...e, footer: { text: line } }));
+  return NextResponse.json({ type: 7, data: { embeds, components: [] } });
 }

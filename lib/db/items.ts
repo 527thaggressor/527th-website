@@ -10,7 +10,9 @@ export type ItemKind =
   /** Tacview statistics of the mission (lib/tacstats.ts) and the "Standard e parametri" (event "-"). */
   | "stats" | "params" | "testmode"
   /** Registro dei Tacview (lib/tacfile.ts): one per file loaded, ref = its SHA-256. */
-  | "tacfile";
+  | "tacfile"
+  /** "Modifica volo" (lib/flight-edit.ts): a change of aircraft/task waiting for the editor, ref = flight key. */
+  | "flightreq";
 export type Item<D = Record<string, unknown>> = { id: string; event: string; kind: ItemKind; owner: string | null; ref: string | null; data: D; at: string };
 
 const toItem = <D,>(r: { id: string; event_id: string; kind: string; owner: string | null; ref: string | null; data: string; at: string }): Item<D> =>

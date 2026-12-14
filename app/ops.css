@@ -972,3 +972,15 @@ a.mdout{text-decoration:none}
 .tmdis{border:1px solid var(--line);border-radius:3px;background:var(--bg2);padding:14px 16px;margin:12px 0 4px}
 .tmdis .meta{margin:0 0 10px}.tmdis .wrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}.tmdis .wrow .mpick{width:260px}
 .tmdchips{display:flex;flex-wrap:wrap;gap:6px}
+/* Modifica volo (Tommy 14/12/2026) */
+.flc .fedit{margin-top:8px;align-self:flex-start}
+.flc .fepend{margin:8px 0 0;font-size:12.5px;color:#ffd36b}
+.feedit .wgrid2.two{grid-template-columns:1fr 1fr}.feedit .wgrid2 .full{grid-column:1/-1}
+.feedit .chg{color:#ffd36b;font-size:12px}
+.feedit .felock{margin:0 0 12px;font-size:13px;color:#ffd36b;border-left:2px solid #ffc02a;padding:2px 0 2px 10px}
+.fereq{border:1px solid #ffc02a;background:rgba(255,192,42,.07);border-radius:3px;padding:12px 16px;margin:0 0 14px}
+.fereq h3{font:600 17px var(--display);color:#ffd36b;margin:0 0 4px}
+.fereqi{border-top:1px solid rgba(255,192,42,.3);padding:10px 0 2px;display:grid;gap:4px;font-size:14px}
+.fereqi .arr{color:#fff;font-weight:600}.fereqi .warnx{color:#ff6b78;font-size:13px}
+.fereqi .wrow{display:flex;gap:8px;margin-top:6px}
+@media (max-width:600px){.feedit .wgrid2.two{grid-template-columns:1fr}}
