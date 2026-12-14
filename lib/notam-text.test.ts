@@ -33,10 +33,29 @@ test("one file: E, changes, notes, mandatory reading, all capitals", () => {
   assert.match(t, /C\) TEMPO\nE\) PROCEDURE CAS$/);
 });
 
-test("many files: one paragraph each", () => {
-  const t = notamText({ ...base, sec: "Carte", must: false, notes: "carte aggiornate ad APR 2026", files: [
+test("many files: how many, then a list with dashes in alphabetical order (v10)", () => {
+  const t = notamText({ ...base, sec: "Carte", must: true, notes: "carte aggiornate ad APR 2026", files: [
     { id: "a", name: "UG24 Tbilisi Soganlug", kind: "pub" }, { id: "b", name: "UGKO Kutaisi", kind: "rev", changes: "aggiornate le frequenze ATIS e TWR" }, { id: "c", name: "Kneeboard Senaki", kind: "pub" }] });
-  assert.match(t, /E\) UG24 TBILISI SOGANLUG\n\n   UGKO KUTAISI · NUOVA REVISIONE\n   AGGIORNATE LE FREQUENZE ATIS E TWR\.\n\n   KNEEBOARD SENAKI\n\n   NOTE: CARTE AGGIORNATE AD APR 2026\.$/);
+  assert.match(t, /E\) 2 NUOVE PUBBLICAZIONI · 1 REVISIONE\n   - KNEEBOARD SENAKI\n   - UG24 TBILISI SOGANLUG\n   - UGKO KUTAISI · NUOVA REVISIONE\n     AGGIORNATE LE FREQUENZE ATIS E TWR\.\n\n   NOTE: CARTE AGGIORNATE AD APR 2026\.\n\n   LETTURA OBBLIGATORIA\.$/);
+  const same = notamText({ ...base, must: false, notes: "", files: [{ id: "a", name: "527 COMPLN B R01", kind: "pub" }, { id: "b", name: "527 COMPLN A R01", kind: "pub" }] });
+  assert.match(same, /E\) 2 NUOVE PUBBLICAZIONI\n   - 527 COMPLN A R01\n   - 527 COMPLN B R01$/);
+  const two = { ...base, sec: "Comms", files: [{ id: "a", name: "A", kind: "pub" as const }, { id: "b", name: "B", kind: "pub" as const }] };
+  assert.equal(notamMessage(two, "https://527th.it").embeds[0].title, "Comms · 2 file");
+  assert.equal(openUrl(two, "https://527th.it"), "https://527th.it/it/zona/pubblicazioni?notam=527%2F0026%2F26");
+  const g = notamMessage(two, "https://527th.it", undefined, true);
+  assert.equal(g.embeds[0].image?.url, "attachment://galleria.png");
+  assert.deepEqual(g.attachments, [{ id: 0, filename: "galleria.png" }]);
+});
+
+test("the square gallery: where the pictures go", async () => {
+  const { layout, plan } = await import("./notam-gallery.ts");
+  assert.equal(layout(1, false).length, 1);
+  assert.deepEqual(layout(1, false)[0], { x: 0, y: 0, w: 800, h: 800 });
+  assert.equal(layout(2, false)[0].h, 800);
+  assert.equal(layout(3, false).length, 3);
+  assert.equal(layout(3, true).length, 4);
+  const p = plan(Array.from({ length: 8 }, (_, i) => ({ id: `${i}`, name: `F${8 - i}` })));
+  assert.equal(p.want, 3); assert.ok(p.more); assert.equal(p.sorted[0].name, "F1");
 });
 
 test("numbers restart in January", () => {

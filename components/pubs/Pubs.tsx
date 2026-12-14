@@ -9,6 +9,8 @@ import type { HangarFile } from "@/lib/ftp";
 import { Classified } from "./Classified";
 export { Classified };
 import { NotamTable } from "./Notams";
+import { FindBar, FindCard, FX, flat, markHits, type FindRes, type Pick, type Scope } from "./ManualFind";
+import type { FindOpts } from "@/lib/pubs-find";
 
 export const PX = {
   it: { title: "Pubblicazioni", lead: "Manuali, procedure e documenti della squadriglia.", off: "Le Pubblicazioni hanno bisogno del Drive e del database del sito.", err: "Non riesco a leggere le Pubblicazioni: riprova tra poco.", none: "Ancora niente qui: le pubblicazioni arrivano dalla cartella Hangar › Pubblicazioni del Drive.",
@@ -49,12 +51,18 @@ export function FileLink({ f, onView }: { f: HangarFile; onView: (f: HangarFile)
   return <a href={fileUrl(f.path)} download><b>{f.name}</b></a>;
 }
 
-export function Viewer({ f, L, onClose }: { f: HangarFile & { classified?: boolean }; L: Lx; onClose: () => void }) {
-  useEffect(() => { const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose(); window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [onClose]);
+/** The viewer; `nav` (the files of a NOTAM): ‹ › and the arrow keys go to the others. */
+export function Viewer({ f, L, onClose, nav }: { f: HangarFile & { classified?: boolean }; L: Lx; onClose: () => void; nav?: { list: HangarFile[]; go: (f: HangarFile) => void } }) {
+  const i = nav ? nav.list.findIndex((x) => x.path === f.path) : -1;
+  const step = useCallback((d: number) => { if (nav && i >= 0 && nav.list[i + d]) nav.go(nav.list[i + d]); }, [nav, i]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1); };
+    window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
+  }, [onClose, step]);
   return (
     <div className="opmodal" role="dialog" aria-modal aria-label={f.name} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="opmodal-box wide viewer">
-        <div className="vh"><b>{f.name}{f.classified && <Classified />}</b><span className="wrow"><a className="btn s o" href={fileUrl(f.path, true)} target="_blank" rel="noopener noreferrer">{L.newTab} ↗</a><a className="btn s o" href={fileUrl(f.path)} download>{L.download}</a><button type="button" className="x" onClick={onClose} aria-label={L.close}>×</button></span></div>
+        <div className="vh"><b>{f.name}{f.classified && <Classified />}</b><span className="wrow">{nav && nav.list.length > 1 && i >= 0 && <span className="vnav"><button type="button" disabled={!i} onClick={() => step(-1)} aria-label={L.prev}>‹</button>{i + 1}/{nav.list.length}<button type="button" disabled={i >= nav.list.length - 1} onClick={() => step(1)} aria-label={L.next}>›</button></span>}<a className="btn s o" href={fileUrl(f.path, true)} target="_blank" rel="noopener noreferrer">{L.newTab} ↗</a><a className="btn s o" href={fileUrl(f.path)} download>{L.download}</a><button type="button" className="x" onClick={onClose} aria-label={L.close}>×</button></span></div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {viewOf(f.name) === "image" ? <img src={fileUrl(f.path, true)} alt={f.name} /> : <iframe src={fileUrl(f.path, true)} title={f.name} />}
       </div>
@@ -72,6 +80,7 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
   const L = PX[lang === "en" ? "en" : "it"];
   const [d] = usePubIndex();
   const [view, setView] = useState<HangarFile | null>(null);
+  const [mark, setMark] = useState<{ ids: Set<string>; list: HangarFile[] } | null>(null);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const base = `/${lang}/zona/pubblicazioni`;
@@ -82,6 +91,21 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
     const f = id ? d.files.find((x) => x.path === id) : null;
     if (f && viewOf(f.name)) setView(f);
     else if (f) document.getElementById(`pf-${f.path}`)?.scrollIntoView({ block: "center" });
+    // ?notam=527/0001/26 (the button of a NOTAM with more files, v10): the section open, the files
+    // marked, the first one (alphabetical order) in the viewer with ‹ › for the others.
+    const ref = new URLSearchParams(window.location.search).get("notam");
+    if (!ref) return;
+    fetch("/api/zone/pubs?notams=1", { cache: "no-store" }).then(async (r) => {
+      if (!r.ok) return;
+      const x = ((await r.json()) as { notams: { ref: string; files: { id: string }[] }[] }).notams.find((n) => n.ref === ref);
+      if (!x) return;
+      const ids = new Set(x.files.map((f) => f.id));
+      const list = d.files.filter((f) => ids.has(f.path)).sort((a, b) => a.name.localeCompare(b.name, "it", { numeric: true }));
+      setMark({ ids, list: list.filter((f) => viewOf(f.name)) });
+      const first = list.find((f) => viewOf(f.name));
+      if (first) setView(first);
+      setTimeout(() => list[0] && document.getElementById(`pf-${list[0].path}`)?.scrollIntoView({ block: "center" }), 150);
+    }).catch(() => {});
   }, [d]);
   useEffect(() => {
     const w = q.trim();
@@ -119,10 +143,10 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
         <NotamTable lang={lang} />
         {!d.books.length && !d.files.length && <p className="meta">{L.none}</p>}
         {d.books.map((b) => <BookCard key={b.key} b={b} base={base} L={L} />)}
-        {tops.map((t) => <Folder key={t} path={t} d={d} L={L} lang={lang} onView={setView} />)}
-        {loose.length > 0 && <Section name={L.other} n={loose.length} crumb="Drive › Pubblicazioni" open><Files list={loose} onView={setView} lang={lang} L={L} /></Section>}
+        {tops.map((t) => <Folder key={t} path={t} d={d} L={L} lang={lang} onView={setView} mark={mark?.ids} />)}
+        {loose.length > 0 && <Section name={L.other} n={loose.length} crumb="Drive › Pubblicazioni" open><Files list={loose} onView={setView} lang={lang} L={L} mark={mark?.ids} /></Section>}
       </>}
-      {view && <Viewer f={view} L={L} onClose={() => setView(null)} />}
+      {view && <Viewer f={view} L={L} onClose={() => setView(null)} nav={mark && mark.list.some((x) => x.path === view.path) ? { list: mark.list, go: setView } : undefined} />}
     </div>
   );
 }
@@ -181,7 +205,7 @@ function Section({ name, n, crumb, open, sub, fresh, children }: { name: string;
   );
 }
 
-function Folder({ path, d, L, lang, onView }: { path: string; d: PubIndex; L: Lx; lang: string; onView: (f: HangarFile) => void }) {
+function Folder({ path, d, L, lang, onView, mark }: { path: string; d: PubIndex; L: Lx; lang: string; onView: (f: HangarFile) => void; mark?: Set<string> }) {
   const name = path.split("/").pop()!;
   // Le cartelle vuote si vedono lo stesso (Tommy 14/12/2026: aveva creato "Comms" e non la trovava).
   const subs = d.dirs.map((x) => x.path).filter((p) => p.startsWith(`${path}/`) && !p.slice(path.length + 1).includes("/"));
@@ -191,9 +215,10 @@ function Folder({ path, d, L, lang, onView }: { path: string; d: PubIndex; L: Lx
   const n = subs.length || !total ? undefined : here.length;
   const fresh = d.files.filter((f) => (f.dir === path || f.dir.startsWith(`${path}/`)) && isFresh(f.date)).length;
   return (
-    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} sub={!top} fresh={fresh ? (fresh === 1 ? L.nuovo1 : fill(L.nuovi, { n: fresh })) : undefined}>
-      {subs.map((s) => <Folder key={s} path={s} d={d} L={L} lang={lang} onView={onView} />)}
-      {here.length > 0 && <Files list={here} onView={onView} lang={lang} L={L} />}
+    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} sub={!top} fresh={fresh ? (fresh === 1 ? L.nuovo1 : fill(L.nuovi, { n: fresh })) : undefined}
+      open={!!mark && d.files.some((f) => mark.has(f.path) && (f.dir === path || f.dir.startsWith(`${path}/`)))}>
+      {subs.map((s) => <Folder key={s} path={s} d={d} L={L} lang={lang} onView={onView} mark={mark} />)}
+      {here.length > 0 && <Files list={here} onView={onView} lang={lang} L={L} mark={mark} />}
       {!total && !subs.length && <p className="meta">{L.emptyDir}</p>}
     </Section>
   );
@@ -205,7 +230,7 @@ const KIND: Record<string, [string, string]> = { pdf: ["PDF", ""], doc: ["DOC", 
 const TYPE: Record<string, { it: string; en: string }> = { PDF: { it: "PDF", en: "PDF" }, DOC: { it: "Documento", en: "Document" }, TXT: { it: "Testo", en: "Text" }, XLS: { it: "Excel", en: "Spreadsheet" }, CSV: { it: "Tabella", en: "Table" },
   PPT: { it: "Presentazione", en: "Presentation" }, IMG: { it: "Immagine", en: "Picture" }, ZIP: { it: "Archivio", en: "Archive" }, MIZ: { it: "Missione DCS", en: "DCS mission" }, WEB: { it: "Modulo online", en: "Online form" } };
 
-function Files({ list, onView, lang, L }: { list: (HangarFile & { classified?: boolean })[]; onView: (f: HangarFile) => void; lang: string; L: Lx }) {
+function Files({ list, onView, lang, L, mark }: { list: (HangarFile & { classified?: boolean })[]; onView: (f: HangarFile) => void; lang: string; L: Lx; mark?: Set<string> }) {
   const it = L === PX.it;
   return (
     <div className="pfiles">{list.map((f) => {
@@ -215,9 +240,10 @@ function Files({ list, onView, lang, L }: { list: (HangarFile & { classified?: b
       const sub = [TYPE[k]?.[it ? "it" : "en"] ?? k, !f.url && f.size ? size(f.size) : ""].filter(Boolean).join(" · ");
       const inner = <><span className={`pic ${cls}`}>{k}</span><span className="pft"><b>{name}{f.classified && <Classified />}{!f.url && isFresh(f.date) && <span className="ntag">{L.nuovo}</span>}</b><i>{sub}</i></span></>;
       const id = `pf-${f.path}`;
-      if (f.url) return <a key={f.path} id={id} className="pfile" href={f.url} target="_blank" rel="noopener noreferrer" lang={lang}>{inner}</a>;
-      if (viewOf(f.name)) return <a key={f.path} id={id} className="pfile" href={fileUrl(f.path, true)} onClick={(e) => { e.preventDefault(); onView(f); }}>{inner}</a>;
-      return <a key={f.path} id={id} className="pfile" href={fileUrl(f.path)} download>{inner}</a>;
+      const c = mark?.has(f.path) ? "pfile hl" : "pfile";
+      if (f.url) return <a key={f.path} id={id} className={c} href={f.url} target="_blank" rel="noopener noreferrer" lang={lang}>{inner}</a>;
+      if (viewOf(f.name)) return <a key={f.path} id={id} className={c} href={fileUrl(f.path, true)} onClick={(e) => { e.preventDefault(); onView(f); }}>{inner}</a>;
+      return <a key={f.path} id={id} className={c} href={fileUrl(f.path)} download>{inner}</a>;
     })}</div>
   );
 }
@@ -278,6 +304,48 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
     const top = body.current?.closest(".pgrid")?.getBoundingClientRect().top ?? 0;
     if (top < 0) body.current?.closest(".preader")?.scrollIntoView({ block: "start" });
   }, [page]);
+  // «Cerca nel manuale» (Tommy 14/12/2026): the card on the right, the marks in the text, the bar.
+  const [fq, setFq] = useState("");
+  const [fo, setFo] = useState<FindOpts>({ mode: "all", whole: false, cased: false, fmt: "any" });
+  const [scope, setScope] = useState<Scope>("all");
+  const [fres, setFres] = useState<FindRes | null | "wait">(null);
+  const [sel, setSel] = useState<Pick | null>(null);
+  const [fshow, setFshow] = useState(false);
+  const scopeSid = useMemo(() => {
+    if (scope === "all" || !book || book === "err" || !cur) return "";
+    const m = new Map(book.toc.map((t) => [t.sid, t]));
+    const ch: TocItem[] = [];
+    for (let x = m.get(cur); x; x = x.parent ? m.get(x.parent) : undefined) ch.unshift(x);
+    return (scope === "part" ? ch[0] : ch[1] ?? ch[0])?.sid ?? "";
+  }, [scope, book, cur]);
+  useEffect(() => {
+    const w = fq.trim();
+    setSel(null);
+    if (w.length < 2) { setFres(null); return; }
+    setFres("wait");
+    let live = true;
+    const p = new URLSearchParams({ book: bookKey, find: w, mode: fo.mode, ...(fo.whole ? { whole: "1" } : {}), ...(fo.cased ? { case: "1" } : {}), ...(fo.fmt !== "any" ? { fmt: fo.fmt } : {}), ...(scopeSid ? { in: scopeSid } : {}) });
+    const t = setTimeout(() => fetch(`/api/zone/pubs?${p}`, { cache: "no-store" }).then(async (r) => live && setFres(r.ok ? await r.json() : { total: 0, pages: [] })).catch(() => live && setFres({ total: 0, pages: [] })), 300);
+    return () => { live = false; clearTimeout(t); };
+  }, [fq, fo, scopeSid, bookKey]);
+  const hitsAll = useMemo(() => flat(fres && fres !== "wait" ? fres : null), [fres]);
+  useEffect(() => {
+    const el = body.current;
+    if (!el || !page || page === "gone") return;
+    const on = fq.trim().length >= 2 && fres && fres !== "wait" && fres.total > 0;
+    const k = sel && sel.sid === page.sid ? sel.k : null;
+    const m = markHits(el, on ? fq : "", fo, k);
+    if (m) m.scrollIntoView({ block: "center" });
+    else if (k === -1) el.closest(".preader")?.scrollIntoView({ block: "start" });
+  }, [page, fres, sel, fq, fo]);
+  const pick = (p: Pick) => { setSel(p); setFshow(false); if (p.sid !== cur) goRef.current(p.sid); };
+  const step = (d: number) => {
+    if (!hitsAll.length) return;
+    const at = sel ? hitsAll.findIndex((h) => h.sid === sel.sid && h.k === sel.k) : -1;
+    const from = at >= 0 ? at : d > 0 ? Math.max(-1, hitsAll.findIndex((h) => h.sid === cur) - 1) : Math.max(0, hitsAll.findIndex((h) => h.sid === cur));
+    pick(hitsAll[(from + d + hitsAll.length) % hitsAll.length]);
+  };
+  const goRef = useRef<(s: string) => void>(() => {});
   const byId = useMemo(() => new Map(book && book !== "err" ? book.toc.map((t) => [t.sid, t]) : []), [book]);
   if (book === "err") return <p className="meta">{L.err}</p>;
   if (!book) return <p className="meta">…</p>;
@@ -293,6 +361,7 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
     window.history.pushState(null, "", `${base}/${book.key}/${s}${hash}`);
     setAt(s);
   };
+  goRef.current = go;
   // A link to another page of this manual: same text swap, and still a real link (new tab, copy).
   const P = ({ s, children }: { s: string; children: React.ReactNode }) => (
     <a href={`${base}/${book.key}/${s}`} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); if (s !== cur) go(s); }}>{children}</a>
@@ -323,7 +392,8 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
       <div className="pgrid">
         <aside className="ptree">{tree(null)}</aside>
         <main className={`pbody${hl ? " hlchg" : ""}${loading && page ? " pload" : ""}`}>
-          <h1 className="disp ptitle">{here ? name(here) : ""}{m.classified && <Classified />}</h1>
+          {fq.trim().length >= 2 && <FindBar lang={lang} q={fq.trim()} i={sel ? hitsAll.findIndex((h) => h.sid === sel.sid && h.k === sel.k) : -1} n={hitsAll.length} onStep={step} onClose={() => setFq("")} />}
+          <h1 className="disp ptitle">{here ? name(here) : ""}{m.classified && <Classified />}<button type="button" className="pfbtn" onClick={() => setFshow(true)} aria-label={FX[lang === "en" ? "en" : "it"].btn}>⌕</button></h1>
           {page === "gone" ? <p className="meta">{L.gone}</p> : !page ? <p className="meta">…</p> : <>
             <div ref={body} className="phtml" onClick={onClick} dangerouslySetInnerHTML={{ __html: page.html }} />
             {empty && kids(page.sid).length > 0 && <div className="pkids"><p className="k">{L.contents}</p><ul>{kids(page.sid).map((k) => <li key={k.sid}><P s={k.sid}>{name(k)}</P></li>)}</ul></div>}
@@ -334,6 +404,7 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
           </div>
         </main>
         <aside className="pside">
+          <FindCard lang={lang} q={fq} setQ={setFq} o={fo} setO={setFo} scope={scope} setScope={setScope} res={fres} sel={sel} onPick={pick} show={fshow} setShow={setFshow} />
           <div className="zcard"><h4>{L.doc}</h4>
             <div className="kv"><span className="meta">{L.docT}</span><b>{m.title}{m.classified && <Classified />}</b></div>
             {m.code && <div className="kv"><span className="meta">{L.code}</span><span>{m.code}</span></div>}
