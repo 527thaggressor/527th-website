@@ -5,7 +5,7 @@ import { sql } from "kysely";
 import { db, now, json, parse, newId } from "./index.ts";
 import type { Book, PubRev } from "../pubs-convert.ts";
 
-export type PubMeta = { title?: string; code?: string; named?: boolean; rev?: string; date?: string; revs?: (PubRev & { by?: string; at?: string })[]; file?: string; dir?: string; upBy?: string; upAt?: string; classified?: boolean };
+export type PubMeta = { title?: string; code?: string; named?: boolean; rev?: string; date?: string; revs?: (PubRev & { by?: string; at?: string })[]; file?: string; dir?: string; upBy?: string; upAt?: string; classified?: boolean; hidden?: boolean };
 export type PubRow = { key: string; driveId: string; kind: "book" | "file" | "dir"; receipts: boolean; cadets: boolean; meta: PubMeta; by: string | null; at: string };
 
 const row = (r: { key: string; drive_id: string; kind: string; receipts: number; cadets: number; data: string; by_name: string | null; updated_at: string }): PubRow =>
@@ -26,10 +26,15 @@ export async function setFlag(driveId: string, kind: PubRow["kind"], flag: "rece
 /** CLASSIFIED (Tommy 14/12/2026): a file marked by hand or found by the site when uploaded. It
  *  sits in the meta, so it follows the file into a new revision like the other switches. */
 export async function setClassified(driveId: string, kind: PubRow["kind"], on: boolean, by: string) {
+  return setMetaFlag(driveId, kind, "classified", on, by);
+}
+
+/** A yes/no kept in the meta (CLASSIFIED, hidden from the readers): it follows the file into a new revision. */
+export async function setMetaFlag(driveId: string, kind: PubRow["kind"], flag: "classified" | "hidden", on: boolean, by: string) {
   const d = await db();
   const r = await d.selectFrom("pubs").select(["key", "data"]).where("drive_id", "=", driveId).executeTakeFirst();
-  if (r) await d.updateTable("pubs").set({ data: json({ ...parse<PubMeta>(r.data, {}), classified: on }), by_name: by, updated_at: now() }).where("key", "=", r.key).execute();
-  else if (on) await d.insertInto("pubs").values({ key: newId(), drive_id: driveId, kind, receipts: 0, cadets: 0, data: json({ classified: true }), by_name: by, updated_at: now() }).execute();
+  if (r) await d.updateTable("pubs").set({ data: json({ ...parse<PubMeta>(r.data, {}), [flag]: on }), by_name: by, updated_at: now() }).where("key", "=", r.key).execute();
+  else if (on) await d.insertInto("pubs").values({ key: newId(), drive_id: driveId, kind, receipts: 0, cadets: 0, data: json({ [flag]: true }), by_name: by, updated_at: now() }).execute();
 }
 
 /** Title and code of a manual, written by hand: a new revision keeps them. */
