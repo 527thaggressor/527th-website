@@ -40,6 +40,7 @@ export const AGGRESSOR_ROLE = "978783760608804894";
 export const CADET_ROLE = "978788184618061904";
 export const GREY = 0x80848e;
 export const RED = 0xec1b30;
+export const GALLERY = "galleria.png";
 
 /** CLASSIFIED (Tommy 14/12/2026, option A): the code of the NOTAM opens and closes with it. */
 export const CLASSIFIED_LINE = "//// CLASSIFIED ////";
@@ -71,21 +72,31 @@ export function heading(files: Pick<NotamFile, "kind">[]) {
 const wrap = (s: string) => s.replace(/\s*\n\s*/g, " ").trim();
 const dot = (s: string) => (/[.!?:;]$/.test(s) ? s : `${s}.`);
 
-/** The lines of the NOTAM (the code block of the message). */
+/** The files of a NOTAM in alphabetical order (as in the list and the gallery). */
+export const byName = <T extends { name: string }>(files: T[]) => [...files].sort((a, b) => a.name.localeCompare(b.name, "it", { numeric: true }));
+
+/** The lines of the NOTAM (the code block of the message). One file: E) its name, then what changes.
+ *  More files (Tommy 14/12/2026, v10): E) how many and of what kind, then a list with dashes in
+ *  alphabetical order, no blank lines; what changes in a file goes right under its line. */
 export function notamText(x: Notam) {
   const one = x.files.length === 1;
   const fileLine = (f: NotamFile) => up([f.name, f.rev ? `REV ${f.rev}` : ""].filter(Boolean).join(" "));
   const paras: string[] = [];
-  x.files.forEach((f, i) => {
+  if (one) {
+    const f = x.files[0];
     const ch = f.changes ? up(dot(wrap(f.changes))) : "";
-    if (one) { if (ch) paras.push(ch); return; }
-    const head = i === 0 ? "" : fileLine(f) + (f.kind === "rev" ? " · NUOVA REVISIONE" : "");
-    const first = i === 0 && f.kind === "rev" ? "NUOVA REVISIONE" : "";
-    paras.push([head, first, ch].filter(Boolean).join("\n"));
-  });
+    if (ch) paras.push(ch);
+  } else {
+    const kinds = new Set(x.files.map((f) => f.kind)).size > 1;
+    paras.push(byName(x.files).map((f) => {
+      const tail = kinds && f.kind === "rev" ? " · NUOVA REVISIONE" : "";
+      const ch = f.changes ? `\n  ${up(dot(wrap(f.changes)))}` : "";
+      return `- ${fileLine(f)}${tail}${ch}`;
+    }).join("\n"));
+  }
   if (x.notes.trim()) paras.push(`NOTE: ${up(dot(wrap(x.notes)))}`);
   if (x.must) paras.push("LETTURA OBBLIGATORIA.");
-  const e = fileLine(x.files[0]);
+  const e = one ? fileLine(x.files[0]) : heading(x.files);
   const body = paras.filter(Boolean).map((p) => p.split("\n").map((l) => `   ${l}`).join("\n"));
   return sealed(x.classified, [
     `${notamNo(x.n, x.y)} NOTAMN`,
@@ -93,28 +104,29 @@ export function notamText(x: Notam) {
     `B) ${dtg(x.at)}`,
     `C) ${x.temp ? "TEMPO" : "PERM"}`,
     `E) ${e}`,
-    ...body.flatMap((b) => ["", b]),
+    ...body.flatMap((b, i) => (i === 0 && !one ? [b] : ["", b])),
   ]).join("\n");
 }
 
-/** The link of the button: the first changed paragraph of a manual (highlight on), else Pubblicazioni. */
-export function openUrl(x: Pick<Notam, "files">, site: string) {
+/** The link of the button: the first changed paragraph of a manual (highlight on), the file in the
+ *  viewer, or (more files) Pubblicazioni with the section open, the files marked and the first one open. */
+export function openUrl(x: Pick<Notam, "files" | "n" | "y">, site: string) {
   const f = x.files.length === 1 ? x.files[0] : null;
   if (f?.key) return `${site}/it/zona/pubblicazioni/${f.key}${f.sid ? `/${f.sid}` : ""}?hl=1`;
   if (f) return `${site}/it/zona/pubblicazioni?apri=${encodeURIComponent(f.id)}`;
-  return `${site}/it/zona/pubblicazioni`;
+  return `${site}/it/zona/pubblicazioni?notam=${encodeURIComponent(notamNo(x.n, x.y))}`;
 }
 
-/** The blue title of the message: the manual or file, or the section for many files. */
-export const titleOf = (x: Pick<Notam, "files" | "sec">) => (x.files.length === 1 ? x.files[0].name : x.sec || "Pubblicazioni");
+/** The blue title of the message: the manual or file, or «Section · N file». */
+export const titleOf = (x: Pick<Notam, "files" | "sec">) => (x.files.length === 1 ? x.files[0].name : `${x.sec || "Pubblicazioni"} · ${x.files.length} file`);
 
 export function mentionOf(tag: NotamTag) {
   const roles = tag === "agg" ? [AGGRESSOR_ROLE] : tag === "cad" ? [AGGRESSOR_ROLE, CADET_ROLE] : [];
   return { content: roles.map((r) => `<@&${r}>`).join(" "), roles };
 }
 
-/** The Discord message of a NOTAM. */
-export function notamMessage(x: Notam, site: string, logo?: string) {
+/** The Discord message of a NOTAM. `gallery`: the square picture of the files goes with it (attachment). */
+export function notamMessage(x: Notam, site: string, logo?: string, gallery = false) {
   const m = mentionOf(x.tag);
   const url = openUrl(x, site);
   return {
@@ -124,8 +136,10 @@ export function notamMessage(x: Notam, site: string, logo?: string) {
       author: { name: `NOTAM ${notamNo(x.n, x.y)} · ${heading(x.files)}`.slice(0, 256), ...(logo ? { icon_url: logo } : {}) },
       title: titleOf(x).slice(0, 256), url, color: RED,
       description: "```\n" + notamText(x).slice(0, 3900) + "\n```",
+      ...(gallery ? { image: { url: `attachment://${GALLERY}` } } : {}),
       footer: { text: `527th Aggressor Squadron · emesso da ${x.by}`.slice(0, 2048), ...(logo ? { icon_url: logo } : {}) },
     }],
+    ...(gallery ? { attachments: [{ id: 0, filename: GALLERY }] } : {}),
     components: [{ type: 1, components: [{ type: 2, style: 5, label: "Apri in Pubblicazioni", url }] }],
   };
 }
@@ -144,6 +158,7 @@ export function cancelledMessage(x: Notam, c: NotamC, site: string, logo?: strin
       description: `${strike.slice(0, 3400)}\n\`\`\`\n${cc}\n\`\`\``,
       footer: { text: `527th Aggressor Squadron · annullato da ${c.by}`.slice(0, 2048), ...(logo ? { icon_url: logo } : {}) },
     }],
+    attachments: [] as unknown[],
     components: [],
   };
 }
