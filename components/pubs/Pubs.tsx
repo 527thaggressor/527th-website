@@ -24,7 +24,7 @@ export const fileUrl = (id: string, inline = false) => `/api/zone/files/download
 
 export type PubFile = HangarFile & { cadets: boolean; word: boolean };
 export type PubBook = { key: string; driveId: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; parts: { sid: string; title: string; n: number; chapters: { sid: string; title: string }[] }[]; pdf: string | null; first: string | null; pages: number; read: number };
-export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean }[]; manage: boolean; staff: boolean; write: boolean };
+export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean }[]; dirIds?: Record<string, string>; manage: boolean; staff: boolean; write: boolean };
 
 export function usePubIndex(): [PubIndex | null | "off" | "err", () => void] {
   const [d, setD] = useState<PubIndex | null | "off" | "err">(null);

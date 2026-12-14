@@ -11,6 +11,11 @@ export const dynamic = "force-dynamic";
 // ?inline=1 shows pictures, PDFs and text in the site's viewer; the rest is always a download.
 export async function GET(req: NextRequest) {
   const s = await readSession(req);
+  // A shared link (Condividi, 14/12/2026) opened by someone not signed in: "Accedi con Discord", then back here.
+  if (!s && (req.headers.get("accept") ?? "").includes("text/html")) {
+    const back = `${req.nextUrl.pathname}${req.nextUrl.search}`;
+    return NextResponse.redirect(new URL(`/api/auth/login?next=${encodeURIComponent(back)}`, req.nextUrl.origin));
+  }
   if (!s || s.level === "guest") return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const q = req.nextUrl.searchParams;
   const send = (body: ReadableStream, name: string) => {

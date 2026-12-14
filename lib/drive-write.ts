@@ -38,3 +38,22 @@ export async function driveFolder(path: string[]): Promise<{ id: string; url?: s
   if (!r.ok || !r.id) throw new Error(r.error ?? "drive");
   return { id: r.id, url: r.url };
 }
+
+// Gestisci pubblicazioni (Tommy 14/12/2026): rename, move, empty folders away. They need the
+// script version of 14/12 (Codice.gs): an older one answers "action", reported as "script-old".
+const done = (r: Reply) => (r.ok ? "ok" : r.error === "action" ? "script-old" : r.error === "not-empty" ? "not-empty" : "drive") as "ok" | "script-old" | "not-empty" | "drive";
+
+/** A file or folder under the Hangar gets a new name. */
+export async function driveRename(id: string, name: string) {
+  return done(await call({ action: "rename", id, name }));
+}
+
+/** A file or folder goes into Hangar/<path…> (created if missing). */
+export async function driveMove(id: string, path: string[]) {
+  return done(await call({ action: "move", id, path }));
+}
+
+/** An empty folder to the bin (the script refuses one with something inside). */
+export async function driveRmdir(id: string) {
+  return done(await call({ action: "rmdir", id }));
+}
