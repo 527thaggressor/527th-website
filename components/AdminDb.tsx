@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Section } from "@/lib/module-matrix";
 import { ModulePicker } from "./ModulePicker";
 import { canActOn } from "@/lib/admin-rights";
+import { RoleCell } from "./AdminAccess";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type DbT = T["db"];
@@ -44,7 +45,7 @@ export function Permissions({ t, members, perms, levelNames, me, officer, supers
         return (
           <li key={m.id}>
             <Who m={m} />
-            <span className={`lvl lv-${p?.level ?? m.level}`}>{levelNames[p?.level ?? m.level] ?? p?.level ?? m.level}</span>
+            <RoleCell discord={m.level} site={p?.level ?? m.level} name={(l) => levelNames[l] ?? (l === "guest" ? "Guest" : l || t.noRole)} label={t.onSite} />
             <span className="qs">{p?.level && <em>{t.changed}</em>}{p?.blocked && <em className="warn">{t.isBlocked}</em>}</span>
             {m.id === me ? <small className="meta">{t.self}</small> : supers.includes(m.id) ? <small className="meta">{t.isSuper}</small> : !canActOn(officer ? "officer" : "warrant", p?.level ?? m.level) ? <small className="meta">{t.onlyOfficer}</small> : (
               <PermForm t={t} m={m} p={p} levelNames={levelNames} officer={officer} onSaved={(np) => { if (np) setAll((x) => ({ ...x, [m.id]: np })); setReload((n) => n + 1); }} />
