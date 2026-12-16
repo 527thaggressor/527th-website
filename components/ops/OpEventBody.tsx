@@ -25,6 +25,7 @@ import { DKS_TX } from "./dks-text";
 import { squawks, modes1, flightMask, packMask, seatSquawk } from "@/lib/squawk";
 import { ConfirmPopup } from "./ConfirmPopup";
 import { EV_TX } from "./event-text";
+import { one } from "./pack-text";
 
 const TX = {
   it: {
@@ -496,7 +497,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
 
       <section className="opboard" id="voli">
         <details className="foldh" open>
-        <summary>{L.flights} {visCoals.length > 0 && <span className="meta nocap">{E.freeN.replace("{n}", String(freeSeats))}{nResAll ? ` · ${nResAll} ${L.inRes}` : ""}</span>}{guideOk && <GuideButton topic="event" section="seats" lang={lang} label={L.guide} />}</summary>
+        <summary>{L.flights} {visCoals.length > 0 && <span className="meta nocap">{one(E.freeN.replace("{n}", String(freeSeats)))}{nResAll ? ` · ${nResAll} ${L.inRes}` : ""}</span>}{guideOk && <GuideButton topic="event" section="seats" lang={lang} label={L.guide} />}</summary>
         {dks && <div className="dks-banner"><span className="dks-tag">DKS</span><span>{DX.banner}</span></div>}
         {dks && open && mine?.rsvp === "yes" && !dks.answers?.includes(mine.id) && <p className="meta dks-pend">🎯 {DX.pendingMe} {dksLink(DX.take)}</p>}
         {dks && open && mine?.rsvp === "no" && dks.answers?.includes(mine.id) && <p className="warn">{DX.noToo}</p>}
