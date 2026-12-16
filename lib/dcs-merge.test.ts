@@ -169,3 +169,29 @@ test("merge: Tacview on the mission's own date (months and hours away from the r
   assert.deepEqual(b.launches.map((x) => x.src), a.launches.map((x) => x.src));
   assert.equal(b.review!.length, a.review!.length);
 });
+
+test("merge: offset refined on the launches, a carrier full stop is a trap (Day 10)", () => {
+  // DCS stamps the take-off ~15 s after the Tacview: the take-offs say 45 s, the launches the true 30 s.
+  const d2 = structuredClone(doc) as typeof doc;
+  d2.shots.push(
+    { ...d2.shots[0], shotId: "s2", utc: "2026-12-16 20:40:10", missionSeconds: 2410, weapon: "GBU_38", category: "BOMB", target: "", rangeNm: 3, result: "MISS" },
+    { ...d2.shots[0], shotId: "s3", utc: "2026-12-16 20:44:10", missionSeconds: 2650, weapon: "GBU_38", category: "BOMB", target: "", rangeNm: 3, result: "MISS" });
+  d2.landings[0] = { ...d2.landings[0], placeKind: "", result: "FULL_STOP", lsoGrade: "", wire: undefined as unknown as number, lsoComment: "" };
+  const t2: MissionStats = { ...tac, sorties: tac.sorties.map((x) => ({ ...x, t0: x.t0 - 15_000 })),
+    launches: [...tac.launches, { ...tac.launches[0], id: "l:2", at: E + 2_380_000, weapon: "GBU_38", aa: false }, { ...tac.launches[0], id: "l:3", at: E + 2_620_000, weapon: "GBU_38", aa: false }] };
+  const { stats } = mergeDcs(t2, subsetOf(d2, "S010", { name: "x_Stats.json", size: 700_000 }), who, {}, stamp);
+  assert.equal(stats.dcs!.offset, 30);
+  assert.deepEqual(stats.launches.map((x) => x.src), ["both", "both", "both"]);
+  const p = stats.passes.find((x) => x.id === "p:1")!;
+  assert.equal(p.src, "both"); assert.equal(p.result, "trap"); assert.equal(p.grade, "(OK)"); assert.equal(p.wire, 2);
+  assert.equal(stats.passes.length, 1);
+  assert.ok(stats.moments.some((m) => m.kind === "trap" && m.text === "(OK) · 2"));
+  assert.ok(!stats.moments.some((m) => m.kind === "landing" && m.pilot === "141 | iena"));
+});
+
+test("merge: a launch left alone pairs with the only one of the same pilot and weapon within 30 s", () => {
+  const d2 = structuredClone(doc) as typeof doc;
+  const t2: MissionStats = { ...tac, launches: [{ ...tac.launches[0], at: tac.launches[0].at + 13_000 }] };
+  const { stats } = mergeDcs(t2, subsetOf(d2, "S010", { name: "x_Stats.json", size: 700_000 }), who, {}, stamp);
+  assert.deepEqual(stats.launches.map((x) => [x.id, x.src]), [["l:1", "both"]]);
+});
