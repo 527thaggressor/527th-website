@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const extra = op ? (await (await import("@/lib/db/items")).items<{ files?: import("@/lib/ops").EvFile[]; tacview?: import("@/lib/ops").EvFile }>(id, ["post", "debrief", "intel"])).flatMap((i) => [...(i.data.files ?? []), ...(i.data.tacview ? [i.data.tacview] : [])]) : [];
   const f = op && [...op.files, ...extra].find((x) => x.id === fid);
   if (!op || !stored || !f) return NextResponse.json({ error: "not-found" }, { status: 404 });
-  const { canOpen, isOver } = await import("@/lib/ops");
+  const { canOpen, isOver, sideOpen } = await import("@/lib/ops");
   let coal: "blue" | "red" | null = null;
   if (f.vis !== "all") {
     const row = (await (await import("@/lib/db/signups")).readSignups(id)).rows.find((r) => r.id === s.id);
@@ -28,7 +28,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   // PvP: both sides only for the editor and who is on its "Vede tutto" list; officers and warrants
   // are like everyone else (Tommy 7/12). Elsewhere officers and warrants not signed up see all.
   const all = f.vis === "all" ? true : (await (await import("@/lib/see-all")).viewer(op, s)).files(coal);
-  if (!canOpen(f, coal, isOver(stored.event.date, op.hours), all)) return NextResponse.json({ error: "classified" }, { status: 403 });
+  // PvP (Tommy 15/12): the other coalition opens by the event's rule (end of mission, end of campaign, a date, never).
+  let open = isOver(stored.event.date, op.hours);
+  if (op.coals.length > 1 && f.vis !== "all") {
+    const sib = op.campaign ? (await (await import("@/lib/db/events")).listEvents()).filter((e) => e.published).map((e) => ({ date: e.event.date, op: e.event.op })) : [];
+    open = sideOpen(op, stored.event.date, sib);
+  }
+  if (!canOpen(f, coal, open, all)) return NextResponse.json({ error: "classified" }, { status: 403 });
   const { ftpReady, fileStream, safePath } = await import("@/lib/ftp");
   if (!ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const p = safePath(f.path);

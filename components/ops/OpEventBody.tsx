@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
 import { opsT } from "@/lib/ops-text";
-import { endsAt, canOpen, ownsAircraft, seats, taskText, flightName, roleName, type Coal, type EvFile, type OpFlight, type Vis, type SeeAll } from "@/lib/ops";
+import { endsAt, canOpen, ownsAircraft, seats, taskText, flightName, roleName, ruleOf, TASKS, type Coal, type Pack, type DynRule, type EvFile, type OpFlight, type Vis, type SeeAll } from "@/lib/ops";
 import { liveHolds, supportKey, seatsOf, mayJoin, type OpState } from "@/lib/op-signup";
 import { seatExpected, seatless, seatDeadline } from "@/lib/seat-nudge";
 import { GuideButton } from "../guide/Guide";
@@ -22,6 +22,9 @@ import { useMe, useLogin } from "../Zone";
 import { CallsignMenu } from "./CallsignMenu";
 import { TaskPicker } from "./TaskPicker";
 import { DKS_TX } from "./dks-text";
+import { squawks, modes1, flightMask, packMask, seatSquawk } from "@/lib/squawk";
+import { ConfirmPopup } from "./ConfirmPopup";
+import { EV_TX } from "./event-text";
 
 const TX = {
   it: {
@@ -73,7 +76,8 @@ function Countdown({ to, lang, words }: { to: number; lang: Lang; words?: boolea
   return <b className="cdown" suppressHydrationWarning>{d ? `${d}${lang === "en" ? "d" : "g"} ` : ""}{String(h).padStart(2, "0")}:{String(m).padStart(2, "0")}:{String(x).padStart(2, "0")}</b>;
 }
 
-export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang; initial: OpState }) {
+export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEvent; lang: Lang; initial: OpState; openAt?: number | null }) {
+  const E = EV_TX[lang];
   const L = TX[lang], T = opsT(lang), DX = DKS_TX[lang];
   const op = ev.op!;
   // "Evento da DKS" (Tommy 8/12): flights, seats and answers come from DKS; every seat button opens the op there.
@@ -112,13 +116,23 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     } catch { setApRep("err"); }
     setBusy(false);
   };
-  const [form, setForm] = useState<null | { coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective: string; pos: number }>(null);
+  const [form, setForm] = useState<null | { coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective: string; pos: number; pack?: string }>(null);
   // "Modifica volo" (Tommy 14/12): the flight being edited and the values in the form.
   const [fe, setFe] = useState<null | { key: string; coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective: string; why: string }>(null);
   const [feMsg, setFeMsg] = useState("");
   const end = endsAt(ev.date, op.hours);
   const [over, setOver] = useState(() => Date.now() >= end);
   useEffect(() => { if (over) return; const t = setTimeout(() => setOver(true), Math.min(2 ** 31 - 1, end - Date.now())); return () => clearTimeout(t); }, [end, over]);
+  // PvP (Tommy 15/12): the other coalition's files, flights and roles open at openAt (end of mission by default).
+  const [otherOpen, setOtherOpen] = useState(() => openAt != null && Date.now() >= openAt);
+  useEffect(() => { if (otherOpen || openAt == null) return; const t = setTimeout(() => setOtherOpen(true), Math.min(2 ** 31 - 1, Math.max(0, openAt - Date.now()))); return () => clearTimeout(t); }, [openAt, otherOpen]);
+  const [mods, setMods] = useState<string[]>([]);
+  const [closedG, setClosedG] = useState<string[]>([]);
+  const [atcShut, setAtcShut] = useState<string[]>([]);
+  const [side, setSide] = useState<Coal | null>(null);          // "Solo la propria coalizione": the side chosen to look at
+  const [sideAsk, setSideAsk] = useState<Coal | null>(null);
+  const [confirmed, setConfirmed] = useState<null | { key: string; slot: number }>(null);
+  const [closeAsk, setCloseAsk] = useState(false);
   const loadOp = () => fetch(`/api/zone/signup?op=1&event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setSt(j)).catch(() => {});
   useEffect(() => {
     if (!me) return;
@@ -146,6 +160,11 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       const j = await r.json().catch(() => null);
       if (j?.rows) setSt((s) => ({ ...s, ...j }));
       if (!r.ok) setErr(L.err[j?.error] ?? L.err.source);
+      // «Iscrizione confermata» (Tommy 16/12): after taking a seat for oneself.
+      if (r.ok && !body.as && (body.act === "take" || body.act === "open")) {
+        const m = (j?.rows as typeof st.rows | undefined)?.find((x) => x.id === me.id);
+        if (m?.flight && !m.flight.startsWith("s:")) setConfirmed({ key: m.flight, slot: m.slot ?? 0 });
+      }
       // "Posto da scegliere" (Tommy 11/12): "Ci sono" without a seat where only prepared seats exist → the popup.
       if (r.ok && body.act === "rsvp" && body.rsvp === "yes" && seatExpected(op)) {
         const m = (j?.rows as typeof st.rows | undefined)?.find((x) => x.id === me.id);
@@ -170,7 +189,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   };
   const allFlights = useMemo(() => [
     ...op.fixed.map((f) => ({ ...f, key: f.id, opened: false })),
-    ...st.flights.map((f) => ({ id: f.key, key: f.key, coal: (f.coal as Coal) ?? "blue", aircraft: f.aircraft, name: f.name, number: f.number, size: f.size, task: f.task, objective: f.objective, opened: true })),
+    ...st.flights.map((f) => ({ id: f.key, key: f.key, coal: (f.coal as Coal) ?? "blue", aircraft: f.aircraft, name: f.name, number: f.number, size: f.size, task: f.task, objective: f.objective, pack: f.pack, opened: true })),
   ], [op.fixed, st.flights]);
   const label = (key: string) => {
     const f = allFlights.find((x) => x.key === key);
@@ -183,7 +202,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   // ——— files ———
   const files = op.files;
   // PvP: both sides only for the editor and who is on "Vede tutto"; officers and warrants like everyone (Tommy 7/12).
-  const visible = (f: EvFile) => canOpen(f, myCoal, over, !!st.see?.all || (!pvp && staff && !myCoal));
+  const visible = (f: EvFile) => canOpen(f, myCoal, pvp ? otherOpen : over, !!st.see?.all || (!pvp && staff && !myCoal));
   const omni = new Set(pvp ? st.see?.list?.users ?? [] : []);
   const eye = (id: string) => (omni.has(id) ? <span className="omni" title={L.seeAllT}>👁</span> : null);
   const tile = (f: EvFile) => (
@@ -202,11 +221,11 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         <div className="band-r">{L.soloBand.replace("{C}", T.coal[c].toUpperCase())}</div>
         <div className="folder">
           <div className="ftiles blur" aria-hidden>{list.map((f) => <span key={f.id} className="ftile"><span className="fx">{ext(f.name).toUpperCase()}</span><span className="fn">{f.name}</span><small className="meta">{f.size ? `${(f.size / 1e6).toFixed(1)} MB` : ""}</small></span>)}</div>
-          <div className="stamp"><b>— {L.classified} —</b><span>{L.opensIn} <Countdown to={end} lang={lang} words /></span></div>
+          <div className="stamp"><b>— {L.classified} —</b><span>{openAt != null ? <>{L.opensIn} <Countdown to={openAt} lang={lang} words /></> : op.unlock?.when === "never" ? E.neverOpen : E.campOpen}</span></div>
         </div>
         <div className="band-r">{L.soloBand.replace("{C}", T.coal[c].toUpperCase())}</div>
       </div>
-      <p className="clsnote">{L.clsNote.replace("{c}", T.coal[c].toLowerCase())}</p>
+      <p className="clsnote">{(op.unlock && op.unlock.when !== "mission" ? E.clsNote : L.clsNote).replace("{c}", T.coal[c].toLowerCase())}</p>
     </>);
     return list.length ? <div className="ftiles">{list.map(tile)}</div> : <p className="meta">{L.noFiles}</p>;
   };
@@ -221,7 +240,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     const f = op.fixed.find((x) => x.id === key);
     if (f) return f.for;
     const o = st.flights.find((x) => x.key === key);
-    if (o) return op.dyn.find((r) => r.coal === ((o.coal as Coal) ?? "blue"))?.for;
+    if (o) return (ruleOf(op, (o.coal as Coal) ?? "blue", o.pack) ?? op.dyn.find((r) => r.coal === ((o.coal as Coal) ?? "blue")))?.for;
     return op.support.find((x) => supportKey(x.id) === key)?.for;
   };
   const fits = (key: string) => staff || fitsSeat(forOf(key), { level: me?.level, roles: st.me?.roles });
@@ -236,7 +255,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     return (
       <div key={slot} className={`sl${isMe ? " you" : r ? "" : " free"}${h && !r ? " held" : ""}${r && omni.has(r.id) ? " omni-n" : ""}`}>
         <span>{name}</span>
-        <b>{isMe ? L.you : r ? <>{r.name}{eye(r.id)}</> : h ? (mineHold ? L.heldMine : L.held).replace("{n}", st.reserves.find((x) => x.user === h.user)?.name ?? "—").replace("{t}", hm(h.until)) : L.free.toLowerCase()}</b>
+        <b>{isMe ? <>{r!.name} <i className="tu">({E.you})</i></> : r ? <>{r.name}{eye(r.id)}</> : h ? (mineHold ? L.heldMine : L.held).replace("{n}", st.reserves.find((x) => x.user === h.user)?.name ?? "—").replace("{t}", hm(h.until)) : E.freeSeat}</b>
         {dks ? open && !r && dksLink(DX.take) : canAct(coal) && fits(key) && !isMe && !r && (!h || mineHold) && takeBtn(key, slot, coal, roleName, mineHold)}
       </div>
     );
@@ -254,71 +273,137 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
     );
   };
   type Fl = OpFlight & { key: string; opened: boolean };
+  // ——— packages, Mode 1 and squawk (Tommy 16/12, anteprima pagina-evento-pacchetti-v13) ———
+  const openedSq = st.flights.map((f) => ({ key: f.key, coal: f.coal, pack: f.pack }));
+  const sqm = useMemo(() => squawks(op, openedSq), [op, st.flights]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const m1 = useMemo(() => modes1(op, st.flights.map((f) => ({ key: f.key, task: f.task })), (t) => TASKS.some((x) => x.id.toLowerCase() === t.trim().toLowerCase())), [op, st.flights]);
+  const packs = op.packs ?? [];
+  const packOf = (f: { pack?: string; coal: Coal }) => (f.pack && packs.some((k) => k.id === f.pack && k.coal === f.coal) ? f.pack : undefined);
+  const mcOf = (k: Pack) => allFlights.find((f) => f.key === k.mc);
+  const yel = (code: string) => { const i = code.indexOf("X"); return i < 0 ? <b>{code}</b> : <b>{code.slice(0, i)}<span className="ylw">{code.slice(i)}</span></b>; };
   const flightCard = (f: Fl) => {
-    const has = ownsAircraft(f.aircraft, modules);
     const full = Array.from({ length: f.size }).every((_, i) => who(f.key, i));
     const mineHere = mine?.flight === f.key;
     const by = f.opened ? st.flights.find((x) => x.key === f.key)?.by : undefined;
     const pend = f.opened ? st.reqs?.find((x) => x.flight === f.key) : undefined;
+    const pk = packs.find((k) => k.id === packOf(f));
+    const isMc = !!pk && pk.mc === f.key;
+    const sq = flightMask(sqm, f.key);
     return (
-      <article key={f.key} className={`flc${mineHere ? " mine" : ""}${onlyOwned && !has ? " dim" : ""}`}>
-        <h4><span>{flightName(f)}{keptTag(f.key)}</span>{me && st.me && <span className={has ? "own" : "own no"}>{has ? L.owned : L.notOwned}</span>}</h4>
-        <p className="ac">{f.aircraft} · <span title={taskText(f.task, lang)}>{f.task}</span>{by ? ` · ${L.openedBy} ${byName(by)}` : ""}</p>
+      <article key={f.key} className={`flc${f.opened ? " dyn" : ""}${mineHere ? " mine" : ""}`}>
+        <h4><span>{flightName(f)}{isMc && <span className="mctag on">MC</span>}{keptTag(f.key)}</span><span className={`kindtag ${f.opened ? "dy" : "fx"}`}>{f.opened ? E.dynamic : E.fixed}</span></h4>
+        <p className="ac">{f.aircraft} · <span title={taskText(f.task, lang)}>{f.task}</span>{f.task2 ? <> / <span title={taskText(f.task2, lang)}>{f.task2}</span></> : null}{by ? <span className="by"> · {L.openedBy} {byName(by)}</span> : ""}</p>
         {f.objective && <p className="obj">{L.objectiveL}: {f.objective}</p>}
-        {Array.from({ length: f.size }, (_, i) => seatRow(f.key, i, f.coal, `${flightName(f)}-${i + 1}`, `${flightName(f)}-${i + 1}`))}
+        {(m1[f.key] || sq) && <p className="iff">Mode 1: <b>{m1[f.key] ?? "—"}</b>{sq && <> · Squawk: {yel(sq)}</>}</p>}
+        {Array.from({ length: f.size }, (_, i) => seatRow(f.key, i, f.coal, `${f.number}-${i + 1}`, `${flightName(f)}-${i + 1}`))}
         {reserveLine(f.key, f.coal, full)}
         {pend && <p className="fepend">⏳ {L.fe.pending.replace("{x}", `${pend.aircraft} · ${pend.task}`)}</p>}
         {f.opened && open && me && (by === me.id || st.me?.edit) && <button type="button" className="btn s o fedit" onClick={() => { setFeMsg(""); setFe({ key: f.key, coal: f.coal, aircraft: f.aircraft, name: f.name, number: f.number, size: f.size, task: f.task, objective: f.objective ?? "", why: "" }); }}>{L.fe.btn}</button>}
       </article>
     );
   };
+  // Filters (Tommy 15/12): only open seats, modules (multiple choice, "Nessuno" on top), role.
   const roles = [...new Set(allFlights.map((f) => f.task))];
-  const shown = (f: Fl) => (!cat || (cat === "helo") === isHelo(f.aircraft)) && (!role || f.task === role) && (!onlyFree || Array.from({ length: f.size }).some((_, i) => !who(f.key, i)));
+  const acList = [...new Set(allFlights.map((f) => f.aircraft))].sort();
+  const acOk = (a: string) => !mods.length || mods.includes(a) || (mods.includes("@mine") && ownsAircraft(a, modules));
+  const shown = (f: Fl) => acOk(f.aircraft) && (!role || f.task === role) && (!onlyFree || Array.from({ length: f.size }).some((_, i) => !who(f.key, i)));
+  const openCard = (c: Coal, rule: DynRule, pack: string | undefined, nOpen: number, where?: string) => {
+    const can = canAct(c) && (staff || fitsSeat(rule.for, { level: me?.level, roles: st.me?.roles })) && (rule.max == null || nOpen < rule.max);
+    if (!can) return open && rule.max != null && nOpen >= rule.max ? <p key="max" className="openf">{L.maxReached}</p> : null;
+    return <div key="open" className="openf">
+      <b>{E.openDyn}</b>
+      <span>{rule.max == null ? L.openD : (where ? E.leftIn.replace("{p}", where) : L.left).replace("{n}", String(rule.max - nOpen))}{rule.aircraft.length ? <><br />{L.allowed}: {rule.aircraft.join(", ")}</> : null}</span>
+      <button type="button" className="btn s" onClick={() => { const a = rule.aircraft.find((x) => ownsAircraft(x, modules)) ?? rule.aircraft[0] ?? "F/A-18C"; setForm({ coal: c, aircraft: a, name: dcsDefaults(a)[0], number: 1, size: rule.perFlight, task: "CAS", objective: "", pos: 1, pack }); }}>+ {L.openFl}</button>
+    </div>;
+  };
+  const group = (c: Coal, key: string, title: React.ReactNode, list: Fl[], rule: DynRule | undefined, pack: string | undefined, extra?: React.ReactNode, where?: string) => {
+    const nOpen = st.flights.filter((f) => (f.coal ?? "blue") === c && (packOf({ pack: f.pack, coal: c }) ?? "") === (pack ?? "")).length;
+    const cards = list.filter(shown);
+    if (!list.length && !rule) return null;
+    return <details key={key} className="fold pkf" open={!closedG.includes(key)} onToggle={(e) => { const o = (e.target as HTMLDetailsElement).open; setClosedG((x) => (o ? x.filter((y) => y !== key) : [...new Set([...x, key])])); }}>
+      <summary>{title} <span className="fold-n">{list.length}</span>{extra}</summary>
+      <div className="fl">
+        {cards.map(flightCard)}
+        {rule && openCard(c, rule, pack, nOpen, where)}
+      </div>
+      {!cards.length && list.length > 0 && <p className="meta">{E.noMatch}</p>}
+    </details>;
+  };
+  const supTable = (c: Coal) => {
+    const sup = op.support.filter((x) => x.coal === c && (!mods.length || mods.includes("@sup")) && (!onlyFree || !who(supportKey(x.id), 0)));
+    if (!op.support.some((x) => x.coal === c)) return null;
+    return <details key={`sup-${c}`} className="fold pkf" open>
+      <summary>{L.support} <span className="fold-n">{op.support.filter((x) => x.coal === c).length}</span></summary>
+      <div className="suptw"><table className="suptab">
+        <thead><tr><th>{E.type}</th><th>{L.callsign}</th><th>{E.pack}</th><th>{E.position}</th><th>{E.operator}</th><th>{E.notes}</th><th /></tr></thead>
+        <tbody>{sup.map((x) => {
+          const key = supportKey(x.id), r = who(key, 0), isMe = !!r && r.id === me?.id;
+          const h = holds.find((y) => y.target === key);
+          const nr = st.reserves.filter((y) => y.target === key);
+          const onR = nr.some((y) => y.user === me?.id);
+          const pk = packs.find((k) => k.id === x.pack);
+          return <tr key={x.id} className={isMe ? "you" : ""}>
+            <td><span className="roletag">{roleName(x.role, lang).toUpperCase()}</span></td>
+            <td><b>{x.callsign}{x.number ? ` ${x.number}` : ""}</b>{keptTag(key)}</td>
+            <td>{pk ? pk.name : "—"}</td>
+            <td>{x.station || "—"}</td>
+            <td>{isMe ? <b>{r!.name} <i className="tu">({E.you})</i></b> : r ? <b>{r.name}</b> : <span className="free">{E.freeSeat}</span>}{nr.length ? <small className="rq"> · {nr.length} {L.inRes}</small> : null}</td>
+            <td className="meta">{x.note ?? ""}</td>
+            <td>{dks ? open && !r && dksLink(DX.take) : canAct(c) && fits(key) && !isMe && (!r ? (!h || h.user === me?.id) && takeBtn(key, 0, c, `${roleName(x.role, lang)} ${x.callsign}`, h?.user === me?.id)
+              : <button type="button" className={`btn s o${onR ? " on" : ""}`} disabled={busy} onClick={() => guard(c, `${roleName(x.role, lang)} ${x.callsign}`, () => send({ act: "reserve", target: key, on: !onR }))}>{onR ? L.inReserve : L.reserve}</button>)}</td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+    </details>;
+  };
+  // Pannello ATC (Tommy 16/12): ATC, Commander and editor; one table, packages as group rows, only occupied seats.
+  const atcPanel = (c: Coal) => {
+    const rows = (fl: Fl[]) => fl.flatMap((f) => Array.from({ length: f.size }, (_, i) => ({ f, i, r: who(f.key, i) })).filter((x) => x.r));
+    const grp = [...packs.filter((k) => k.coal === c).map((k) => ({ key: k.id, k, fl: allFlights.filter((f) => f.coal === c && packOf(f) === k.id) })),
+      { key: `_${c}`, k: undefined as Pack | undefined, fl: allFlights.filter((f) => f.coal === c && !packOf(f)) }].map((g) => ({ ...g, seats: rows(g.fl) })).filter((g) => g.seats.length);
+    return <details key={`atc-${c}`} className="fold pkf">
+      <summary>{E.atc} <span className="meta nocap">{E.atcD}</span></summary>
+      {grp.length ? <div className="suptw"><table className="atctab">
+        <colgroup><col style={{ width: "20%" }} /><col style={{ width: "24%" }} /><col style={{ width: "16%" }} /><col style={{ width: "16%" }} /><col style={{ width: "12%" }} /><col style={{ width: "12%" }} /></colgroup>
+        <thead><tr><th>{L.callsign}</th><th>{E.pilot}</th><th>{L.aircraft}</th><th>Task</th><th>Mode 1</th><th>Mode 3/A</th></tr></thead>
+        {grp.map((g) => {
+          const shut = atcShut.includes(g.key), mc = g.k ? mcOf(g.k) : undefined;
+          return <tbody key={g.key}>
+            <tr className="grh"><td colSpan={6}><button type="button" className={`pkarw${shut ? " shut" : ""}`} aria-expanded={!shut} onClick={() => setAtcShut((x) => (shut ? x.filter((y) => y !== g.key) : [...x, g.key]))} />
+              <b>{g.k ? `${E.pack} ${g.k.name}` : E.noPack}</b> <span className="meta">{g.seats.length}</span>{mc && <> <span className="mctag on">MC</span> <b>{flightName(mc)}-1</b></>}</td></tr>
+            {!shut && g.seats.map(({ f, i, r }) => <tr key={`${f.key}-${i}`}><td>{flightName(f)}-{i + 1}</td><td>{r!.name}</td><td>{f.aircraft}</td><td>{f.task}</td><td>{m1[f.key] ?? "—"}</td><td>{seatSquawk(sqm, f.key, i) || "—"}</td></tr>)}
+          </tbody>;
+        })}
+      </table></div> : <p className="meta">{E.atcNone}</p>}
+    </details>;
+  };
   const coalCol = (c: Coal) => {
-    const fixed = allFlights.filter((f) => f.coal === c && !f.opened && shown(f));
-    const dynFl = allFlights.filter((f) => f.coal === c && f.opened && shown(f));
-    const rule = op.dyn.find((r) => r.coal === c);
-    const nOpen = st.flights.filter((f) => (f.coal ?? "blue") === c).length;
+    const all = allFlights.filter((f) => f.coal === c);
     const taken = st.rows.filter((r) => r.flight && (allFlights.find((f) => f.key === r.flight)?.coal ?? op.support.find((s) => supportKey(s.id) === r.flight)?.coal) === c).length;
     const s = seats(op, c, st.flights.map((f) => ({ ...f, id: f.key, coal: (f.coal as Coal) ?? "blue", by: f.by })), taken);
     const supTotal = op.support.filter((x) => x.coal === c).length;
     const label2 = s.total ? `${taken} / ${s.total + supTotal}` : `${taken}`;
     const nRes = st.reserves.filter((r) => (allFlights.find((f) => f.key === r.target)?.coal ?? op.support.find((x) => supportKey(x.id) === r.target)?.coal) === c).length;
-    const sup = op.support.filter((x) => x.coal === c);
-    const canOpenFl = canAct(c) && rule && (staff || fitsSeat(rule.for, { level: me?.level, roles: st.me?.roles })) && (rule.max == null || nOpen < rule.max);
     const other = pvp && myCoal && myCoal !== c;
+    const pks = packs.filter((k) => k.coal === c);
+    const sup = (k: Pack) => op.support.filter((x) => x.pack === k.id);
     return (
       <div key={c} className={`oside ${c === "blue" ? "b" : "r"}`}>
         <h3 data-guide={pvp ? "event/pvp" : undefined}><span>{pvp && <span className={`opl ${c === "blue" ? "b" : "r"}`}>{T.coal[c].toUpperCase()}</span>} {pvp ? T.coalLong[c] : L.flights}</span><small>{label2} {L.seats}{nRes ? ` · ${nRes} ${L.inRes}` : ""}</small></h3>
-        {fixed.length > 0 && <div className="fl">{fixed.map(flightCard)}</div>}
-        {rule && <>
-          <div className="dynh" data-guide="event/dyn"><b>{L.dyn} · {rule.max == null ? `${nOpen} ${nOpen === 1 ? L.opened1 : L.opened} · ${L.noLimit}` : (nOpen === 1 ? L.nOf1 : L.nOf).replace("{n}", String(nOpen)).replace("{m}", String(rule.max))}</b><span className="meta">{rule.aircraft.length ? `${L.allowed}: ${rule.aircraft.join(", ")}` : L.anyAc} · {rule.perFlight} {L.size.toLowerCase()}{seatForLabel(rule.for, allies) ? ` · ${L.kept.replace("{g}", seatForLabel(rule.for, allies))}` : ""}</span></div>
-          <div className="fl" data-guide="event/dyn">
-            {dynFl.map(flightCard)}
-            {canOpenFl ? <button type="button" className="openf" onClick={() => { const a = rule.aircraft.find((x) => ownsAircraft(x, modules)) ?? rule.aircraft[0] ?? "F/A-18C"; setForm({ coal: c, aircraft: a, name: dcsDefaults(a)[0], number: 1, size: rule.perFlight, task: "CAS", objective: "", pos: 1 }); }}>
-              <span className="plus">+</span><span className="btn s">{L.openFl}</span><span>{L.openD}{rule.max != null ? <><br />{L.left.replace("{n}", String(rule.max - nOpen))}</> : null}</span>
-            </button> : open && rule.max != null && nOpen >= rule.max ? <p className="openf">{L.maxReached}</p> : null}
-          </div>
-        </>}
+        <div className="pkgs" data-guide="event/dyn">
+          {pks.length > 0 ? <>
+            {pks.map((k) => { const mc = mcOf(k), js = sup(k); return group(c, k.id, <>{E.pack} {k.name}</>, all.filter((f) => packOf(f) === k.id), ruleOf(op, c, k.id), k.id,
+              <span className="pkx">{mc && <><span className="mctag on">MC</span> <b>{flightName(mc)}-1</b></>}{js.length > 0 && <span className="meta"> · {js.map((x) => `${roleName(x.role, lang)} ${x.callsign}${x.number ? ` ${x.number}` : ""}`).join(", ")}</span>}
+                {packMask(sqm, k.id) && <span className="meta"> · {E.packSq} </span>}{packMask(sqm, k.id) && yel(packMask(sqm, k.id))}</span>, k.name); })}
+            {group(c, `_${c}`, E.noPack, all.filter((f) => !packOf(f)), ruleOf(op, c), undefined)}
+          </> : <>
+            {group(c, `fx-${c}`, E.fixedH, all.filter((f) => !f.opened), undefined, undefined)}
+            {(ruleOf(op, c) || all.some((f) => f.opened)) && group(c, `dy-${c}`, L.dyn, all.filter((f) => f.opened), ruleOf(op, c), undefined)}
+          </>}
+          {supTable(c)}
+          {(canEdit || (!!mySup && /^(atc|commander)$/i.test(mySup.role.trim()))) && atcPanel(c)}
+        </div>
         {other && <p className="meta hint">{L.otherSide.replace("{c}", T.coal[myCoal!])}</p>}
-        {sup.length > 0 && <div className="roles">
-          <p className="dynh"><b>{L.support}</b></p>
-          {sup.map((x) => {
-            const key = supportKey(x.id), r = who(key, 0), isMe = r?.id === me?.id;
-            const h = holds.find((y) => y.target === key);
-            const nr = st.reserves.filter((y) => y.target === key);
-            const onR = nr.some((y) => y.user === me?.id);
-            return (
-              <div key={x.id} className={`rr${isMe ? " you" : ""}`}>
-                <span>{roleName(x.role, lang)}</span>
-                <span><b>{x.callsign}{x.number ? ` ${x.number}` : ""}</b>{x.station && <span className="st"> · {x.station}</span>}{keptTag(key)}</span>
-                <span className={r ? "" : "free"}>{isMe ? L.you : r ? r.name : L.free.toLowerCase()}{nr.length ? <small className="rq"> · {nr.length} {L.inRes}</small> : null}</span>
-                <span>{dks ? open && !r && dksLink(DX.take) : canAct(c) && fits(key) && !isMe && (!r ? (!h || h.user === me?.id) && takeBtn(key, 0, c, `${roleName(x.role, lang)} ${x.callsign}`, h?.user === me?.id)
-                  : <button type="button" className={`btn s o${onR ? " on" : ""}`} disabled={busy} onClick={() => guard(c, `${roleName(x.role, lang)} ${x.callsign}`, () => send({ act: "reserve", target: key, on: !onR }))}>{onR ? L.inReserve : L.reserve}</button>)}</span>
-              </div>
-            );
-          })}
-        </div>}
       </div>
     );
   };
@@ -333,28 +418,39 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
   const canRepost = !!me && (staff || op.editor === me.id);
   // The guide: only for who may sign up to this event or edit it (Tommy 8/12).
   const guideOk = !!me && (canEdit || !!mine || mayJoin(ev, me.level));
-  const formRule = form ? op.dyn.find((r) => r.coal === form.coal) : undefined;
+  const formRule = form ? ruleOf(op, form.coal, form.pack) ?? op.dyn.find((r) => r.coal === form.coal) : undefined;
   const groups = allies.filter((g) => ev.access?.includes(g.role) && !g.role.startsWith("-")).map((g) => g.name);
   const collabNames = (st.collab ?? []).map((x) => x.name);
+  // "Solo la propria coalizione" (Tommy 15/12): until the other side opens, each pilot sees only their coalition.
+  const ownOnly = pvp && !!op.ownSide && !otherOpen && !st.see?.all && !canEdit;
+  const visCoals = ownOnly ? (myCoal ? [myCoal] : side ? [side] : []) : op.coals;
+  const freeSeats = allFlights.filter((f) => visCoals.includes(f.coal)).reduce((a, f) => a + Array.from({ length: f.size }).filter((_, i) => !who(f.key, i)).length, 0)
+    + op.support.filter((x) => visCoals.includes(x.coal) && !who(supportKey(x.id), 0)).length;
+  const nResAll = st.reserves.length;
   return (
     <>
-      {(groups.length > 0 || collabNames.length > 0) && <p className="opgroups meta">
-        {groups.length > 0 && <span>{(op.joint ? L.jointWith : L.guestsFrom).replace("{g}", groups.join(", "))}</span>}
+      {((op.joint && groups.length > 0) || (collabNames.length > 0 && canEdit)) && <p className="opgroups meta">
+        {op.joint && groups.length > 0 && <span>{L.jointWith.replace("{g}", groups.join(", "))}</span>}
         {collabNames.length > 0 && canEdit && <span>{L.collabs}: {collabNames.join(", ")}</span>}
       </p>}
       {((mine?.flight || myRes.length > 0) || canEdit) && <div className="opbar">
       {(mine?.flight || myRes.length > 0) && <div className={`opme c-${myCoal ?? "blue"}`}>
         {pvp && myCoal && <span className={`opl ${myCoal === "blue" ? "b" : "r"}`}>{T.coal[myCoal].toUpperCase()}</span>}
-        <span>{mine?.flight ? <>{L.signedAs} <b>{myFl ? `${flightName(myFl)}-${(mine.slot ?? 0) + 1} · ${myFl.aircraft} · ${myFl.task}` : mySup ? `${roleName(mySup.role, lang)} ${mySup.callsign}${mySup.number ? ` ${mySup.number}` : ""}` : label(mine.flight)}</b></> : null}
+        <span>{mine?.flight ? <>✓ {L.signedAs} <b>{myFl ? `${flightName(myFl)}-${(mine.slot ?? 0) + 1} · ${myFl.aircraft} · ${myFl.task}` : mySup ? `${roleName(mySup.role, lang)} ${mySup.callsign}${mySup.number ? ` ${mySup.number}` : ""}` : label(mine.flight)}</b>
+          {myFl && (() => { const k = packs.find((x) => x.id === packOf(myFl)); const sq = seatSquawk(sqm, myFl.key, mine.slot ?? 0); return <>
+            {k && <> · {E.pack} {k.name}{k.mc === myFl.key && <> <span className="mctag on">MC</span></>}</>}
+            {m1[myFl.key] && <> · Mode 1: <b>{m1[myFl.key]}</b></>}{sq && <> · Squawk: <b>{sq}</b></>}</>; })()}</> : null}
           {myRes.length > 0 && <>{mine?.flight ? " · " : ""}{L.resOn} <b>{myRes.map((r) => label(r.target)).join(", ")}</b></>}</span>
         {open && (dks ? <span className="wrow">{dksLink(DX.changeSeat, "btn s o")}{dksLink(DX.leave, "btn s o")}</span>
           : <span className="wrow"><a className="btn s o" href="#voli">{L.change}</a>{mine?.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>}</span>)}
       </div>}
-      {canEdit && <p className="opedit" data-guide="event-edit/manage">{guideOk && <GuideButton topic="event-edit" lang={lang} label={L.guide} />}<a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
+      {canEdit && <details className="foldh optools"><summary>{E.tools} <span className="meta nocap">{E.toolsD}</span></summary>
+      <p className="opedit" data-guide="event-edit/manage">{guideOk && <GuideButton topic="event-edit" lang={lang} label={L.guide} />}<a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
         {dks && <button type="button" className="btn s o" disabled={dksMsg === "busy"} onClick={() => dksAct("sync")}>{DX.resync}</button>}
         {dks && <button type="button" className="btn s o" disabled={dksMsg === "busy"} onClick={() => setUnlinkAsk(true)}>{DX.unlink}</button>}
         {canRepost && (!dks || dks.announce) && <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>}
-        <span className="meta">{dksMsg === "err" ? DX.resyncErr : repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>}
+        {op.campaign && !op.campaignClosed && <button type="button" className="btn s o" onClick={() => setCloseAsk(true)}>{E.closeCamp}</button>}
+        <span className="meta">{dksMsg === "err" ? DX.resyncErr : repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>
       {staff && <p className="opedit"><label className="meta" title={lang === "en" ? "Stays on the site but does not count for statistics, attendance, medals or medal announcements" : "Resta sul sito ma non conta per statistiche, presenze, medagliere e annunci medaglie"}><input type="checkbox" checked={isTest} disabled={busy} onChange={(e) => { const v = e.target.checked; setIsTest(v); fetch("/api/zone/stats", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ act: "test", event: ev.id, on: v }) }).then((r) => { if (!r.ok) setIsTest(!v); }).catch(() => setIsTest(!v)); }} /> {lang === "en" ? "Test event (excluded from statistics, attendance and medals)" : "Evento di test (escluso da statistiche, presenze e medagliere)"}</label></p>}
       {canEdit && !over && st.see?.lab && <details className="opmanage fold" data-guide="event-edit/manage"><summary>{L.apollo}</summary><p className="meta">{L.apolloD}</p>
         <div className="opmod"><input value={apUrl} placeholder="https://discord.com/channels/…" onChange={(e) => setApUrl(e.target.value)} /><button type="button" className="btn s" disabled={busy || !apUrl.trim()} onClick={importApollo}>{busy ? "…" : L.apolloGo}</button></div>
@@ -381,16 +477,17 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
               {r.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => send({ act: "leave", as: r.id })}>{L.remove}</button>}
               {pvp && st.see?.editor && r.id !== me?.id && <label className="omni-t" title={L.seeAllT}><input type="checkbox" checked={omni.has(r.id)} disabled={busy} onChange={(e) => send({ act: "seeall", user: r.id, on: e.target.checked })} /> 👁 {L.seeAll}</label>}</span></li>)}</ul></details>;
       })()}
+      </details>}
       </div>}
 
-      {files.length > 0 && <section className="opfiles-sec" id="file" data-guide="event/files">
-        <h2 className="disp sub">{L.files}{guideOk && <GuideButton topic="event" section="files" lang={lang} label={L.guide} />}</h2>
+      {files.length > 0 && <details className="foldh opfiles-sec" id="file" data-guide="event/files" open>
+        <summary>{L.files} <span className="fold-n">{files.length}</span>{guideOk && <GuideButton topic="event" section="files" lang={lang} label={L.guide} />}</summary>
         {files.some((f) => f.vis === "all") && <><p className="wlab">{L.forAll}</p><div className="ftiles">{files.filter((f) => f.vis === "all").map(tile)}</div></>}
         {pvp && files.some((f) => f.vis !== "all") && <>
           <div className="ctabs" role="tablist">{op.coals.map((c) => <button type="button" role="tab" key={c} aria-selected={tab === c} className={`c-${c}${tab === c ? " on" : ""}`} onClick={() => setTab(c)}>{T.coal[c]} · {files.filter((f) => f.vis === c).length} file</button>)}</div>
           {coalTab(tab)}
         </>}
-      </section>}
+      </details>}
 
       {op.map?.on && me && <section className="opintel-sec" id="intel" data-guide="event/intel">
         <h2 className="disp sub">Intel{guideOk && <GuideButton topic="event" section="intel" lang={lang} label={L.guide} />}</h2>
@@ -398,12 +495,13 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       </section>}
 
       <section className="opboard" id="voli">
-        <h2 className="disp sub">{L.flights}{guideOk && <GuideButton topic="event" section="seats" lang={lang} label={L.guide} />}</h2>
+        <details className="foldh" open>
+        <summary>{L.flights} {visCoals.length > 0 && <span className="meta nocap">{E.freeN.replace("{n}", String(freeSeats))}{nResAll ? ` · ${nResAll} ${L.inRes}` : ""}</span>}{guideOk && <GuideButton topic="event" section="seats" lang={lang} label={L.guide} />}</summary>
         {dks && <div className="dks-banner"><span className="dks-tag">DKS</span><span>{DX.banner}</span></div>}
         {dks && open && mine?.rsvp === "yes" && !dks.answers?.includes(mine.id) && <p className="meta dks-pend">🎯 {DX.pendingMe} {dksLink(DX.take)}</p>}
         {dks && open && mine?.rsvp === "no" && dks.answers?.includes(mine.id) && <p className="warn">{DX.noToo}</p>}
-        <div className="oprsvp" data-guide="event/answers">
-          {rsvp.map((x) => <button type="button" key={x.k} className={`${x.k}${mine?.rsvp === x.k ? " on" : ""}`} disabled={!open || busy} onClick={() => send({ act: "rsvp", rsvp: x.k })}>{x.label} <b>{x.names.length}</b></button>)}
+        <div className="oprsvp big" data-guide="event/answers">
+          {rsvp.map((x) => <button type="button" key={x.k} className={`${x.k}${mine?.rsvp === x.k ? " on" : ""}`} disabled={!open || busy} onClick={() => send({ act: "rsvp", rsvp: x.k })}>{mine?.rsvp === x.k ? "✓ " : ""}{x.label} <b>{x.names.length}</b></button>)}
           {me === null && !ev.cancelled && !over && <button type="button" className="btn s" onClick={() => login(`/${lang}/operazioni/${ev.id}`)}>{L.login}</button>}
         </div>
         {open && mine && seatless(mine) && seatExpected(op) && <div className="seatbar" data-guide="event/seatbar">
@@ -412,12 +510,17 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
         </div>}
         <div className="filt">
           <span className="lbl">{L.filter}</span>
-          {me && <button type="button" className={`chip${onlyOwned ? " on" : ""}`} onClick={() => setOnlyOwned(!onlyOwned)}>{onlyOwned ? "✓ " : ""}{L.onlyOwned}</button>}
-          <button type="button" className={`chip${cat === "jet" ? " on" : ""}`} onClick={() => setCat(cat === "jet" ? "" : "jet")}>{L.jets}</button>
-          <button type="button" className={`chip${cat === "helo" ? " on" : ""}`} onClick={() => setCat(cat === "helo" ? "" : "helo")}>{L.helos}</button>
-          {roles.length > 1 && <select className="chip" value={role} onChange={(e) => setRole(e.target.value)} aria-label={L.task}><option value="">{L.task}: {L.all}</option>{roles.map((r) => <option key={r}>{r}</option>)}</select>}
           <button type="button" className={`chip${onlyFree ? " on" : ""}`} onClick={() => setOnlyFree(!onlyFree)}>{L.onlyFree}</button>
-          {me && <span className="meta fr">{L.modsFrom}</span>}
+          <details className="msel">
+            <summary className={`chip${mods.length ? " on" : ""}`}>{E.modules}: {mods.length ? mods.map((m) => (m === "@mine" ? E.myMods : m === "@sup" ? L.support : m)).join(", ") : E.allMods} ▾</summary>
+            <div className="mselp">
+              <button type="button" className="mnone" onClick={() => setMods([])}>{E.noneFilter}</button>
+              {me && <label><input type="checkbox" checked={mods.includes("@mine")} onChange={() => setMods((x) => (x.includes("@mine") ? x.filter((y) => y !== "@mine") : [...x, "@mine"]))} /> {E.myMods}</label>}
+              {acList.map((a) => <label key={a}><input type="checkbox" checked={mods.includes(a)} onChange={() => setMods((x) => (x.includes(a) ? x.filter((y) => y !== a) : [...x, a]))} /> {a} <span className="meta">{allFlights.filter((f) => f.aircraft === a).length}</span></label>)}
+              {op.support.length > 0 && <label><input type="checkbox" checked={mods.includes("@sup")} onChange={() => setMods((x) => (x.includes("@sup") ? x.filter((y) => y !== "@sup") : [...x, "@sup"]))} /> {L.support}</label>}
+            </div>
+          </details>
+          {roles.length > 1 && <select className="chip fr" value={role} onChange={(e) => setRole(e.target.value)} aria-label={E.role}><option value="">{E.role}: {L.all}</option>{roles.map((r) => <option key={r}>{r}</option>)}</select>}
         </div>
         {err && <p className="warn">{err}</p>}
         {st.me?.edit && !!st.reqs?.length && <div className="fereq" data-guide="event/flightreq">
@@ -430,8 +533,16 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
             <div className="wrow"><button type="button" className="btn s" disabled={busy} onClick={() => void send({ act: "flight-req", id: q.id, ok: true }).then(loadOp)}>{L.fe.ok}</button><button type="button" className="btn s o" disabled={busy} onClick={() => void send({ act: "flight-req", id: q.id, ok: false }).then(loadOp)}>{L.fe.no}</button></div>
           </div>)}
         </div>}
-        <div id="voli-posti" className={`sides${pvp ? "" : " one"}`} data-guide="event/seats">{op.coals.map(coalCol)}</div>
-        <h2 className="disp sub">{L.answered}</h2>
+        {ownOnly && !myCoal && !side ? <div className="sidepick" data-guide="event/pvp">
+          <p className="meta">{E.pickSide}</p>
+          <div className="sidecards">{op.coals.map((c) => <button type="button" key={c} className={`sidec c-${c}`} onClick={() => setSideAsk(c)}>
+            <span className={`opl ${c === "blue" ? "b" : "r"}`}>{T.coal[c].toUpperCase()}</span><b>{T.coalLong[c]}</b>
+            <span className="meta">{E.signedN.replace("{n}", String(st.rows.filter((r) => r.coal === c && r.flight).length))}</span></button>)}</div>
+        </div> : <div id="voli-posti" className={`sides${pvp && !ownOnly ? "" : " one"}${pvp ? " pvp" : ""}`} data-guide="event/seats">{(ownOnly ? [myCoal ?? side!] : op.coals).map(coalCol)}</div>}
+        {ownOnly && !myCoal && side && <p className="meta"><button type="button" className="lnk" onClick={() => setSide(null)}>{E.otherSide}</button></p>}
+        </details>
+        <details className="foldh opwho-sec">
+        <summary>{L.answered} <span className="meta nocap">{E.answeredS.replace("{y}", String(rsvp[0].names.length)).replace("{m}", String(rsvp[1].names.length)).replace("{n}", String(rsvp[2].names.length))}</span></summary>
         <div className="opwho" data-guide="event/answers">
           {rsvp.map((x) => <div key={x.k} className={x.k}><b>{x.label} · {x.names.length}</b>{x.k === "yes" && dks ? (() => {
             const onDks = x.rows.filter((r) => dks.answers?.includes(r.id)), toTake = x.rows.filter((r) => !dks.answers?.includes(r.id));
@@ -440,8 +551,29 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
               {toTake.length > 0 && <><br /><span className="dks-take">{DX.toTake.replace("{n}", String(toTake.length))} {nameList(toTake)}</span></>}</>;
           })() : x.k === "yes" ? <>{L.haveSeat.replace("{n}", String(st.rows.filter((r) => r.rsvp === "yes" && r.flight).length))}{x.names.length ? ": " : ""}{nameList(x.rows)}</> : x.names.length ? nameList(x.rows) : "—"}</div>)}
         </div>
+        </details>
       </section>
 
+      {sideAsk && (
+        <div className="opmodal" role="dialog" aria-modal>
+          <div className="opmodal-box">
+            <h3>{E.sideT}</h3>
+            <p>{E.sideQ.replace("{c}", T.coal[sideAsk].toLowerCase())}</p>
+            <div className="wrow"><button type="button" className="btn s o" onClick={() => setSideAsk(null)}>{L.no}</button><button type="button" className="btn s" onClick={() => { setSide(sideAsk); setSideAsk(null); }}>{L.yes}</button></div>
+          </div>
+        </div>
+      )}
+      {closeAsk && (
+        <div className="opmodal" role="dialog" aria-modal>
+          <div className="opmodal-box">
+            <h3>{E.closeT}</h3>
+            <p>{E.closeQ.replace("{c}", op.campaign?.name ?? "")}</p>
+            <p className="warn">⚠ {E.closeNote}</p>
+            <div className="wrow"><button type="button" className="btn s o" onClick={() => setCloseAsk(false)}>{L.no}</button><button type="button" className="btn s" disabled={busy} onClick={async () => { setBusy(true); const r = await fetch("/api/zone/campaign", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id }) }).catch(() => null); setBusy(false); setCloseAsk(false); if (r?.ok) location.reload(); else setErr(L.err.source); }}>{E.closeOk}</button></div>
+          </div>
+        </div>
+      )}
+      {confirmed && <ConfirmPopup ev={ev} lang={lang} flights={st.flights} flightKey={confirmed.key} slot={confirmed.slot} pilot={mine?.name ?? me?.name ?? ""} onClose={() => setConfirmed(null)} />}
       {seatAsk && (
         <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setSeatAsk(false)}>
           <div className="opmodal-box seatask">
@@ -455,7 +587,7 @@ export function OpEventBody({ ev, lang, initial }: { ev: SquadEvent; lang: Lang;
       {fe && (() => {
         const f = st.flights.find((x) => x.key === fe.key);
         if (!f) return null;
-        const rule = op.dyn.find((r) => r.coal === fe.coal) ?? op.dyn[0];
+        const rule = ruleOf(op, fe.coal, f.pack) ?? op.dyn.find((r) => r.coal === fe.coal) ?? op.dyn[0];
         const others = st.rows.some((r) => r.flight === f.key && r.id !== me?.id);
         const staffHere = !!st.me?.edit;
         const lockAc = others && !staffHere;

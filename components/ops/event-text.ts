@@ -1,0 +1,33 @@
+// Texts of the event page added with the packages and the "giro chiarezza" (Tommy 15-16/12/2026).
+export const EV_TX = {
+  it: {
+    you: "tu", freeSeat: "POSTO LIBERO", fixed: "FISSO", dynamic: "DINAMICO", fixedH: "Voli fissi",
+    pack: "Pacchetto", noPack: "Senza pacchetto", packSq: "Squawk pacchetto", openDyn: "Apri un volo dinamico", leftIn: "Ancora {n} voli disponibili in {p}.", noMatch: "Nessun volo corrisponde ai filtri.",
+    type: "Tipo", position: "Posizione", operator: "Operatore", notes: "Note",
+    atc: "Pannello ATC", atcD: "Visibile ad ATC, Commander ed editor.", pilot: "Pilota", atcNone: "Nessun posto occupato.",
+    tools: "Strumenti dell'editor", toolsD: "Modifica evento, Ripubblica su Discord, Gestisci iscritti",
+    closeCamp: "Chiudi la campagna", closeT: "Chiudere la campagna?", closeQ: "La campagna «{c}» viene chiusa in tutti i Day.", closeNote: "L'operazione non si può annullare. Dove lo sblocco è «A fine campagna», file, voli e ruoli dell'altra coalizione diventano visibili a tutti.", closeOk: "Chiudi la campagna",
+    freeN: "{n} posti liberi", modules: "Moduli", allMods: "tutti", myMods: "I miei moduli", noneFilter: "Nessuno · togli i filtri", role: "Ruolo",
+    pickSide: "In questa missione ognuno vede solo i voli della propria coalizione. Scegli quale vuoi vedere.", signedN: "{n} iscritti", otherSide: "Guarda l'altra coalizione",
+    sideT: "Conferma la coalizione", sideQ: "Vedrai i voli e i ruoli della coalizione {c}. Confermi?",
+    answeredS: "{y} ci sono · {m} forse · {n} no",
+    neverOpen: "Riservato", campOpen: "Si apre a fine campagna", clsNote: "Classified: file riservati alla coalizione {c}, si aprono per tutti allo sblocco deciso dall'editor.",
+    cTitle: "ISCRIZIONE CONFERMATA", cPilot: "PILOTA", cFlight: "VOLO", cAc: "VELIVOLO", cTask: "TASK", cPack: "PACCHETTO", cDate: "DATA", cMeet: "RITROVO", lead: "LEAD", mcYou: "MC {f} (TU)", mc: "MC {f}",
+    cMeetV: "DISCORD · {t} (15 MIN PRIMA)", cNote1: "Riceverai un promemoria privato su Discord prima della missione.", cNote2: "Leggi il briefing nei File della missione.", cal: "Aggiungi al calendario", brief: "Apri il briefing", ok: "Ricevuto",
+  },
+  en: {
+    you: "you", freeSeat: "OPEN SEAT", fixed: "FIXED", dynamic: "DYNAMIC", fixedH: "Fixed flights",
+    pack: "Package", noPack: "No package", packSq: "Package squawk", openDyn: "Open a dynamic flight", leftIn: "{n} more flights available in {p}.", noMatch: "No flight matches the filters.",
+    type: "Type", position: "Position", operator: "Operator", notes: "Notes",
+    atc: "ATC panel", atcD: "Visible to ATC, Commander and the editor.", pilot: "Pilot", atcNone: "No seat taken.",
+    tools: "Editor tools", toolsD: "Edit event, Repost on Discord, Manage sign-ups",
+    closeCamp: "Close the campaign", closeT: "Close the campaign?", closeQ: "The campaign «{c}» is closed on every Day.", closeNote: "This cannot be undone. Where the unlock is «At the end of the campaign», the other coalition's files, flights and roles become visible to everyone.", closeOk: "Close the campaign",
+    freeN: "{n} open seats", modules: "Modules", allMods: "all", myMods: "My modules", noneFilter: "None · clear the filters", role: "Role",
+    pickSide: "In this mission everyone sees only their own coalition's flights. Choose the one you want to see.", signedN: "{n} signed up", otherSide: "Look at the other coalition",
+    sideT: "Confirm the coalition", sideQ: "You will see the flights and roles of the {c} coalition. Confirm?",
+    answeredS: "{y} attending · {m} maybe · {n} not",
+    neverOpen: "Restricted", campOpen: "Opens at the end of the campaign", clsNote: "Classified: files for the {c} coalition only; they open for everyone at the unlock set by the editor.",
+    cTitle: "SIGN-UP CONFIRMED", cPilot: "PILOT", cFlight: "FLIGHT", cAc: "AIRCRAFT", cTask: "TASK", cPack: "PACKAGE", cDate: "DATE", cMeet: "BRIEFING ROOM", lead: "LEAD", mcYou: "MC {f} (YOU)", mc: "MC {f}",
+    cMeetV: "DISCORD · {t} (15 MIN BEFORE)", cNote1: "You will get a private reminder on Discord before the mission.", cNote2: "Read the briefing in the Mission files.", cal: "Add to calendar", brief: "Open the briefing", ok: "Roger",
+  },
+} as const;
