@@ -13,9 +13,7 @@ import { liveHolds, supportKey, seatsOf, mayJoin, type OpState } from "@/lib/op-
 import { seatExpected, seatless, seatDeadline } from "@/lib/seat-nudge";
 import { GuideButton } from "../guide/Guide";
 import { dcsDefaults } from "@/lib/callsigns";
-import { PARTICIPANT_ROLES } from "@/lib/dcs";
-import { SECTIONS } from "@/lib/module-matrix";
-const NOT_AIRCRAFT = new Set([...SECTIONS.filter((x) => x.id === "map" || x.id === "addon").flatMap((x) => x.cols), "Asset pack"]);
+import { PARTICIPANT_ROLES, ALL_AIRCRAFT } from "@/lib/dcs";
 import { fitsSeat, seatForLabel, SQUAD } from "@/lib/allies";
 import { mayEdit } from "@/lib/ops";
 import { useMe, useLogin } from "../Zone";
@@ -147,8 +145,8 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
   const pvp = op.coals.length > 1;
   const staff = !!me && ["officer", "warrant"].includes(me.level);
   const modules = st.me?.modules ?? [];
-  // Only aircraft in "Apri un volo": maps, add-ons and the WWII asset pack are modules but not aircraft (Tommy 12/12).
-  const myAc = modules.filter((m) => !NOT_AIRCRAFT.has(m));
+  // «Tutti i moduli» in the wizard = every DCS module and mod (ALL_AIRCRAFT), the pilot's own first:
+  // never only the modules ticked in the profile (Tommy 16/12, Silent Strait Day 10: a pilot with no ticks saw 4 aircraft).
   const holds = liveHolds(st.holds);
   const open = !ev.cancelled && !over && !!me;
   useEffect(() => { if (myCoal) setTab(myCoal); }, [myCoal]);
@@ -314,7 +312,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
     return <div key="open" className="openf">
       <b>{E.openDyn}</b>
       <span>{rule.max == null ? L.openD : (where ? E.leftIn.replace("{p}", where) : L.left).replace("{n}", String(rule.max - nOpen))}{rule.aircraft.length ? <><br />{L.allowed}: {rule.aircraft.join(", ")}</> : null}</span>
-      <button type="button" className="btn s" onClick={() => { const a = rule.aircraft.find((x) => ownsAircraft(x, modules)) ?? rule.aircraft[0] ?? "F/A-18C"; setForm({ coal: c, aircraft: a, name: dcsDefaults(a)[0], number: 1, size: rule.perFlight, task: "CAS", objective: "", pos: 1, pack }); }}>+ {L.openFl}</button>
+      <button type="button" className="btn s" onClick={() => { const list = rule.aircraft.length ? rule.aircraft : ALL_AIRCRAFT; const a = list.find((x) => ownsAircraft(x, modules)) ?? list[0]; setForm({ coal: c, aircraft: a, name: dcsDefaults(a)[0], number: 1, size: rule.perFlight, task: "CAS", objective: "", pos: 1, pack }); }}>+ {L.openFl}</button>
     </div>;
   };
   const group = (c: Coal, key: string, title: React.ReactNode, list: Fl[], rule: DynRule | undefined, pack: string | undefined, extra?: React.ReactNode, where?: string) => {
@@ -594,7 +592,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
         const lockAc = others && !staffHere;
         const used = Math.max(1, ...st.rows.filter((r) => r.flight === f.key && r.slot != null).map((r) => r.slot! + 1));
         const changed = fe.aircraft !== f.aircraft || fe.task !== f.task;
-        const acs = [...new Set([f.aircraft, ...(rule?.aircraft.length ? rule.aircraft : myAc.length ? myAc : ["F/A-18C", "F-16C", "A-10C II", "AH-64D"])])];
+        const acs = [...new Set([f.aircraft, ...(rule?.aircraft.length ? rule.aircraft : ALL_AIRCRAFT)])];
         const save = async () => {
           setBusy(true); setFeMsg("");
           const r = await fetch("/api/zone/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "flight-edit", flight: f.key, why: fe.why, patch: { name: fe.name, number: fe.number, size: fe.size, objective: fe.objective, aircraft: fe.aircraft, task: fe.task } }) }).catch(() => null);
@@ -632,7 +630,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
             <h3>{L.openFl}{pvp ? ` · ${T.coalLong[form.coal].toLowerCase()}` : ""}</h3>
             <p className="meta">{L.openD}</p>
             <div className="fld"><span>{L.aircraft} <small className="meta">({L.allowedMine})</small></span>
-              <div className="acs">{[...(formRule.aircraft.length ? formRule.aircraft : myAc.length ? myAc : ["F/A-18C", "F-16C", "A-10C II", "AH-64D"])].sort((x, y) => Number(ownsAircraft(y, modules)) - Number(ownsAircraft(x, modules))).map((a) =>
+              <div className="acs">{[...(formRule.aircraft.length ? formRule.aircraft : ALL_AIRCRAFT)].sort((x, y) => Number(ownsAircraft(y, modules)) - Number(ownsAircraft(x, modules))).map((a) =>
                 <button type="button" key={a} className={`chip${form.aircraft === a ? " on" : ""}`} onClick={() => setForm({ ...form, aircraft: a, name: dcsDefaults(a)[0] })}>{a}{ownsAircraft(a, modules) ? " ✓" : ""}</button>)}</div></div>
             <div className="wgrid2">
               <label>{L.callsign}<CallsignMenu aircraft={form.aircraft} access={ev.access ?? []} value={form.name} lang={lang} used={allFlights.map((f) => f.name)} onChange={(name) => setForm({ ...form, name })} /></label>
