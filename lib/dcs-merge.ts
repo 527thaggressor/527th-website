@@ -83,12 +83,15 @@ export function mergeDcs(tac: MissionStats | null, d: DcsSubset, who: Who, dec: 
   for (const s of d.sorties) { const cur = pilotRow.get(s.id); if (!cur || (cur.role !== "PILOT" && s.role === "PILOT")) pilotRow.set(s.id, s); }
   const dS = [...pilotRow.values()];
 
-  // 1 · Clocks: the take-offs of the same member in both files.
+  // 1 · Clocks: the take-offs of the same pilot on the same type in both files. The Tacview counts
+  // in the mission's own date and time (the date set in the editor), DCS in real UTC: the two can be
+  // months and hours apart (Day 10, 16/12: 7 months and 14 h). So no window: every pairing gives a
+  // difference, and the one most pairings agree on (within a minute) is the offset.
   const diffs: number[] = [];
-  for (const s of dS) { const m = who.ucid(s.ucid); const n = m && memberTac.get(m); if (!n) continue;
-    const c = T.sorties.filter((x) => x.pilot === n && Math.abs(x.t0 - s.t0) < 300_000).sort((a, b) => Math.abs(a.t0 - s.t0) - Math.abs(b.t0 - s.t0))[0];
-    if (c) diffs.push(s.t0 - c.t0); }
-  const off = diffs.length && Math.abs(median(diffs)) < 600_000 ? median(diffs) : 0;
+  for (const s of dS) { const m = who.ucid(s.ucid); const n = (m && memberTac.get(m)) || tacByNorm.get(norm(s.name)); if (!n) continue;
+    for (const x of T.sorties) if (x.pilot === n && acEq(x.ac, s.ac)) diffs.push(s.t0 - x.t0); }
+  let off = 0, best = 0;
+  for (const a of diffs) { const near = diffs.filter((b) => Math.abs(b - a) <= 60_000); if (near.length > best) { best = near.length; off = median(near); } }
   const at = (t: number) => (t ? t - off : t);
 
   // 2 · Sorties. A DCS pilot nobody knows, near a Tacview sortie of the same type: «Di chi è?».
