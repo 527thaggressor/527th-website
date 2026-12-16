@@ -154,3 +154,18 @@ test("LSO comment: only the calls stay", async () => {
   assert.equal(lsoCalls("LSO: GRADE:OK  : WIRE# 3"), "");
   assert.equal(lsoCalls("LSO: GRADE:(OK)  _LUL_X  (F)IM  WIRE# 2"), "_LUL_X (F)IM");
 });
+
+test("merge: Tacview on the mission's own date (months and hours away from the real UTC) still lines up", () => {
+  // Day 10 (16/12): the Tacview counted from 2026-05-08 06:17 (the editor's date), DCS from 2026-12-16 20:22 UTC.
+  const D = Date.parse("2026-12-16T20:00:00Z") - Date.parse("2026-05-08T05:55:00Z");
+  const sh = <T extends { at?: number; t0?: number; t1?: number }>(x: T) => ({ ...x, ...(x.at !== undefined ? { at: x.at - D } : {}), ...(x.t0 !== undefined ? { t0: x.t0 - D, t1: x.t1! - D } : {}) });
+  const old: MissionStats = { ...tac, start: tac.start - D, sorties: tac.sorties.map(sh), moments: tac.moments.map(sh), launches: tac.launches.map(sh), passes: tac.passes.map(sh) };
+  const s = subsetOf(doc, "S010", { name: "x_Stats.json", size: 700_000 });
+  const a = mergeDcs(tac, s, who, {}, stamp).stats, b = mergeDcs(old, s, who, {}, stamp).stats;
+  assert.equal(b.dcs!.offset, a.dcs!.offset + D / 1000);
+  assert.deepEqual(b.sorties.map((x) => [x.id, x.src]), a.sorties.map((x) => [x.id, x.src]));
+  const mo = (st: MissionStats) => st.moments.map((x) => [x.id.replace(/:\d{10,}$/, ""), x.src, !!x.hidden]);
+  assert.deepEqual(mo(b), mo(a));
+  assert.deepEqual(b.launches.map((x) => x.src), a.launches.map((x) => x.src));
+  assert.equal(b.review!.length, a.review!.length);
+});
