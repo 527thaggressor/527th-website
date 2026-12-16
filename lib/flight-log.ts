@@ -41,7 +41,7 @@ export type LogLanding = { e: number; p: number; id: string; at: number; ac: str
   /** For the trends (Tommy 12/12): level of each graded item, touchdown from the aiming point (m) and off the
    *  centreline (fraction of half the width), speed at the contact, the base; helicopters: slide (kt forward,
    *  kt right), from a hover or not, approach angle; the visual circuit (values, levels, track: m along the
-   *  runway from the threshold, m out to the circuit side, ft, s to the contact). */
+   *  runway from the threshold, m to the left of the runway (negative = right-hand circuit), ft, s to the contact). */
   it?: Record<string, number>; al?: number; cr?: number; /** Runway: name, and length, width, aiming point centre, TDZ end (m). */ rn?: string; rl?: [number, number, number, number]; kt?: number; base?: string; sv?: [number, number]; hk?: string; ang?: string;
   ci?: { f: "usaf" | "navy"; nb?: boolean; v: Record<string, number>; l: Record<string, number>; pts: [number, number, number, number][]; mk: Record<string, number> } };
 export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[]; landings: LogLanding[] };
@@ -491,12 +491,11 @@ export function totalRank(log: FlightLog, p: number, key: "sorties" | "hours" | 
 /** The visual circuit, small enough for the trends: values and levels of each item, the track every ~4 s. */
 function circuitTrend(l: RunwayLanding, P: Params, rw: ReturnType<typeof runwayOf>): LogLanding["ci"] {
   const c = rw && readCircuit(l, P, rw); if (!c) return undefined;
-  const side = Math.sign(c.dw.c === 0 ? -1 : c.pts.find((q) => Math.abs(q.c) > 800)?.c ?? -1) || -1;
   const step = Math.max(1, Math.round(c.pts.length / 60));
   const rel = (q?: { t: number }) => (q ? Math.round((q.t - c.td.t) * 10) / 10 : undefined);
   const mk: Record<string, number> = {}; for (const [k, q] of [["brk", c.brk], ["abeam", c.abeam], ["perch", c.perch], ["roll", c.roll]] as const) { const v = rel(q); if (v !== undefined) mk[k] = v; }
   return { f: c.fam, ...(c.nobreak ? { nb: true } : {}), v: Object.fromEntries(c.items.map((x) => [x.k, x.v])), l: Object.fromEntries(c.items.map((x) => [x.k, x.level])),
-    pts: c.pts.filter((_, i) => i % step === 0 || i === c.pts.length - 1).map((q) => [Math.round(q.a), Math.round(q.c * side), Math.round(q.h), Math.round((q.t - c.td.t) * 10) / 10]), mk };
+    pts: c.pts.filter((_, i) => i % step === 0 || i === c.pts.length - 1).map((q) => [Math.round(q.a), Math.round(-q.c), Math.round(q.h), Math.round((q.t - c.td.t) * 10) / 10]), mk };
 }
 
 /** Case I pattern from the break and Case III straight-in, small enough for the trends. */
