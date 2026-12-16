@@ -2,7 +2,7 @@
 // 16:9, blurred fill), short intro, "Mod in uso" (yellow label + box), the last
 // "Aggiornato" line (48 h) and the calendar links.
 import type { SquadEvent } from "@/lib/data";
-import { mapName } from "@/lib/dcs";
+import { mapName, PARTICIPANT_ROLES } from "@/lib/dcs";
 import type { Lang } from "@/lib/i18n";
 import { opsT } from "@/lib/ops-text";
 import { KIND_COLORS, endsAt } from "@/lib/ops";
@@ -14,8 +14,8 @@ import { eventTexts } from "@/lib/translate";
 import { DKS_TX } from "./dks-text";
 
 const TX = {
-  it: { mods: "Mod in uso", updated: "Aggiornato", ago: "", cancelled: "ANNULLATO", addCal: "Aggiungi al calendario", meetPlace: "Dove", duration: "Durata", none: "non specificata", camp: "Campagna", intel: "Intel della campagna", done: "Missione conclusa", inTime: "IN MISSIONE" },
-  en: { mods: "Mods in use", updated: "Updated", ago: "", cancelled: "CANCELLED", addCal: "Add to calendar", meetPlace: "Where", duration: "Duration", none: "not given", camp: "Campaign", intel: "Campaign Intel", done: "Mission over", inTime: "MISSION TIME" },
+  it: { openTo: "Aperto a", all: "tutti", mods: "Mod in uso", updated: "Aggiornato", ago: "", cancelled: "ANNULLATO", addCal: "Aggiungi al calendario", meetPlace: "Dove", duration: "Durata", none: "non specificata", camp: "Campagna", intel: "Intel della campagna", done: "Missione conclusa", inTime: "IN MISSIONE" },
+  en: { openTo: "Open to", all: "everyone", mods: "Mods in use", updated: "Updated", ago: "", cancelled: "CANCELLED", addCal: "Add to calendar", meetPlace: "Where", duration: "Duration", none: "not given", camp: "Campaign", intel: "Campaign Intel", done: "Mission over", inTime: "MISSION TIME" },
 };
 
 export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lang; google: string; ics: string }) {
@@ -48,14 +48,19 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
           {op.coals.length > 1 ? <>{pill(T.coal.blue, "b")}<span className="vs">vs</span>{pill(T.coal.red, "r")}</> : pill(T.coal.blue, "b")}
           {op.missionKind && pill(op.missionKind)}{op.era && pill(T.era[op.era])}{(op.wx ?? []).map((w) => pill(T.wx[w]))}
           {op.inTime && <span className="opl a">🕓 {op.inTime} {L.inTime}</span>}
+          {(() => { const names = (e.access ?? []).map((id) => PARTICIPANT_ROLES.find((r) => r[0] === id)?.[lang === "en" ? 2 : 1]).filter(Boolean); return <span className="opl a">{L.openTo}: {names.length ? names.join(" · ") : L.all}</span>; })()}
         </p>}
         {e.brief && <p className="lead brief"><Tr k="brief">{e.brief}</Tr></p>}
         {op.mods.length > 0 && <div className="modbox"><b>{L.mods}</b><ul>{op.mods.map((m) => <li key={m.name}>{m.name}{m.info && <> · {/^https?:\/\//.test(m.info) ? <a href={m.info} target="_blank" rel="noopener noreferrer">{m.info}</a> : <span className="meta">{m.info}</span>}</>}</li>)}</ul></div>}
         {recent && <p className="opupd"><b>{L.updated}</b> · {new Date(last.at).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })} · <Tr k="upd">{last.text}</Tr></p>}
-        <p className="addcal"><span className="meta">{L.addCal}:</span> <a className="btn s o" href={google} target="_blank" rel="noopener noreferrer">Google</a> <a className="btn s o" href={ics}>iCal</a></p>
-        <div className="opact"><OpsGuide lang={lang} host={false} topic={over && !e.cancelled ? "after" : "event"} label={lang === "en" ? (over ? "After the mission guide" : "Event guide") : over ? "Guida al dopo missione" : "Guida all'evento"} /></div>
       </div>
-      {e.image && <CoverZoom src={e.image} alt={e.title} />}
+      <div className="opside">
+        {e.image && <CoverZoom src={e.image} alt={e.title} />}
+        <div className="opact">
+          <details className="calmenu"><summary className="btn s">📅 {L.addCal} ▾</summary><div><a href={google} target="_blank" rel="noopener noreferrer">Google Calendar</a><a href={ics}>iCal (Apple, Outlook)</a></div></details>
+          <OpsGuide lang={lang} host={false} topic={over && !e.cancelled ? "after" : "event"} label={lang === "en" ? "Guide" : "Guida"} />
+        </div>
+      </div>
     </header>
     </TranslateScope>
   );

@@ -20,6 +20,8 @@ async function bot(path: string, method: string, body?: unknown): Promise<Respon
 }
 
 export type Dm = { title: string; text: string; url?: string; color?: number; button?: string;
+  /** Richer embeds ("Iscrizione confermata", Tommy 16/12): header, corner logo, fields, more link buttons. */
+  author?: string; logo?: string; fields?: { name: string; value: string; inline?: boolean }[]; links?: { label: string; url: string }[];
   /** Buttons answered by the bot (app/api/discord/interactions), before the link: Modifica volo (Tommy 14/12). */
   actions?: { id: string; label: string; style: 3 | 4 }[] };
 /** One DM (an embed with a link button). False when the bot can't write to that person (DMs closed). */
@@ -28,8 +30,10 @@ export async function dm(user: string, m: Dm): Promise<boolean> {
   if (!ch?.ok) return false;
   const { id } = (await ch.json()) as { id: string };
   const r = await bot(`/channels/${id}/messages`, "POST", {
-    embeds: [{ title: m.title.slice(0, 256), description: m.text.slice(0, 4000), color: m.color ?? RED, url: m.url }],
-    components: m.url || m.actions?.length ? [{ type: 1, components: [...(m.actions ?? []).map((a) => ({ type: 2, style: a.style, label: a.label, custom_id: a.id })), ...(m.url ? [{ type: 2, style: 5, label: m.button ?? "Apri sul sito", url: m.url }] : [])] }] : [],
+    embeds: [{ title: m.title.slice(0, 256), description: m.text.slice(0, 4000), color: m.color ?? RED, url: m.url,
+      ...(m.author ? { author: { name: m.author, icon_url: m.logo } } : {}), ...(m.logo ? { thumbnail: { url: m.logo } } : {}),
+      ...(m.fields?.length ? { fields: m.fields.slice(0, 25).map((f) => ({ name: f.name.slice(0, 256), value: (f.value || "-").slice(0, 1024), inline: f.inline ?? true })) } : {}) }],
+    components: m.url || m.actions?.length || m.links?.length ? [{ type: 1, components: [...(m.actions ?? []).map((a) => ({ type: 2, style: a.style, label: a.label, custom_id: a.id })), ...(m.url ? [{ type: 2, style: 5, label: m.button ?? "Apri sul sito", url: m.url }] : []), ...(m.links ?? []).slice(0, 3).map((l) => ({ type: 2, style: 5, label: l.label, url: l.url }))] }] : [],
   });
   return !!r?.ok;
 }
@@ -90,6 +94,38 @@ export async function notifyFreed(user: string, ev: SquadEvent, seat: string, un
     return lang === "en"
       ? { title: `🟢 Seat free · ${ev.title}`, text: `**${seat}** is free. It's held for you until ${t} (Italian time): confirm it on the site, then it's open to everyone.`, url: url(ev, lang, "#voli"), color: GREEN, button: "Confirm the seat" }
       : { title: `🟢 Posto libero · ${ev.title}`, text: `Si è liberato **${seat}**. È tenuto per te fino alle ${t}: confermalo sul sito, poi è libero per tutti.`, url: url(ev, lang, "#voli"), color: GREEN, button: "Conferma il posto" };
+  });
+}
+
+/** "Iscrizione confermata" (Tommy 16/12, version B): the seat you took, with the ATO line in a code block. */
+export async function notifyConfirmed(user: string, ev: SquadEvent, opened: import("./db/signups.ts").ExtraFlight[], key: string, slot: number) {
+  const { seatInfo } = await import("./ato.ts");
+  const s = seatInfo(ev, opened, key, slot);
+  if (!s || !ev.op) return;
+  const t = Math.floor(Date.parse(ev.date) / 1000), meet = t - 15 * 60;
+  const hours = ev.op.hours;
+  const logo = `${SITE()}${ev.op.kind === "training" ? "/img/embed-school.png" : "/img/embed-527th.png"}`;
+  const brief = ev.op.files.find((f) => f.slot);
+  await dmMany([user], "confirm", (lang) => {
+    const en = lang === "en";
+    const task = [s.task, s.task2].filter(Boolean).join(" / ") + (s.objective ? ` · ${s.objective}` : "");
+    const fields = [
+      { name: en ? "Flight" : "Volo", value: `${s.flight}${s.lead ? " · Lead" : ""}` },
+      { name: en ? "Aircraft" : "Velivolo", value: s.aircraft },
+      { name: "Task", value: task },
+      ...(s.pack ? [{ name: en ? "Package" : "Pacchetto", value: `${s.pack}${s.mc ? ` · MC ${s.mc}${s.mcMe ? (en ? " (you)" : " (tu)") : ""}` : ""}` }] : []),
+      { name: en ? "When" : "Quando", value: `<t:${t}:F>` },
+      { name: en ? "Duration" : "Durata", value: hours ? (en ? `${hours} h` : `${String(hours).replace(".", ",")} ${hours === 1 ? "ora" : "ore"}`) : (en ? "Not given" : "Non specificata") },
+      { name: en ? "Briefing on Discord" : "Ritrovo su Discord", value: `<t:${meet}:t>` },
+    ];
+    return {
+      author: "527th Aggressor Squadron · Flight Ops", logo, color: GREEN,
+      title: `✅ ${en ? "Sign-up confirmed" : "Iscrizione confermata"}`,
+      text: `**${ev.title}**\n\`\`\`\n${s.lines.join("\n")}\n\`\`\``,
+      fields, url: url(ev, lang), button: en ? "Open the event" : "Apri l'evento",
+      links: [{ label: en ? "Add to calendar" : "Aggiungi al calendario", url: `${SITE()}/api/events/${ev.id}/ics?lang=${lang}` },
+        ...(brief ? [{ label: en ? "Open the briefing" : "Apri il briefing", url: url(ev, lang, "#file") }] : [])],
+    };
   });
 }
 

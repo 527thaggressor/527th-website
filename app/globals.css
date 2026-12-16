@@ -1794,6 +1794,12 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .fold[open]>summary::before{content:"▾"}
 .fold>summary:hover{border-color:#55585f}
 .fold[open]>summary{margin-bottom:12px}
+/* Gruppo aperto = contenuto dentro un riquadro unico insieme al titolo (Tommy 16/12, vale per tutto il sito; l'albero di Pubblicazioni .pf resta com'è) */
+.fold:not(.pf)[open]{border:1px solid var(--line);border-radius:2px}
+.fold:not(.pf)[open]>summary{border:0;border-bottom:1px solid var(--line);border-radius:0;margin-bottom:0}
+.fold:not(.pf)[open]>:not(summary){margin-left:12px;margin-right:12px}
+.fold:not(.pf)[open]>summary+*{margin-top:12px}
+.fold:not(.pf)[open]>:last-child{margin-bottom:12px}
 .fold-n{font:600 11px var(--text);letter-spacing:0;padding:1px 7px;border-radius:2px;background:rgba(236,27,48,.12);border:1px solid var(--red);color:#fff}
 /* Titolo di sezione apribile (livello sopra .fold): font dei titoli, freccina rossa. Numero .fold-n solo se la
    sezione contiene direttamente le voci; se contiene sottosezioni, niente numero (Tommy 11/12). */

@@ -7,11 +7,12 @@ import type { SquadEvent } from "./data.ts";
 import type { SignupRow, SignupState, ExtraFlight } from "./db/signups.ts";
 import type { Coal, OpData, OpFlight } from "./ops.ts";
 import { fitsSeat } from "./allies.ts";
+import { ruleOf } from "./ops.ts";
 
 export type Hold = { target: string; slot: number; user: string; until: string };
 export type OpState = SignupState & { reserves: { target: string; user: string; name: string; at: string }[]; holds: Hold[] };
 export type OpAction = { act?: string; rsvp?: string; coal?: string; flight?: string; slot?: number; target?: string; on?: boolean;
-  open?: { aircraft?: string; name?: string; number?: number; size?: number; task?: string; objective?: string; pos?: number } };
+  open?: { aircraft?: string; name?: string; number?: number; size?: number; task?: string; objective?: string; pos?: number; pack?: string } };
 export type OpResult = { ok: true; freed?: { target: string; slot: number; label: string } } | { ok: false; error: "bad" | "taken" | "closed" | "coal" | "held" | "access" | "full" | "reserved" | "dks" };
 
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\x00-\x1f]/g, "").trim().slice(0, n) : "");
@@ -21,7 +22,7 @@ export const supportKey = (id: string) => `s:${id}`;
 export function seatsOf(op: OpData, st: SignupState) {
   const out: { key: string; coal: Coal; size: number; label: string; for?: string }[] = [];
   for (const f of op.fixed) out.push({ key: f.id, coal: f.coal, size: f.size, label: `${f.name} ${f.number}`, for: f.for });
-  for (const f of st.flights) { const c = (f.coal as Coal) ?? "blue"; out.push({ key: f.key, coal: c, size: f.size, label: `${f.name} ${f.number}`, for: op.dyn.find((r) => r.coal === c)?.for }); }
+  for (const f of st.flights) { const c = (f.coal as Coal) ?? "blue"; out.push({ key: f.key, coal: c, size: f.size, label: `${f.name} ${f.number}`, for: (ruleOf(op, c, f.pack) ?? op.dyn.find((r) => r.coal === c))?.for }); }
   for (const s of op.support) out.push({ key: supportKey(s.id), coal: s.coal, size: 1, label: `${s.role} ${s.callsign}${s.number ? ` ${s.number}` : ""}`.trim(), for: s.for });
   return out;
 }
@@ -49,7 +50,8 @@ export function mayJoin(ev: SquadEvent, level: string, roles: string[] = []) {
 /** Applies one action; returns what to write. Pure: the route reads and writes the database. */
 /** `admin`: the editor or an officer/warrant moving someone else (Tommy 6/12): may change coalition in PvP and ignores holds. */
 /** `who.level`/`who.roles`: for the seats kept for the squadron or one group (Tommy 8/12); without them nothing is checked. */
-export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: string; level?: string; roles?: string[] }, b: OpAction, now = Date.now(), admin = false):
+/** `who.coal`: PvP campaign with "Coalizione nella campagna: Bloccata" (Tommy 15/12): the coalition picked on an earlier day. */
+export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: string; level?: string; roles?: string[]; coal?: Coal }, b: OpAction, now = Date.now(), admin = false):
   | { ok: false; error: Exclude<OpResult, { ok: true }>["error"] }
   | { ok: true; row: SignupRow; flight?: ExtraFlight; reserve?: { target: string; on: boolean }; clearReserves?: boolean; freed?: { target: string; slot: number; label: string }; takeHold?: Hold } {
   const op = ev.op!;
@@ -70,7 +72,8 @@ export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: str
     const seat = seats.find((s) => s.key === row.flight);
     return seat && st.reserves.some((r) => r.target === row.flight && r.user !== who.id) ? { target: row.flight, slot: row.slot, label: seat.label } : undefined;
   };
-  const coalOk = (c: Coal) => admin || !pvp || !row.coal || row.coal === c;
+  const fixedCoal = row.coal ?? (op.coalLock ? who.coal : undefined) ?? null;
+  const coalOk = (c: Coal) => admin || !pvp || !fixedCoal || fixedCoal === c;
   const forOk = (f?: string) => admin || who.level === undefined || fitsSeat(f, who);
   switch (b.act) {
     case "rsvp": {
@@ -111,11 +114,12 @@ export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: str
     case "open": {
       const o = b.open ?? {};
       const coal = (b.coal === "red" ? "red" : "blue") as Coal;
-      const rule = op.dyn.find((r) => r.coal === coal);
+      const pack = clip(o.pack, 40) || undefined;
+      const rule = ruleOf(op, coal, pack);
       if (!rule) return { ok: false, error: "bad" };
       if (!coalOk(coal)) return { ok: false, error: "coal" };
       if (!forOk(rule.for)) return { ok: false, error: "reserved" };
-      const opened = st.flights.filter((f) => (f.coal ?? "blue") === coal).length;
+      const opened = st.flights.filter((f) => (f.coal ?? "blue") === coal && (f.pack ?? "") === (pack ?? "")).length;
       if (rule.max != null && opened >= rule.max) return { ok: false, error: "full" };
       const aircraft = clip(o.aircraft, 40), name = clip(o.name, 40), task = clip(o.task, 40) || "Training", objective = clip(o.objective, 200) || undefined;
       const number = Math.floor(Number(o.number) || 0), size = Math.min(rule.perFlight, Math.max(1, Math.floor(Number(o.size) || rule.perFlight))), pos = Math.floor(Number(o.pos) || 1) - 1;
@@ -123,7 +127,7 @@ export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: str
       if (rule.aircraft.length && !rule.aircraft.includes(aircraft)) return { ok: false, error: "bad" };
       const all: { name: string; number: number }[] = [...op.fixed, ...st.flights];
       if (all.some((f) => f.name.toLowerCase() === name.toLowerCase() && f.number === number)) return { ok: false, error: "taken" };
-      const flight: ExtraFlight = { key: `o${Math.random().toString(36).slice(2, 9)}`, name, number, aircraft, task, size, by: who.id, coal, objective };
+      const flight: ExtraFlight = { key: `o${Math.random().toString(36).slice(2, 9)}`, name, number, aircraft, task, size, by: who.id, coal, objective, pack };
       const freed = freeing();
       Object.assign(row, { flight: flight.key, slot: pos, rsvp: "yes", coal: pvp ? coal : row.coal ?? coal });
       return { ok: true, row, flight, freed };
@@ -132,7 +136,7 @@ export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: str
       // PvP: the coalition is for good (only before any seat or reserve).
       const c = b.coal === "red" ? "red" : b.coal === "blue" ? "blue" : null;
       if (!c || !pvp || !op.coals.includes(c)) return { ok: false, error: "bad" };
-      if (row.coal && row.coal !== c) return { ok: false, error: "coal" };
+      if (fixedCoal && fixedCoal !== c) return { ok: false, error: "coal" };
       row.coal = c;
       if (!row.rsvp) row.rsvp = "yes";
       return { ok: true, row };
