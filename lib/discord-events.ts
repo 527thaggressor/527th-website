@@ -257,7 +257,7 @@ async function imageData(ev: SquadEvent): Promise<string | null> {
   } catch { return null; }
 }
 
-/** Sync job: one reminder per event, an hour before the start (with the muster time), tagging who said yes. */
+/** Sync job: DM reminders (3 h and 15 min before) to who said yes, seat nudges, announcements due, debrief DMs, buttons off at the end. */
 export async function sendReminders(now = Date.now()): Promise<number> {
   if (!process.env.DISCORD_BOT_TOKEN) return 0;
   const [{ listEvents, setEventMeta }, { readSignups }, { listChannels, targetsOf, eventChannels }] = await Promise.all([import("./db/events.ts"), import("./db/signups.ts"), import("./discord-channels.ts")]);
@@ -278,6 +278,7 @@ export async function sendReminders(now = Date.now()): Promise<number> {
     if (remind && e.published && !e.event.cancelled && !e.meta.dm15 && left > 0 && left <= 25) {
       await setEventMeta(e.id, { dm15: new Date(now).toISOString() });
       const st = await readSignups(e.id);
+      sent++;
       try { await (await import("./notify.ts")).notifyReminder(st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id), e.event); } catch { /* bot down */ }
     }
     // "Posto da scegliere" (Tommy 11/12): confirmed without a seat, every 24 h (8:00–24:00) until the deadline.
@@ -324,22 +325,7 @@ export async function sendReminders(now = Date.now()): Promise<number> {
       await setEventMeta(e.id, { closed: new Date(now).toISOString() });
       continue;
     }
-    if (!e.published || e.event.cancelled || e.meta.reminded || left <= 0 || left > 60) continue;
-    if (e.event.op?.dks && (!e.event.op.dks.announce || !e.meta.message)) continue;   // DKS reminds in its own channel
-    const st = await readSignups(e.id);
-    const ids = st.rows.filter((r) => r.rsvp === "yes" && /^\d{15,21}$/.test(r.id)).map((r) => r.id);
-    const unix = Math.floor(start / 1000);
-    const content = [
-      `⏰ **${e.event.title}** <t:${unix}:R>${e.event.server ? ` · ${e.event.server}` : ""}`,
-      e.event.muster ? `Ritrovo su Discord ${e.event.muster} minuti prima (<t:${unix - e.event.muster * 60}:t>).` : "",
-      ids.map((id) => `<@${id}>`).join(" "),
-    ].filter(Boolean).join("\n");
-    // The reminder goes to the first channel only, so nobody is tagged twice.
-    const r = await bot(`/channels/${e.meta.channel ?? targetsOf(e.event.op?.channels, channels)[0]}/messages`, "POST", {
-      content, allowed_mentions: { users: ids.slice(0, 100) },
-      ...(e.meta.message ? { message_reference: { message_id: e.meta.message, fail_if_not_exists: false } } : {}),
-    });
-    if (r?.ok) { await setEventMeta(e.id, { reminded: new Date(now).toISOString() }); sent++; }
+    // No reminder in the channel any more, tagging who said yes (Tommy 14/12/2026): only the DMs above.
   }
   return sent;
 }

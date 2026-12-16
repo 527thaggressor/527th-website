@@ -10,14 +10,23 @@ export type Era = "ww2" | "ecw" | "lcw" | "modern";
 export type Wx = "clear" | "cloudy" | "rain" | "snow" | "fog" | "dust";
 
 /** A flight the editor builds (fixed seats). */
-export type OpFlight = { id: string; coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective?: string; for?: string };
+export type OpFlight = { id: string; coal: Coal; aircraft: string; name: string; number: number; size: number; task: string; objective?: string; for?: string;
+  /** Package (Tommy 16/12): the pack it belongs to, the secondary task, the manual flight digits of the squawk ("05" = P05N). */
+  pack?: string; task2?: string; sq?: string };
+/** A package (Tommy 16/12): flights grouped under one Mission Commander (n°1 of the `mc` flight) and one squawk digit.
+ *  `p`: the first squawk digit chosen by hand (0-7); none = automatic. */
+export type Pack = { id: string; coal: Coal; name: string; mc?: string; p?: number };
 // for (Tommy 8/12): who the seats are kept for: "527" the squadron, a group's role id, none = everyone invited (lib/allies.ts).
 /** Dynamic flights of one coalition: up to `max` flights (null = no limit), `perFlight` aircraft each, from the allowed list. */
-export type DynRule = { coal: Coal; max: number | null; perFlight: number; aircraft: string[]; for?: string };
+export type DynRule = { coal: Coal; max: number | null; perFlight: number; aircraft: string[]; for?: string; pack?: string };
+// pack (Tommy 16/12): dynamic flights may live inside a package; one rule per coalition and package.
 /** A flight opened by a pilot in a dynamic event (stored with the sign-ups). */
 export type OpenFlight = OpFlight & { by: string };
 /** Support role (Commander, AWACS, ATC, JTAC, Istruttore…). */
-export type Support = { id: string; coal: Coal; role: string; callsign: string; number?: number; station: string; for?: string };
+export type Support = { id: string; coal: Coal; role: string; callsign: string; number?: number; station: string; for?: string;
+  /** Tommy 16/12: package it works with (not for ATC and Commander), a note, the person assigned by hand (Discord id + name).
+   *  `station` is the "Posizione": required for ATC (Ground, Tower, Approach, Radar or typed), optional for the others. */
+  pack?: string; note?: string; who?: string; whoName?: string };
 /** A file of the event: briefing slots first, then the rest; who can open it before the end. */
 export type Vis = "all" | Coal;
 export type Slot = "brief" | "brief-blue" | "brief-red";
@@ -43,6 +52,7 @@ export type OpData = {
   inTime?: string; wx?: Wx[];
   fixed: OpFlight[];
   dyn: DynRule[];
+  packs?: Pack[];                // packages (Tommy 16/12); none = flights listed as fixed / dynamic
   support: Support[];
   files: EvFile[];
   mods: Mod[];
@@ -66,6 +76,14 @@ export type OpData = {
   seatBy?: import("./seat-nudge.ts").SeatBy;
   /** JATF operation imported from a Tacview (Tommy 12/12): the event's page on the JATF site, optional. */
   jatfUrl?: string;
+  /** PvP (Tommy 15/12): "Visibilità dei voli" = only your own coalition's flights and roles, after picking it. */
+  ownSide?: boolean;
+  /** PvP: when the other coalition's files, flights and roles open to everyone, and whether that opens the whole campaign. */
+  unlock?: { when: "campaign" | "mission" | "date" | "never"; at?: string; scope?: "mission" | "campaign" };
+  /** PvP campaign: the coalition picked on the first day holds for the whole campaign. */
+  coalLock?: boolean;
+  /** "Chiudi la campagna" (Tommy 15/12): when the campaign was closed (written on every day of it). */
+  campaignClosed?: string;
 };
 /** An event made from a planner op (DKS). Date, duration, map, flights, seats and answers are the planner's,
  *  re-read every 10 minutes by the sync (lib/planner-events.ts); the rest is the site's. */
@@ -148,18 +166,42 @@ export const roleName = (r: string, lang: string) => (lang === "en" && /^istrutt
 export type Seats = { taken: number; total: number | null; fixedTotal: number; dynFlights: number; dynMax: number | null };
 export function seats(d: Pick<OpData, "fixed" | "dyn">, coal: Coal, open: OpenFlight[], taken: number): Seats {
   const fixedTotal = d.fixed.filter((f) => f.coal === coal).reduce((n, f) => n + f.size, 0);
-  const rule = d.dyn.find((r) => r.coal === coal);
+  const rules = d.dyn.filter((r) => r.coal === coal);
   const dynFlights = open.filter((f) => f.coal === coal).length;
-  const dynMax = rule ? rule.max : 0;
-  const total = !rule ? fixedTotal : rule.max == null ? null : fixedTotal + rule.max * rule.perFlight;
+  const dynMax = !rules.length ? 0 : rules.some((r) => r.max == null) ? null : rules.reduce((n, r) => n + (r.max ?? 0), 0);
+  const total = !rules.length ? fixedTotal : dynMax == null ? null : fixedTotal + rules.reduce((n, r) => n + (r.max ?? 0) * r.perFlight, 0);
   return { taken, total, fixedTotal, dynFlights, dynMax };
 }
+/** The dynamic-flight rule of a coalition and package ("" or none = outside any package). */
+export const ruleOf = (d: Pick<OpData, "dyn">, coal: Coal, pack?: string) => d.dyn.find((r) => r.coal === coal && (r.pack ?? "") === (pack ?? ""));
 /** "7/12" with a limit, just "7" without one. */
 export const seatLabel = (s: Seats) => (s.total == null ? String(s.taken) : `${s.taken}/${s.total}`);
 
 /** When the mission is over: start + duration, or + 6 h when the duration isn't given. */
 export const endsAt = (startIso: string, hours: number | null | undefined) => Date.parse(startIso) + (hours ?? 6) * 3600_000;
 export const isOver = (startIso: string, hours: number | null | undefined, now = Date.now()) => now >= endsAt(startIso, hours);
+
+/** PvP (Tommy 15/12): when the other coalition's files, flights and roles open to everyone; null = not (yet).
+ *  "A fine campagna" waits for "Chiudi la campagna"; events made before the option open at the end of the mission. */
+export function unlockAt(op: Pick<OpData, "unlock" | "campaign" | "campaignClosed" | "hours">, startIso: string): number | null {
+  const u = op.unlock ?? { when: "mission" };
+  if (u.when === "never") return null;
+  if (u.when === "date") return u.at && !isNaN(Date.parse(u.at)) ? Date.parse(u.at) : null;
+  if (u.when === "campaign" && op.campaign) return op.campaignClosed ? Date.parse(op.campaignClosed) : null;
+  return endsAt(startIso, op.hours);
+}
+/** Is the other coalition open now? Also when another day of the same campaign that opens "Tutta la campagna" has opened. */
+/** When the other coalition opens (files, flights and roles), also through a campaign day that unlocks the whole campaign; null = not (yet) known. */
+export function sideOpenAt(op: OpData, startIso: string, siblings: { date: string; op?: OpData }[] = []): number | null {
+  const times = [unlockAt(op, startIso)];
+  if (op.campaign) for (const x of siblings) if (x.op && x.op !== op && x.op.campaign?.name === op.campaign.name && x.op.unlock?.scope === "campaign") times.push(unlockAt(x.op, x.date));
+  const ok = times.filter((t): t is number => t != null);
+  return ok.length ? Math.min(...ok) : null;
+}
+export function sideOpen(op: OpData, startIso: string, siblings: { date: string; op?: OpData }[] = [], now = Date.now()): boolean {
+  const t = sideOpenAt(op, startIso, siblings);
+  return t != null && now >= t;
+}
 
 /** Can this person open the file now? Everyone after the end; before, coalition files only for that coalition (staff always). */
 export function canOpen(f: EvFile, my: Coal | null, over: boolean, all: boolean) {

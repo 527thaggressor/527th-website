@@ -12,13 +12,15 @@ import { opEmbed } from "@/lib/embed";
 import { dcsDefaults } from "@/lib/callsigns";
 import { opsT } from "@/lib/ops-text";
 import {
-  WX, KIND_COLORS, COAL_COLORS, SUPPORT_ROLES, roleName, SITUATION_ROOM, coalRule, missionRule, eventFolder, meetingFolder, SUBFOLDER, noticesFor, newId,
-  type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Slot, type Vis, type Meeting, type AgendaItem,
+  TASKS, WX, KIND_COLORS, COAL_COLORS, SUPPORT_ROLES, roleName, SITUATION_ROOM, coalRule, missionRule, eventFolder, meetingFolder, SUBFOLDER, noticesFor, newId,
+  type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type Pack, type EvFile, type Mod, type OpData, type Slot, type Vis, type Meeting, type AgendaItem,
 } from "@/lib/ops";
-import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, draftFromPlanner, type Draft } from "@/lib/op-draft";
+import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, draftFromPlanner, type Draft, type SupportRow } from "@/lib/op-draft";
 import { SEAT_BY_DEFAULT, SEAT_BY_HOURS, type SeatBy } from "@/lib/seat-nudge";
 import type { PlannerOp } from "@/lib/planners/types";
 import { DKS_TX } from "./dks-text";
+import { PK_TX, NATO, ATC_POS } from "./pack-text";
+import { squawks, modes1, freeFlightCodes } from "@/lib/squawk";
 export { toEventV2, fromEvent, EMPTY, type Draft };
 import { useMe } from "../Zone";
 import { DiscordEmbed, previewEmoji } from "../DiscordEmbed";
@@ -52,12 +54,15 @@ function shrink(f: File): Promise<string> {
     img.src = url;
   });
 }
+/** An ISO time as the value of a datetime-local input in the event's time zone. */
+const localInput = (iso: string, tz: string) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour === "24" ? "00" : p.hour}:${p.minute}`; };
 const kb = (n?: number) => (n == null ? "" : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`);
 type Past = { id: string; title: string; date: string; kind?: Kind; campaign?: { name: string; day: number } };
 
 export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: string; labels: { copy: string; copied: string; post: string; note: string; staffOnly: string } }) {
   const me = useMe();
   const T = opsT(lang), w = T.wiz;
+  const P = PK_TX[lang];
   const [d, setD] = useState<Draft>(EMPTY);
   const [step, setStep] = useState(0);
   const [id, setId] = useState("");
@@ -90,6 +95,9 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const loadAto = () => fetch("/api/zone/dks/ops", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { linked: false, ops: [], error: "http" })).then(setAto).catch(() => setAto({ linked: false, ops: [], error: "net" }));
   useEffect(() => { if (mode !== "normal" && !ato) loadAto(); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cWho, setCWho] = useState("");
+  const [closed, setClosed] = useState<string[]>([]);       // packages folded in step 3
+  const [renaming, setRenaming] = useState("");
+  const [dynEdit, setDynEdit] = useState("");
   useEffect(() => { fetch("/api/zone/admin/discord-channels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setServers(eventServers(j.servers))).catch(() => {}); }, []);
   useEffect(() => {
     const q = new URLSearchParams(location.search).get("id");
@@ -162,15 +170,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
 
   // ——— flights ———
   const setFl = (fid: string, p: Partial<OpFlight>) => set({ fixed: d.fixed.map((f) => (f.id === fid ? { ...f, ...p } : f)) });
-  const addFl = (coal: Coal) => {
-    const last = [...d.fixed].reverse().find((f) => f.coal === coal);
-    const base = flight(coal, last?.aircraft);
-    const used = d.fixed.filter((f) => f.name === base.name).map((f) => f.number);
-    set({ fixed: [...d.fixed, { ...base, task: last?.task ?? base.task, number: [1, 2, 3, 4, 5, 6, 7, 8, 9].find((n) => !used.includes(n)) ?? 1 }] });
-  };
-  const rule = (coal: Coal): DynRule => d.dyn.find((r) => r.coal === coal) ?? { coal, max: 4, perFlight: 4, aircraft: [] };
-  const setRule = (coal: Coal, p: Partial<DynRule>) => set({ dyn: [...d.dyn.filter((r) => r.coal !== coal), { ...rule(coal), ...p }] });
-  const setSup = (sid: string, p: Partial<Support>) => set({ support: d.support.map((s) => (s.id === sid ? { ...s, ...p } : s)) });
+  const setSup = (sid: string, p: Partial<SupportRow>) => set({ support: d.support.map((s) => (s.id === sid ? { ...s, ...p } : s)) });
 
   // ——— files: uploaded at once to Hangar > Operazioni/<event> (the other files in the "File" subfolder) ———
   const addFiles = async (list: FileList | null, slot?: Slot) => {
@@ -354,13 +354,38 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
         <label>{w.theatre}<select value={d.theatre} onChange={(e) => set({ theatre: e.target.value })}>{MAPS.map((m) => <option key={m.name} value={m.name}>{mapName(m.name, lang)}</option>)}</select></label>
         <label>{w.inTime}<input type="time" value={d.inTime} onChange={(e) => set({ inTime: e.target.value })} /></label>
       </div>
-      <div className="gsec" data-guide="wiz-when/coals">
-      <p className="wlab">{w.coals}</p>
-      <div className="wrow">{(["blue", "red"] as Coal[]).map((c) => <button type="button" key={c} className={`pill c-${c}${d.coals.includes(c) ? " on" : ""}`} aria-pressed={d.coals.includes(c)} onClick={() => toggleCoal(c)}>{T.coal[c]}</button>)}</div>
-      {warn("coals")}
-      <p className="wlab">{w.mission}</p>
-      {chips((d.kind === "training" ? ["Training", "PvE", "PvP", "PvPvE"] : ["PvE", "PvP", "PvPvE"]) as MissionKind[], (k) => d.missionKind === k, setMission, (k) => k)}
-      {warn("mission")}
+      <div className="wblk" data-guide="wiz-when/coals">
+        <div className="wblkh"><b>{P.coalsH}</b><span className="meta">{d.coals.length > 1 ? P.coalsPvp : P.coalsPve}</span></div>
+        <div className="grp">
+          <div className="grpr"><b>{w.coals}</b><div><div className="wrow">{(["blue", "red"] as Coal[]).map((c) => <button type="button" key={c} className={`pill c-${c}${d.coals.includes(c) ? " on" : ""}`} aria-pressed={d.coals.includes(c)} onClick={() => toggleCoal(c)}>{T.coal[c]}</button>)}</div>{warn("coals")}</div></div>
+          <div className="grpr"><b>{w.mission}</b><div>{chips((d.kind === "training" ? ["Training", "PvE", "PvP", "PvPvE"] : ["PvE", "PvP", "PvPvE"]) as MissionKind[], (k) => d.missionKind === k, setMission, (k) => k)}{warn("mission")}</div></div>
+          {d.coals.length > 1 && (() => {
+            const un = d.unlock ?? { when: d.kind === "campaign" ? "campaign" : "mission", scope: "mission" as const };
+            const setUn = (p: Partial<NonNullable<Draft["unlock"]>>) => set({ unlock: { ...un, ...p } });
+            const endTxt = d.date ? localTime(new Date(new Date(ev.date).getTime() + (d.hours ?? 6) * 3600e3).toISOString(), lang, d.tz) : "";
+            const opt = (on: boolean, label: string, click: () => void, note?: React.ReactNode) => <div className="grpo"><button type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} onClick={click}>{label}</button>{note && <span className="meta">{note}</span>}</div>;
+            return <>
+              <div className="grpr"><b>{P.vis}</b><div>
+                {opt(!d.ownSide, P.visAll, () => set({ ownSide: undefined }), P.visAllD)}
+                {opt(!!d.ownSide, P.visOwn, () => set({ ownSide: true }), P.visOwnD)}
+              </div></div>
+              <div className="grpr"><b>{P.unlock}<small>{P.unlockS}</small></b><div>
+                {d.kind === "campaign" && opt(un.when === "campaign", P.unCamp, () => setUn({ when: "campaign" }), P.unCampD)}
+                {opt(un.when === "mission", P.unMis, () => setUn({ when: "mission" }), endTxt)}
+                {opt(un.when === "date", P.unDate, () => setUn({ when: "date" }), un.when === "date" && <input type="datetime-local" value={un.at ? localInput(un.at, d.tz) : ""} onChange={(e) => { const v = e.target.value; setUn({ at: v ? zonedIso(v.slice(0, 10), v.slice(11, 16), d.tz) : undefined }); }} />)}
+                {opt(un.when === "never", P.unNever, () => setUn({ when: "never" }), P.unNeverD)}
+              </div></div>
+              {d.kind === "campaign" && <div className="grpr"><b>{P.scope}</b><div>
+                {opt((un.scope ?? "mission") === "mission", P.scMis, () => setUn({ scope: "mission" }))}
+                {opt(un.scope === "campaign", P.scCamp, () => setUn({ scope: "campaign" }), P.scCampD)}
+              </div></div>}
+              {d.kind === "campaign" && <div className="grpr"><b>{P.lock}</b><div>
+                {opt(d.coalLock !== false, P.lockOn, () => set({ coalLock: undefined }), P.lockOnD)}
+                {opt(d.coalLock === false, P.lockOff, () => set({ coalLock: false }), P.lockOffD)}
+              </div></div>}
+            </>;
+          })()}
+        </div>
       </div>
       <div className="gsec" data-guide="wiz-when/extra">
       <p className="wlab">{w.era}</p>
@@ -371,63 +396,185 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     </>}
   </>;
 
+  // ——— Voli e ruoli (Tommy 16/12): flights grouped by package, Mode 1 and squawk, support roles as a table ———
+  const sqm = squawks({ fixed: d.fixed, packs: d.packs, coals: d.coals });
+  const m1 = modes1({ fixed: d.fixed }, [], (t) => TASKS.some((x) => x.id.toLowerCase() === t.trim().toLowerCase()));
+  const packsOf = (coal: Coal) => (d.packs ?? []).filter((k) => k.coal === coal);
+  const setPack = (pid: string, p: Partial<Pack>) => set({ packs: (d.packs ?? []).map((k) => (k.id === pid ? { ...k, ...p } : k)) });
+  const addPack = (coal: Coal) => {
+    const used = new Set((d.packs ?? []).map((k) => k.name));
+    const name = NATO.find((n) => !used.has(n)) ?? `${(d.packs ?? []).length + 1}`;
+    set({ packs: [...(d.packs ?? []), { id: newId("p"), coal, name }] });
+  };
+  const delPack = (pid: string) => set({
+    packs: (d.packs ?? []).filter((k) => k.id !== pid),
+    fixed: d.fixed.map((f) => (f.pack === pid ? { ...f, pack: undefined, sq: undefined } : f)),
+    dyn: d.dyn.filter((r) => r.pack !== pid),
+    support: d.support.map((x) => (x.pack === pid ? { ...x, pack: undefined } : x)),
+  });
+  const ruleP = (coal: Coal, pack?: string): DynRule | undefined => d.dyn.find((r) => r.coal === coal && (r.pack ?? "") === (pack ?? ""));
+  const setRuleP = (coal: Coal, pack: string | undefined, p: Partial<DynRule> | null) => {
+    const rest = d.dyn.filter((r) => !(r.coal === coal && (r.pack ?? "") === (pack ?? "")));
+    const dyn = p ? [...rest, { ...(ruleP(coal, pack) ?? { coal, max: 2, perFlight: 4, aircraft: [] }), ...p, pack }] : rest;
+    set({ dyn, dynOn: { ...d.dynOn, [coal]: dyn.some((r) => r.coal === coal) } });
+  };
+  const addFlIn = (coal: Coal, pack?: string) => {
+    const last = [...d.fixed].reverse().find((f) => f.coal === coal && (f.pack ?? "") === (pack ?? ""));
+    const base = flight(coal, last?.aircraft);
+    const used = d.fixed.filter((f) => f.name === base.name).map((f) => f.number);
+    const f: OpFlight = { ...base, number: [1, 2, 3, 4, 5, 6, 7, 8, 9].find((n) => !used.includes(n)) ?? 1, pack };
+    const k = pack ? (d.packs ?? []).find((x) => x.id === pack) : undefined;
+    set({ fixed: [...d.fixed, f], ...(k && !k.mc ? { packs: (d.packs ?? []).map((x) => (x.id === pack ? { ...x, mc: f.id } : x)) } : {}) });
+  };
+  const digits = (code: string, lockAt: (i: number) => boolean, tips: (i: number) => string | undefined) => (
+    <span className="sqdg">{code.split("").map((c, i) => <span key={i} className={lockAt(i) ? "lk" : "ed"} title={tips(i)}>{c}</span>)}</span>
+  );
+  const flightRow = (f: OpFlight, pk?: Pack) => {
+    const free = f.sq ? freeFlightCodes({ fixed: d.fixed, packs: d.packs, coals: d.coals }, f.id) : [];
+    const pDigit = pk?.p != null ? String(pk.p) : "X";
+    return (
+      <tr key={f.id}>
+        {pk && <td><button type="button" className={`mctag${pk.mc === f.id ? " on" : ""}`} aria-pressed={pk.mc === f.id} title={P.mcTip} onClick={() => setPack(pk.id, { mc: pk.mc === f.id ? undefined : f.id })}>MC</button></td>}
+        <td><select aria-label={w.aircraft} value={f.aircraft} onChange={(e) => setFl(f.id, { aircraft: e.target.value, name: dcsDefaults(e.target.value)[0], number: HELO.test(e.target.value) ? 8 : f.number })}><AircraftOptions lang={lang} /></select></td>
+        <td><CallsignMenu aircraft={f.aircraft} access={d.access} value={f.name} lang={lang} used={d.fixed.filter((o) => o.id !== f.id).map((o) => o.name)} onChange={(name) => setFl(f.id, { name })} /></td>
+        <td><select aria-label={w.number} value={f.number} onChange={(e) => setFl(f.id, { number: +e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n}>{n}</option>)}</select></td>
+        <td><select aria-label={P.seats} value={f.size} onChange={(e) => setFl(f.id, { size: +e.target.value })}>{[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n}>{n}</option>)}</select></td>
+        <td><TaskPicker value={f.task} lang={lang} onChange={(task) => setFl(f.id, { task })} /></td>
+        <td><select aria-label={P.task2} className={f.task2 ? "" : "opt"} value={f.task2 ?? ""} onChange={(e) => setFl(f.id, { task2: e.target.value || undefined })}><option value="">—</option>{TASKS.map((t) => <option key={t.id} value={t.id}>{t.id}</option>)}</select></td>
+        <td><input aria-label={w.objective} value={f.objective ?? ""} placeholder={w.objHint} onChange={(e) => setFl(f.id, { objective: e.target.value || undefined })} /></td>
+        {invited.length > 0 && <td>{forSel(f.for, (v) => setFl(f.id, { for: v }))}</td>}
+        <td className="m1">{digits(m1[f.id] ?? "03", () => true, () => P.m1Tip)}</td>
+        <td><span className="sqc">
+          <label className="man"><input type="checkbox" checked={!!f.sq} onChange={(e) => setFl(f.id, { sq: e.target.checked ? (sqm.flight[f.id]?.slice(1) || "01") : undefined })} />MAN</label>
+          {f.sq ? <span className="sqdg">
+            <span className="lk" title={P.pTip}>{pDigit}</span>
+            <select className="vv" aria-label={P.vv} value={f.sq} onChange={(e) => setFl(f.id, { sq: e.target.value })}>{[...new Set([f.sq, ...free])].sort().map((c) => <option key={c} value={c}>{c}</option>)}</select>
+            <span className="lk" title={P.nTip}>X</span>
+          </span> : <span className="sqauto">AUTO</span>}
+        </span></td>
+        <td><button type="button" className="x" aria-label={w.remove} onClick={() => set({ fixed: d.fixed.filter((o) => o.id !== f.id), ...(pk?.mc === f.id ? { packs: (d.packs ?? []).map((x) => (x.id === pk.id ? { ...x, mc: undefined } : x)) } : {}) })}>×</button></td>
+      </tr>
+    );
+  };
+  const dynRow = (coal: Coal, pack?: string) => {
+    const r = ruleP(coal, pack); if (!r) return null;
+    const k = `${coal}:${pack ?? ""}`, open = dynEdit === k;
+    return <div className="pkdyn" data-guide="wiz-flights/dyn">
+      <div className="pkdynh">
+        <span className="kindtag dy">{P.dynamic}</span>
+        <span>{r.max == null ? P.dynNoMax : P.dynMax.replace("{n}", String(r.max))}</span>
+        <span>{P.perFlight}: <b>{r.perFlight}</b></span>
+        <span>{P.planes}: <b>{r.aircraft.length ? r.aircraft.join(", ") : w.allowedAll}</b></span>
+        <span className="sp" />
+        <button type="button" className="btn s o" onClick={() => setDynEdit(open ? "" : k)}>{open ? P.done : P.edit}</button>
+        <button type="button" className="x" aria-label={w.remove} onClick={() => setRuleP(coal, pack, null)}>×</button>
+      </div>
+      {open && <div className="opdyn">
+        <div className="opgrid c3">
+          <label>{w.dynMax}<select value={r.max ?? ""} onChange={(e) => setRuleP(coal, pack, { max: e.target.value ? +e.target.value : null })}>{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n}>{n}</option>)}<option value="">{w.dynNoLimit}</option></select></label>
+          <label>{w.perFlight}<select value={r.perFlight} onChange={(e) => setRuleP(coal, pack, { perFlight: +e.target.value })}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
+          {invited.length > 0 && <div data-guide="wiz-flights/for">{w.seatFor}{forSel(r.for, (v) => setRuleP(coal, pack, { for: v }))}</div>}
+        </div>
+        <p className="wlab sm">{w.allowed}</p>
+        <div className="wrow opac">
+          {r.aircraft.length === 0 && <span className="meta">{w.allowedAll}</span>}
+          {r.aircraft.map((a) => <span key={a} className="chip on">{a} <button type="button" className="x" aria-label={w.remove} onClick={() => setRuleP(coal, pack, { aircraft: r.aircraft.filter((x) => x !== a) })}>×</button></span>)}
+          <input list="op-ac" placeholder={`+ ${w.aircraft}`} onKeyDown={(e) => { const v = (e.target as HTMLInputElement).value.trim(); if (e.key === "Enter" && v) { e.preventDefault(); if (!r.aircraft.includes(v)) setRuleP(coal, pack, { aircraft: [...r.aircraft, v] }); (e.target as HTMLInputElement).value = ""; } }}
+            onChange={(e) => { const v = e.target.value; if (ALL_AIRCRAFT.includes(v) && !r.aircraft.includes(v)) { setRuleP(coal, pack, { aircraft: [...r.aircraft, v] }); e.target.value = ""; } }} />
+        </div>
+      </div>}
+    </div>;
+  };
+  const flightTable = (coal: Coal, pk?: Pack) => {
+    const fl = d.fixed.filter((f) => f.coal === coal && (pk ? f.pack === pk.id : !f.pack || !packsOf(coal).some((k) => k.id === f.pack)));
+    return <>
+      {fl.length > 0 && <div className="pktw"><table className="pktab">
+        <thead><tr>{pk && <th className="w-mc">MC</th>}<th className="w-ac">{w.aircraft}</th><th className="w-cs">{w.callsign}</th><th className="w-n">{w.number}</th><th className="w-n">{P.seats}</th><th className="w-tk">{P.task1}</th><th className="w-tk">{P.task2}</th><th>{P.objective}</th>{invited.length > 0 && <th className="w-tk">{w.seatFor}</th>}<th className="m1">Mode 1</th><th className="w-sq">Squawk (Mode 3/A)</th><th className="w-x" /></tr></thead>
+        <tbody>{fl.map((f) => flightRow(f, pk))}</tbody>
+      </table></div>}
+      {dynRow(coal, pk?.id)}
+      <div className="pkadd">
+        <button type="button" className="btn s o" onClick={() => addFlIn(coal, pk?.id)}>+ {P.addFixed}</button>
+        <button type="button" className="btn s o" disabled={!!ruleP(coal, pk?.id)} onClick={() => { setRuleP(coal, pk?.id, {}); setDynEdit(`${coal}:${pk?.id ?? ""}`); }}>+ {P.addDyn}</button>
+      </div>
+    </>;
+  };
+  const packBox = (coal: Coal, pk?: Pack) => {
+    const key = pk?.id ?? `_${coal}`, shut = closed.includes(key);
+    const fl = d.fixed.filter((f) => f.coal === coal && (pk ? f.pack === pk.id : !f.pack));
+    const mc = pk?.mc ? d.fixed.find((f) => f.id === pk.mc) : undefined;
+    const r = ruleP(coal, pk?.id);
+    return <section key={key} className={`pkbox${pk ? "" : " none"}`}>
+      <div className="pkh">
+        <button type="button" className={`pkarw${shut ? " shut" : ""}`} aria-expanded={!shut} aria-label={shut ? P.open : P.close} onClick={() => setClosed(shut ? closed.filter((x) => x !== key) : [...closed, key])} />
+        {pk && renaming === pk.id
+          ? <input className="pkname" autoFocus value={pk.name} aria-label={P.rename} onChange={(e) => setPack(pk.id, { name: e.target.value })} onBlur={() => setRenaming("")} onKeyDown={(e) => e.key === "Enter" && setRenaming("")} />
+          : <span className="pkn">{pk ? `${P.pack} ${pk.name}` : P.noPack}</span>}
+        {pk ? mc && <span className="pkmc">MC <b>{mc.name} {mc.number}</b></span> : <span className="pkmc">{P.noPackD}</span>}
+        {shut && <span className="pksum">{P.sum.replace("{f}", String(fl.length)).replace("{d}", r ? (r.max == null ? "∞" : String(r.max)) : "0")}</span>}
+        <span className="sp" />
+        {pk && <span className="sqc">{P.packSq}
+          <label className="man"><input type="checkbox" checked={pk.p != null} onChange={(e) => setPack(pk.id, { p: e.target.checked ? Number(sqm.pack[pk.id] ?? 1) : undefined })} />MAN</label>
+          {pk.p != null ? <span className="sqdg">
+            <select className="vv p" aria-label={P.packDigit} value={pk.p} onChange={(e) => setPack(pk.id, { p: +e.target.value })}>{[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+            <span className="lk">X</span><span className="lk">X</span><span className="lk">X</span>
+          </span> : <span className="sqauto">AUTO</span>}
+        </span>}
+        {pk && <button type="button" className="btn s o" onClick={() => setRenaming(pk.id)}>{P.rename}</button>}
+        {pk && <button type="button" className="x" aria-label={w.remove} onClick={() => delPack(pk.id)}>×</button>}
+      </div>
+      {!shut && <div className="pkb">{flightTable(coal, pk)}</div>}
+    </section>;
+  };
+  const supRow = (s: SupportRow, coal: Coal) => {
+    const atc = /^atc$/i.test(s.role.trim()), noPack = atc || /^commander$/i.test(s.role.trim());
+    const std = ATC_POS.includes(s.station);
+    return <tr key={s.id}>
+      <td><input aria-label={P.type} list="op-roles" value={s.role} onChange={(e) => { const role = e.target.value; const a = /^atc$/i.test(role.trim()); setSup(s.id, { role, ...(a ? { station: ATC_POS.includes(s.station) ? s.station : "Tower", pack: undefined, number: undefined } : /^commander$/i.test(role.trim()) ? { pack: undefined, number: undefined } : {}) }); }} /></td>
+      <td><input aria-label={w.callsign} value={s.callsign} placeholder={s.role === "AWACS" ? "Magic" : atc ? "Al Dhafra" : ""} onChange={(e) => setSup(s.id, { callsign: e.target.value })} /></td>
+      <td>{noPack ? <span className="na">—</span> : <select aria-label={w.number} value={s.number ?? ""} onChange={(e) => setSup(s.id, { number: e.target.value ? +e.target.value : undefined })}><option value="">—</option>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n}>{n}</option>)}</select>}</td>
+      <td><select aria-label={P.seats} value={s.seats ?? 1} onChange={(e) => setSup(s.id, { seats: +e.target.value })}>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n}>{n}</option>)}</select></td>
+      <td>{noPack ? <span className="na">{P.notUsed}</span> : <select aria-label={P.pack} value={s.pack ?? ""} onChange={(e) => setSup(s.id, { pack: e.target.value || undefined })}><option value="">{P.none}</option>{packsOf(coal).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select>}</td>
+      <td>{atc ? <span className="pos">
+        <select aria-label={P.position} value={std ? s.station : "_"} onChange={(e) => setSup(s.id, { station: e.target.value === "_" ? "" : e.target.value })}>{ATC_POS.map((x) => <option key={x}>{x}</option>)}<option value="_">{P.other}</option></select>
+        {!std && <input aria-label={P.position} value={s.station} placeholder={P.typePos} onChange={(e) => setSup(s.id, { station: e.target.value })} />}
+      </span> : <input aria-label={P.position} value={s.station} placeholder={P.optF} onChange={(e) => setSup(s.id, { station: e.target.value })} />}</td>
+      <td><input aria-label={P.notes} value={s.note ?? ""} placeholder={P.optP} onChange={(e) => setSup(s.id, { note: e.target.value || undefined })} /></td>
+      {invited.length > 0 && <td>{forSel(s.for, (v) => setSup(s.id, { for: v }))}</td>}
+      <td><select aria-label={P.assign} className={s.who ? "" : "opt"} value={s.who ?? ""} onChange={(e) => { const m = members.find((x) => x.id === e.target.value); setSup(s.id, { who: m?.id, whoName: m?.name }); }}><option value="">{P.nobody}</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></td>
+      <td><button type="button" className="x" aria-label={w.remove} onClick={() => set({ support: d.support.filter((o) => o.id !== s.id) })}>×</button></td>
+    </tr>;
+  };
   const coalBox = (coal: Coal) => {
-    const fl = d.fixed.filter((f) => f.coal === coal);
-    const r = rule(coal);
-    const sup = d.support.filter((s) => s.coal === coal);
+    const pks = packsOf(coal);
+    const sup = d.support.filter((s) => s.coal === coal) as SupportRow[];
+    const nFixed = d.fixed.filter((f) => f.coal === coal).length;
+    const dynMax = d.dyn.filter((r) => r.coal === coal).reduce<number | null>((a, r) => (a == null || r.max == null ? null : a + r.max), 0);
+    const nSeats = sup.reduce((a, s) => a + (s.seats ?? 1), 0);
     return (
       <section key={coal} className={`opcoal c-${coal}`}>
         {d.coals.length > 1 && <h3 style={{ color: COAL_COLORS[coal] }}>{T.coalLong[coal]}</h3>}
-        <div className="gsec" data-guide="wiz-flights/fixed">
-        <p className="wlab">{w.fixed}</p>
-        <p className="meta">{w.fixedD}</p>
-        {fl.length > 0 && <div className={`opfl head${invited.length ? " withfor" : ""}`} aria-hidden><span>{w.aircraft}</span><span>{w.callsign}</span><span>{w.number}</span><span>{w.size}</span><span>{w.task}</span><span>{w.objective}</span>{invited.length > 0 && <span>{w.seatFor}</span>}<span /></div>}
-        {fl.map((f) => (
-          <div className={`opfl${invited.length ? " withfor" : ""}`} key={f.id}>
-            <label><span className="sr">{w.aircraft}</span><select value={f.aircraft} onChange={(e) => setFl(f.id, { aircraft: e.target.value, name: dcsDefaults(e.target.value)[0], number: HELO.test(e.target.value) ? 8 : f.number })}><AircraftOptions lang={lang} /></select></label>
-            <label><span className="sr">{w.callsign}</span><CallsignMenu aircraft={f.aircraft} access={d.access} value={f.name} lang={lang} used={d.fixed.filter((o) => o.id !== f.id).map((o) => o.name)} onChange={(name) => setFl(f.id, { name })} /></label>
-            <label><span className="sr">{w.number}</span><select value={f.number} onChange={(e) => setFl(f.id, { number: +e.target.value })}>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n}>{n}</option>)}</select></label>
-            <label><span className="sr">{w.size}</span><select value={f.size} onChange={(e) => setFl(f.id, { size: +e.target.value })}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
-            <label><span className="sr">{w.task}</span><TaskPicker value={f.task} lang={lang} onChange={(task) => setFl(f.id, { task })} /></label>
-            <label><span className="sr">{w.objective}</span><input value={f.objective ?? ""} placeholder={w.objHint} onChange={(e) => setFl(f.id, { objective: e.target.value || undefined })} /></label>
-            {forSel(f.for, (v) => setFl(f.id, { for: v }))}
-            <button type="button" className="x" aria-label={w.remove} onClick={() => set({ fixed: d.fixed.filter((o) => o.id !== f.id) })}>×</button>
+        <div className="wblk" data-guide="wiz-flights/fixed">
+          <div className="wblkh"><b>{P.flights}</b><span className="meta">{pks.length ? P.flightsD : P.flightsD0}</span><span className="sp" />
+            <span className="meta">{P.tot.replace("{p}", String(pks.length)).replace("{f}", String(nFixed)).replace("{d}", dynMax == null ? "∞" : String(dynMax))}</span></div>
+          <div className="wblkb">
+            <div className="pktools"><button type="button" className="btn s o" onClick={() => addPack(coal)}>+ {P.newPack}</button>
+              {pks.length > 0 && <span className="meta"><button type="button" className="lnk" onClick={() => setClosed(closed.filter((x) => ![...pks.map((k) => k.id), `_${coal}`].includes(x)))}>{P.openAll}</button> · <button type="button" className="lnk" onClick={() => setClosed([...new Set([...closed, ...pks.map((k) => k.id), `_${coal}`])])}>{P.closeAll}</button></span>}</div>
+            {pks.map((k) => packBox(coal, k))}
+            {pks.length ? packBox(coal) : flightTable(coal)}
+            <p className="pklg"><span className="mctag on">MC</span> = Mission Commander. {P.legend}</p>
           </div>
-        ))}
-        <button type="button" className="btn s o" onClick={() => addFl(coal)}>+ {w.addFl}</button>
         </div>
-        <div className="gsec" data-guide="wiz-flights/dyn">
-        <p className="wlab">{w.dyn}</p>
-        <label className="wopt"><input type="checkbox" checked={d.dynOn[coal]} onChange={(e) => { set({ dynOn: { ...d.dynOn, [coal]: e.target.checked } }); if (e.target.checked && !d.dyn.some((x) => x.coal === coal)) setRule(coal, {}); }} /> <span><b>{w.dynOn}</b> {w.dynD}</span></label>
-        {d.dynOn[coal] && <div className="opdyn">
-          <div className="opgrid c3">
-            <label>{w.dynMax}<select value={r.max ?? ""} onChange={(e) => setRule(coal, { max: e.target.value ? +e.target.value : null })}>{[1, 2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n}>{n}</option>)}<option value="">{w.dynNoLimit}</option></select></label>
-            <label>{w.perFlight}<select value={r.perFlight} onChange={(e) => setRule(coal, { perFlight: +e.target.value })}>{[1, 2, 3, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
-            {invited.length > 0 && <div data-guide="wiz-flights/for">{w.seatFor}{forSel(r.for, (v) => setRule(coal, { for: v }))}</div>}
+        <div className="wblk" data-guide="wiz-flights/support">
+          <div className="wblkh"><b>{w.support}</b><span className="sp" /><span className="meta">{P.seatsN.replace("{n}", String(nSeats))}</span></div>
+          <div className="wblkb">
+            {sup.length > 0 && <div className="pktw"><table className="pktab sup">
+              <thead><tr><th className="w-ac">{P.type}</th><th className="w-ac">{w.callsign}</th><th className="w-n">{w.number}</th><th className="w-n">{P.seats}</th><th className="w-tk">{P.pack}</th><th className="w-pos">{P.position}</th><th>{P.notes}</th>{invited.length > 0 && <th className="w-tk">{w.seatFor}</th>}<th className="w-as">{P.assign}</th><th className="w-x" /></tr></thead>
+              <tbody>{sup.map((s) => supRow(s, coal))}</tbody>
+            </table></div>}
+            <div><button type="button" className="btn s o" onClick={() => set({ support: [...d.support, { id: newId("s"), coal, role: "AWACS", callsign: "", station: "" }] })}>+ {P.addRole}</button></div>
+            <p className="pklg">{P.supLegend}</p>
           </div>
-          <p className="wlab sm">{w.allowed}</p>
-          <div className="wrow opac">
-            {r.aircraft.length === 0 && <span className="meta">{w.allowedAll}</span>}
-            {r.aircraft.map((a) => <span key={a} className="chip on">{a} <button type="button" className="x" aria-label={w.remove} onClick={() => setRule(coal, { aircraft: r.aircraft.filter((x) => x !== a) })}>×</button></span>)}
-            <input list="op-ac" placeholder={`+ ${w.aircraft}`} onKeyDown={(e) => { const v = (e.target as HTMLInputElement).value.trim(); if (e.key === "Enter" && v) { e.preventDefault(); if (!r.aircraft.includes(v)) setRule(coal, { aircraft: [...r.aircraft, v] }); (e.target as HTMLInputElement).value = ""; } }}
-              onChange={(e) => { const v = e.target.value; if (ALL_AIRCRAFT.includes(v) && !r.aircraft.includes(v)) { setRule(coal, { aircraft: [...r.aircraft, v] }); e.target.value = ""; } }} />
-          </div>
-        </div>}
-        </div>
-        <div className="gsec" data-guide="wiz-flights/support">
-        <p className="wlab">{w.support}</p>
-        <p className="meta">{w.supportD}</p>
-        {sup.map((s) => (
-          <div className="opsup" key={s.id}>
-            <label>{w.role}<input list="op-roles" value={s.role} onChange={(e) => setSup(s.id, { role: e.target.value })} /></label>
-            <label>{w.callsign}<input value={s.callsign} placeholder={s.role === "AWACS" ? "Overlord" : "Emirates"} onChange={(e) => setSup(s.id, { callsign: e.target.value })} /></label>
-            <label>{w.number}<select value={s.number ?? ""} onChange={(e) => setSup(s.id, { number: e.target.value ? +e.target.value : undefined })}><option value="">—</option>{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <option key={n}>{n}</option>)}</select></label>
-            <label>{w.station}<input value={s.station} placeholder={w.stationHint} onChange={(e) => setSup(s.id, { station: e.target.value })} /></label>
-            {invited.length > 0 && <div className="opfor">{w.seatFor}{forSel(s.for, (v) => setSup(s.id, { for: v }))}</div>}
-            <button type="button" className="x" aria-label={w.remove} onClick={() => set({ support: d.support.filter((o) => o.id !== s.id) })}>×</button>
-          </div>
-        ))}
-        <button type="button" className="btn s o" onClick={() => set({ support: [...d.support, { id: newId("s"), coal, role: "AWACS", callsign: "", station: "" }] })}>+ {w.addSup}</button>
         </div>
       </section>
     );

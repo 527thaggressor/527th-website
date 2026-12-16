@@ -7,7 +7,7 @@ import { zonedIso } from "./time.ts";
 import { dcsDefaults } from "./callsigns.ts";
 import { cleanMap, type OpMap } from "./intel-map.ts";
 import { SEAT_BY_DEFAULT, type SeatBy } from "./seat-nudge.ts";
-import { SITUATION_ROOM, newId, type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type EvFile, type Mod, type OpData, type Meeting, type SeeAll, type PlannerLink } from "./ops.ts";
+import { SITUATION_ROOM, newId, type Coal, type Kind, type MissionKind, type Era, type Wx, type OpFlight, type DynRule, type Support, type Pack, type EvFile, type Mod, type OpData, type Meeting, type SeeAll, type PlannerLink } from "./ops.ts";
 
 export const ALL = "all";   // "Tutti": anyone on the Discord with a role
 export const DRAFT = "527th-event-draft-v2";
@@ -36,7 +36,15 @@ export type Draft = {
   dks?: PlannerLink;
   /** "Posto da scegliere" (Tommy 11/12). */
   seatBy: SeatBy;
+  /** Packages (Tommy 16/12). */
+  packs?: Pack[];
+  /** PvP: each pilot sees only their own coalition; when the other one opens; coalition fixed for the whole campaign (Tommy 15/12). */
+  ownSide?: boolean;
+  unlock?: OpData["unlock"];
+  coalLock?: boolean;
 };
+/** A support row of the wizard: "Posti" makes that many seats with the same role and callsign. */
+export type SupportRow = Support & { seats?: number };
 export const flight = (coal: Coal, aircraft = "F/A-18C"): OpFlight => ({ id: newId("f"), coal, aircraft, name: dcsDefaults(aircraft)[0], number: 1, size: 4, task: "BARCAP" });
 export const EMPTY: Draft = {
   v: 2, kind: "training", title: "", image: "", desc: "", access: SQUAD_ONLY, campaign: { name: "", day: 1 },
@@ -53,10 +61,16 @@ export function toEventV2(d: Draft): SquadEvent {
   const meeting = d.kind === "meeting";
   const dyn = meeting ? [] : d.dyn.filter((r) => d.dynOn[r.coal] && d.coals.includes(r.coal));
   const fixed = meeting ? [] : d.fixed.filter((f) => d.coals.includes(f.coal));
+  const packs = meeting ? [] : (d.packs ?? []).filter((p) => d.coals.includes(p.coal));
+  const support: Support[] = meeting ? [] : d.support.filter((s) => d.coals.includes(s.coal)).flatMap((s: SupportRow) => {
+    const { seats, ...one } = s; const n = Math.max(1, Math.min(9, seats ?? 1));
+    return Array.from({ length: n }, (_, i) => i === 0 ? one : { ...one, id: `${one.id}-${i + 1}`, number: (one.number ?? 1) + i, who: undefined, whoName: undefined });
+  });
+  const pvp = d.coals.length > 1;
   const op: OpData = {
     v: 2, kind: d.kind, missionKind: meeting ? undefined : d.missionKind, era: meeting ? undefined : d.era, coals: meeting ? ["blue"] : d.coals,
     campaign: d.kind === "campaign" && d.campaign.name ? d.campaign : undefined, hours: d.hours, inTime: d.inTime || undefined, wx: d.wx.length ? d.wx : undefined,
-    fixed, dyn, support: meeting ? [] : d.support.filter((s) => d.coals.includes(s.coal)), files: d.files, mods: meeting ? [] : d.mods, holdMin: d.holdMin, debrief: !meeting && d.debrief,
+    fixed, dyn, support, packs: packs.length ? packs : undefined, files: d.files, mods: meeting ? [] : d.mods, holdMin: d.holdMin, debrief: !meeting && d.debrief,
     publishAt: d.publish === "later" && d.publishAt ? new Date(d.publishAt).toISOString() : undefined, changes: [], meeting: meeting ? d.meeting : undefined, imported: d.imported,
     jatfUrl: d.kind === "jatf" && /^https?:\/\//.test(d.jatfUrl ?? "") ? d.jatfUrl : undefined,
     channels: d.channels?.length ? d.channels : undefined,
@@ -66,6 +80,9 @@ export function toEventV2(d: Draft): SquadEvent {
     joint: !meeting && d.joint ? true : undefined,
     dks: !meeting && d.dks ? d.dks : undefined,
     seatBy: !meeting && !dyn.length && !d.dks ? (d.seatBy ?? SEAT_BY_DEFAULT) : undefined,
+    ownSide: !meeting && pvp && d.ownSide ? true : undefined,
+    unlock: !meeting && pvp ? (d.unlock ?? { when: d.kind === "campaign" ? "campaign" : "mission", scope: "mission" }) : undefined,
+    coalLock: !meeting && pvp && d.kind === "campaign" && d.coalLock !== false ? true : undefined,
     seeAll: !meeting && d.coals.length > 1 && d.seeAll && (d.seeAll.staff || d.seeAll.roles?.length || d.seeAll.users?.length) ? d.seeAll : undefined,
   };
   const title = d.kind === "campaign" && d.campaign.name ? `${d.campaign.name} - Day ${d.campaign.day}${d.title ? ` · ${d.title}` : ""}` : d.title || "—";
@@ -90,6 +107,7 @@ export function fromEvent(e: SquadEvent): Partial<Draft> {
     fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
     holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, collab: op.collab, joint: op.joint, map: op.map, dks: op.dks, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported, jatfUrl: op.jatfUrl,
     seatBy: op.seatBy ?? SEAT_BY_DEFAULT,
+    packs: op.packs, ownSide: op.ownSide, unlock: op.unlock, coalLock: op.coalLock,
   };
 }
 
