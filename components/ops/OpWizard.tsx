@@ -19,7 +19,7 @@ import { ALL, DRAFT, HELO, EMPTY, flight, toEventV2, fromEvent, draftFromPlanner
 import { SEAT_BY_DEFAULT, SEAT_BY_HOURS, type SeatBy } from "@/lib/seat-nudge";
 import type { PlannerOp } from "@/lib/planners/types";
 import { DKS_TX } from "./dks-text";
-import { PK_TX, NATO, ATC_POS } from "./pack-text";
+import { PK_TX, NATO, ATC_POS, one } from "./pack-text";
 import { squawks, modes1, freeFlightCodes } from "@/lib/squawk";
 export { toEventV2, fromEvent, EMPTY, type Draft };
 import { useMe } from "../Zone";
@@ -511,7 +511,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
           ? <input className="pkname" autoFocus value={pk.name} aria-label={P.rename} onChange={(e) => setPack(pk.id, { name: e.target.value })} onBlur={() => setRenaming("")} onKeyDown={(e) => e.key === "Enter" && setRenaming("")} />
           : <span className="pkn">{pk ? `${P.pack} ${pk.name}` : P.noPack}</span>}
         {pk ? mc && <span className="pkmc">MC <b>{mc.name} {mc.number}</b></span> : <span className="pkmc">{P.noPackD}</span>}
-        {shut && <span className="pksum">{P.sum.replace("{f}", String(fl.length)).replace("{d}", r ? (r.max == null ? "∞" : String(r.max)) : "0")}</span>}
+        {shut && <span className="pksum">{one(P.sum.replace("{f}", String(fl.length)).replace("{d}", r ? (r.max == null ? "∞" : String(r.max)) : "0"))}</span>}
         <span className="sp" />
         {pk && <span className="sqc">{P.packSq}
           <label className="man"><input type="checkbox" checked={pk.p != null} onChange={(e) => setPack(pk.id, { p: e.target.checked ? Number(sqm.pack[pk.id] ?? 1) : undefined })} />MAN</label>
@@ -556,7 +556,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
         {d.coals.length > 1 && <h3 style={{ color: COAL_COLORS[coal] }}>{T.coalLong[coal]}</h3>}
         <div className="wblk" data-guide="wiz-flights/fixed">
           <div className="wblkh"><b>{P.flights}</b><span className="meta">{pks.length ? P.flightsD : P.flightsD0}</span><span className="sp" />
-            <span className="meta">{P.tot.replace("{p}", String(pks.length)).replace("{f}", String(nFixed)).replace("{d}", dynMax == null ? "∞" : String(dynMax))}</span></div>
+            <span className="meta">{one(P.tot.replace("{p}", String(pks.length)).replace("{f}", String(nFixed)).replace("{d}", dynMax == null ? "∞" : String(dynMax)))}</span></div>
           <div className="wblkb">
             <div className="pktools"><button type="button" className="btn s o" onClick={() => addPack(coal)}>+ {P.newPack}</button>
               {pks.length > 0 && <span className="meta"><button type="button" className="lnk" onClick={() => setClosed(closed.filter((x) => ![...pks.map((k) => k.id), `_${coal}`].includes(x)))}>{P.openAll}</button> · <button type="button" className="lnk" onClick={() => setClosed([...new Set([...closed, ...pks.map((k) => k.id), `_${coal}`])])}>{P.closeAll}</button></span>}</div>
@@ -566,7 +566,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
           </div>
         </div>
         <div className="wblk" data-guide="wiz-flights/support">
-          <div className="wblkh"><b>{w.support}</b><span className="sp" /><span className="meta">{P.seatsN.replace("{n}", String(nSeats))}</span></div>
+          <div className="wblkh"><b>{w.support}</b><span className="sp" /><span className="meta">{one(P.seatsN.replace("{n}", String(nSeats)))}</span></div>
           <div className="wblkb">
             {sup.length > 0 && <div className="pktw"><table className="pktab sup">
               <thead><tr><th className="w-ac">{P.type}</th><th className="w-ac">{w.callsign}</th><th className="w-n">{w.number}</th><th className="w-n">{P.seats}</th><th className="w-tk">{P.pack}</th><th className="w-pos">{P.position}</th><th>{P.notes}</th>{invited.length > 0 && <th className="w-tk">{w.seatFor}</th>}<th className="w-as">{P.assign}</th><th className="w-x" /></tr></thead>

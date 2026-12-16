@@ -25,6 +25,7 @@ import { DKS_TX } from "./dks-text";
 import { squawks, modes1, flightMask, packMask, seatSquawk } from "@/lib/squawk";
 import { ConfirmPopup } from "./ConfirmPopup";
 import { EV_TX } from "./event-text";
+import { one } from "./pack-text";
 
 const TX = {
   it: {
@@ -361,7 +362,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
     const rows = (fl: Fl[]) => fl.flatMap((f) => Array.from({ length: f.size }, (_, i) => ({ f, i, r: who(f.key, i) })).filter((x) => x.r));
     const grp = [...packs.filter((k) => k.coal === c).map((k) => ({ key: k.id, k, fl: allFlights.filter((f) => f.coal === c && packOf(f) === k.id) })),
       { key: `_${c}`, k: undefined as Pack | undefined, fl: allFlights.filter((f) => f.coal === c && !packOf(f)) }].map((g) => ({ ...g, seats: rows(g.fl) })).filter((g) => g.seats.length);
-    return <details key={`atc-${c}`} className="fold pkf">
+    return <details key={`atc-${c}`} className="fold pkf" data-guide="event/atc">
       <summary>{E.atc} <span className="meta nocap">{E.atcD}</span></summary>
       {grp.length ? <div className="suptw"><table className="atctab">
         <colgroup><col style={{ width: "20%" }} /><col style={{ width: "24%" }} /><col style={{ width: "16%" }} /><col style={{ width: "16%" }} /><col style={{ width: "12%" }} /><col style={{ width: "12%" }} /></colgroup>
@@ -496,7 +497,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
 
       <section className="opboard" id="voli">
         <details className="foldh" open>
-        <summary>{L.flights} {visCoals.length > 0 && <span className="meta nocap">{E.freeN.replace("{n}", String(freeSeats))}{nResAll ? ` · ${nResAll} ${L.inRes}` : ""}</span>}{guideOk && <GuideButton topic="event" section="seats" lang={lang} label={L.guide} />}</summary>
+        <summary>{L.flights} {visCoals.length > 0 && <span className="meta nocap">{one(E.freeN.replace("{n}", String(freeSeats)))}{nResAll ? ` · ${nResAll} ${L.inRes}` : ""}</span>}{guideOk && <GuideButton topic="event" section="seats" lang={lang} label={L.guide} />}</summary>
         {dks && <div className="dks-banner"><span className="dks-tag">DKS</span><span>{DX.banner}</span></div>}
         {dks && open && mine?.rsvp === "yes" && !dks.answers?.includes(mine.id) && <p className="meta dks-pend">🎯 {DX.pendingMe} {dksLink(DX.take)}</p>}
         {dks && open && mine?.rsvp === "no" && dks.answers?.includes(mine.id) && <p className="warn">{DX.noToo}</p>}

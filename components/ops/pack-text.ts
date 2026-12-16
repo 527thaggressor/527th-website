@@ -48,3 +48,8 @@ export const PK_TX = {
     supLegend: "The package is optional and not used for ATC and Commander. ATC needs a position: Ground, Tower, Approach (departures and arrivals), Radar (en-route control) or another one typed by hand. For the other roles it is optional.",
   },
 } as const;
+
+/** Counts of 1 in the singular ("1 fixed flight", "1 posto"), in both languages. */
+export const one = (s: string) => s
+  .replace(/(^|\D)1 packages\b/g, "$11 package").replace(/(^|\D)1 fixed flights\b/g, "$11 fixed flight").replace(/(^|\D)1 (open )?seats\b/g, "$11 $2seat")
+  .replace(/(^|\D)1 pacchetti\b/g, "$11 pacchetto").replace(/(^|\D)1 voli fissi\b/g, "$11 volo fisso").replace(/(^|\D)1 posti liberi\b/g, "$11 posto libero").replace(/(^|\D)1 posti\b/g, "$11 posto");
