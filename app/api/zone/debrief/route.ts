@@ -60,15 +60,23 @@ export async function GET(req: NextRequest) {
     test: !!ev.meta.test,
     // The Drive copies, only for the editor and the admins (for the others Drive is just the archive).
     ...(editor ? { drive: Object.fromEntries(all.filter((i) => i.kind === "drive").map((i) => [i.ref ?? "", i.data])), driveOn: (await import("@/lib/drive-write")).driveWriteReady() } : {}),
-    ...(editor ? await attendanceInfo(ev.id, op.kind) : {}),
+    // The squadron's names go to everyone: without them whoever is not the editor or an officer saw the Discord ids
+    // in the mission statistics instead of the callsigns (Angel, 16/12).
+    ...(editor ? await attendanceInfo(ev.id, op.kind) : { squad: await squadList() }),
   }, { headers: NO_STORE });
+}
+
+// The squadron from Discord: id, callsign, modex and level of every member with a site level.
+async function squadList() {
+  const [{ guildMembers, fromRoles }, { parseNickname }] = await Promise.all([import("@/lib/discord"), import("@/lib/nickname")]);
+  const { members } = await guildMembers().catch(() => ({ members: [] as never[] }));
+  return members.flatMap((m) => { const lvl = fromRoles(m.roles).level; if (!lvl) return []; const n = parseNickname(m.nick || m.user.global_name || m.user.username); return [{ id: m.user.id, name: n.callsign, modex: n.modex && n.modex !== "CDT" ? n.modex : null, lvl }]; }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // For the editor: the names saved in the database, the squadron to pick from, the attendance state.
 async function attendanceInfo(id: string, kind: string) {
-  const [pm, { guildMembers, fromRoles }, { parseNickname }, { defaultCol }] = await Promise.all([import("@/lib/db/presenze"), import("@/lib/discord"), import("@/lib/nickname"), import("@/lib/attendance")]);
-  const [master, confirmed, names, { members }] = await Promise.all([pm.masterInfo().catch(() => null), pm.confirmedOf(id).catch(() => null), pm.tacNames().catch(() => []), guildMembers().catch(() => ({ members: [] as never[] }))]);
-  const squad = members.flatMap((m) => { const lvl = fromRoles(m.roles).level; if (!lvl) return []; const n = parseNickname(m.nick || m.user.global_name || m.user.username); return [{ id: m.user.id, name: n.callsign, modex: n.modex && n.modex !== "CDT" ? n.modex : null, lvl }]; }).sort((a, b) => a.name.localeCompare(b.name));
+  const [pm, { defaultCol }] = await Promise.all([import("@/lib/db/presenze"), import("@/lib/attendance")]);
+  const [master, confirmed, names, squad] = await Promise.all([pm.masterInfo().catch(() => null), pm.confirmedOf(id).catch(() => null), pm.tacNames().catch(() => []), squadList()]);
   return { att: { master: !!master, confirmed, col: confirmed?.col ?? defaultCol(kind) }, tacnames: names.map((n) => ({ name: n.name, id: n.id, ignored: n.ignored })), squad };
 }
 
