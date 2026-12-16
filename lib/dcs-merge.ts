@@ -92,6 +92,17 @@ export function mergeDcs(tac: MissionStats | null, d: DcsSubset, who: Who, dec: 
     for (const x of T.sorties) if (x.pilot === n && acEq(x.ac, s.ac)) diffs.push(s.t0 - x.t0); }
   let off = 0, best = 0;
   for (const a of diffs) { const near = diffs.filter((b) => Math.abs(b - a) <= 60_000); if (near.length > best) { best = near.length; off = median(near); } }
+  // Then to the second on the launches: DCS stamps a take-off a few seconds after the wheels leave
+  // (Day 10: ~15 s later than the Tacview), so the take-offs alone leave the launches (±6 s) apart.
+  // The same pilot firing the same weapon within a minute: the difference most launches agree on.
+  if (diffs.length) {
+    const ld: number[] = [];
+    for (const s of d.shots) { const n = keyOf(s.ucid, s.name), t = s.t - off; if (!s.t) continue;
+      for (const x of T.launches) if (x.pilot === n && norm(x.weapon) === norm(s.weapon) && Math.abs(x.at - t) <= 60_000) ld.push(s.t - x.at); }
+    let bestL = 0, offL = off;
+    for (const a of ld) { const near = ld.filter((b) => Math.abs(b - a) <= 3000); if (near.length > bestL) { bestL = near.length; offL = median(near); } }
+    if (bestL >= 2) off = offL;
+  }
   const at = (t: number) => (t ? t - off : t);
 
   // 2 · Sorties. A DCS pilot nobody knows, near a Tacview sortie of the same type: «Di chi è?».
@@ -161,9 +172,14 @@ export function mergeDcs(tac: MissionStats | null, d: DcsSubset, who: Who, dec: 
     for (const r of refuelsOf(s.id)) moments.push({ id: `d:aar:${seq}:${s.id}:${r.at}`, at: r.at, kind: "refuel", target: r.tanker, text: `${r.contact} s · ${r.hooks}`, ...base });
   }
   const landKey = (l: DcsLanding) => sortieKey.get(l.sortie) ?? keyOf(l.ucid, l.name);
+  // Day 10: DCS wrote some carrier traps as FULL_STOP on CVN-71. A full stop on a ship, or where the
+  // Tacview saw a trap of the same pilot within 90 s, is a trap (grade and wire from the Tacview if DCS has none).
+  const tacTrap = (l: DcsLanding) => T.passes.filter((p) => p.result === "trap" && p.pilot === landKey(l) && Math.abs(p.at - at(l.t)) <= 90_000).sort((a, b) => Math.abs(a.at - at(l.t)) - Math.abs(b.at - at(l.t)))[0];
+  const lres = (l: DcsLanding) => (l.result === "FULL_STOP" && (/SHIP|CARRIER/.test(l.pk) || tacTrap(l)) ? "TRAP" : l.result);
   for (const l of d.landings) {
     const base = { pilot: landKey(l), ac: l.ac, src: "dcs" as const, at: at(l.t) };
-    if (l.result === "TRAP") moments.push({ id: `d:trap:${seq}:${l.id}`, kind: "trap", target: l.place, text: `${dcsGrade(l.grade) ?? "—"}${l.wire ? ` · ${l.wire}` : ""}`, ...base });
+    if (lres(l) === "TRAP") { const tp = l.result === "TRAP" ? undefined : tacTrap(l), g = dcsGrade(l.grade) ?? tp?.grade, w = l.wire ?? tp?.wire;
+      moments.push({ id: `d:trap:${seq}:${l.id}`, kind: "trap", target: l.place, text: `${g ?? "—"}${w ? ` · ${w}` : ""}`, ...base }); }
     else if (l.result === "FULL_STOP" || l.result === "TOUCH_AND_GO") moments.push({ id: `d:land:${seq}:${l.id}`, kind: "landing", place: l.place, text: l.result === "TOUCH_AND_GO" ? "touch and go" : undefined, ...base });
   }
 
@@ -236,6 +252,16 @@ export function mergeDcs(tac: MissionStats | null, d: DcsSubset, who: Who, dec: 
     if (c) { usedL.add(c.id); launches.push({ ...c, hit: dl.hit, target: dl.target ?? c.target, miss: dl.miss ?? c.miss, dist: c.dist ?? dl.dist, aspect: c.aspect ?? dl.aspect, tAlt: c.tAlt ?? dl.tAlt, tSpd: c.tSpd ?? dl.tSpd, alt: c.alt ?? dl.alt, spd: c.spd ?? dl.spd, src: "both" }); }
     else launches.push(dl);
   }
+  // What is left: the same pilot and weapon within 30 s, when each has only the other (Day 10: an
+  // AIM-9X 13 s apart, a HARM of a ripple 10 s apart). One launch, counted once.
+  const lone = launches.filter((l) => l.src === "dcs");
+  for (const dl of lone) {
+    const c = T.launches.filter((x) => !usedL.has(x.id) && x.pilot === dl.pilot && norm(x.weapon) === norm(dl.weapon) && Math.abs(x.at - dl.at) <= 30_000);
+    if (c.length !== 1 || lone.filter((o) => o.src === "dcs" && o.pilot === dl.pilot && norm(o.weapon) === norm(dl.weapon) && Math.abs(c[0].at - o.at) <= 30_000).length !== 1) continue;
+    const x = c[0]; usedL.add(x.id);
+    launches[launches.indexOf(dl)] = { ...x, hit: dl.hit, target: dl.target ?? x.target, miss: dl.miss ?? x.miss, dist: x.dist ?? dl.dist, aspect: x.aspect ?? dl.aspect, tAlt: x.tAlt ?? dl.tAlt, tSpd: x.tSpd ?? dl.tSpd, alt: x.alt ?? dl.alt, spd: x.spd ?? dl.spd, src: "both" };
+    dl.src = "both";
+  }
   for (const x of T.launches) if (!usedL.has(x.id)) launches.push(x);
 
   // 6 · Carrier passes: the DCS LSO's grade, wire and result on the Tacview pass (its charts stay).
@@ -243,7 +269,7 @@ export function mergeDcs(tac: MissionStats | null, d: DcsSubset, who: Who, dec: 
   const usedP = new Set<string>();
   const RES = { TRAP: "trap", BOLTER: "bolter", WAVE_OFF: "wo" } as const;
   for (const l of d.landings) {
-    const res = RES[l.result as keyof typeof RES]; if (!res) continue;
+    const res = RES[lres(l) as keyof typeof RES]; if (!res) continue;
     const key = landKey(l), t = at(l.t), g = dcsGrade(l.grade) ?? (res === "wo" ? "WO" : res === "bolter" ? "B" : undefined);
     const c = T.passes.filter((x) => !usedP.has(x.id) && x.pilot === key && Math.abs(x.at - t) <= 90_000).sort((a, b) => Math.abs(a.at - t) - Math.abs(b.at - t))[0];
     if (c) { usedP.add(c.id); passes.push({ ...c, grade: g ?? c.grade, wire: l.wire ?? (res === "trap" ? c.wire : undefined), result: res, night: l.night, comment: lsoCalls(l.comment) || c.comment, src: "both" }); }
