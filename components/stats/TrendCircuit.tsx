@@ -40,9 +40,9 @@ function Bars({ bars, lang }: { bars: Bar[]; lang: L }) {
 
 /** All of them from above, the same scale, the standard dashed; zoom and pan (Tommy 12/12). The checkpoints
  *  are dots on every track, with their name and height on the latest. */
-function TopAll({ tracks, std, ground, legend, lang, W = 640, H = 300 }: { tracks: Track[]; std: [number, number][]; ground: (X: (a: number) => number, Y: (c: number) => number, sc: number) => React.ReactNode; legend: string; lang: L; W?: number; H?: number }) {
+function TopAll({ tracks, std, std2, ground, legend, lang, W = 640, H = 300 }: { tracks: Track[]; std: [number, number][]; /** The standard on the other side too, when circuits were flown on both. */ std2?: [number, number][]; ground: (X: (a: number) => number, Y: (c: number) => number, sc: number) => React.ReactNode; legend: string; lang: L; W?: number; H?: number }) {
   const Z = useZoom(W, H), cid = useId().replace(/:/g, "");
-  const all = [...tracks.flatMap((t) => t.pts), ...std];
+  const all = [...tracks.flatMap((t) => t.pts), ...std, ...(std2 ?? [])];
   const a0 = Math.min(...all.map((p) => p[0])) - 200, a1 = Math.max(...all.map((p) => p[0])) + 200, c0 = Math.min(...all.map((p) => p[1]), 0) - 250, c1 = Math.max(...all.map((p) => p[1])) + 250;
   const sc = Math.min((W - 20) / (a1 - a0), (H - 30) / (c1 - c0));
   const X = (a: number) => Z.zx(10 + (a - a0) * sc), Y = (c: number) => Z.zy(H - 22 - (c - c0) * sc);
@@ -55,6 +55,7 @@ function TopAll({ tracks, std, ground, legend, lang, W = 640, H = 300 }: { track
       <g clipPath={`url(#${cid})`}>
         {ground(X, Y, sc * Z.k)}
         <polyline points={pl(std)} fill="none" stroke="#6fd897" strokeDasharray="6 5" strokeWidth={1.6} />
+        {std2 && <polyline points={pl(std2)} fill="none" stroke="#6fd897" strokeDasharray="6 5" strokeWidth={1.6} />}
         {sorted.map((t, i) => <polyline key={i} points={pl(t.pts)} fill="none" stroke={t.last ? "#fff" : t.col} strokeWidth={t.last ? 2.2 : 1.3} opacity={t.last ? 1 : 0.65} />)}
         {sorted.map((t, i) => (t.mk ?? []).map(([a, c, n], j) => <g key={`${i}-${j}`}><circle cx={X(a)} cy={Y(c)} r={t.last ? 4 : 2.6} fill={t.last ? "#fff" : t.col} stroke="#111" strokeWidth={0.6} />
           {t.last && <text x={X(a) + 7} y={Y(c) - 7} fill="#fff" fontSize={11} stroke="#22271f" strokeWidth={3} paintOrder="stroke">{n}</text>}</g>))}
@@ -140,7 +141,10 @@ export function CircuitTrend({ all, mine, params, lang }: { all: LogLanding[]; m
   const vals = (xs: LogLanding[], k: string) => xs.filter((r) => r.ci!.f === last.ci!.f).map((r) => r.ci!.v[k]).filter((v): v is number => v !== undefined);
   const bars: Bar[] = items.map((x) => ({ k: x.k, name: names[x.k]?.[en ? 1 : 0] ?? (en ? x.en : x.it), unit: x.k === "brk" ? (en ? "runway" : "pista") : x.unit, d: x.unit === "nm" || x.k === "brk" ? 2 : 0, w: S[x.k]!, my: vals(my, x.k), sq: vals(sq, x.k) }));
   const len = 2500, ab = ((S.abeam[0] + S.abeam[1]) / 2) * NM, b = len * ((S.brk[0] + S.brk[1]) / 2), rollA = -((S.roll[0] + S.roll[1]) / 2) * NM;
-  const sp = racetrack(-3 * NM, b, ab, rollA, 0);
+  // Left-hand circuits above the runway, right-hand ones below (Tommy 16/12/2026); the standard on each side flown.
+  const sideOf = (r: LogLanding) => Math.sign(r.ci!.pts.reduce((m, q) => (Math.abs(q[1]) > Math.abs(m) ? q[1] : m), 0)) || 1;
+  const sides = new Set(my.map(sideOf)), sp0 = racetrack(-3 * NM, b, ab, rollA, 0), flip = (ps: [number, number][]) => ps.map(([a, c]) => [a, -c] as [number, number]);
+  const sp = sideOf(last) > 0 ? sp0 : flip(sp0), sp2 = sides.size > 1 ? flip(sp) : undefined;
   const MKN: Record<string, string> = { brk: "break", abeam: en ? "abeam" : "traverso", perch: "perch", roll: en ? "rolled out" : "in finale" };
   const near = (r: LogLanding, t: number) => r.ci!.pts.reduce((b, q) => (Math.abs(q[3] - t) < Math.abs(b[3] - t) ? q : b));
   const tracks: Track[] = my.map((r) => ({ pts: r.ci!.pts.map(([a, c]) => [a, c] as [number, number]), col: ROUND_COLOR[r.cg ?? 3]?.[0] ?? "#888", last: r === last,
@@ -158,7 +162,7 @@ export function CircuitTrend({ all, mine, params, lang }: { all: LogLanding[]; m
       [kpiPct(bars), en ? "Points in standard" : "Punti in standard", en ? "every point of every circuit" : "tutti i punti di tutti i circuiti"],
       [`${pct(my.filter((r) => r.cg === 5).length, my.length)}%`, en ? "Circuits graded 5" : "Circuiti da 5", en ? "no point out" : "nessun punto fuori"]]}
     topT={en ? "Every circuit from above" : "Tutti i circuiti dall'alto"}
-    top={<TopAll lang={lang} tracks={tracks} std={sp} legend={en ? "green dashes = standard · white = the latest · colour = circuit grade" : "tratteggio verde = standard · bianco = l'ultimo · colore = voto del circuito"}
+    top={<TopAll lang={lang} tracks={tracks} std={sp} std2={sp2} legend={en ? "green dashes = standard · white = the latest · colour = circuit grade" : "tratteggio verde = standard · bianco = l'ultimo · colore = voto del circuito"}
       ground={(X, Y, sc) => <g><rect x={X(0)} y={Y(25)} width={len * sc} height={Math.max(4, 50 * sc)} fill="#3b3d44" stroke="#fff" strokeWidth={0.6} /><text x={X(0)} y={Y(25) - 6} fill="#cacaca" fontSize={10}>{en ? "runway (all brought to the same threshold)" : "pista (tutte riportate alla stessa soglia)"}</text></g>} />}
     barsT={en ? "Circuit points in standard" : "Punti del circuito in standard"} bars={bars}
     hT={en ? "Height along the circuit" : "Quota lungo il circuito"}
