@@ -11,6 +11,7 @@ import { acName } from "@/lib/flight-log";
 import type { Grade, Pass } from "@/lib/tacstats";
 import { lsoTranslate, aoaDev } from "@/lib/tacstats";
 import { windows } from "@/lib/landing";
+import { toShip } from "@/lib/ship-frame";
 import { GRADE_STYLE, GRADES, gradeLabel } from "@/lib/greenie";
 import { withDefaults, range, num, win, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
@@ -233,18 +234,23 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const SK = Math.min(1.1, (RW - rx(0) - 8) / 333), rxd = (y: number) => (y <= 0 ? rx(y) : rx(0) + y * SK);
   const wires = [0, 1, 2, 3].map((i) => w1 + ((w4 - w1) / 3) * i);
   // Pattern from above (Case I): the standard racetrack, scaled on the abeam standard.
+  // Drawn on the ship's course (BRC), not on the final course (Tommy 16/12): the track is turned about the ramp
+  // by the angled deck it was measured with; the groove and the deck stay on the final course.
   const tr = pass.track;
+  const ang = pass.ang ?? num(P, "angled"), toS = (p: [number, number]) => toShip(p, ang);
+  const trS = tr.map(toS);
   const ab = ((range(P, "abeam")[0] + range(P, "abeam")[1]) / 2) * NM;
   const stdPath: [number, number][] = [];
   for (let y = -3 * NM; y <= 0.6 * NM; y += 200) stdPath.push([250, y]);
   for (let a = 0; a <= 180; a += 10) { const t = (a * Math.PI) / 180; stdPath.push([(250 - ab) / 2 + ((250 + ab) / 2) * Math.cos(t), 0.6 * NM + 0.35 * NM * Math.sin(t)]); }
   for (let y = 0.6 * NM; y >= -0.75 * NM; y -= 200) stdPath.push([-ab, y]);
-  for (let a = 180; a <= 360; a += 10) { const t = (a * Math.PI) / 180; stdPath.push([-ab / 2 + (ab / 2) * Math.cos(t), -0.75 * NM + (ab / 2) * 0.8 * Math.sin(t)]); }
-  stdPath.push([0, -0.75 * NM], [0, 0]);
+  const [gx, gy] = toS([0, -0.75 * NM]);   // groove start, on the final course
+  for (let a = 180; a <= 360; a += 10) { const t = (a * Math.PI) / 180; stdPath.push([(gx - ab) / 2 + ((gx + ab) / 2) * Math.cos(t), gy + (ab / 2) * 0.8 * Math.sin(t)]); }
+  stdPath.push([gx, gy], [0, 0]);
   // Rotated 90° (Tommy 8/12): the ship's course points right, port side up; the whole width, same scale both ways.
   const TW = 1000, TH = 380, PAD = 30;
-  const trLo = Math.min(...tr.map(([, y]) => y), -NM);   // the standard initial is cut where the flight starts
-  const allP: [number, number][] = [...stdPath.filter(([, y]) => y >= trLo), ...tr, [0, 0.9 * NM]];
+  const trLo = Math.min(...trS.map(([, y]) => y), -NM);   // the standard initial is cut where the flight starts
+  const allP: [number, number][] = [...stdPath.filter(([, y]) => y >= trLo), ...trS, [0, 0.9 * NM]];
   const yLo = Math.min(...allP.map(([, y]) => y)), yHi = Math.max(...allP.map(([, y]) => y));
   const xLo = Math.min(...allP.map(([x]) => x)), xHi = Math.max(...allP.map(([x]) => x));
   const tk = Math.min((TW - 2 * PAD - 120) / (yHi - yLo), (TH - 2 * PAD) / (xHi - xLo));
@@ -333,9 +339,9 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
                 <line x1={sx(yLo)} y1={sy(0)} x2={sx(0.9 * NM)} y2={sy(0)} stroke="#4a4c53" strokeDasharray="4 4" />
                 <polyline points={stdPath.filter(([, y]) => y >= yLo).map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.std} strokeOpacity={0.35} strokeWidth={18} strokeLinejoin="round" />
                 <polyline points={stdPath.filter(([, y]) => y >= yLo).map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.ok} strokeDasharray="5 5" />
-                <Ship to={(x, y) => [sx(0) + (sx(y) - sx(0)) * 3, sy(0) + (sy(x) - sy(0)) * 3]} angled={num(P, "angled")} wires={wires} wire={pass.wire} />
-                <polyline points={tr.map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />
-                {PT.map(([k, n]) => { const i = pass.pidx?.[k]; if (i === undefined || !tr[i]) return null; const [x, y] = tr[i]; const up = x < 0; return <g key={k}><circle cx={sx(y)} cy={sy(x)} r={4.5} fill={C.line} /><text x={sx(y)} y={sy(x) + (up ? -11 : 21)} textAnchor="middle" fill="#e8e8e8" fontSize="13" paintOrder="stroke" stroke="#1b1c20" strokeWidth={3}>{n}{ptVal(k) ? ` · ${ptVal(k)}` : ""}</text></g>; })}
+                <Ship to={(x, y) => { const [a, b] = toS([x, y]); return [sx(0) + (sx(b) - sx(0)) * 3, sy(0) + (sy(a) - sy(0)) * 3]; }} angled={ang} wires={wires} wire={pass.wire} />
+                <polyline points={trS.map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />
+                {PT.map(([k, n]) => { const i = pass.pidx?.[k]; if (i === undefined || !trS[i]) return null; const [x, y] = trS[i]; const up = x < 0; return <g key={k}><circle cx={sx(y)} cy={sy(x)} r={4.5} fill={C.line} /><text x={sx(y)} y={sy(x) + (up ? -11 : 21)} textAnchor="middle" fill="#e8e8e8" fontSize="13" paintOrder="stroke" stroke="#1b1c20" strokeWidth={3}>{n}{ptVal(k) ? ` · ${ptVal(k)}` : ""}</text></g>; })}
                 <text x={sx(0.9 * NM) + 6} y={sy(0) + 4} fill={C.mute} fontSize="12">{en ? "ship's course" : "rotta della nave"} →</text>
               </svg>
               <p className="cap">{L.topD}</p>

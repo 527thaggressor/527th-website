@@ -103,13 +103,14 @@ function Section({ title, sub, kpi, topT, top, barsT, bars, hT, height, hcap, fa
 }
 
 const kpiPct = (bars: Bar[]) => `${pct(bars.reduce((a, b) => a + inW(b, b.my), 0), bars.reduce((a, b) => a + b.my.length, 0))}%`;
-const racetrack = (start: number, brk: number, out: number, turn: number, fin: number, sq = 1) => {
-  const r = out / 2, sp: [number, number][] = [];
+/** fc: where the final turn ends across the ship's course; on a carrier the groove is on the angled deck, to starboard of it (Tommy 16/12). */
+const racetrack = (start: number, brk: number, out: number, turn: number, fin: number, sq = 1, fc = 0) => {
+  const r = out / 2, r2 = (out - fc) / 2, sp: [number, number][] = [];
   for (let a = start; a <= brk; a += 100) sp.push([a, 0]);
   for (let k = 0; k <= 18; k++) { const th = (Math.PI * k) / 18; sp.push([brk + r * Math.sin(th), r - r * Math.cos(th)]); }
   for (let a = brk; a >= turn; a -= 100) sp.push([a, out]);
-  for (let k = 0; k <= 18; k++) { const th = (Math.PI * k) / 18; sp.push([turn - r * sq * Math.sin(th), r + r * Math.cos(th)]); }
-  for (let a = turn; a <= fin; a += 100) sp.push([a, 0]);
+  for (let k = 0; k <= 18; k++) { const th = (Math.PI * k) / 18; sp.push([turn - r2 * sq * Math.sin(th), fc + r2 + r2 * Math.cos(th)]); }
+  for (let a = turn; a <= fin; a += 100) sp.push([a, fc * (fin - a) / (fin - turn)]);
   return sp;
 };
 
@@ -203,7 +204,7 @@ export function PatternTrend({ mine: mineAll, all, params, lang }: { mine: LogPa
   const tracks: Track[] = mine.map((r) => ({ pts: r.trk!.map(([a, c]) => [a, c] as [number, number]), col: GRADE_STYLE[r.grade]?.bg ?? "#888", last: r === last,
     mk: PK.filter((k) => r.pk?.[k] !== undefined && r.trk![r.pk[k]!]).map((k) => { const q = r.trk![r.pk![k]!]; return [q[0], q[1], `${PLAB[k]} · ${q[2]} ft`] as [number, number, string]; }) }));
   const ab = ((std.abeam[0] + std.abeam[1]) / 2) * NM;
-  const sp = racetrack(-3 * NM, 600, ab, -1150, 0, 0.8);
+  const sp = racetrack(-3 * NM, 600, ab, -1150, 0, 0.8, -1150 * Math.sin((num(P, "angled") * Math.PI) / 180));   // groove on the final course
   // Height: each leg over the same width.
   const seg = (r: LogPass) => { const out: [number, number][] = []; PK.slice(0, -1).forEach((k, j) => { const i0 = r.pk?.[k], i1 = r.pk?.[PK[j + 1]]; if (i0 === undefined || i1 === undefined) return; for (let i = i0; i <= Math.min(i1, r.trk!.length - 1); i++) out.push([j + (i - i0) / Math.max(1, i1 - i0), r.trk![i][2]]); }); return out; };
   const bands: Band[] = [{ x0: -0.08, x1: 0.08, w: std.break }, { x0: 0.85, x1: 2.1, w: std.downwind }, { x0: 2.92, x1: 3.08, w: std.ninety }, { x0: 3.92, x1: 4.08, w: std.fortyfive }];
