@@ -1102,6 +1102,8 @@ a.mdout{text-decoration:none}
 .opboard .sl.you,.oside.r .sl.you{background:rgba(46,157,95,.12);border:1px solid #2e9d5f}
 .openf{padding:16px;min-height:150px}.openf b{color:#fff;font:600 15px var(--display)}
 .suptw{overflow-x:auto}
+/* PvP affiancate: la colonna non si allarga oltre metà; la tabella dei ruoli scorre dentro il riquadro invece di uscirne */
+.sides > .oside{min-width:0}
 .suptab,.atctab{width:100%;border-collapse:collapse;font-size:13.5px}
 .suptab th,.atctab th{font:600 11px var(--text);color:var(--mute);text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:4px 8px 8px}
 .suptab td{padding:8px;border-top:1px solid #2e3036;vertical-align:middle}
