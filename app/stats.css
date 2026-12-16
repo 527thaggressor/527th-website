@@ -19,6 +19,11 @@
 .stbl tr.hid td{opacity:.45;text-decoration:line-through}
 .stbl tr.ed td:first-child{box-shadow:inset 2px 0 0 var(--yel)}
 .swrap{overflow-x:auto;background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:4px 8px;margin-bottom:16px}
+/* tabelle nel riquadro: righe da bordo a bordo, niente riga sotto l'ultima */
+.swrap:has(> .stbl){padding:0}
+.swrap > .stbl th:first-child,.swrap > .stbl td:first-child{padding-left:12px}
+.swrap > .stbl th:last-child,.swrap > .stbl td:last-child{padding-right:12px}
+.swrap > .stbl tbody tr:last-child td{border-bottom:0}
 .pct{display:inline-block;width:60px;height:6px;background:#3a3c42;border-radius:3px;vertical-align:middle;margin-left:6px;overflow:hidden}.pct i{display:block;height:100%;background:var(--red)}
 .mk-kind{display:inline-block;min-width:44px;text-align:center;font:600 11px var(--display);letter-spacing:.05em;padding:2px 6px;border-radius:2px;background:#3a3c42}
 .mk-aa{background:#7a2a33}.mk-ag,.mk-ship{background:#7a5a22}.mk-loss,.mk-eject{background:#5e1d25}.mk-refuel{background:#25496f}.mk-trap{background:#1e5c5f}.mk-manual{background:#4b3d6b}
