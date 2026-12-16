@@ -117,6 +117,8 @@ export async function POST(req: NextRequest) {
     const owner = was?.event.op?.editor;
     if (was && who.staff && owner && owner !== s.id) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: b.published === true && !was.published ? "event-publish" : "event-edit", target: ev.title, targetId: id,
       before: was.published ? "pubblicato" : "bozza", after: b.published === true ? "pubblicato" : "bozza", details: typeof b.change === "string" ? b.change.slice(0, 300) : null });
+    // "Assegnazione manuale" of the support roles (Tommy 16/12): the chosen member takes the seat, if it's free and they have none.
+    if (b.published === true && ev.op?.support.some((x) => x.who)) await assignSupport(id, ev.op.support).catch((e) => console.error("[events] support", e));
     // Published (or edited while published): the Discord post goes out or follows; back to draft: it goes away.
     if (b.published === true || was?.published) await afterChange(id);
     else revalidatePath("/", "layout");
@@ -173,4 +175,19 @@ export async function DELETE(req: NextRequest) {
     revalidatePath("/", "layout");   // calendar, home and event pages
     return NextResponse.json({ ok: true });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
+}
+
+async function assignSupport(id: string, support: import("@/lib/ops").Support[]) {
+  const { readSignups, writeSignup } = await import("@/lib/db/signups");
+  const st = await readSignups(id);
+  for (const x of support) {
+    if (!x.who) continue;
+    const key = `s:${x.id}`;
+    if (st.rows.some((r) => r.flight === key)) continue;
+    const mine = st.rows.find((r) => r.id === x.who);
+    if (mine?.flight) continue;
+    const row = { id: x.who, name: mine?.name || x.whoName || x.who, rsvp: "yes", reserve: false, flight: key, slot: 0, aircraft: null, coal: x.coal };
+    await writeSignup(id, row);
+    st.rows = [...st.rows.filter((r) => r.id !== x.who), row];
+  }
 }

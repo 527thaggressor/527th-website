@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { viewOf } from "@/lib/hangar";
 import type { HangarFile } from "@/lib/ftp";
 import { Classified } from "./Classified";
+import { AskDownload } from "@/components/AskDownload";
 export { Classified };
 import { NotamTable } from "./Notams";
 import { FindBar, FindCard, FX, flat, markHits, type FindRes, type Pick, type Scope } from "./ManualFind";
@@ -47,8 +48,8 @@ export function usePubIndex(): [PubIndex | null | "off" | "err", () => void] {
 /** A file: pictures and PDFs open in the viewer, the rest downloads. */
 export function FileLink({ f, onView }: { f: HangarFile; onView: (f: HangarFile) => void }) {
   if (f.url) return <a href={f.url} target="_blank" rel="noopener noreferrer"><b>{f.name}</b> ↗</a>;
-  if (viewOf(f.name)) return <a href={fileUrl(f.path, true)} onClick={(e) => { e.preventDefault(); onView(f); }}><b>{f.name}</b></a>;
-  return <a href={fileUrl(f.path)} download><b>{f.name}</b></a>;
+  // Not viewable: onView opens the "download it?" popup (the Viewer shows AskDownload).
+  return <a href={fileUrl(f.path, !!viewOf(f.name))} onClick={(e) => { e.preventDefault(); onView(f); }}><b>{f.name}</b></a>;
 }
 
 /** The viewer; `nav` (the files of a NOTAM): ‹ › and the arrow keys go to the others. */
@@ -59,6 +60,7 @@ export function Viewer({ f, L, onClose, nav }: { f: HangarFile & { classified?: 
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1); };
     window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
   }, [onClose, step]);
+  if (!viewOf(f.name)) return <AskDownload f={f} href={fileUrl(f.path)} lang={L === PX.en ? "en" : "it"} onClose={onClose} />;
   return (
     <div className="opmodal" role="dialog" aria-modal aria-label={f.name} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="opmodal-box wide viewer">
@@ -242,8 +244,7 @@ function Files({ list, onView, lang, L, mark }: { list: (HangarFile & { classifi
       const id = `pf-${f.path}`;
       const c = mark?.has(f.path) ? "pfile hl" : "pfile";
       if (f.url) return <a key={f.path} id={id} className={c} href={f.url} target="_blank" rel="noopener noreferrer" lang={lang}>{inner}</a>;
-      if (viewOf(f.name)) return <a key={f.path} id={id} className={c} href={fileUrl(f.path, true)} onClick={(e) => { e.preventDefault(); onView(f); }}>{inner}</a>;
-      return <a key={f.path} id={id} className={c} href={fileUrl(f.path)} download>{inner}</a>;
+      return <a key={f.path} id={id} className={c} href={fileUrl(f.path, !!viewOf(f.name))} onClick={(e) => { e.preventDefault(); onView(f); }}>{inner}</a>;
     })}</div>
   );
 }

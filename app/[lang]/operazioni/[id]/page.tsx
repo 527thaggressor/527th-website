@@ -46,6 +46,13 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
     let initial: import("@/lib/op-signup").OpState = { rows: [], flights: [], reserves: [], holds: [] };
     if (process.env.DATABASE_URL) { try { initial = await (await import("@/lib/db/op")).readOpState(e.id); } catch { /* database down: empty board */ } }
     const meeting = e.op.kind === "meeting";
+    // PvP: when the other coalition opens (Tommy 15/12); a campaign day may open the whole campaign.
+    let openAt: number | null = null;
+    if (e.op.coals.length > 1) {
+      let sib: { date: string; op?: import("@/lib/ops").OpData }[] = [];
+      if (e.op.campaign && process.env.DATABASE_URL) { try { sib = (await (await import("@/lib/db/events")).listEvents()).filter((x) => x.published).map((x) => ({ date: x.event.date, op: x.event.op })); } catch { /* no siblings */ } }
+      openAt = (await import("@/lib/ops")).sideOpenAt(e.op, e.date, sib);
+    }
     return (
       <>
       <DebriefBar lang={lang} />
@@ -55,7 +62,7 @@ export default async function EventPage({ params }: { params: Promise<{ lang: st
           <OpEventHead e={e} lang={lang} google={googleAddLink(fromSquadEvent(e, SITE, lang))} ics={`/api/events/${e.id}/ics?lang=${lang}`} />
           {meeting ? <MeetingBody ev={e} lang={lang} /> : <>
             <AfterMission ev={e} lang={lang} />
-            <OpEventBody ev={e} lang={lang} initial={initial} />
+            <OpEventBody ev={e} lang={lang} initial={initial} openAt={openAt} />
           </>}
         </div>
       </section>

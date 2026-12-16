@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
     // The editor, officers and warrants can move or remove someone else ({ as: <user id>, act: "take" | "leave" }),
     // also to the other coalition in PvP (Tommy 6/12). Only people who already answered the event.
     const as = typeof (b as { as?: unknown }).as === "string" ? (b as { as: string }).as : "";
-    let who: { id: string; name: string; level?: string; roles?: string[] } = { id: s.id, name: s.name, level: s.level, roles }, admin = false;
+    let who: { id: string; name: string; level?: string; roles?: string[]; coal?: "blue" | "red" } = { id: s.id, name: s.name, level: s.level, roles }, admin = false;
     if (as && as !== s.id) {
       if (!(await import("@/lib/ops")).mayEdit(ev.op, s)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
       if (!["take", "leave"].includes(String(b.act))) return NextResponse.json({ error: "bad" }, { status: 400 });
@@ -139,9 +139,25 @@ export async function POST(req: NextRequest) {
       if (!row) return NextResponse.json({ error: "not-found" }, { status: 404 });
       who = { id: row.id, name: row.name }; admin = true;
     }
+    // "Coalizione nella campagna: Bloccata" (Tommy 15/12): the coalition picked on another day of the campaign.
+    if (!admin && ev.op.coalLock && ev.op.campaign && ev.op.coals.length > 1) {
+      const name = ev.op.campaign.name;
+      const days = (await (await import("@/lib/db/events")).listEvents()).filter((e) => e.id !== ev.id && e.event.op?.campaign?.name === name);
+      const sm = await import("@/lib/db/signups");
+      for (const d of days) { const c = (await sm.readSignups(d.id)).rows.find((x) => x.id === s.id)?.coal; if (c === "blue" || c === "red") { who.coal = c; break; } }
+    }
+    const before = (await db.readOpState(ev.id)).rows.find((x) => x.id === who.id);
     const r = await db.applyOp(ev, who, b as import("@/lib/op-signup").OpAction, admin);
     const state = await db.readOpState(ev.id);
     if (r.ok) after(() => refreshAnnouncement(ev.id).catch(() => {}));
+    // "Iscrizione confermata" (Tommy 16/12): a DM with the ATO line when you take (or open) a flight seat yourself.
+    if (r.ok && !admin && (b.act === "take" || b.act === "open")) {
+      const row = state.rows.find((x) => x.id === who.id);
+      if (row?.flight && row.slot != null && (row.flight !== before?.flight || row.slot !== before?.slot)) {
+        const key = row.flight, slot = row.slot;
+        after(async () => { try { await (await import("@/lib/notify")).notifyConfirmed(who.id, ev, state.flights, key, slot); } catch { /* bot down */ } });
+      }
+    }
     if (r.ok && admin) {
       const { seatsOf } = await import("@/lib/op-signup");
       const row = state.rows.find((x) => x.id === who.id), seat = row?.flight ? seatsOf(ev.op, state).find((x) => x.key === row.flight) : undefined;

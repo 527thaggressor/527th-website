@@ -147,6 +147,7 @@ export interface EventFlightsTable {
   at: string;
   coal: string | null;
   objective: string | null;
+  pack?: string | null;    // package of an opened flight (2026-12-16)
 }
 
 /** Captions of the site's pictures (public/photos, public/livree), by path. */

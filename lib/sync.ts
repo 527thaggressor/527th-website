@@ -96,7 +96,7 @@ JOBS.push({
   async run() { return (await import("./sheets-backup.ts")).nightlyBackup(); },
 });
 
-// Discord: reminder an hour before each event, buttons off once it's over.
+// Discord: DM reminders before each event (no channel reminder, Tommy 14/12/2026), buttons off once it's over.
 JOBS.push({
   source: "discord.events",
   async run() {

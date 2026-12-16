@@ -50,7 +50,7 @@ export const ACTION_LABEL: Record<string, L> = {
   "dks-channels": { it: "canali DKS", en: "DKS channels" }, "dks-session": { it: "sessione DKS", en: "DKS session" }, "fault-report": { it: "guasto segnalato", en: "fault reported" },
   "logout-all": { it: "disconnessi tutti", en: "everyone signed out" },
   "event-edit": { it: "evento modificato", en: "event edited" }, "event-publish": { it: "evento pubblicato", en: "event published" }, "event-cancel": { it: "evento annullato", en: "event cancelled" },
-  "event-restore": { it: "evento ripristinato", en: "event restored" }, "event-delete": { it: "evento eliminato", en: "event deleted" }, "event-repost": { it: "ripubblicato su Discord", en: "posted again on Discord" },
+  "event-restore": { it: "evento ripristinato", en: "event restored" }, "event-delete": { it: "evento eliminato", en: "event deleted" }, "campaign-close": { it: "campagna chiusa", en: "campaign closed" }, "event-repost": { it: "ripubblicato su Discord", en: "posted again on Discord" },
   "event-dks-unlink": { it: "scollegato da DKS", en: "unlinked from DKS" }, "event-test-on": { it: "segnato come prova", en: "marked as test" }, "event-test-off": { it: "non più di prova", en: "no longer a test" },
   "signup-move": { it: "iscritto spostato", en: "signup moved" }, "signup-remove": { it: "iscritto tolto", en: "signup removed" }, motto: { it: "frase cambiata", en: "motto changed" },
 };

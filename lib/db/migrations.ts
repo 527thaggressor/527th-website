@@ -525,6 +525,15 @@ export const MIGRATIONS: Record<string, Migration> = {
       for (const r of rows) await k.updateTable("media_captions").set({ file_id: `/liveries/${String(r.file_id).slice("/photos/".length)}` }).where("file_id", "=", r.file_id).execute();
     },
   },
+  // Packages (Tommy, 16/12/2026): a flight opened by a pilot may belong to a package.
+  "2026-12-16-01-flight-pack": {
+    async up(k: Kysely<any>) {
+      await k.schema.alterTable("event_flights").addColumn("pack", "varchar(40)").execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.alterTable("event_flights").dropColumn("pack").execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */
