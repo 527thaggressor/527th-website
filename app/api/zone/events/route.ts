@@ -86,6 +86,8 @@ export async function POST(req: NextRequest) {
       const before = was?.event.op;
       ev.op.changes = before?.changes ?? [];
       ev.op.editor = before?.editor ?? s.id;   // who made it: can edit it, gets the ratings
+      // Missions imported from a Tacview: only officers and warrants correct the type (Tommy 16/12).
+      if (before && was?.meta.imported && !who.staff && ev.op.kind !== before.kind) { ev.op.kind = before.kind; ev.type = was.event.type; (b.draft as Record<string, unknown>).kind = before.kind; }
       // Intel map (8/12): only well-formed elements are stored.
       { const { cleanMap } = await import("@/lib/intel-map"); ev.op.map = ev.op.map ? cleanMap(ev.op.map) : undefined; const dm = (b.draft as Record<string, unknown>).map; if (dm) (b.draft as Record<string, unknown>).map = cleanMap(dm); }
       // Officers and warrants who don't see all in a PvP event: its coalition files and "Vede tutto" stay as they were.

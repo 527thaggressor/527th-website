@@ -77,6 +77,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const [modText, setModText] = useState("");
   const [point, setPoint] = useState("");
   const [restricted, setRestricted] = useState(false);   // PvP opened by an officer/warrant who doesn't see all
+  const [imported, setImported] = useState(false);       // mission imported from a Tacview: its type can be corrected (Tommy 16/12)
   const [members, setMembers] = useState<{ id: string; name: string; modex: string }[]>([]);
   const [who, setWho] = useState("");
   useEffect(() => { fetch("/api/zone/modules", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l) => Array.isArray(l) && setMembers(l)).catch(() => {}); }, []);
@@ -104,9 +105,9 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     fetch("/api/zone/events", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l: Past[]) => setPast(l.filter((e) => e.id !== q))).catch(() => {});
     if (q) {
       fetch(`/api/zone/events?id=${encodeURIComponent(q)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject()))
-        .then((e: { id: string; published: boolean; draft: Partial<Draft>; event: SquadEvent; restricted?: boolean }) => {
+        .then((e: { id: string; published: boolean; draft: Partial<Draft>; event: SquadEvent; restricted?: boolean; meta?: { imported?: boolean } }) => {
           const dd = { ...EMPTY, ...(e.draft.v === 2 ? e.draft : fromEvent(e.event)) } as Draft;
-          setD(dd); setId(e.id); setPub(e.published); setRestricted(!!e.restricted);
+          setD(dd); setId(e.id); setPub(e.published); setRestricted(!!e.restricted); setImported(!!e.meta?.imported);
           setMode(dd.dks || e.event.op?.dks ? "dks" : "normal"); if (dd.dks || e.event.op?.dks) setStep(1);
           if (e.event.op) setOrig({ date: e.event.date, op: e.event.op });
         }).catch(() => {});
@@ -296,7 +297,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const stepEvent = <>
     <div className="gsec" data-guide="wiz-event/kind">
     <p className="wlab">{w.kind}</p>
-    {chips(["training", "operation", "campaign", "meeting"] as Kind[], (k) => d.kind === k, setKind, (k) => T.kinds[k], (k) => KIND_COLORS[k])}
+    {chips((imported ? ["training", "operation", "campaign", "impromptu", "free", "jatf"] : ["training", "operation", "campaign", "meeting"]) as Kind[], (k) => d.kind === k, setKind, (k) => T.kinds[k], (k) => KIND_COLORS[k])}
     </div>
     <div className="gsec" data-guide="wiz-event/camp">
     {d.kind === "campaign" ? (
