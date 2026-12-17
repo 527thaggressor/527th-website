@@ -181,6 +181,14 @@ export async function GET(req: NextRequest) {
   const files = tree.files.filter((f) => !bookIds.has(f.path) && !paired.has(f.path) && visible(f.path, f.dir)).map((f) => ({ ...f, cadets: on(f.path), classified: cls(f.path), hidden: hid(f.path), word: isWord(f.name) }));
   const dirs = tree.dirs.filter((d) => w.manage || !dirChain(d).some((x) => hid(dirKey(x)))).filter((d) => !cadet || files.some((f) => f.dir === d || f.dir.startsWith(`${d}/`)) || bookData.some((b) => b.dir === d || b.dir.startsWith(`${d}/`)))
     .map((d) => ({ path: d, cadets: on(dirKey(d)), hidden: hid(dirKey(d)) }));
+  // Scarica cartella (Tommy 17/12/2026): the button opens the folder on Drive, whose ZIP holds all of
+  // it. So the folder's id goes out only when I see everything inside: no hidden file or folder (for
+  // whoever is not a publisher), and for a cadet nothing that is not switched on for cadets.
+  const inside = (d: string, x: string) => x === d || x.startsWith(`${d}/`);
+  const whole = (d: string) => tree.files.every((f) => !inside(d, f.dir) || visible(f.path, f.dir))
+    && tree.dirs.every((x) => !inside(d, x) || (!gone(dirKey(x), x) && (!cadet || dirChain(x).some((c) => on(dirKey(c))) || tree.files.some((f) => inside(x, f.dir)))));
+  const zip: Record<string, string> = {};
+  for (const d of dirs) if (tree.dirIds[d.path] && whole(d.path)) zip[d.path] = tree.dirIds[d.path];
   // For the publishers: the NOTAM number that comes next, the channel, the NOTAM of each file (Gestisci).
   let notam = null;
   if (w.manage) {
@@ -190,7 +198,7 @@ export async function GET(req: NextRequest) {
     for (const x of list) for (const f of x.files) (byFile[f.id] ??= []).push({ ref: x.ref, temp: x.temp, cancelled: x.cancelled ?? null });
     notam = { next, ch, byFile };
   }
-  return NextResponse.json({ folder: { id: tree.id, url: `https://drive.google.com/drive/folders/${tree.id}` }, books: bookData, files, dirs, dirIds: w.manage ? tree.dirIds : {}, manage: w.manage, staff: w.staff, write: driveWriteReady(), notam }, { headers: NO_STORE });
+  return NextResponse.json({ folder: { id: tree.id, url: `https://drive.google.com/drive/folders/${tree.id}` }, books: bookData, files, dirs, dirIds: w.manage ? tree.dirIds : {}, zip, manage: w.manage, staff: w.staff, write: driveWriteReady(), notam }, { headers: NO_STORE });
 }
 
 // POST { op: "read", key, sid }                 a page read (only when read receipts are on)
