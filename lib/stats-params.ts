@@ -94,6 +94,7 @@ export const PARAMS: ParamDef[] = [
   { id: "hHovD", group: "heli", it: "Hover: deriva dalla posizione media", en: "Hover: drift from its mean position", unit: "ft", std: [3, 6], src: "US Army ATM (TC 3-04.42)" },
   { id: "hHovY", group: "heli", it: "Hover: prua ± dalla media", en: "Hover: heading ± from its mean", unit: "°", std: [10, 20], src: "US Army ATM (TC 3-04.42)" },
   { id: "hHop", group: "heli", it: "Ritocca entro (stesso atterraggio, rimbalzo); oltre = spostamento, si vota l'atterraggio finale", en: "Touches again within (same landing, a bounce); beyond = a move, the final landing is graded", unit: "s", std: 3, src: "Tommy 11/12" },
+  { id: "hMove", group: "heli", it: "Spostamento: volo più breve di così che finisce in campo aperto; non è una sortita né un atterraggio", en: "Move: a flight shorter than this that ends in a field; it is neither a sortie nor a landing", unit: "s", std: 180, src: "Tommy 17/12" },
   { id: "hFarp", group: "heli", it: "FARP: distanza massima dallo statico dell'heliport", en: "FARP: farthest from the heliport static", unit: "m", std: 50, src: "Tommy 11/12" },
   { id: "hBase", group: "heli", it: "Aeroporto: distanza massima da una pista (pista, taxiway, piazzale)", en: "Airport: farthest from a runway (runway, taxiway, apron)", unit: "m", std: 1500, src: "predefinito del sito" },
   { id: "hApp", group: "heli", it: "Avvicinamento: tratto giudicato (ultimi)", en: "Approach: part judged (the last)", unit: "nm", std: 0.6, src: "predefinito del sito" },

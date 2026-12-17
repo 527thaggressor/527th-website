@@ -239,3 +239,26 @@ test("aircraft of a pilot who changed slot: the one flown, not the first one (Da
   const st = analyzeAcmi(parseAcmi(txt), "day6.acmi");
   assert.equal(st.pilots.ienatom.ac, "UH-60L");
 });
+
+test("a missile launched from the ground next to a parked helicopter is not the helicopter's (Day 6, 17/12)", () => {
+  const txt = acmi([
+    { id: "301", props: "Type=Air+Rotorcraft,Name=UH-60L,Pilot=ienatom,Color=Blue,Coalition=Enemies", track: () => [0, 0, 3], t0: 0, t1: 120 },
+    { id: "302", props: "Type=Ground+Vehicle,Name=NASAMS_LN_C,Color=Blue,Coalition=Enemies", track: () => [40, 0, 2], t0: 0, t1: 120 },
+    { id: "303", props: "Type=Weapon+Missile,Name=AIM_120C,Color=Blue,Coalition=Enemies", track: lin([45, 0, 4], [45, 20000, 3000], 60, 100), t0: 60, t1: 100 },
+  ], [], 120);
+  const st = analyzeAcmi(parseAcmi(txt), "day6.acmi");
+  assert.equal(st.launches.length, 0);
+});
+
+test("helicopter: a slow flight (under 23 kt) is a sortie; a short move into a field is not (Day 6, 17/12)", () => {
+  const fly = (dur: number) => {
+    const tr: Track = (t) => (t < 100 ? [0, 0, 3] : t > 100 + dur ? [dur * 5, 0, 3] : [(t - 100) * 5, 0, 3 + 27 * Math.sin(((t - 100) / dur) * Math.PI)]);
+    const txt = acmi([{ id: "401", props: "Type=Air+Rotorcraft,Name=UH-60L,Pilot=ienatom,Color=Blue,Coalition=Enemies", track: tr, t0: 0, t1: dur + 240,
+      extra: (t) => `,AGL=${tr(t)![2].toFixed(2)}` }], [], dur + 240);
+    return analyzeAcmi(parseAcmi(txt), "hop.acmi").sorties;
+  };
+  const long = fly(240);
+  assert.equal(long.length, 1);
+  assert.equal(long[0].end, "landed");
+  assert.equal(fly(60).length, 0);
+});
