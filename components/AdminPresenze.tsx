@@ -12,7 +12,8 @@ type Pilot = { key: string; name: string; modex: string; since: string; att: Rec
 type News = { key: string; name: string; id: string; why: string; log: string; at: string };
 type Log = { id: string; at: string; who: string; kind: string; event: string | null; text: string; det: string[] };
 type Name = { name: string; id: string | null; ignored: boolean; uses: number; last: string | null; by: string | null };
-type Data = { master: { at: string; by: string } | null; pilots: Pilot[]; news: News[]; log: Log[]; names: Name[]; pending: { id: string; title: string; date: string; pilots: number }[]; ignored: { id: string; title: string; date: string; by: string; at: string }[]; canImport: boolean; backup: { ready: boolean; url: string | null; last: { at: string; pilots: number } | null } };
+type Check = { key: string; name: string; since: string; first: string; moves: { at: string; on: boolean }[] };
+type Data = { checks?: Check[]; master: { at: string; by: string } | null; pilots: Pilot[]; news: News[]; log: Log[]; names: Name[]; pending: { id: string; title: string; date: string; pilots: number }[]; ignored: { id: string; title: string; date: string; by: string; at: string }[]; canImport: boolean; backup: { ready: boolean; url: string | null; last: { at: string; pilots: number } | null } };
 type Hist = { col: string; delta: number; event: string | null; note: string | null; by: string | null; at: string }[];
 
 const TX = {
@@ -21,6 +22,7 @@ const TX = {
     master: "Riferimento: database del sito, dal {at} (import di {by}).", notMaster: "Il riferimento è ancora il foglio Google (letto ogni 10 minuti). Importalo una volta per passare al database del sito: da lì in poi il foglio non viene più letto né toccato.",
     import: "Importa dal foglio", importSure: "Copiare nel database le presenze e i nastrini del foglio Google? Da quel momento il riferimento è il sito e il foglio diventa archivio.", reimportSure: "Il database è già il riferimento. Reimportare dal foglio sovrascrive presenze e nastrini con quelli del foglio. Continuare?", imported: "Importati {n} piloti.", importedNoDays: "Importati {n} piloti (solo mese e anno: il sito non ha accesso al foglio con le API, controlla le date «Membro da»).",
     xlsx: "Scarica .xlsx", backup: "Foglio di backup", backupLast: "ultima copia {at} ({n} piloti)", backupNever: "ancora nessuna copia", backupOff: "Foglio di backup non collegato: manca BACKUP_SHEET_ID su Vercel.", backupNow: "Copia ora", backupOpen: "Apri il foglio", backupDone: "Copiati {n} piloti nel foglio di backup.",
+    checksT: "Date «Membro da» da controllare", checksD: "A questi piloti il ruolo Aggressor è stato tolto e poi ridato. Il sito tiene la prima data: correggila se il primo ruolo è stato dato per errore.", rOn: "ruolo Aggressor dato il {d}", rOff: "tolto il {d}", now: "«Membro da» attuale: {d}", ok: "La data è giusta", fix: "Correggi la data",
     news: "Nuove soglie e nastrini", more: "Mostra gli altri {n}", less: "Riduci", seen: "Visto", gave: "ha preso",
     tabs: { piloti: "Piloti", confermare: "Da confermare", nomi: "Nomi Tacview", registro: "Registro" },
     search: "Cerca un pilota…", pilot: "Pilota", modex: "Modex", sq: "527th", jatf: "JATF", food: "Food", since: "Membro da", ribbons: "Nastrini", grounded: "GROUNDED", edit: "Modifica",
@@ -36,6 +38,7 @@ const TX = {
     master: "Reference: the site's database, since {at} (imported by {by}).", notMaster: "The Google sheet is still the reference (read every 10 minutes). Import it once to move to the site's database: from then on the sheet is no longer read or touched.",
     import: "Import from the sheet", importSure: "Copy attendance and ribbons from the Google sheet into the database? From then on the site is the reference and the sheet becomes an archive.", reimportSure: "The database is already the reference. Importing again overwrites attendance and ribbons with the sheet's. Continue?", imported: "{n} pilots imported.", importedNoDays: "{n} pilots imported (month and year only: the site can't read the sheet through the API, check the «Member since» dates).",
     xlsx: "Download .xlsx", backup: "Backup sheet", backupLast: "last copy {at} ({n} pilots)", backupNever: "no copy yet", backupOff: "Backup sheet not connected: BACKUP_SHEET_ID is missing on Vercel.", backupNow: "Copy now", backupOpen: "Open the sheet", backupDone: "{n} pilots copied to the backup sheet.",
+    checksT: "“Member since” dates to check", checksD: "These pilots had the Aggressor role taken away and then given back. The site keeps the first date: correct it if the first role was given by mistake.", rOn: "Aggressor role given on {d}", rOff: "taken away on {d}", now: "Current “Member since”: {d}", ok: "The date is right", fix: "Correct the date",
     news: "New thresholds and ribbons", more: "Show {n} more", less: "Show less", seen: "Seen", gave: "got",
     tabs: { piloti: "Pilots", confermare: "To confirm", nomi: "Tacview names", registro: "Register" },
     search: "Search for a pilot…", pilot: "Pilot", modex: "Modex", sq: "527th", jatf: "JATF", food: "Food", since: "Member since", ribbons: "Ribbons", grounded: "GROUNDED", edit: "Edit",
@@ -104,6 +107,16 @@ export function AdminPresenze({ lang }: { lang: string }) {
           {d.news.length > 3 && <button type="button" className="linkish" onClick={() => setAll(!all)}>{all ? L.less : L.more.replace("{n}", String(d.news.length - 3))}</button>}
           <button type="button" className="btn s o" onClick={() => act({ act: "seen" }, () => "")}>{L.seen}</button>
         </div>
+      </div>}
+
+      {!!d.checks?.length && <div className="pmnews">
+        <p className="wlab">⚠ {L.checksT} ({d.checks.length})</p>
+        <p className="meta">{L.checksD}</p>
+        <ul>{d.checks.map((c) => <li key={c.key}><span><b>{c.name}</b> <small className="meta">· {c.moves.map((m) => (m.on ? L.rOn : L.rOff).replace("{d}", fmt(m.at, false))).join(" · ")}</small><br /><small>{L.now.replace("{d}", c.since ? fmt(c.since, false) : "—")}</small></span>
+          <span className="wrow">
+            <button type="button" className="btn s o" disabled={busy} onClick={() => act({ act: "rank-ok", key: c.key }, () => "")}>{L.ok}</button>
+            <button type="button" className="btn s o" onClick={() => { const p = d.pilots.find((x) => x.key === c.key); if (p) setEdit(p); }}>{L.fix}</button>
+          </span></li>)}</ul>
       </div>}
 
       <div className="htabs" role="tablist">{(Object.keys(L.tabs) as (keyof typeof L.tabs)[]).map((k) => (

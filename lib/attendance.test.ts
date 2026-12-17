@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { monthsIn, autoAwards, awardsFor, awardDiff, suggest, plainName, sheetRows } from "./attendance.ts";
+import { monthsIn, autoAwards, awardsFor, awardDiff, suggest, plainName, sheetRows, inExcel } from "./attendance.ts";
 import { gridToPilots, serialDate } from "./sheet-import.ts";
 import { parseSheet } from "./awards.ts";
 
@@ -17,7 +17,10 @@ test("the sheet formulas", () => {
   assert.ok(a.includes("aggressor-year-6") && !a.includes("aggressor-year-7"));
   assert.ok(a.includes("presenza-x50plus") && a.includes("jatf-x45") && !a.includes("jatf-x50plus"));
   assert.ok(a.includes("food-meets") && !a.includes("food-meets-x2"));
-  assert.deepEqual(autoAwards("2026-11-20", { squadron: 0, jatf: 0, food: 0 }, "2026-12-07"), []);
+  // Cadetto from the day of the promotion, Aggressor at six months (Tommy 17/12/2026).
+  assert.deepEqual(autoAwards("2026-11-20", { squadron: 0, jatf: 0, food: 0 }, "2026-12-07"), ["cadet-2"]);
+  // No "Membro da" = still a cadet: attendance is kept, no medals.
+  assert.deepEqual(autoAwards("", { squadron: 12, jatf: 5, food: 2 }, "2026-12-07"), []);
   assert.deepEqual(autoAwards("2026-10-20", { squadron: 4, jatf: 0, food: 0 }, "2026-12-07"), ["cadet-2"]);
   assert.ok(autoAwards("2026-05-01", { squadron: 0, jatf: 0, food: 10 }, "2026-12-07").includes("food-meets-x10plus"));
 });
@@ -53,4 +56,12 @@ test("raw grid with date serials keeps the day; backup sheet reads back the same
   assert.equal(back[0].name, "Freccia");
   assert.equal(back[0].since, "2020-12-02");
   assert.ok(back[0].awards.includes("master-aa") && back[0].awards.includes("presenza-x50plus"));
+});
+
+test("missions before 15/9/2026 are already in the Excel sheet (Tommy 17/12)", () => {
+  assert.equal(inExcel("2026-09-14T18:30:00.000Z"), true);
+  assert.equal(inExcel("2026-09-14T22:30:00.000Z"), false);   // 15/9 00:30 in Italy
+  assert.equal(inExcel("2026-09-15T19:00:00.000Z"), false);
+  assert.equal(inExcel("2026-06-01"), true);
+  assert.equal(inExcel("2026-12-16T19:00:00.000Z"), false);
 });
