@@ -93,8 +93,8 @@ export default async function PilotPage({ params }: { params: Promise<{ lang: st
               <div><b>{capped(p.attendance.squadron)}</b><span>{d.stat.squadron}</span></div>
               <div><b>{capped(p.attendance.jatf)}</b><span>{d.stat.jatf}</span></div>
               <div><b>{p.attendance.food}</b><span>{d.stat.food}</span></div>
-              <div><b className="up">{formatMonthShort(p.joined, lang)}</b><span>{d.stat.joined}</span></div>
-              <div className="wide"><b>{serviceTime(p.joined, lang)}</b><span>{d.stat.months}</span></div>
+              {p.joined && <div><b className="up">{formatMonthShort(p.joined, lang)}</b><span>{d.stat.joined}</span></div>}
+              {p.joined && <div className="wide"><b>{serviceTime(p.joined, lang)}</b><span>{d.stat.months}</span></div>}
             </div>
             {log && <PilotSummary log={log} pilotId={p.discordId} lang={lang} last={Number(sp?.gpaLast ?? 10)} />}
             <div className="ready">

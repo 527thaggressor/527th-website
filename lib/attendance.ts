@@ -60,10 +60,13 @@ export function monthsIn(since: string, on = today()): number {
 
 /** Every ribbon the formulas give (all levels, as the sheet ticks them). */
 export function autoAwards(since: string, att: { squadron: number; jatf: number; food: number }, on = today()): string[] {
+  // No "Membro da" = still a cadet (Tommy 17/12/2026): attendance counts, medals wait for the promotion.
+  if (!ymd(since)) return [];
   const out: string[] = [];
   const mo = monthsIn(since, on);
-  if (ymd(since)) {
-    if (mo > 0) out.push("cadet-2");
+  {
+    // Cadetto from the day of the promotion, until Aggressor replaces it at six months.
+    out.push("cadet-2");
     if (mo >= 6) out.push("aggressor");
     for (let y = 1; y <= 9; y++) if (mo / 12 >= y) out.push(`aggressor-year-${y}`);
   }
@@ -90,6 +93,18 @@ export function awardDiff(before: string[], after: string[]) {
   for (const [s, id] of bs) if (!as.has(s)) out.push({ id: null, from: id, text: `− ${name(id)}` });
   return out;
 }
+
+/** Missions before this day are already counted in the Excel sheet that was
+ *  imported (Tommy, 17/12/2026): their attendance is never confirmed on the site,
+ *  so they give no presences and no medals. Their statistics stay visible.
+ *  What counts is the day of the mission (the event date), in Italian time. */
+export const ATT_FROM = "2026-09-15";
+export const romeDay = (iso: string) => {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? String(iso ?? "").slice(0, 10) : d.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+};
+/** True when the mission is in the Excel sheet already: no attendance from the site. */
+export const inExcel = (date: string) => romeDay(date) < ATT_FROM;
 
 /** Which counter an event adds to: missions to 527th, meetings to none.
  *  The editor can still choose JATF (a JATF mission on our calendar). */

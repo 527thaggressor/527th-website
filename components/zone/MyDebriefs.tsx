@@ -17,7 +17,7 @@ const TX = {
     out: { success: "Raggiunto", partial: "Parziale", fail: "Non raggiunto", missing: "Mancante" } as Record<string, string>,
     kinds: { campaign: "Campagna", operation: "Operazione", training: "Training", meeting: "Riunione", impromptu: "Volo improvvisato", free: "Volo libero", jatf: "Operazione JATF" } as Record<string, string>,
     date: "Data", mission: "Missione", flight: "Volo", by: "Scritto da", missing: "Debrief mancante", write: "Scrivi", open: "Apri", fixed: "corretto da un admin",
-    debriefs: "Debrief", avg: "Voto medio", comments: "Commenti", att: "Presenze", confirmed: "confermate", toConfirm: "da confermare", summary: "Riepilogo",
+    debriefs: "Debrief", avg: "Voto medio", comments: "Commenti", att: "Presenze", confirmed: "confermate", toConfirm: "da confermare", excel: "nel foglio Excel", excelD: "Missione precedente al 15/9/2026: le presenze sono già contate nel foglio Excel.", summary: "Riepilogo",
     none: "Nessuna missione qui per ora: compaiono quando un evento con il debrief è finito.", noneF: "Nessuna missione con questi filtri.", err: "Non riesco a caricare i debrief: riprova tra poco.", login: "Accedi per vedere i tuoi debrief.",
     lead: "I debrief li apri dal sito; la copia su Drive è solo l'archivio della squadriglia.",
   },
@@ -29,7 +29,7 @@ const TX = {
     out: { success: "Achieved", partial: "Partial", fail: "Not achieved", missing: "Missing" } as Record<string, string>,
     kinds: { campaign: "Campaign", operation: "Operation", training: "Training", meeting: "Meeting", impromptu: "Impromptu flight", free: "Free flight", jatf: "JATF operation" } as Record<string, string>,
     date: "Date", mission: "Mission", flight: "Flight", by: "Written by", missing: "Debrief missing", write: "Write", open: "Open", fixed: "corrected by an admin",
-    debriefs: "Debriefs", avg: "Average vote", comments: "Comments", att: "Attendance", confirmed: "confirmed", toConfirm: "to confirm", summary: "Summary",
+    debriefs: "Debriefs", avg: "Average vote", comments: "Comments", att: "Attendance", confirmed: "confirmed", toConfirm: "to confirm", excel: "in the Excel sheet", excelD: "Mission before 15/9/2026: attendance is already counted in the Excel sheet.", summary: "Summary",
     none: "No missions here yet: they show up when an event with the debrief is over.", noneF: "No missions with these filters.", err: "Couldn't load the debriefs: try again shortly.", login: "Sign in to see your debriefs.",
     lead: "Open debriefs on the site; the Drive copy is only the squadron's archive.",
   },
@@ -108,7 +108,7 @@ export function MyDebriefs({ lang }: { lang: string }) {
               <td><b>{e.done}/{e.flights}</b>{e.missing.length > 0 && <><br /><span className="bad">{e.missing.join(", ")}</span></>}</td>
               <td>{e.avg ?? "—"}</td>
               <td>{e.comments || "—"}</td>
-              <td>{e.confirmed ? <span className="mdout o-success">{L.confirmed}</span> : <span className="mdout o-partial">{L.toConfirm}</span>}</td>
+              <td>{e.confirmed ? <span className="mdout o-success">{L.confirmed}</span> : e.excel ? <span className="mdout" title={L.excelD}>{L.excel}</span> : <span className="mdout o-partial">{L.toConfirm}</span>}</td>
               <td className="act"><span className="wrow"><a className="btn s o" href={href(e.event)}>{L.open}</a>{e.summary && <a className="btn s o" href={e.summary} target="_blank" rel="noreferrer">{L.summary} ↗</a>}</span></td>
             </tr>))}</tbody>
         </table></div>)}
