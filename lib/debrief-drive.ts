@@ -41,6 +41,9 @@ async function attachments(ctx: Ctx, d: Debrief, done: Record<string, string>): 
   const site = `${SITE()}/api/events/${encodeURIComponent(ctx.ev.id)}/file`;
   for (const f of d.files) {
     const link = `${site}?f=${encodeURIComponent(f.id)}`;
+    // Uploaded straight to Drive (17/12/2026): already there, the document links to it.
+    const did = f.path.startsWith("drive:") ? f.path.slice(6) : "";
+    if (did) { out.push({ name: f.name, url: `https://drive.google.com/file/d/${did}/view`, where: "drive" }); continue; }
     if (done[f.id]) { out.push({ name: f.name, url: `https://drive.google.com/file/d/${done[f.id]}/view`, where: "drive" }); continue; }
     if (f.src === "ftp" && (f.size ?? 0) > 0 && (f.size ?? 0) <= MAX_COPY) {
       try {

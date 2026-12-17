@@ -135,8 +135,8 @@ export async function driveThumb(id: string, px = 800): Promise<Buffer | null> {
   return r?.ok ? Buffer.from(await r.arrayBuffer()) : null;
 }
 
-/** Download a file, only if it sits under the Hangar folder. */
-export async function driveFile(id: string, allow: (dirs: string[]) => boolean | Promise<boolean> = () => true): Promise<{ body: ReadableStream; name: string } | null> {
+/** A file's name and type, only if it sits under the Hangar folder and `allow` lets its folders through. */
+export async function driveCheck(id: string, allow: (dirs: string[]) => boolean | Promise<boolean> = () => true): Promise<{ name: string; mimeType: string } | null> {
   if (!/^[\w-]+$/.test(id)) return null;
   const t = await token();
   const m = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?fields=name,mimeType,parents&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` } });
@@ -154,6 +154,14 @@ export async function driveFile(id: string, allow: (dirs: string[]) => boolean |
   }
   // folders reserved to some levels (lib/hangar.ts)
   if (!ok || !(await allow(dirs))) return null;
+  return { name: meta.name, mimeType: meta.mimeType };
+}
+
+/** Download a file, only if it sits under the Hangar folder. */
+export async function driveFile(id: string, allow: (dirs: string[]) => boolean | Promise<boolean> = () => true): Promise<{ body: ReadableStream; name: string } | null> {
+  const meta = await driveCheck(id, allow);
+  if (!meta) return null;
+  const t = await token();
   const url = isGoogleDoc(meta.mimeType)
     ? `https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=application/pdf`
     : `https://www.googleapis.com/drive/v3/files/${id}?alt=media&supportsAllDrives=true`;

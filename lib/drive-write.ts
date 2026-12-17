@@ -5,6 +5,7 @@
 export const driveWriteReady = () => !!(process.env.DRIVE_SCRIPT_URL && process.env.DRIVE_SCRIPT_SECRET);
 
 type Reply = { ok: boolean; id?: string; url?: string; error?: string };
+const ORIGIN = "https://527th.it";
 async function call(body: Record<string, unknown>): Promise<Reply> {
   if (!driveWriteReady()) return { ok: false, error: "off" };
   // Apps Script answers with a redirect to the result: fetch follows it.
@@ -56,4 +57,12 @@ export async function driveMove(id: string, path: string[]) {
 /** An empty folder to the bin (the script refuses one with something inside). */
 export async function driveRmdir(id: string) {
   return done(await call({ action: "rmdir", id }));
+}
+
+/** An upload address on Google Drive for one file in Hangar/<path…> (Tommy, 17/12/2026): the browser
+ *  sends the file there itself, so it never passes through Vercel. Valid about a week, for this file only. */
+export async function driveUploadSession(path: string[], name: string, mime: string, size: number): Promise<string> {
+  const r = await call({ action: "upload", path, name, mime, size, origin: (process.env.SITE_URL ?? ORIGIN).replace(/\/+$/, "") });
+  if (!r.ok || !r.url) throw new Error(r.error ?? "drive");
+  return r.url;
 }
