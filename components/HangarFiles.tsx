@@ -122,7 +122,7 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
               ) : (
                 // Tommy, 17/12/2026: the name is not a link. Apri shows pictures and PDFs in the viewer,
                 // Scarica gets the file; Drive files come straight from Google, not through Vercel.
-                <span className="hname"><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}{viewOf(f.name) && <button type="button" className="btn s" onClick={() => setView(f)}>{t.open}</button>}<a className="btn s o" href={fileUrl(f, false)}>{t.download}</a></span>
+                <span className="hname"><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}{viewOf(f.name) && <button type="button" className="dcsend" onClick={() => setView(f)}>{t.open}</button>}<a className="dcsend" href={fileUrl(f, false)}>{t.download}</a></span>
               )}
               <ShareButton lang={lang} className="dcsend" plain src={f.source === "drive" ? "drive" : "ftp"} path={f.path} url={f.url ?? (f.source === "drive" ? driveFileUrl(f.path) : undefined)} />
               {!f.url && <button type="button" className={`dcsend ${dc[f.path] ?? ""}`} disabled={dc[f.path] === "sending"} onClick={() => toDiscord(f)} title={dcText(dc[f.path])} aria-label={`${t.dc}: ${f.name}`}>{dcText(dc[f.path])}</button>}

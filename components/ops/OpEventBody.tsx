@@ -211,8 +211,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
       <span className="fx" aria-hidden>{ext(f.name).toUpperCase()}</span>
       <span className="fn">{f.slot ? <b className={`s-${f.slot}`}>{T.slot[f.slot]}</b> : null}{f.name}</span>
       <small className="meta">{f.size ? `${(f.size / 1e6).toFixed(1)} MB` : ""}</small>
-      {me && viewable(f.name) && <button type="button" className="btn s" onClick={() => setView(f)}>{L.open}</button>}
-      {me && <a className="btn s o" href={fileUrl(f, false)}>{L.download}</a>}
+      {me && <span className="fact">{viewable(f.name) && <button type="button" className="btn s o" onClick={() => setView(f)}>{L.open}</button>}<a className="btn s o" href={fileUrl(f, false)}>{L.download}</a></span>}
     </div>
   );
   const fileUrl = (f: EvFile, inline: boolean) => `/api/events/${ev.id}/file?f=${encodeURIComponent(f.id)}${inline ? "&inline=1" : ""}`;
