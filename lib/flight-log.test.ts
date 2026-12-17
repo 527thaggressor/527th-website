@@ -114,3 +114,16 @@ test("multicrew: the RIO gets sortie, kills and loss, never the carrier passes; 
   assert.equal(rio.seat, "RIO"); assert.equal(rio.with, a);
   assert.equal(l.kills.filter((k) => !k.crew).length, 1);
 });
+
+test("into the ground from above is a crash, not a landing (Tommy 17/12)", async () => {
+  const { demoMissions } = await import("./demo-stats.ts");
+  const members = [{ id: "a", name: "Alpha" }, { id: "b", name: "Bravo" }, { id: "c", name: "Charlie" }];
+  const ms = demoMissions(members, Date.parse("2026-12-08T00:00:00Z"));
+  const s = ms.flatMap((m) => m.stats.sorties).find((x) => x.land && !x.land.carrier && x.land.path)!;
+  const id = s.id, before = buildLog(ms, members).landings.filter((x) => x.id === id).length;
+  s.land!.fpm = -24000;
+  const l = buildLog(ms, members);
+  assert.equal(before, 1);
+  assert.equal(l.landings.filter((x) => x.id === id).length, 0);
+  assert.ok(l.sorties.some((x) => x.end === "crash" && x.t0 === s.t0 && !x.land));
+});

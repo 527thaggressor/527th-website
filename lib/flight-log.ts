@@ -8,7 +8,7 @@ import { LANDING_STD } from "./landing-std.ts";
 import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
 import { seatOf } from "./crew.ts";
-import { gradeLanding, runwayOf, tdzOf, type RunwayLanding } from "./landing.ts";
+import { gradeLanding, runwayOf, tdzOf, isImpact, type RunwayLanding } from "./landing.ts";
 import { slideDir, slideLevel, heliApproach } from "./heli.ts";
 import { readCircuit } from "./circuit.ts";
 import { withDefaults, type Params } from "./stats-params.ts";
@@ -75,13 +75,16 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       return (m.crew?.[tac] ?? []).filter((id) => id && id !== "__ai" && id !== who(tac)).slice(0, seat.max).flatMap((id) => { const q = pilot(id); return q < 0 ? [] : [{ q, seat: seat.en }]; });
     };
     const acOf = (tac?: string) => (tac ? m.stats.pilots[tac]?.ac ?? m.stats.sorties.find((x) => x.pilot === tac)?.ac : undefined);
-    for (const s of live(m.stats.sorties)) {
+    for (let s of live(m.stats.sorties)) {
       const id = who(s.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
       const near = moments.filter((x) => x.pilot === s.pilot && x.at >= s.t0 - 5000 && x.at <= s.t1 + 30_000);
       const mine = near.filter((x) => !x.tk);
       const ff = near.filter((x) => x.tk && (x.kind === "aa" || x.kind === "ag" || x.kind === "ship")).length;
       const sum = (k: string, f = (_: (typeof mine)[number]) => true) => mine.filter((x) => x.kind === k && f(x)).reduce((a, x) => a + (x.share ?? 1), 0);
+      // Files imported before 17/12: a "landing" into the ground from above is a crash (Tommy 17/12).
+      const impact = !!s.land && !s.land.carrier && isImpact(s.land.fpm, HELO_AC.test(s.ac), P);
+      if (impact) s = { ...s, end: "crash", land: undefined };
       log.sorties.push({ e, p, ac: acName(s.ac), task: m.task(id), t0: s.t0, dur: s.dur, end: s.end, ff, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), helo: sum("aa", (x) => !!x.helo), sead: sum("ag", (x) => !!x.sead),
         maxAlt: s.maxAlt, maxMach: s.maxMach, maxG: s.maxG, gEst: s.gEst, aar: s.refuels.length, aarMax: Math.max(0, ...s.refuels.map((r) => r.contact)),
         ...(s.land ? { land: { fpm: s.land.fpm, g: s.land.g, carrier: s.land.carrier } } : {}) });
