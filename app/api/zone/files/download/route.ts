@@ -47,20 +47,13 @@ export async function GET(req: NextRequest) {
         if (s.level !== "cadet") return true;
         return cadetSees(id, dirs.slice(1).join("/"), (k) => !!rows.find((r) => r.driveId === k)?.cadets);
       });
-      if (!f) return NextResponse.json({ error: "not found" }, { status: 404 });
-      // Downloads open on Google Drive (Tommy 17/12/2026: through the site they use up Vercel's free
-      // traffic); only the publishers' previews (?inline=1) still pass through the site.
-      if (q.get("inline") !== "1") { void f.body.cancel().catch(() => {}); return NextResponse.redirect((await import("@/lib/drive-links")).driveFileUrl(id), { status: 302, headers: { "Cache-Control": "private, no-store" } }); }
-      return send(f.body, f.name);
+      return f ? send(f.body, f.name) : NextResponse.json({ error: "not found" }, { status: 404 });
     }
     if (!ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
     const p = safePath(q.get("path") ?? "");
     if (!p) return NextResponse.json({ error: "bad path" }, { status: 400 });
     if (!canSee(dirsOf((q.get("path") ?? "").split("/").slice(0, -1).join("/")), s.level)) return NextResponse.json({ error: "not found" }, { status: 404 });
     if ((await (await import("@/lib/db/locked")).lockedPaths(s.level, s.id)).has((q.get("path") ?? "").replace(/^\/+/, ""))) return NextResponse.json({ error: "classified" }, { status: 403 });
-    // From Aruba with a signed link (lib/file-links.ts, Tommy 17/12/2026), not through Vercel.
-    const signed = (await import("@/lib/file-links")).signedFtpLink(q.get("path") ?? "", q.get("inline") === "1" && !!INLINE[extOf(p)]);
-    if (signed) return NextResponse.redirect(signed, { status: 302, headers: { "Cache-Control": "private, no-store" } });
     return send(await fileStream(p), p.split("/").pop() ?? "file");
   } catch {
     return NextResponse.json({ error: "source" }, { status: 502 });

@@ -239,8 +239,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const fileUrl = (f: EvFile, inline = false) => `/api/events/${ev.id}/file?f=${encodeURIComponent(f.id)}${inline ? "&inline=1" : ""}`;
   // Pictures and PDFs open in the site's viewer (as in the mission files); the rest downloads.
   const viewable = (n: string) => /\.(png|jpe?g|webp|gif|pdf)$/i.test(n);
-  // The name is not a link (Tommy, 17/12/2026): the Scarica button gets the file from Aruba with a signed link.
-  const tile = (f: EvFile, icon = "📎") => <div key={f.id} className="ftile"><span className="fi">{/\.(png|jpe?g|webp|gif)$/i.test(f.name) ? "🖼" : icon}</span><span className="fn">{f.name}</span><a className="btn s o" href={fileUrl(f)}>{L.download}</a></div>;
+  const tile = (f: EvFile, icon = "📎") => <button type="button" key={f.id} className="ftile" onClick={() => (viewable(f.name) ? setView(f) : (location.href = fileUrl(f)))}><span className="fi">{/\.(png|jpe?g|webp|gif)$/i.test(f.name) ? "🖼" : icon}</span><span className="fn">{f.name}</span></button>;
   const people = st.rows.filter((r) => r.flight);
   // Bravo Zulu "A chi" (Tommy 17/12): with a Tacview, everyone matched in it (and marked present by hand);
   // without one, everyone signed up in a flight. The author is left out in the form.
@@ -254,7 +253,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       <div className="aftgrid" data-guide="after/post">
         <div className="aftbox">
           <p className="wlab">{L.tacview}</p>
-          {post?.tacview ? <div className="ftile"><span className="fi">📈</span><span className="fn">{post.tacview.name}</span><small className="meta">{((post.tacview.size ?? 0) / 1e6).toFixed(1)} MB</small>{post.tacview.path && <a className="btn s o" href={fileUrl(post.tacview)}>{L.download}</a>}</div> : <p className="meta">{L.noTac}</p>}
+          {post?.tacview ? <div className="ftile"><span className="fi">📈</span><span className="fn">{post.tacview.name}</span><small className="meta">{((post.tacview.size ?? 0) / 1e6).toFixed(1)} MB</small>{post.tacview.path && <a className="btn s o" href={fileUrl(post.tacview)} download>{L.download}</a>}</div> : <p className="meta">{L.noTac}</p>}
           {op.dks?.tacview && !post?.tacview && <p className="meta">{DX.tacD} <button type="button" className="btn s" disabled={dksTac === "busy"} onClick={() => void fromDks()}>{dksTac === "busy" ? DX.tacBusy : DX.tacGo}</button></p>}
           {dksTac === "err" && <p className="warn">{DX.tacBad}</p>}
           {d.editor && <TacDrop lang={lang} onPick={(f) => upTac(f)} />}
