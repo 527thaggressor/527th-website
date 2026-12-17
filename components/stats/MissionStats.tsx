@@ -107,7 +107,9 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
       const ss = live(st.sorties).filter((s) => s.pilot === tac);
       const sum = (k: string) => ms.filter((m) => m.pilot === tac && m.kind === k && !m.tk).reduce((a, m) => a + (m.share ?? 1), 0);
       const shd = (k: string) => ms.some((m) => m.pilot === tac && m.kind === k && !m.tk && !!m.with);
-      return { tac, ac: p.ac, sorties: ss.length, hours: ss.reduce((a, s) => a + s.dur, 0) / 3600, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), shAa: shd("aa"), shAg: shd("ag"), shShip: shd("ship"), lost: ss.filter((s) => s.end === "lost" || s.end === "ejected" || s.end === "crash").length,
+      // Every aircraft the pilot flew, one per sortie in order (Tommy 17/12): not just the first slot.
+      const acs = [...new Set(ss.map((s) => s.ac))];
+      return { tac, ac: acs[0] ?? p.ac, acs: acs.length ? acs : [p.ac], sorties: ss.length, hours: ss.reduce((a, s) => a + s.dur, 0) / 3600, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), shAa: shd("aa"), shAg: shd("ag"), shShip: shd("ship"), lost: ss.filter((s) => s.end === "lost" || s.end === "ejected" || s.end === "crash").length,
         ends: ss.map((s) => s.end),
         aar: ss.reduce((a, s) => a + s.refuels.length, 0), traps: live(st.passes).filter((x) => x.pilot === tac && x.result === "trap").length };
     }).filter((r) => (r.sorties || r.aa || r.ag) && keep(r.tac)).sort((a, b) => who(a.tac).localeCompare(who(b.tac)));
@@ -184,7 +186,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
         <Sec title={L.pilots} n={rows.length}>
         <div className="swrap"><table className="stbl pstbl">
           <thead><tr><th>{L.pilot}</th><th>{L.ac}</th><th className="r">{L.sorties}</th><th className="r">{L.hours}</th><th className="r">{L.aa}</th><th className="r">{L.ag}</th><th className="r">{L.ships}</th><th className="r">{L.lost}</th><th className="r">{L.aar}</th><th className="r">{L.traps}</th><th>{L.end}</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.tac}><td>{member(r.tac) ?? <>{r.tac} <span className="meta">({L.notMatched})</span></>}{crewLine(r.tac, r.ac)}<small className="pac">{acName(r.ac)}</small></td><td>{acName(r.ac)}</td><td className="r">{r.sorties}</td><td className="r">{r.hours.toFixed(1).replace(".", ",")}</td><td className="r">{num(r.aa, r.shAa)}</td><td className="r">{num(r.ag, r.shAg)}</td><td className="r">{num(r.ship, r.shShip)}</td><td className="r">{r.lost}</td><td className="r">{r.aar}</td><td className="r">{r.traps}</td><td className="meta">{endsText(r.ends)}</td></tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={r.tac}><td>{member(r.tac) ?? <>{r.tac} <span className="meta">({L.notMatched})</span></>}{crewLine(r.tac, r.ac)}<small className="pac">{r.acs.map(acName).join(" · ")}</small></td><td>{r.acs.map((a) => <div key={a}>{acName(a)}</div>)}</td><td className="r">{r.sorties}</td><td className="r">{r.hours.toFixed(1).replace(".", ",")}</td><td className="r">{num(r.aa, r.shAa)}</td><td className="r">{num(r.ag, r.shAg)}</td><td className="r">{num(r.ship, r.shShip)}</td><td className="r">{r.lost}</td><td className="r">{r.aar}</td><td className="r">{r.traps}</td><td className="meta">{endsText(r.ends)}</td></tr>)}</tbody>
         </table></div>
         {rows.some((r) => r.shAa || r.shAg || r.shShip) && <p className="meta mshleg"><span className="mshare">■</span> {L.sharedLeg}</p>}
         </Sec>
