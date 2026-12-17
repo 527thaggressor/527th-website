@@ -22,7 +22,36 @@ async function liteRead(): Promise<LiteMember[] | null> {
   if (!s) return null;
   return (JSON.parse(s.data) as Member[]).map((m) => ({ id: m.user.id, nick: m.nick || m.user.global_name || m.user.username, name: nameOf(m), roles: m.roles ?? [], level: levelOf(m), squad: fromRoles(m.roles).level }));
 }
-export const membersLite = unstable_cache(liteRead, ["discord-members-lite"], { revalidate: 86400, tags: [MEMBERS_TAG] });
+const liteCached = unstable_cache(liteRead, ["discord-members-lite"], { revalidate: 86400, tags: [MEMBERS_TAG] });
+
+/** When the saved copy was written: a few bytes, the only Vercel cache read of a normal request
+ *  (Runtime Cache Reads, Tommy 17/12/2026: every 8 KB read counts, the list is several). */
+async function versionRead(): Promise<string> {
+  if (!process.env.DATABASE_URL) return "";
+  const k = await (await import("./db/index.ts")).db();
+  return (await k.selectFrom("snapshots").select("fetched_at").where("source", "=", "discord.members").executeTakeFirst())?.fetched_at ?? "";
+}
+const version = unstable_cache(versionRead, ["discord-members-v"], { revalidate: 86400, tags: [MEMBERS_TAG] });
+
+// Each server keeps the list in memory and checks the version at most once a minute: the
+// list is read again (from the Vercel cache, else Supabase) only when the sync saved a new one.
+const CHECK_MS = 60_000;
+let mem: { v: string; at: number; list: LiteMember[] | null } | null = null;
+let loading: Promise<LiteMember[] | null> | null = null;
+async function load(): Promise<LiteMember[] | null> {
+  const v = await version();
+  if (mem && mem.v === v) { mem.at = Date.now(); return mem.list; }
+  const list = await liteCached();
+  mem = { v, at: Date.now(), list };
+  return list;
+}
+export async function membersLite(): Promise<LiteMember[] | null> {
+  if (mem && Date.now() - mem.at < CHECK_MS) return mem.list;
+  loading ??= load().finally(() => { loading = null; });
+  return loading;
+}
+/** After "Aggiorna da Discord" or a sync on this server: read the new list at the next request. */
+export function forgetMembers() { mem = null; }
 
 /** id → level, from the last saved copy; null when there is no copy (no database, first run). */
 async function cached(): Promise<Record<string, string> | null> {

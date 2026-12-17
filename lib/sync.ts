@@ -10,7 +10,7 @@ import { migrate } from "./db/migrations.ts";
 import { replaceSheetPilots } from "./db/pilots.ts";
 import { saveSnapshot, readSnapshot } from "./db/snapshots.ts";
 import { recordDepartures, rememberNames } from "./db/member-data.ts";
-import { MEMBERS_TAG } from "./members.ts";
+import { MEMBERS_TAG, forgetMembers } from "./members.ts";
 import { departures, levelOf, nameOf } from "./departures.ts";
 import { PILOTS_TAG } from "./db/cached.ts";
 import { fetchSheet } from "./sheet.ts";
@@ -73,6 +73,7 @@ JOBS.push(
       await rememberNames(members.filter((m) => levelOf(m)).map((m) => ({ id: m.user.id, name: nameOf(m) })));
       await saveSnapshot("discord.members", text);
       try { revalidateTag(MEMBERS_TAG); } catch { /* outside Next (scripts) */ }
+      forgetMembers();
       return members.length;
     },
   },
