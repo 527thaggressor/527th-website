@@ -5,6 +5,7 @@
 import type { Debrief, Feedback, Outcome } from "./debrief.ts";
 import type { DriveCopy } from "./debrief-drive.ts";
 import type { Kind } from "./ops.ts";
+import { inExcel } from "./attendance.ts";
 
 export type FlightRow = {
   event: string; title: string; date: string; kind: Kind; campaign?: { name: string; day: number }; editor?: string; collab?: string[];
@@ -14,7 +15,7 @@ export type FlightRow = {
   vote?: { vote: number; comment?: string };
   drive?: { url?: string; err?: boolean };
 };
-export type EventRow = { event: string; title: string; date: string; kind: Kind; campaign?: { name: string; day: number }; flights: number; done: number; missing: string[]; avg: number | null; comments: number; confirmed: boolean; summary?: string };
+export type EventRow = { event: string; title: string; date: string; kind: Kind; campaign?: { name: string; day: number }; flights: number; done: number; missing: string[]; avg: number | null; comments: number; confirmed: boolean; excel?: boolean; summary?: string };
 
 export async function flightRows(): Promise<FlightRow[]> {
   const [{ listEvents }, { itemsOf }, { readSignups }, { isOver, flightName }] = await Promise.all([import("./db/events.ts"), import("./db/items.ts"), import("./db/signups.ts"), import("./ops.ts")]);
@@ -60,7 +61,7 @@ export function editedBy(rows: FlightRow[], id: string, confirmed: Set<string>, 
     const v = fl.flatMap((r) => (r.vote ? [r.vote] : []));
     const f0 = fl[0];
     return { event: f0.event, title: f0.title, date: f0.date, kind: f0.kind, campaign: f0.campaign, flights: fl.length, done: fl.filter((r) => r.debrief).length, missing: fl.filter((r) => !r.debrief).map((r) => r.label),
-      avg: v.length ? Math.round((v.reduce((n, x) => n + x.vote, 0) / v.length) * 10) / 10 : null, comments: v.filter((x) => x.comment).length, confirmed: confirmed.has(f0.event), summary: summaries[f0.event] };
+      avg: v.length ? Math.round((v.reduce((n, x) => n + x.vote, 0) / v.length) * 10) / 10 : null, comments: v.filter((x) => x.comment).length, confirmed: confirmed.has(f0.event), excel: inExcel(f0.date), summary: summaries[f0.event] };
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 

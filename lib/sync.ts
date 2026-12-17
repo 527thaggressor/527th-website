@@ -88,6 +88,11 @@ JOBS.push(
 // Presenze e medaglie: the ribbons that come with time (anniversaries), and the
 // backup sheet once a night (the first run after 3:00 Rome time).
 JOBS.push({
+  // "Membro da" from the day of the Aggressor role (lib/promotion.ts). Before medals.auto.
+  source: "medals.ranks", tags: [PILOTS_TAG],
+  async run() { return (await import("./db/presenze.ts")).rankJob(); },
+});
+JOBS.push({
   source: "medals.auto", tags: [PILOTS_TAG],
   async run() { return (await import("./db/presenze.ts")).autoJob(); },
 });
