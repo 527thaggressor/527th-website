@@ -249,10 +249,11 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   stdPath.push([gx, gy], [0, 0]);
   // Rotated 90° (Tommy 8/12): the ship's course points right, port side up; the whole width, same scale both ways.
   const TW = 1000, TH = 380, PAD = 30;
-  const trLo = Math.min(...trS.map(([, y]) => y), -NM);   // the standard initial is cut where the flight starts
-  const allP: [number, number][] = [...stdPath.filter(([, y]) => y >= trLo), ...trS, [0, 0.9 * NM]];
-  const yLo = Math.min(...allP.map(([, y]) => y)), yHi = Math.max(...allP.map(([, y]) => y));
-  const xLo = Math.min(...allP.map(([x]) => x)), xHi = Math.max(...allP.map(([x]) => x));
+  // Framed on the green standard only (Tommy 17/12): what the flight does outside it is cut at the edges.
+  const grn = stdPath.filter(([, y]) => y >= -1.6 * NM), MG = 350;
+  const yLo = Math.min(...grn.map(([, y]) => y)) - MG, yHi = Math.max(...grn.map(([, y]) => y), 0.9 * NM) + MG;
+  const xLo = Math.min(...grn.map(([x]) => x)) - MG, xHi = Math.max(...grn.map(([x]) => x)) + MG;
+  const inTop = ([x, y]: [number, number]) => y >= yLo && y <= yHi && x >= xLo && x <= xHi;
   const tk = Math.min((TW - 2 * PAD - 120) / (yHi - yLo), (TH - 2 * PAD) / (xHi - xLo));
   const ox = PAD + 60 + ((TW - 2 * PAD - 120) - (yHi - yLo) * tk) / 2, oy = PAD + ((TH - 2 * PAD) - (xHi - xLo) * tk) / 2;
   const sx = (y: number) => ox + (y - yLo) * tk, sy = (x: number) => oy + (x - xLo) * tk;
@@ -340,8 +341,9 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
                 <polyline points={stdPath.filter(([, y]) => y >= yLo).map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.std} strokeOpacity={0.35} strokeWidth={18} strokeLinejoin="round" />
                 <polyline points={stdPath.filter(([, y]) => y >= yLo).map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.ok} strokeDasharray="5 5" />
                 <Ship to={(x, y) => { const [a, b] = toS([x, y]); return [sx(0) + (sx(b) - sx(0)) * 3, sy(0) + (sy(a) - sy(0)) * 3]; }} angled={ang} wires={wires} wire={pass.wire} />
-                <polyline points={trS.map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />
-                {PT.map(([k, n]) => { const i = pass.pidx?.[k]; if (i === undefined || !trS[i]) return null; const [x, y] = trS[i]; const up = x < 0; return <g key={k}><circle cx={sx(y)} cy={sy(x)} r={4.5} fill={C.line} /><text x={sx(y)} y={sy(x) + (up ? -11 : 21)} textAnchor="middle" fill="#e8e8e8" fontSize="13" paintOrder="stroke" stroke="#1b1c20" strokeWidth={3}>{n}{ptVal(k) ? ` · ${ptVal(k)}` : ""}</text></g>; })}
+                <defs><clipPath id={`${cid}top`}><rect x={0} y={0} width={TW} height={TH} /></clipPath></defs>
+                <polyline clipPath={`url(#${cid}top)`} points={trS.map(([x, y]) => `${sx(y)},${sy(x)}`).join(" ")} fill="none" stroke={C.line} strokeWidth={2.2} />
+                {PT.map(([k, n]) => { const i = pass.pidx?.[k]; if (i === undefined || !trS[i] || !inTop(trS[i])) return null; const [x, y] = trS[i]; const up = x < 0; return <g key={k}><circle cx={sx(y)} cy={sy(x)} r={4.5} fill={C.line} /><text x={sx(y)} y={sy(x) + (up ? -11 : 21)} textAnchor="middle" fill="#e8e8e8" fontSize="13" paintOrder="stroke" stroke="#1b1c20" strokeWidth={3}>{n}{ptVal(k) ? ` · ${ptVal(k)}` : ""}</text></g>; })}
                 <text x={sx(0.9 * NM) + 6} y={sy(0) + 4} fill={C.mute} fontSize="12">{en ? "ship's course" : "rotta della nave"} →</text>
               </svg>
               <p className="cap">{L.topD}</p>
