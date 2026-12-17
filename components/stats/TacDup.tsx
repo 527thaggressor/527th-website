@@ -61,6 +61,6 @@ export function useTacDup(lang: string) {
 }
 
 /** Records the file in the Registro dei Tacview (best effort: a failure never stops the upload). */
-export async function recordTac(event: string, file: { sha: string; name: string; size: number; pilots?: number; dur?: number; origin: string }) {
+export async function recordTac(event: string, file: { sha: string; name: string; size: number; pilots?: number; dur?: number; author?: string; rec?: string; origin: string }) {
   await fetch("/api/zone/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, act: "tacfile", file }) }).catch(() => null);
 }
