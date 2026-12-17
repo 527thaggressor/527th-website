@@ -228,3 +228,14 @@ test("Helicopter landing grade: hover, slide and its arrow (Tommy 11/12)", async
   // Hard: 400 ft/min is well out of the 100 ft/min window.
   assert.equal(gradeLanding({ ...base, fpm: -400 }, "UH-1H", P).items.find((x) => x.k === "rate")?.level, 2);
 });
+
+test("aircraft of a pilot who changed slot: the one flown, not the first one (Day 6, 17/12)", () => {
+  // Tommy sits in an F/A-18C for 20 s, leaves the slot and flies the mission in the UH-60L mod.
+  const txt = acmi([
+    { id: "201", props: "Type=Air+FixedWing,Name=FA-18C_hornet,Pilot=ienatom,Color=Blue,Coalition=Enemies", track: () => [0, 0, 10], t0: 0, t1: 20 },
+    { id: "202", props: "Type=Air+Rotorcraft,Name=UH-60L,Pilot=ienatom,Color=Blue,Coalition=Enemies",
+      track: path([40, () => [500, 0, 10]], [400, lin([500, 0, 10], [500, 20000, 300], 40, 400)], [600, () => [500, 20000, 300]]), t0: 30, t1: 600 },
+  ], [], 600);
+  const st = analyzeAcmi(parseAcmi(txt), "day6.acmi");
+  assert.equal(st.pilots.ienatom.ac, "UH-60L");
+});
