@@ -91,6 +91,18 @@ export function awardDiff(before: string[], after: string[]) {
   return out;
 }
 
+/** Missions before this day are already counted in the Excel sheet that was
+ *  imported (Tommy, 17/12/2026): their attendance is never confirmed on the site,
+ *  so they give no presences and no medals. Their statistics stay visible.
+ *  What counts is the day of the mission (the event date), in Italian time. */
+export const ATT_FROM = "2026-09-15";
+export const romeDay = (iso: string) => {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? String(iso ?? "").slice(0, 10) : d.toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+};
+/** True when the mission is in the Excel sheet already: no attendance from the site. */
+export const inExcel = (date: string) => romeDay(date) < ATT_FROM;
+
 /** Which counter an event adds to: missions to 527th, meetings to none.
  *  The editor can still choose JATF (a JATF mission on our calendar). */
 export const defaultCol = (kind: string): Col | null => (kind === "meeting" ? null : "squadron");

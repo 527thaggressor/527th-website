@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
     ...(editor ? { drive: Object.fromEntries(all.filter((i) => i.kind === "drive").map((i) => [i.ref ?? "", i.data])), driveOn: (await import("@/lib/drive-write")).driveWriteReady() } : {}),
     // The squadron's names go to everyone: without them whoever is not the editor or an officer saw the Discord ids
     // in the mission statistics instead of the callsigns (Angel, 16/12).
-    ...(editor ? await attendanceInfo(ev.id, op.kind) : { squad: await squadList() }),
+    ...(editor ? await attendanceInfo(ev.id, op.kind, ev.event.date) : { squad: await squadList() }),
   }, { headers: NO_STORE });
 }
 
@@ -74,10 +74,10 @@ async function squadList() {
 }
 
 // For the editor: the names saved in the database, the squadron to pick from, the attendance state.
-async function attendanceInfo(id: string, kind: string) {
-  const [pm, { defaultCol }] = await Promise.all([import("@/lib/db/presenze"), import("@/lib/attendance")]);
+async function attendanceInfo(id: string, kind: string, date: string) {
+  const [pm, { defaultCol, inExcel }] = await Promise.all([import("@/lib/db/presenze"), import("@/lib/attendance")]);
   const [master, confirmed, names, squad] = await Promise.all([pm.masterInfo().catch(() => null), pm.confirmedOf(id).catch(() => null), pm.tacNames().catch(() => []), squadList()]);
-  return { att: { master: !!master, confirmed, col: confirmed?.col ?? defaultCol(kind) }, tacnames: names.map((n) => ({ name: n.name, id: n.id, ignored: n.ignored })), squad };
+  return { att: { master: !!master, confirmed, col: confirmed?.col ?? defaultCol(kind), excel: inExcel(date) }, tacnames: names.map((n) => ({ name: n.name, id: n.id, ignored: n.ignored })), squad };
 }
 
 export async function POST(req: NextRequest) {
@@ -242,6 +242,8 @@ export async function POST(req: NextRequest) {
     const pm = await import("@/lib/db/presenze");
     // Test events never give attendance (and so never medals): Tommy 8/12.
     if (ev!.meta.test) return NextResponse.json({ error: "test" }, { status: 409 });
+    // Missions before 15/9/2026 are already in the Excel sheet (Tommy 17/12): no attendance from here.
+    if ((await import("@/lib/attendance")).inExcel(ev!.event.date)) return NextResponse.json({ error: "excel" }, { status: 409 });
     if (!(await pm.masterInfo())) return NextResponse.json({ error: "not-master" }, { status: 409 });
     const { readOpState } = await import("@/lib/db/op");
     const { guildMembers } = await import("@/lib/discord");
