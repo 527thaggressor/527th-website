@@ -26,7 +26,7 @@ const MX = {
     none: "La cartella Hangar › Pubblicazioni non c'è ancora: crea la prima sezione e la faccio io.", create: "Crea", empty: "Cartella vuota.", err: "Non riuscito: riprova.", big: "Troppo grande: massimo 100 MB (mod e livree vanno sull'FTP).",
     newSection: "+ Nuova sezione", addDir: "+ Cartella", upHere: "Carica qui", dirName: "Nome della cartella", inside: "dentro {d}", topLevel: "nuova sezione", mkdir: "Crea cartella", share: "Condividi", copyLink: "Copia il link",
     rename: "Rinomina", move: "Sposta in…", moveTo: "Sposta in", moveBtn: "Sposta", rmdir: "Elimina cartella", rmdirSure: "Eliminare la cartella vuota «{n}»?", notEmpty: "La cartella non è vuota: sposta o elimina prima quello che c'è dentro.", menu: "Altre azioni",
-    scriptOld: "Per rinominare, spostare ed eliminare cartelle serve la versione nuova dello script del Drive (Codice.gs del 14/12): incollala in Apps Script e pubblica una nuova versione.", root: "Pubblicazioni", loose: "Senza sezione", search: "Cerca file e cartelle…", noHits: "Niente trovato.", details: "Dettagli", size: "Dimensione", modified: "Modificato", by: "Caricato da", dropHere: "Rilascia per caricarlo in {d}", announce: "Annuncia NOTAM", yesN: "Sì, annulla il NOTAM", cancelN: "Annulla NOTAM {r}", cancelSure: "Annullare il NOTAM {r}? Su Discord diventa barrato con il NOTAMC sotto.", guide: "Guida ai NOTAM" },
+    scriptOld: "Per rinominare, spostare ed eliminare cartelle serve la versione nuova dello script del Drive (Codice.gs del 14/12): incollala in Apps Script e pubblica una nuova versione.", root: "Pubblicazioni", loose: "Senza sezione", search: "Cerca file e cartelle…", noHits: "Niente trovato.", details: "Dettagli", size: "Dimensione", modified: "Modificato", by: "Caricato da", dropHere: "Rilascia per caricarlo in {d}", announce: "Annuncia NOTAM", announceN: "Annuncia NOTAM ({n} file)", pickT: "Seleziona per il NOTAM", yesN: "Sì, annulla il NOTAM", cancelN: "Annulla NOTAM {r}", cancelSure: "Annullare il NOTAM {r}? Su Discord diventa barrato con il NOTAMC sotto.", guide: "Guida ai NOTAM" },
   en: { lead: "Officers, warrants and instructors. The sections are the folders of Hangar › Pubblicazioni on Drive.", drive: "Open on Drive", up: "Upload to Publications", upAt: "Upload to {d}", newRev: "New revision", newRevOf: "New revision of “{n}”",
     sec: "Section", newSec: "+ New section…", secName: "Name of the new section (or Section/Subsection)", file: "File", any: "Any file: PDF, Word, Excel, pictures… Word files become manuals split into paragraphs.",
     title: "Title", rev: "Revision", date: "Release date", note: "What changes", auto: "Leave them empty and I read them from the document's revision table.", send: "Upload", cancel: "Cancel", sending: "Uploading… {p}%", convert: "Splitting the Word file into paragraphs…",
@@ -35,7 +35,7 @@ const MX = {
     none: "The Hangar › Pubblicazioni folder isn't there yet: create the first section and I'll make it.", create: "Create", empty: "Empty folder.", err: "Didn't work: try again.", big: "Too big: 100 MB at most (mods and liveries go on the FTP).",
     newSection: "+ New section", addDir: "+ Folder", upHere: "Upload here", dirName: "Folder name", inside: "inside {d}", topLevel: "new section", mkdir: "Create folder", share: "Share", copyLink: "Copy the link",
     rename: "Rename", move: "Move to…", moveTo: "Move to", moveBtn: "Move", rmdir: "Delete folder", rmdirSure: "Delete the empty folder “{n}”?", notEmpty: "The folder isn't empty: move or delete what's inside first.", menu: "More actions",
-    scriptOld: "Renaming, moving and deleting folders need the new version of the Drive script (Codice.gs of 14/12): paste it in Apps Script and deploy a new version.", root: "Publications", loose: "No section", search: "Search files and folders…", noHits: "Nothing found.", details: "Details", size: "Size", modified: "Modified", by: "Uploaded by", dropHere: "Drop to upload it to {d}", announce: "Announce NOTAM", yesN: "Yes, withdraw it", cancelN: "Withdraw NOTAM {r}", cancelSure: "Withdraw NOTAM {r}? On Discord it gets struck through with the NOTAMC under it.", guide: "NOTAM guide" },
+    scriptOld: "Renaming, moving and deleting folders need the new version of the Drive script (Codice.gs of 14/12): paste it in Apps Script and deploy a new version.", root: "Publications", loose: "No section", search: "Search files and folders…", noHits: "Nothing found.", details: "Details", size: "Size", modified: "Modified", by: "Uploaded by", dropHere: "Drop to upload it to {d}", announce: "Announce NOTAM", announceN: "Announce NOTAM ({n} files)", pickT: "Select for the NOTAM", yesN: "Yes, withdraw it", cancelN: "Withdraw NOTAM {r}", cancelSure: "Withdraw NOTAM {r}? On Discord it gets struck through with the NOTAMC under it.", guide: "NOTAM guide" },
 };
 type Mx = (typeof MX)["it"];
 const CHUNK = 3.5 * 1024 * 1024;
@@ -84,6 +84,8 @@ export function PubManage({ lang }: { lang: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [menu, setMenu] = useState<string | null>(null);
+  // Files ticked for one NOTAM (Tommy 17/12/2026), by Drive id.
+  const [sel, setSel] = useState<Map<string, Existing>>(new Map());
   const [edit, setEdit] = useState<Edit | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
@@ -205,7 +207,13 @@ export function PubManage({ lang }: { lang: string }) {
   const notamsOf = (id: string) => d.notam?.byFile?.[id] ?? [];
   const lastRef = (id: string) => notamsOf(id).find((x) => !x.cancelled)?.ref;
   const liveTemp = (id: string) => notamsOf(id).filter((x) => x.temp && !x.cancelled);
-  const announce = (e: Existing) => { setEdit(null); setForm({ existing: [e], n: Date.now() }); };
+  const announce = (e: Existing | Existing[]) => { setEdit(null); setForm({ existing: Array.isArray(e) ? e : [e], n: Date.now() }); };
+  const exBook = (b: PubBook): Existing => ({ id: b.driveId, name: b.name, dir: b.dir, cadets: b.cadets, classified: b.classified, book: { key: b.key, title: b.title, rev: b.rev, pdf: b.pdf } });
+  const exFile = (f: PubFile): Existing => ({ id: f.path, name: f.name, dir: f.dir, cadets: f.cadets, classified: f.classified, date: f.date });
+  // Every manual and file of a folder, its subfolders included: one NOTAM for all of them.
+  const exAll = (n: Node): Existing[] => [...n.books.map(exBook), ...n.files.map(exFile), ...n.dirs.flatMap(exAll)];
+  const tick = (e: Existing) => <input type="checkbox" className="ptck" title={M.pickT} aria-label={`${M.pickT}: ${e.name}`} checked={sel.has(e.id)}
+    onChange={(ev) => { const on = ev.target.checked; setSel((m) => { const x = new Map(m); if (on) x.set(e.id, e); else x.delete(e.id); return x; }); }} />;
   const notamItems = (k: string, e: Existing) => <>
     <hr />{mi(M.announce, () => announce(e))}
     {liveTemp(e.id).map((x) => <Fragment key={x.ref}>{mi(fill(M.cancelN, { r: x.ref }), () => setEdit({ kind: "ncancel", key: k, ref: x.ref }))}</Fragment>)}
@@ -218,7 +226,7 @@ export function PubManage({ lang }: { lang: string }) {
     return (
       <Fragment key={k}>
         <div className={`ptrow${b.hidden ? " hid" : ""}`} style={{ "--d": depth } as React.CSSProperties} onContextMenu={(e) => { e.preventDefault(); setMenu(k); }}>
-          <div className="ptn"><span className="pti" aria-hidden>📘</span><a href={`/${lang}/zona/pubblicazioni/${b.key}`}><b>{b.title}</b></a>{b.classified && <Classified />}<span className="ptag">{M.book}</span>{b.hidden && <HidTag />}</div>
+          <div className="ptn">{tick(exBook(b))}<span className="pti" aria-hidden>📘</span><a href={`/${lang}/zona/pubblicazioni/${b.key}`}><b>{b.title}</b></a>{b.classified && <Classified />}<span className="ptag">{M.book}</span>{b.hidden && <HidTag />}</div>
           <div className="ptr">{[b.rev, b.date].filter(Boolean).join(" · ") || "—"}{refChip(b.driveId)}</div>
           <div className="ptc">{sw(`r${b.key}`, b.receipts, { op: "flag", id: b.driveId, kind: "book", flag: "receipts" }, M.receiptsT)}</div>
           <div className="ptc ptv">{vis(`h${b.key}`, b.hidden, b.driveId, "book", b.title)}</div>
@@ -235,7 +243,7 @@ export function PubManage({ lang }: { lang: string }) {
               {mi(M.rename, () => setEdit({ kind: "rename", key: k, id: b.driveId, old: b.name, value: b.name }))}
               {mi(M.move, () => setEdit({ kind: "move", key: k, id: b.driveId, old: b.name, value: b.dir }))}
               {clsItem(k, b.driveId, "book", b.title, b.classified)}
-              {notamItems(k, { id: b.driveId, name: b.name, dir: b.dir, cadets: b.cadets, classified: b.classified, book: { key: b.key, title: b.title, rev: b.rev, pdf: b.pdf } })}
+              {notamItems(k, exBook(b))}
               {d.staff && <><hr />{mi(M.del, () => setEdit({ kind: "del", key: k, id: b.driveId, name: b.name }), "red")}</>}
             </Menu>
           </div>
@@ -249,7 +257,7 @@ export function PubManage({ lang }: { lang: string }) {
     return (
       <Fragment key={k}>
         <div className={`ptrow${f.hidden ? " hid" : ""}`} style={{ "--d": depth } as React.CSSProperties} onContextMenu={(e) => { e.preventDefault(); setMenu(k); }}>
-          <div className="ptn"><span className="pti" aria-hidden>📄</span><FileLink f={f} onView={setView} />{f.classified && <Classified />}{f.hidden && <HidTag />}</div>
+          <div className="ptn">{tick(exFile(f))}<span className="pti" aria-hidden>📄</span><FileLink f={f} onView={setView} />{f.classified && <Classified />}{f.hidden && <HidTag />}</div>
           <div className="ptr">{refChip(f.path) ?? "—"}</div>
           <div className="ptc">—</div>
           <div className="ptc ptv">{vis(`h${f.path}`, f.hidden, f.path, "file", f.name)}</div>
@@ -266,7 +274,7 @@ export function PubManage({ lang }: { lang: string }) {
               {mi(M.rename, () => setEdit({ kind: "rename", key: k, id: f.path, old: f.name, value: f.name }))}
               {mi(M.move, () => setEdit({ kind: "move", key: k, id: f.path, old: f.name, value: f.dir }))}
               {clsItem(k, f.path, "file", f.name, f.classified)}
-              {notamItems(k, { id: f.path, name: f.name, dir: f.dir, cadets: f.cadets, classified: f.classified, date: f.date })}
+              {notamItems(k, exFile(f))}
               {d.staff && <><hr />{mi(M.del, () => setEdit({ kind: "del", key: k, id: f.path, name: f.name }), "red")}</>}
             </Menu>
           </div>
@@ -299,6 +307,7 @@ export function PubManage({ lang }: { lang: string }) {
               {d.write && mi(M.upHere, () => upload(n.path), "mo")}
               {id && mi(M.rename, () => setEdit({ kind: "rename", key: k, id, dir: n.path, old: n.name, value: n.name }))}
               {id && allDirs.length > 1 && mi(M.move, () => setEdit({ kind: "move", key: k, id, dir: n.path, old: n.name, value: allDirs.find((p) => p !== n.path && !p.startsWith(`${n.path}/`)) ?? "" }))}
+              {depth > 0 && !isEmpty(n) && <><hr />{mi(M.announce, () => announce(exAll(n)))}</>}
               {id && isEmpty(n) && <><hr />{mi(M.rmdir, () => setEdit({ kind: "del", key: k, id, name: n.name, dir: n.path }), "red")}</>}
             </Menu>
           </span>
@@ -323,6 +332,7 @@ export function PubManage({ lang }: { lang: string }) {
         {d.folder && <a className="btn s o" href={d.folder.url} target="_blank" rel="noopener noreferrer">{M.drive} ↗</a>}
         {d.folder && <button type="button" className="btn s o" onClick={() => { setForm(null); setEdit({ kind: "mkdir", at: "", value: "" }); }}>{M.newSection}</button>}
         <button type="button" className="btn s o" data-guide="hangar-pubs/notam" data-guide-open onClick={() => openGuide("hangar-pubs", "notam")}>{M.guide}</button>
+        {sel.size > 0 && <button type="button" className="btn s o" onClick={() => { announce([...sel.values()]); setSel(new Map()); }}>{fill(M.announceN, { n: sel.size })}</button>}
         <button type="button" className="btn s" onClick={() => setForm(form && !form.at && !form.replace ? null : { n: Date.now() })} disabled={!d.write} title={d.write ? undefined : M.driveOff}>{M.up}</button>
       </div>
       {d.folder && <input className="hsearch ptsearch" type="search" placeholder={M.search} value={q} onChange={(e) => setQ(e.target.value)} />}
