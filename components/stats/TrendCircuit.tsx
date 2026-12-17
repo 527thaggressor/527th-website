@@ -11,6 +11,7 @@ import { num, range, win, type Params } from "@/lib/stats-params";
 import { useId } from "react";
 import { ROUND_COLOR } from "./Landing";
 import { useZoom } from "./useZoom";
+import { caseIPattern } from "@/lib/ship-frame";
 
 type L = "it" | "en";
 type W = [number, number];
@@ -203,7 +204,7 @@ export function PatternTrend({ mine: mineAll, all, params, lang }: { mine: LogPa
   const tracks: Track[] = mine.map((r) => ({ pts: r.trk!.map(([a, c]) => [a, c] as [number, number]), col: GRADE_STYLE[r.grade]?.bg ?? "#888", last: r === last,
     mk: PK.filter((k) => r.pk?.[k] !== undefined && r.trk![r.pk[k]!]).map((k) => { const q = r.trk![r.pk![k]!]; return [q[0], q[1], `${PLAB[k]} · ${q[2]} ft`] as [number, number, string]; }) }));
   const ab = ((std.abeam[0] + std.abeam[1]) / 2) * NM;
-  const sp = racetrack(-3 * NM, 600, ab, -1150, 0, 0.8);
+  const sp = caseIPattern(ab, 600, 1150, num(P, "angled"), -3 * NM).map(([x, y]) => [y, -x] as [number, number]);   // round turns, groove on the final course (Tommy 17/12)
   // Height: each leg over the same width.
   const seg = (r: LogPass) => { const out: [number, number][] = []; PK.slice(0, -1).forEach((k, j) => { const i0 = r.pk?.[k], i1 = r.pk?.[PK[j + 1]]; if (i0 === undefined || i1 === undefined) return; for (let i = i0; i <= Math.min(i1, r.trk!.length - 1); i++) out.push([j + (i - i0) / Math.max(1, i1 - i0), r.trk![i][2]]); }); return out; };
   const bands: Band[] = [{ x0: -0.08, x1: 0.08, w: std.break }, { x0: 0.85, x1: 2.1, w: std.downwind }, { x0: 2.92, x1: 3.08, w: std.ninety }, { x0: 3.92, x1: 4.08, w: std.fortyfive }];

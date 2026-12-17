@@ -12,7 +12,8 @@ import { gradeLanding, runwayOf, tdzOf, isImpact, type RunwayLanding } from "./l
 import { slideDir, slideLevel, heliApproach } from "./heli.ts";
 import { readCircuit } from "./circuit.ts";
 import { nearAirbase } from "./runways.ts";
-import { withDefaults, type Params } from "./stats-params.ts";
+import { withDefaults, num, type Params } from "./stats-params.ts";
+import { toShip } from "./ship-frame.ts";
 
 export type LogEvent = { id: string; title: string; date: string; kind: string; campaign?: string; day?: number };
 export type LogPilot = { id: string; name: string; modex?: string; slug?: string; avatar?: string; cadet?: boolean };
@@ -130,7 +131,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
       log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined, pat: x.pattern && Object.keys(x.pattern).length ? x.pattern : undefined, groove: x.groove, ramp: x.ramp,
-        brkKt: x.brkKt, initKt: x.initKt, initZ: x.initZ, ...passTrend(x) });
+        brkKt: x.brkKt, initKt: x.initKt, initZ: x.initZ, ...passTrend(x, x.ang ?? num(P, "angled")) });
     }
   }
   return log;
@@ -505,13 +506,13 @@ function circuitTrend(l: RunwayLanding, P: Params, rw: ReturnType<typeof runwayO
 }
 
 /** Case I pattern from the break and Case III straight-in, small enough for the trends. */
-function passTrend(x: Pass): Pick<LogPass, "trk" | "pk" | "c3"> {
+function passTrend(x: Pass, angled: number): Pick<LogPass, "trk" | "pk" | "c3"> {
   const out: Pick<LogPass, "trk" | "pk" | "c3"> = {};
   if (x.case === 1 && x.track?.length && x.talt?.length && x.pidx?.break !== undefined) {
     const i0 = x.pidx.break, n = x.track.length, step = Math.max(1, Math.round((n - i0) / 50));
     const keys = new Set(Object.values(x.pidx).filter((v): v is number => v !== undefined));
     const idx: number[] = []; for (let i = i0; i < n; i++) if ((i - i0) % step === 0 || keys.has(i) || i === n - 1) idx.push(i);
-    out.trk = idx.map((i) => [x.track[i][1], -x.track[i][0], x.talt![i] ?? 0]);
+    out.trk = idx.map((i) => { const [sx, sy] = toShip(x.track[i], angled); return [Math.round(sy), -Math.round(sx), x.talt![i] ?? 0]; });   // on the ship's course (Tommy 16/12)
     out.pk = Object.fromEntries(Object.entries(x.pidx).flatMap(([k, v]) => { if (v === undefined) return []; const j = idx.findIndex((i) => i >= v); return j < 0 ? (k === "groove" ? [[k, idx.length - 1]] : []) : [[k, j]]; }));
   }
   if (x.case === 3 && x.far?.length) {
