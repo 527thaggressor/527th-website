@@ -31,6 +31,8 @@ import { useTacDup, recordTac } from "../stats/TacDup";
 import { tacSha, tacFacts, type TacOrigin } from "@/lib/tacfile";
 import { MemberPick, type MPGroup } from "./MemberPick";
 import { DcsLoad } from "../stats/DcsLoad";
+import { TACVIEW_FOLDER_URL, HANGAR_FOLDER_URL } from "@/lib/drive-links";
+import { isStaff } from "@/lib/debrief";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null;
   att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string; excel?: boolean };
@@ -45,7 +47,7 @@ const TX = {
     s4: "5 · Feedback per il mission editor", vote: "Voto alla missione", comment: "Commento", commentNeed: "Con un voto fino a 7 serve due righe di commento: cosa non ha funzionato?",
     s5: "6 · Bravo Zulu", pos: "Positivo", neg: "Negativo", who: "A chi", reason: "Motivo (facoltativo)", addBz: "Aggiungi",
     s6: "7 · Intel", intelD: "Solo l'essenziale: posizioni SAM, schermate del TGP… Finisce nell'Intel della campagna.", type: "Tipo", what: "Cosa", desc: "Breve descrizione", coords: "Coordinate", alt: "Quota (ft)", photos: "Foto", addIntel: "Aggiungi voce", side: "Fazione", enemy: "Nemico", friendly: "Alleato", color: "Colore", otherColor: "Altro colore", onMap: "Non ho le coordinate: indica sulla mappa", mapHint: "Clicca dove si trova, più o meno: il segnalino sarà tratteggiato (posizione approssimata).", useHere: "Usa questo punto", approxPos: "Posizione approssimata dalla mappa", moveMap: "Sposta sulla mappa", state: { active: "Attivo", unconfirmed: "Non confermato", destroyed: "Distrutto" },
-    s7: "8 · File", send: "Invia il debrief", sending: "Invio…", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", reconMissing: "Scrivi la ricostruzione.", voteMissing: "Dai un voto da 1 a 10.", tacUp: "Caricamento del Tacview…", tacSteps: ["Lettura del file", "Copia nell'Hangar", "Abbinamento dei nomi", "Calcolo delle statistiche"], tacWait: "Può volerci qualche minuto con i file grandi: non chiudere la pagina.", tacBad: "Non riesco a leggere questo file Tacview.",
+    s7: "8 · File", send: "Invia il debrief", sending: "Invio…", cancel: "Chiudi", err: "Non riesco a salvare: riprova.", reconMissing: "Scrivi la ricostruzione.", voteMissing: "Dai un voto da 1 a 10.", tacUp: "Lettura del Tacview…", tacSteps: ["Lettura del file", "Registrazione del Tacview", "Abbinamento dei nomi", "Calcolo delle statistiche"], tacDrive: "Il file non viene caricato sul sito: il sito ne salva solo i dati. Per conservarlo, caricalo nella cartella Tacview su Google Drive.", tacDriveGo: "Carica il Tacview su Google Drive", filesDrive: "Carica i file nella cartella dell'Hangar su Google Drive.", openDrive: "Apri la cartella su Google Drive", tacWait: "Può volerci qualche minuto con i file grandi: non chiudere la pagina.", tacBad: "Non riesco a leggere questo file Tacview.",
     matchD2: "Nome Tacview a sinistra, membro a destra. Le presenze vengono da qui: chi era iscritto ma non è nel Tacview risulta assente, ma puoi cliccarlo e segnarlo presente.",
     signed: "Iscritti", others: "Altri membri", isAi: "È un'IA: non mostrarlo più",
     why: { db: "dal database", name: "dal nome", modex: "dal modex", none: "da assegnare", hand: "scelto a mano" },
@@ -69,7 +71,7 @@ const TX = {
     s4: "5 · Feedback for the mission editor", vote: "Rating", comment: "Comment", commentNeed: "With a rating of 7 or less, give two lines: what didn't work?",
     s5: "6 · Bravo Zulu", pos: "Positive", neg: "Negative", who: "To", reason: "Why (optional)", addBz: "Add",
     s6: "7 · Intel", intelD: "Just the essentials: SAM positions, TGP shots… It goes to the campaign Intel.", type: "Type", what: "What", desc: "Short description", coords: "Coordinates", alt: "Altitude (ft)", photos: "Photos", addIntel: "Add entry", side: "Side", enemy: "Enemy", friendly: "Friendly", color: "Colour", otherColor: "Other colour", onMap: "No coordinates: show it on the map", mapHint: "Click roughly where it is: the marker will be dashed (approximate position).", useHere: "Use this point", approxPos: "Approximate position from the map", moveMap: "Move on the map", state: { active: "Active", unconfirmed: "Unconfirmed", destroyed: "Destroyed" },
-    s7: "8 · Files", send: "Send the debrief", sending: "Sending…", cancel: "Close", err: "Couldn't save: try again.", reconMissing: "Write the reconstruction.", voteMissing: "Give a rating from 1 to 10.", tacUp: "Uploading the Tacview…", tacSteps: ["Reading the file", "Copy to the Hangar", "Matching the names", "Working out the statistics"], tacWait: "It can take a few minutes with big files: don't close the page.", tacBad: "Can't read this Tacview file.",
+    s7: "8 · Files", send: "Send the debrief", sending: "Sending…", cancel: "Close", err: "Couldn't save: try again.", reconMissing: "Write the reconstruction.", voteMissing: "Give a rating from 1 to 10.", tacUp: "Reading the Tacview…", tacSteps: ["Reading the file", "Registering the Tacview", "Matching the names", "Working out the statistics"], tacDrive: "The file is not uploaded to the site: the site keeps only its data. To keep the file, upload it to the Tacview folder on Google Drive.", tacDriveGo: "Upload the Tacview to Google Drive", filesDrive: "Upload the files to the Hangar folder on Google Drive.", openDrive: "Open the folder on Google Drive", tacWait: "It can take a few minutes with big files: don't close the page.", tacBad: "Can't read this Tacview file.",
     matchD2: "Tacview name on the left, member on the right. Attendance comes from here: signed up but not in the Tacview counts as absent, but you can click them and mark them present.",
     signed: "Signed up", others: "Other members", isAi: "It's an AI: don't show it again",
     why: { db: "from the database", name: "from the name", modex: "from the modex", none: "to assign", hand: "picked by hand" },
@@ -194,9 +196,10 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       if (!a.go) { setMsg(""); setTacStep(null); return false; }
       setMsg(L.tacUp); setTacStep(1);
       const pilots = tacviewPilots(text, true);
-      // The file in the Hangar: if the FTP is down the rest goes on all the same.
-      const path = await uploadFile(folder, f).catch(() => "");
-      if (path) await savePost({ ...(post ?? { files: [], links: [] }), tacview: { id: newId("t"), name: f.name, path, size: f.size, vis: "all", src: "ftp", folder: "post" } });
+      // The file itself is not uploaded (Tommy, 17/12/2026: it used up Vercel's free traffic):
+      // the site keeps only what it works out here, and the Tacview of record by name and size.
+      // The file goes to the Tacview folder on Google Drive, from the button next to the drop zone.
+      await savePost({ ...(post ?? { files: [], links: [] }), tacview: { id: newId("t"), name: f.name, path: "", size: f.size, vis: "all", src: "ftp", folder: "post" } });
       // A Tacview loaded again (overwrite): the names already matched by hand stay.
       setTacStep(2);
       const map = Object.fromEntries(pilots.map((p) => { const was = tm?.map[p.name]; if (was) return [p.name, was]; return [p.name, pickFor(p, suggest(p.name, users(), d.tacnames ?? []))]; }));
@@ -250,18 +253,20 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
       <div className="aftgrid" data-guide="after/post">
         <div className="aftbox">
           <p className="wlab">{L.tacview}</p>
-          {post?.tacview ? <a className="ftile" href={fileUrl(post.tacview)}><span className="fi">📈</span><span className="fn">{post.tacview.name}</span><small className="meta">{((post.tacview.size ?? 0) / 1e6).toFixed(1)} MB</small></a> : <p className="meta">{L.noTac}</p>}
+          {post?.tacview ? <div className="ftile"><span className="fi">📈</span><span className="fn">{post.tacview.name}</span><small className="meta">{((post.tacview.size ?? 0) / 1e6).toFixed(1)} MB</small>{post.tacview.path && <a className="btn s o" href={fileUrl(post.tacview)} download>{L.download}</a>}</div> : <p className="meta">{L.noTac}</p>}
           {op.dks?.tacview && !post?.tacview && <p className="meta">{DX.tacD} <button type="button" className="btn s" disabled={dksTac === "busy"} onClick={() => void fromDks()}>{dksTac === "busy" ? DX.tacBusy : DX.tacGo}</button></p>}
           {dksTac === "err" && <p className="warn">{DX.tacBad}</p>}
-          {(d.editor || !post?.tacview) && <TacDrop lang={lang} onPick={(f) => upTac(f)} />}
+          {d.editor && <TacDrop lang={lang} onPick={(f) => upTac(f)} />}
+          {d.editor && <p className="meta">{L.tacDrive} <a className="btn s o" href={TACVIEW_FOLDER_URL} target="_blank" rel="noopener noreferrer">{L.tacDriveGo} ↗</a></p>}
           {msg && <p className="meta">{msg}</p>}
         </div>
         <div className="aftbox">
           <p className="wlab">{L.files}</p>
           <div className="ftiles">{post?.files.map((f) => tile(f))}
             {post?.links.map((l) => <a key={l.url} className="ftile" href={l.url} target="_blank" rel="noopener noreferrer"><span className="fi">🎬</span><span className="fn">{l.label ?? l.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}</span></a>)}</div>
+          {d.editor && !isStaff(me.level) && <p className="meta">{L.filesDrive} <a className="btn s o" href={HANGAR_FOLDER_URL} target="_blank" rel="noopener noreferrer">{L.openDrive} ↗</a></p>}
           {d.editor && <div className="wrow">
-            <DropPick lang={lang} inline label={L.addFiles} multiple onFiles={(fs) => upFiles(fs)} />
+            {isStaff(me.level) && <DropPick lang={lang} inline label={L.addFiles} multiple onFiles={(fs) => upFiles(fs)} />}
             <input className="aftlink" value={link} placeholder={L.addLink} onChange={(e) => setLink(e.target.value)} />
             <button type="button" className="btn s o" disabled={!/^https?:\/\//.test(link)} onClick={() => { savePost({ ...(post ?? { files: [], links: [] }), links: [...(post?.links ?? []), { url: link }] }); setLink(""); }}>+</button>
           </div>}
@@ -388,7 +393,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
         {x.photos.length > 0 && <span className="wrow">{x.photos.map((p) => tile(p, "🖼"))}</span>}</li>)}</ul>
       {op.campaign && <p><a className="btn s o" href={`/${lang}/operazioni/intel/${encodeURIComponent(op.campaign.name)}`}>{L.intelAll} →</a></p>}
       </div>
-      {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={bzPeople.filter((r) => r.id !== me.id)} tac={!!post?.tacview} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}
+      {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={bzPeople.filter((r) => r.id !== me.id)} tac={!!post?.tacview || !d.editor} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}
       {dup.dialog}
       {tacStep !== null && <div className="opmodal" role="dialog" aria-modal aria-label={L.tacUp}>
         <div className="opmodal-box tacload">
@@ -453,6 +458,9 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
   const [fmt] = useCoordFormat();
   const T = theatreOf(ev.theatre);
   const [files, setFiles] = useState<EvFile[]>([]);
+  // Uploads through the site: officers and warrants only (Tommy, 17/12/2026); the others use the Hangar on Google Drive.
+  const me = useMe();
+  const staff = !!me && isStaff(me.level);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const up = async (list: FileList | null, sub: string, then: (f: EvFile[]) => void) => {
@@ -525,13 +533,14 @@ function DebriefForm({ L, lang, ev, flightKey, flight, people, tac, folder, onCl
               : <label>{L.coords}<CoordInput value={x.pos} lang={lang} onChange={(pos) => setI(x.id, { pos, approx: false })} /></label>}
             {T && !x.pos && <button type="button" className="btn s o" onClick={() => setOnMap({ id: x.id, at: null })}>◇ {L.onMap}</button>}
             <div className="wrow">{(["active", "unconfirmed", "destroyed"] as const).map((k) => <button type="button" key={k} className={`chip ${x.state === k ? "on" : ""}`} onClick={() => setI(x.id, { state: k })}>{L.state[k]}</button>)}
-              <DropPick lang={lang} inline accept="image/*" multiple label={<>{L.photos}{x.photos.length ? ` (${x.photos.length})` : ""}</>} onFiles={(fs) => up(fs, SUBFOLDER.intel, (f) => setI(x.id, { photos: [...x.photos, ...f] }))} />
+              {staff && <DropPick lang={lang} inline accept="image/*" multiple label={<>{L.photos}{x.photos.length ? ` (${x.photos.length})` : ""}</>} onFiles={(fs) => up(fs, SUBFOLDER.intel, (f) => setI(x.id, { photos: [...x.photos, ...f] }))} />}
               <button type="button" className="x" onClick={() => setIntel(intel.filter((y) => y.id !== x.id))}>×</button></div>
           </div>)}
           <button type="button" className="btn s o" onClick={() => setIntel([...intel, { id: newId("i"), type: "SAM", what: "", desc: "", pos: null, approx: false, side: "e", color: INTEL_PALETTE.e[0][0], alt: "", state: "active", photos: [] }])}>+ {L.addIntel}</button></section>
         <section><p className="wlab">{L.s7}</p>
           <ul className="opfiles">{files.map((f) => <li key={f.id} className="opfile"><span className="nm">{f.name}</span><button type="button" className="x" onClick={() => setFiles(files.filter((x) => x.id !== f.id))}>×</button></li>)}</ul>
-          <DropPick lang={lang} label={L.addFiles} multiple onFiles={(fs) => up(fs, SUBFOLDER.debrief, (f) => setFiles([...files, ...f]))} /></section>
+          {staff ? <DropPick lang={lang} label={L.addFiles} multiple onFiles={(fs) => up(fs, SUBFOLDER.debrief, (f) => setFiles([...files, ...f]))} />
+            : <p className="meta">{L.filesDrive} <a className="btn s o" href={HANGAR_FOLDER_URL} target="_blank" rel="noopener noreferrer">{L.openDrive} ↗</a></p>}</section>
         <MissionShots ev={ev} lang={lang} aircraft={flight.aircraft} inForm num={9} />
         {err && <p className="warn">{err}</p>}
         <div className="wrow"><button type="button" className="btn s o" onClick={onClose}>{L.cancel}</button><button type="button" className="btn s" disabled={busy} onClick={send}>{busy ? L.sending : L.send}</button></div>
