@@ -1,25 +1,34 @@
 // Who is in the squadron right now, from the copy of the Discord member list
-// that the sync saves every 10 minutes (Tommy, 6/12/2026). A role given or
-// taken away on Discord counts on the site within 10 minutes, also for members
+// that the sync saves every 2 hours, or at once with "Aggiorna da Discord" (Tommy, 6/12 and
+// 17/12/2026). A role given or taken away on Discord counts on the site from then, also for members
 // already signed in: their cookie keeps the level of the sign-in, so every
 // request checks it again here.
 import { unstable_cache } from "next/cache";
 import type { Member } from "./discord.ts";
-import { levelOf } from "./departures.ts";
+import { levelOf, nameOf } from "./departures.ts";
+import { fromRoles } from "./discord.ts";
 export { levelOf, nameOf, departures, type Departure } from "./departures.ts";
 
 export const MEMBERS_TAG = "discord-members";
 
-/** id → level, from the last saved copy; null when there is no copy (no database, first run). */
-async function read(): Promise<Record<string, string> | null> {
+/** One member of our server, only what the pages need (the full copy is 160 KB). */
+export type LiteMember = { id: string; nick: string; name: string; roles: string[]; level?: string; squad?: string };
+
+/** The members copy, read once and shared by every page (Supabase egress, Tommy 17/12/2026).
+ *  Kept until the sync saves a different copy (it refreshes MEMBERS_TAG only then); a day at most. */
+async function liteRead(): Promise<LiteMember[] | null> {
   if (!process.env.DATABASE_URL) return null;
   const s = await (await import("./db/snapshots.ts")).readSnapshot("discord.members");
   if (!s) return null;
-  const out: Record<string, string> = {};
-  for (const m of JSON.parse(s.data) as Member[]) { const l = levelOf(m); if (l) out[m.user.id] = l; }
-  return out;
+  return (JSON.parse(s.data) as Member[]).map((m) => ({ id: m.user.id, nick: m.nick || m.user.global_name || m.user.username, name: nameOf(m), roles: m.roles ?? [], level: levelOf(m), squad: fromRoles(m.roles).level }));
 }
-const cached = unstable_cache(read, ["discord-levels"], { revalidate: 120, tags: [MEMBERS_TAG] });
+export const membersLite = unstable_cache(liteRead, ["discord-members-lite"], { revalidate: 86400, tags: [MEMBERS_TAG] });
+
+/** id → level, from the last saved copy; null when there is no copy (no database, first run). */
+async function cached(): Promise<Record<string, string> | null> {
+  const all = await membersLite();
+  return all ? Object.fromEntries(all.flatMap((m) => (m.level ? [[m.id, m.level]] : []))) : null;
+}
 
 /** id → Discord level of everyone with one now (null when unknown). */
 export async function currentLevels(): Promise<Record<string, string> | null> {

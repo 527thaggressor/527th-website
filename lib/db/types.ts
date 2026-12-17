@@ -219,6 +219,14 @@ export interface MemberNamesTable {
   seen_at: string;
 }
 
+/** The picture of an event made on the site (Tommy, 17/12/2026): apart from the event, so the
+ *  lists of events don't carry it (Supabase egress). The event's draft keeps "stored" in its place. */
+export interface EventImagesTable {
+  event_id: string;
+  data: string;           // data: URL (base64)
+  updated_at: string;
+}
+
 /** When each signed-in member last opened the site (Pannello admin > Membri, 7/12/2026). */
 export interface LastSeenTable {
   discord_id: string;
@@ -257,6 +265,7 @@ export interface Database {
   pm_log: PmLogTable;
   tacview_names: TacviewNamesTable;
   last_seen: LastSeenTable;
+  event_images: EventImagesTable;
   visit_days: VisitDaysTable;
   login_rejects: LoginRejectsTable;
   admin_log: AdminLogTable;
@@ -367,5 +376,5 @@ export interface TacviewNamesTable {
   updated_at: string;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "media_uploads", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen", "visit_days", "login_rejects", "settings", "pubs", "pub_sections", "pub_reads", "admin_log", "admin_requests"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "media_uploads", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen", "visit_days", "login_rejects", "settings", "pubs", "pub_sections", "pub_reads", "admin_log", "admin_requests", "event_images"] as const;
 export type TableName = (typeof TABLES)[number];

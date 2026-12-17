@@ -11,6 +11,7 @@
 import type { SquadEvent } from "./data.ts";
 import type { SignupState } from "./db/signups.ts";
 import { testerOnly } from "./dcs.ts";
+import { hasSiteImage } from "./event-image.ts";
 import type { EventMeta } from "./db/events.ts";
 import { compose } from "./signup-view.ts";
 import { eventEmbed, opEmbed, type Embed, type SeatGroups } from "./embed.ts";
@@ -103,17 +104,14 @@ export function opAnnouncement(ev: SquadEvent, st: SignupState, lang: "it" | "en
 }
 
 /** On Discord the names are the members' full server nicknames ("141 | {527th} iena er beduino"), as Discord
- *  shows them (Tommy 8/12); the site keeps its own names. From the members copy the sync refreshes every 10 min. */
+ *  shows them (Tommy 8/12); the site keeps its own names. From the shared members copy (lib/members.ts). */
 export async function withDiscordNames(st: SignupState): Promise<SignupState> {
   try {
-    const { readSnapshot } = await import("./db/snapshots.ts");
-    const snap = await readSnapshot("discord.members");
-    if (!snap) return st;
-    const { fromRoles } = await import("./discord.ts");
-    const list = JSON.parse(snap.data) as { nick?: string | null; roles?: string[]; user: { id: string; global_name?: string | null; username: string } }[];
-    const nick = new Map(list.map((m) => [m.user.id, m.nick || m.user.global_name || m.user.username]));
+    const list = await (await import("./members.ts")).membersLite();
+    if (!list) return st;
+    const nick = new Map(list.map((m) => [m.id, m.nick]));
     // The squadron level too, for the "Aggressor presenti" counter (Tommy 9/12).
-    const lvl = new Map(list.map((m) => [m.user.id, fromRoles(m.roles).level]));
+    const lvl = new Map(list.map((m) => [m.id, m.squad]));
     return { ...st, rows: st.rows.map((r) => ({ ...r, name: nick.get(r.id) ?? r.name, lvl: lvl.get(r.id) })) };
   } catch { return st; }
 }
@@ -241,9 +239,9 @@ export async function withdraw(id: string, meta?: EventMeta) {
   }
 }
 
-// The wizard's picture is kept in the draft and served by /api/events/<id>/image.
+// The wizard's picture is kept apart (event_images) and served by /api/events/<id>/image.
 const imageFor = (s: { id: string; draft: Record<string, unknown>; event: SquadEvent; at: string }) =>
-  typeof s.draft.image === "string" && s.draft.image.startsWith("data:") ? `/api/events/${s.id}/image?v=${Date.parse(s.at)}` : s.event.image;
+  hasSiteImage(s.draft.image) ? `/api/events/${s.id}/image?v=${Date.parse(s.at)}` : s.event.image;
 
 async function imageData(ev: SquadEvent): Promise<string | null> {
   const url = imageUrl(ev);

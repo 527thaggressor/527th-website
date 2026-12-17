@@ -41,13 +41,13 @@ export async function GET(req: NextRequest) {
   if (!s) {
     const ev = q.get("pass") || q.get("landing") ? await load(q.get("event") ?? "") : null;
     if (!ev || (ev.meta.test && !(await (await import("@/lib/db/flight-stats")).readTestMode()).on)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    const it = await (await import("@/lib/db/flight-stats")).statsItem(ev.id);
+    const st = await (await import("@/lib/db/flight-stats")).cachedStats(ev.id);
     // Landing Board · Atterraggi: one landing (public, as the Greenie Board).
     if (q.get("landing")) {
-      const so = it?.data.sorties.find((x) => x.id === q.get("landing") && !x.hidden);
+      const so = st?.sorties.find((x) => x.id === q.get("landing") && !x.hidden);
       return so?.land ? NextResponse.json({ sortie: { id: so.id, end: so.end, land: so.land }, params: (await (await import("@/lib/db/flight-stats")).readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
     }
-    const pass = it?.data.passes.find((x) => x.id === q.get("pass"));
+    const pass = st?.passes.find((x) => x.id === q.get("pass"));
     return pass ? NextResponse.json({ pass, params: (await (await import("@/lib/db/flight-stats")).readParams()).values }) : NextResponse.json({ error: "not-found" }, { status: 404 });
   }
   // Registro dei Tacview (Pannello admin) and "is this file already on the site?" (any upload).
@@ -69,9 +69,9 @@ export async function GET(req: NextRequest) {
   const ev = await load(q.get("event") ?? "");
   if (!ev) return NextResponse.json({ error: "not-found" }, { status: 404 });
   const op = ev.event.op!;
-  const it = await fs.statsItem(ev.id);
+  const stats = await fs.cachedStats(ev.id);
   const editor = op.editor === s.id || !!op.collab?.includes(s.id) || isStaff(s.level);
-  return NextResponse.json({ stats: it?.data ?? null, editor, staff: isStaff(s.level), test: !!ev.meta.test, params: (await fs.readParams()).values }, { headers: NO_STORE });
+  return NextResponse.json({ stats, editor, staff: isStaff(s.level), test: !!ev.meta.test, params: (await fs.readParams()).values }, { headers: NO_STORE });
 }
 
 export async function POST(req: NextRequest) {
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     const t = new Date().toISOString();
     await m.setEventMeta(id, { imported: true, reminded: t, dm15: t, dm3h: t, debriefDm: t, ...(b.test ? { test: true } : {}) });
     revalidatePath("/", "layout");
-    try { (await import("next/cache")).revalidateTag("flight-stats"); } catch { /* */ }
+    (await import("@/lib/db/flight-stats")).touchStats();
     await (await import("@/lib/audit")).audit(s, { section: "tacview", action: "tacview-import", target: e.title, targetId: id, after: e.date.slice(0, 10), details: b.test ? "evento di prova" : null });
     return NextResponse.json({ ok: true, id }, { headers: NO_STORE });
   }
@@ -181,7 +181,7 @@ export async function POST(req: NextRequest) {
     await setEventMeta(ev.id, { test: !!b.on });
     if (op.editor !== s.id) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: b.on ? "event-test-on" : "event-test-off", target: ev.event.title, targetId: ev.id });
     try { (await import("next/cache")).revalidateTag("pilots"); (await import("next/cache")).revalidateTag("events"); } catch { /* */ }
-    revalidatePath("/", "layout"); try { (await import("next/cache")).revalidateTag("flight-stats"); } catch { /* */ }
+    revalidatePath("/", "layout"); (await import("@/lib/db/flight-stats")).touchStats();
     return done();
   }
 

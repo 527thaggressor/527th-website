@@ -41,12 +41,12 @@ async function days(): Promise<number> {
 }
 
 /** Sync job: who has the role, since when, and the release of who has served their time. */
-export async function syncGulag(): Promise<number> {
+export async function syncGulag(): Promise<{ rows: number; changed: boolean }> {
   const guild = process.env.DISCORD_GUILD_ID;
-  if (!process.env.DISCORD_BOT_TOKEN || !guild) return 0;
+  if (!process.env.DISCORD_BOT_TOKEN || !guild) return { rows: 0, changed: false };
   const { readSnapshot, saveSnapshot } = await import("./db/snapshots.ts");
   const m = await readSnapshot("discord.members");
-  if (!m) return 0;
+  if (!m) return { rows: 0, changed: false };
   const jailed = (JSON.parse(m.data) as Member[]).filter((x) => x.roles?.includes(GULAG_ROLE)).map((x) => x.user.id);
   const prevSnap = await readSnapshot(SNAP);
   const prev = prevSnap ? (JSON.parse(prevSnap.data) as GulagState) : {};
@@ -59,9 +59,10 @@ export async function syncGulag(): Promise<number> {
     if (r && (r.ok || r.status === 404)) { const { [id]: _gone, ...rest } = state; state = rest; }
     else fail.push(`${id}: ${r ? r.status : "rete"}`);
   }
-  await saveSnapshot(SNAP, JSON.stringify(state));
+  const text = JSON.stringify(state), changed = text !== (prevSnap?.data ?? "{}");
+  if (changed) await saveSnapshot(SNAP, text);
   if (fail.length) throw new Error(`Non ho potuto togliere il ruolo Gulag (serve "Gestisci ruoli" e il ruolo del bot sopra "Presto nel gulag"): ${fail.join(", ")}`);
-  return Object.keys(state).length;
+  return { rows: Object.keys(state).length, changed };
 }
 
 /** Who is in now, with the release time: { discordId: { since, until } }. Empty without the database. */
@@ -74,6 +75,17 @@ export const gulag = unstable_cache(async (): Promise<Record<string, { since: st
     return Object.fromEntries(Object.entries(JSON.parse(s.data) as GulagState).map(([id, v]) => [id, { since: v.since, until: releaseAt(v.since, d) }]));
   } catch { return {}; }
 }, ["gulag"], { revalidate: 600, tags: [GULAG_TAG, "flight-stats"] });
+
+/** Release on request (Tommy 17/12/2026): when someone opens the site and a sentence is over, the
+ *  bot takes the role away then (no sync every few minutes). Tried at most every 10 minutes per server. */
+let tried = 0;
+export async function releaseIfDue(): Promise<void> {
+  if (Date.now() - tried < 600_000) return;
+  const g = await gulag().catch(() => ({} as Record<string, { until: string }>));
+  if (!Object.values(g).some((x) => Date.parse(x.until) <= Date.now())) return;
+  tried = Date.now();
+  await (await import("./sync.ts")).runSync(["discord.gulag"]).catch(() => null);
+}
 
 // ── Pannello admin › Gulag (Tommy, 10/12/2026): officers and warrants put in, let out and
 // correct the arrest date by hand. The role goes through the site's bot (MEE6 announces it
