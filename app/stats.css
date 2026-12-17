@@ -263,6 +263,8 @@
 .tacdup .tdbox{background:var(--bg);border:1px solid var(--line);padding:10px 12px;display:grid;gap:2px}
 .tacdup .tdacts{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:700px){.tacregt th:nth-child(3),.tacregt td:nth-child(3){display:none}}
+/* Phone (Tommy 17/12/2026): one Tacview per block, the buttons always in view (in the wide table they were off-screen). */
+@media(max-width:700px){.tacregw{overflow:visible}.tacregt,.tacregt tbody,.tacregt tr,.tacregt td{display:block;width:100%}.tacregt thead{display:none}.tacregt tr{padding:12px 0;border-bottom:1px solid #2e3036}.tacregt td{border:0;padding:2px 0;min-width:0}.tacregt .fn{display:block;overflow-wrap:anywhere;word-break:break-all;white-space:normal}.tacregt td:nth-child(2){margin-top:6px}.tacregt td[data-l]{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline;font-size:13px}.tacregt td[data-l] small{display:inline}.tacregt td[data-l]::before{content:attr(data-l);color:var(--mute);font-size:12px;min-width:92px}.tacregt td.tracts{display:flex;gap:10px;align-items:center;text-align:left;padding-top:10px}.tacregt td.tracts:empty{display:none}.tacregt td.tracts .tdel{margin-left:0}}
 /* No line under the last row: the box's own border closes the board (Tommy 11/12/2026, it was a double line). */
 .gboard tbody tr:last-child td{border-bottom:0}
 /* Importa Tacview (Tommy 11/12/2026): six columns, fields on rows, red action button. */
