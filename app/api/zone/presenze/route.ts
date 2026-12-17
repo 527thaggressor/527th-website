@@ -42,8 +42,9 @@ export async function GET(req: NextRequest) {
 
 /** Missions over in the last 90 days with a Tacview matched and no attendance confirmed. */
 async function toConfirm() {
-  const [{ listEvents }, it, { isOver }, pm] = await Promise.all([import("@/lib/db/events"), import("@/lib/db/items"), import("@/lib/ops"), import("@/lib/db/presenze")]);
-  const evs = (await listEvents()).filter((e) => e.published && !e.event.cancelled && e.event.op && e.event.op.kind !== "meeting" && isOver(e.event.date, e.event.op.hours) && Date.now() - Date.parse(e.event.date) < 90 * 864e5);
+  const [{ listEvents }, it, { isOver }, pm, { inExcel }] = await Promise.all([import("@/lib/db/events"), import("@/lib/db/items"), import("@/lib/ops"), import("@/lib/db/presenze"), import("@/lib/attendance")]);
+  // Missions before 15/9/2026 are already in the Excel sheet (Tommy 17/12): nothing to confirm.
+  const evs = (await listEvents()).filter((e) => e.published && !e.event.cancelled && !inExcel(e.event.date) && e.event.op && e.event.op.kind !== "meeting" && isOver(e.event.date, e.event.op.hours) && Date.now() - Date.parse(e.event.date) < 90 * 864e5);
   const ign = await pm.ignoredEvents().catch(() => ({} as Record<string, unknown>));
   const tac = await it.itemsOf(evs.map((e) => e.id), ["tacmap"]);
   const out: { id: string; title: string; date: string; pilots: number }[] = [];

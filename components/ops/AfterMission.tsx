@@ -33,7 +33,7 @@ import { MemberPick, type MPGroup } from "./MemberPick";
 import { DcsLoad } from "../stats/DcsLoad";
 
 type Data = { editor: boolean; debriefs: (Debrief & { id: string; owner: string })[]; feedback: (Feedback & { id: string })[]; bz: (BravoZulu & { id: string })[]; intel: (Intel & { id: string })[]; post: Post; tacmap: TacMap | null;
-  att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string };
+  att?: { master: boolean; confirmed: { at: string; by: string; count: number; col: string } | null; col: string; excel?: boolean };
   tacnames?: { name: string; id: string | null; ignored: boolean }[]; squad?: { id: string; name: string; modex: string | null; lvl?: string }[] };
 const TX = {
   it: {
@@ -58,7 +58,7 @@ const TX = {
     reconfirm: "Salva e conferma di nuovo ({n})", undo: "Annulla conferma", undoSure: "Togliere le presenze date con questa missione?",
     notMaster: "Le presenze si confermano quando il database del sito è il riferimento (Pannello admin › Presenze e medaglie › Importa dal foglio).",
     extraT: "Non iscritti ma in volo", putIn: "— nessun volo —", extraTag: "presente · non iscritto", handTag: "presente senza Tacview",
-    saved: "Salvato.", doneN: "Confermate {n} presenze.", forget: "Mostra di nuovo", testAtt: "Evento di test: le presenze non si confermano (non contano per presenze e medaglie).",
+    saved: "Salvato.", doneN: "Confermate {n} presenze.", forget: "Mostra di nuovo", testAtt: "Evento di test: le presenze non si confermano (non contano per presenze e medaglie).", excelAtt: "Missione precedente al 15/9/2026: le presenze sono già contate nel foglio Excel, quindi qui non si confermano e non valgono per le medaglie. Le statistiche della missione restano visibili.", excelUndo: "Questa missione era stata confermata prima della regola: annulla la conferma per non contare due volte le stesse presenze.",
   },
   en: {
     title: "After the mission and debrief", must: "You still have to complete the debrief of {f}", mustD: "One pilot of the flight is enough: click here to fill it in.", tacview: "Official Tacview", noTac: "No Tacview yet.", upTac: "Upload the Tacview", files: "Files and videos after the mission", addFiles: "Add files", addLink: "Add a link (video, photos…)", save: "Save",
@@ -82,7 +82,7 @@ const TX = {
     reconfirm: "Save and confirm again ({n})", undo: "Undo confirmation", undoSure: "Remove the attendance given with this mission?",
     notMaster: "Attendance is confirmed once the site's database is the reference (Admin panel › Attendance and medals › Import from the sheet).",
     extraT: "Not signed up but flying", putIn: "— no flight —", extraTag: "present · not signed up", handTag: "present without Tacview",
-    saved: "Saved.", doneN: "{n} attendances confirmed.", forget: "Show again", testAtt: "Test event: attendance can't be confirmed (it doesn't count for attendance and medals).",
+    saved: "Saved.", doneN: "{n} attendances confirmed.", forget: "Show again", testAtt: "Test event: attendance can't be confirmed (it doesn't count for attendance and medals).", excelAtt: "Mission before 15/9/2026: attendance is already counted in the Excel sheet, so it isn't confirmed here and doesn't count for medals. The mission statistics stay visible.", excelUndo: "This mission was confirmed before the rule: undo the confirmation so the same attendance isn't counted twice.",
   },
 };
 type L = (typeof TX)["it"];
@@ -165,7 +165,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     setTm(t); setAmsg("");
     const r = await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "tacmap", tacmap: t, confirm, col: col ?? d.att?.col ?? (ev.op?.kind === "jatf" ? "jatf" : undefined) }) }).catch(() => null);
     const j = await r?.json().catch(() => null);
-    if (!r?.ok) return setAmsg(j?.error === "not-master" ? L.notMaster : j?.error === "test" ? L.testAtt : L.err);
+    if (!r?.ok) return setAmsg(j?.error === "not-master" ? L.notMaster : j?.error === "test" ? L.testAtt : j?.error === "excel" ? L.excelAtt : L.err);
     setAmsg(confirm ? L.doneN.replace("{n}", String(j?.count ?? presentIds.size)) : L.saved);
     if (confirm) load();
   };
@@ -326,7 +326,10 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           {absent.length > 0 && <p>{L.absentSigned} {absent.map((r) => <button type="button" key={r.id} className="abschip" onClick={() => setPick(r.id)}>{r.name}</button>)}</p>}
           {(tm.manual ?? []).length > 0 && <p>{L.byHand} {(tm.manual ?? []).map((id) => <span key={id} className="tag o">{nameOf(id)} <button type="button" className="x" onClick={() => setTm({ ...tm, manual: (tm.manual ?? []).filter((x) => x !== id) })}>×</button></span>)}</p>}
         </div>
-        {d.att?.master ? <div className="tmconfirm">
+        {d.att?.excel ? <><div className="tmconfirm">
+          <button type="button" className="btn s o" onClick={() => postTm(tm)}>{L.save}</button>
+          {conf && <button type="button" className="btn s o" onClick={async () => { if (!confirm(L.undoSure)) return; await fetch("/api/zone/debrief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "unconfirm" }) }); load(); }}>{L.undo}</button>}
+        </div><p className="meta">{conf ? L.excelUndo : L.excelAtt}</p></> : d.att?.master ? <div className="tmconfirm">
           <label>{L.countAs} <select value={col ?? (d.att.col === "jatf" || ev.op?.kind === "jatf" ? "jatf" : "squadron")} onChange={(e) => setCol(e.target.value as "squadron" | "jatf")}><option value="squadron">{L.colSq}</option><option value="jatf">{L.colJatf}</option></select></label>
           <button type="button" className="btn s o" onClick={() => postTm(tm)}>{L.save}</button>
           <button type="button" className="btn s" disabled={!presentIds.size} onClick={() => postTm(tm, true)}>{(conf ? L.reconfirm : L.confirm).replace("{n}", String(presentIds.size))}</button>
