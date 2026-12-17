@@ -46,7 +46,9 @@ export const ADMIN = ["officer"];
 // rename) the files they uploaded; to delete they send a request that officers
 // and warrants approve. Cadets: download only.
 export const STAFF = ["officer", "warrant"];
-export const canUpload = (level: string) => STAFF.includes(level) || level === "aggressor";
+// Uploads through the site: officers and warrants only (Tommy, 17/12/2026: every uploaded byte counts in
+// Vercel's free traffic); the others put their files in the Hangar on Google Drive.
+export const canUpload = (level: string) => STAFF.includes(level);
 export const canDelete = (level: string) => STAFF.includes(level);
 /** Replace or rename: staff, or whoever uploaded the file. */
 export const canEdit = (level: string, me: string, owner?: string) => STAFF.includes(level) || (canUpload(level) && !!owner && owner === me);

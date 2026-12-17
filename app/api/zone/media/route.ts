@@ -48,6 +48,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const s = await readSession(req);
   if (!s || !MEMBERS.includes(s.level)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // Uploads through the site: officers and warrants only (Tommy, 17/12/2026: Vercel's free traffic).
+  if (!["officer", "warrant"].includes(s.level)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   if (!driveWriteReady()) return NextResponse.json({ error: "drive-off" }, { status: 503 });
   const f = await req.formData().catch(() => null);
