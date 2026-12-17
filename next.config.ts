@@ -11,22 +11,21 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/api/**/*": ["./assets/fonts/**"] },
   images: { formats: ["image/avif", "image/webp"], qualities: [75, 92] },
   // The squadron's Open Mod Manager repositories keep their old address
-  // (http://www.527th.it/, names "mods" and "mods_main", JATF manual 4.5.5):
-  // the files stay on the Aruba hosting, reached as repo.527th.it (Tommy, 1/12/2026).
+  // (http://www.527th.it/, names "mods" and "mods_main", JATF manual 4.5.5): www.527th.it
+  // points straight at the Aruba hosting. Some OMM installs use the address without "www",
+  // which lands here: they are sent to www.527th.it with a redirect, so the mod files go
+  // from Aruba to the player and never pass through Vercel (Tommy, 17/12/2026: before, a
+  // rewrite carried every file through the site and used up the free Fast Origin Transfer).
   // public/liveries became public/photos (11/12/2026): old links keep working.
   async redirects() {
-    return [{ source: "/liveries/:path*", destination: "/photos/:path*", permanent: true }];
-  },
-  async rewrites() {
-    const R = process.env.OMM_REPO_ORIGIN ?? "http://repo.527th.it";
-    return {
-      beforeFiles: ["mods", "mods_main"].flatMap((n) => [
-        { source: `/${n}.xml`, destination: `${R}/${n}.xml` },
-        { source: `/${n}/:path*`, destination: `${R}/${n}/:path*` },
+    const R = "http://www.527th.it";
+    return [
+      { source: "/liveries/:path*", destination: "/photos/:path*", permanent: true },
+      ...["mods", "mods_main"].flatMap((n) => [
+        { source: `/${n}.xml`, destination: `${R}/${n}.xml`, permanent: false },
+        { source: `/${n}/:path*`, destination: `${R}/${n}/:path*`, permanent: false },
       ]),
-      afterFiles: [],
-      fallback: [],
-    };
+    ];
   },
 };
 
