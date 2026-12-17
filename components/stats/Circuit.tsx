@@ -33,16 +33,17 @@ export function CircuitView({ land, rw, P, editor, event, sortie, onFclp, lang }
   // top-down: along (x) and cross (y), same scale
   const W = 1140, H = 300, minA = Math.min(...c.pts.map((p) => p.a), -S.roll[1] * NM - 300), maxA = Math.max(rw.len, ...c.pts.map((p) => p.a)) + 300;
   const maxC = Math.max(S.abeam[1] * NM, ...c.pts.map((p) => Math.abs(p.c))) + 300;
-  const side = Math.sign(c.dw.c === 0 ? -1 : c.pts.find((p) => Math.abs(p.c) > 800)?.c ?? -1);
+  // Left-hand circuits above the runway, right-hand ones below it (Tommy 16/12/2026): drawn on their real side.
+  const side = (c.dw.c === 0 ? -1 : Math.sign(c.pts.find((p) => Math.abs(p.c) > 800)?.c ?? -1)) < 0 ? 1 : -1;
   const sc = Math.min((W - 60) / (maxA - minA), (H - 50) / (maxC + 300));
-  const X = (a: number) => q(30 + (a - minA) * sc), Y = (v: number) => q(H - 40 - (v + 300) * sc);   // v: metres out to the circuit side
+  const X = (a: number) => q(30 + (a - minA) * sc), Y = (v: number) => q(side > 0 ? H - 40 - (v + 300) * sc : 40 + (300 - v) * sc);   // v: metres to the left of the runway
   const std = (() => { // the standard racetrack, dashed
     const r = ((S.abeam[0] + S.abeam[1]) / 2) * NM / 2, b = rw.len * ((S.brk[0] + S.brk[1]) / 2), rollA = -((S.roll[0] + S.roll[1]) / 2) * NM;
     const pts: string[] = [];
     for (let a = -5 * NM / 2; a <= b; a += 100) pts.push(`${X(a)},${Y(0)}`);
-    for (let k = 0; k <= 18; k++) { const th = Math.PI * (k / 18); pts.push(`${X(b + r * Math.sin(th))},${Y((r - r * Math.cos(th)))}`); }
-    for (let a = b; a >= rollA; a -= 100) pts.push(`${X(a)},${Y(2 * r)}`);
-    for (let k = 0; k <= 18; k++) { const th = Math.PI * (k / 18); pts.push(`${X(rollA - r * Math.sin(th))},${Y(r + r * Math.cos(th))}`); }
+    for (let k = 0; k <= 18; k++) { const th = Math.PI * (k / 18); pts.push(`${X(b + r * Math.sin(th))},${Y(side * (r - r * Math.cos(th)))}`); }
+    for (let a = b; a >= rollA; a -= 100) pts.push(`${X(a)},${Y(side * 2 * r)}`);
+    for (let k = 0; k <= 18; k++) { const th = Math.PI * (k / 18); pts.push(`${X(rollA - r * Math.sin(th))},${Y(side * (r + r * Math.cos(th)))}`); }
     for (let a = rollA; a <= 0; a += 100) pts.push(`${X(a)},${Y(0)}`);
     return pts.join(" ");
   })();
@@ -64,8 +65,8 @@ export function CircuitView({ land, rw, P, editor, event, sortie, onFclp, lang }
         <rect x={0} y={0} width={W} height={H} fill="#22271f" />
         <rect x={X(0)} y={Y(25)} width={rw.len * sc} height={Math.max(4, 50 * sc)} fill="#3b3d44" stroke="#fff" strokeWidth={0.6} />
         <polyline points={std} fill="none" stroke="#6fd897" strokeDasharray="6 5" strokeWidth={1.4} opacity={0.8} />
-        <polyline points={c.pts.map((p) => `${X(p.a)},${Y(p.c * side)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2.2} />
-        {marks.map(([p, n]) => <g key={n}><circle cx={X(p.a)} cy={Y(p.c * side)} r={4} fill="#fff" /><text x={X(p.a) + 7} y={Y(p.c * side) - 7} fill="#fff" fontSize={11.5}>{n} · {Math.round(p.h)} ft · {Math.round(p.kt)} kt</text></g>)}
+        <polyline points={c.pts.map((p) => `${X(p.a)},${Y(-p.c)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2.2} />
+        {marks.map(([p, n]) => <g key={n}><circle cx={X(p.a)} cy={Y(-p.c)} r={4} fill="#fff" /><text x={X(p.a) + 7} y={Y(-p.c) - 7} fill="#fff" fontSize={11.5}>{n} · {Math.round(p.h)} ft · {Math.round(p.kt)} kt</text></g>)}
         <text x={W - 10} y={H - 10} fill="#9a9ea6" fontSize={10.5} textAnchor="end">{it ? "tratteggio verde = circuito standard · rosso = il tuo" : "green dashes = standard circuit · red = yours"}</text>
       </svg>
       <span className="t" style={{ position: "static", display: "block", margin: "14px 0 4px" }}>{it ? "Quota lungo il circuito" : "Height along the circuit"}</span>

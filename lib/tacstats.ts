@@ -14,8 +14,9 @@
 //   the LSO; DCS's "no comms" is ignored: only the landing counts.
 import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
 import { withDefaults, num, range, win, type Params } from "./stats-params.ts";
-import { readLanding, windows, type RunwayLanding } from "./landing.ts";
+import { readLanding, windows, isImpact, type RunwayLanding } from "./landing.ts";
 import { nearRunway } from "./runways.ts";
+import { toShip } from "./ship-frame.ts";
 
 export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
 export type Moment = {
@@ -61,6 +62,8 @@ export type Pass = {
   pattern: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive", number>>;
   /** Track around the ship (m, ramp at 0,0, final course up) and glideslope profile (m from the ramp, ft, lineup m). */
   track: [number, number][]; prof: [number, number, number][];
+  /** Angled deck used for the track (degrees from the bow): the views turn it onto the ship's course with it. */
+  ang?: number;
   /** Height (ft above the deck) at each point of the track, and where the pattern points are in it (indexes). */
   talt?: number[]; pidx?: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive" | "groove", number>>;
   /** Case III: the whole approach, from the marshal stack to the groove (m along the final course, ft, m to the side). Case I: up to 10 nm behind the ship. */
@@ -287,7 +290,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
       // Destroyed while standing on the ground is not a loss (Tommy 8/12): only in the air or moving.
       const flying = airborneAt(o, Math.max(o.t0, o.t1 - 2));
       const dead = last && !sg.landed && (o.destroyed || !!killedBy) && flying;
-      const end: Sortie["end"] = sg.landed ? "landed" : !last ? "open" : chute && flying ? "ejected" : dead ? (killedBy ? "lost" : "crash")
+      let end: Sortie["end"] = sg.landed ? "landed" : !last ? "open" : chute && flying ? "ejected" : dead ? (killedBy ? "lost" : "crash")
         : o.removed && flying && o.t1 < fileEnd - 5 ? "disconnected" : "open";
       // Highest, fastest, most G.
       let maxAlt = 0, maxMach = 0, maxG = 1, gEst = true;
@@ -319,11 +322,15 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
       const s: Sortie = { id: `s:${Math.round(epoch(a, sg.t0) / 1000)}:${o.pilot}`.slice(0, 120), pilot: o.pilot, ac: label(o), coal: coalOf(o), t0: epoch(a, sg.t0), t1: epoch(a, sg.t1), dur: Math.round(sg.t1 - sg.t0), air: sg.air,
         end, maxAlt: Math.round(maxAlt), maxMach: r1(maxMach, 2), maxG: r1(maxG), gEst, refuels: refuels(o, sg.t0, sg.t1) };
       if (sg.landed) { s.land = touchdown(o, sg.t1); if (s.land && !s.land.place) { const pl = placeOf(ons, sg.t1, true); if (pl) s.land.place = pl; } }
+      // Into the ground from above (Tommy 17/12): a crash, not a landing.
+      const impact = !!s.land && !s.land.carrier && isImpact(s.land.fpm, o.kind === "helo", P);
+      if (impact) { end = s.end = "crash"; delete s.land; }
       sorties.push(s);
       if (!sg.air) moments.push({ id: mid("takeoff", sg.t0, o.pilot), at: epoch(a, sg.t0), kind: "takeoff", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(offs, sg.t0) });
-      if (sg.landed) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
+      if (sg.landed && !impact) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
       if (end === "lost" || end === "ejected" || end === "crash") {
-        moments.push({ id: mid("loss", o.t1, o.pilot), at: epoch(a, o.t1), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot, killedBy.name, known) ? killedBy.pilot : undefined,
+        const tl = impact ? sg.t1 : o.t1;
+        moments.push({ id: mid("loss", tl, o.pilot), at: epoch(a, tl), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot, killedBy.name, known) ? killedBy.pilot : undefined,
           weapon: hits.get(o.id)?.[0]?.name, tk: killedBy && !enemy(killedBy, o) ? true : undefined, text: end === "crash" ? "crash" : undefined });
         if (chute) moments.push({ id: mid("eject", chute.t0, o.pilot), at: epoch(a, chute.t0), kind: "eject", pilot: o.pilot, ac: label(o), coal: coalOf(o) });
       }
@@ -430,7 +437,19 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
   for (const p of passes) if (p.result === "trap") moments.push({ id: mid("trap", (p.at - epoch(a, 0)) / 1000, p.pilot), at: p.at, kind: "trap", pilot: p.pilot, ac: p.ac, target: p.ship, text: `${p.grade}${p.wire ? ` · ${p.wire}` : ""}` });
 
   const pilots: MissionStats["pilots"] = {};
-  for (const o of humans) pilots[o.pilot] ??= { ac: label(o), coal: coalOf(o) };
+  // The aircraft of each pilot = the one flown longest. A pilot who sat in a slot and then changed
+  // (an F/A-18C for a few seconds, then the UH-60L for the mission) has one object per slot: the first
+  // object is not the aircraft of the mission.
+  const flown = new Map<string, number>();
+  for (const s of sorties) flown.set(`${s.pilot}\u0000${s.ac}`, (flown.get(`${s.pilot}\u0000${s.ac}`) ?? 0) + s.dur);
+  const score = (o: Obj) => [flown.get(`${o.pilot}\u0000${label(o)}`) ?? 0, o.t1 - o.t0];
+  const best = new Map<string, Obj>();
+  for (const o of humans) {
+    const b = best.get(o.pilot); if (!b) { best.set(o.pilot, o); continue; }
+    const [f, l] = score(o), [fb, lb] = score(b);
+    if (f > fb || (f === fb && l > lb)) best.set(o.pilot, o);
+  }
+  for (const [p, o] of best) pilots[p] = { ac: label(o), coal: coalOf(o) };
   moments.sort((x, y) => x.at - y.at);
   return { v: 1, files: [{ name: fileName, ref: a.ref, dur: Math.round(a.duration) }], start: epoch(a, 0), pilots, sorties, moments, launches, passes };
 }
@@ -562,13 +581,14 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
         track.push([Math.round(f2.x), Math.round(f2.y)]); talt.push(Math.round(Math.max(0, f2.z)));
         const v = velAt(o, u, 2), sv = velAt(c, u, 10);
         const h = deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy));
-        const course = shipHdg(c, u) - angled;
-        const rel = Math.abs(wrap(h - course));
+        // The pattern (break, downwind, abeam, 90, 45) is flown on the ship's course (BRC), not on the final course (Tommy 16/12).
+        const rel = Math.abs(wrap(h - shipHdg(c, u)));
+        const [sxs, sys] = toShip([f2.x, f2.y], angled);
         const dist = Math.hypot(f2.x, f2.y);
         if (u < start) {
           if (prevH !== null && brk === null && dist < 4 * NM && f2.z < 1500 && Math.abs(wrap(h - prevH)) / 2 > 6) { brk = u; pattern.break = Math.round(f2.z); pidx.break = track.length - 1; }
           if (brk !== null && rel > 160 && pattern.downwind === undefined && dist > 0.5 * NM) { pattern.downwind = Math.round(f2.z); pidx.downwind = track.length - 1; }
-          if (brk !== null && rel > 150 && pattern.abeam === undefined && f2.y < 0 && f2.y > -400) { pattern.abeam = r1(Math.abs(f2.x) / NM, 2); pidx.abeam = track.length - 1; }
+          if (brk !== null && rel > 150 && pattern.abeam === undefined && sys < 0 && sys > -400) { pattern.abeam = r1(Math.abs(sxs) / NM, 2); pidx.abeam = track.length - 1; }
           if (pattern.abeam !== undefined && rel < 100 && rel > 80 && pattern.ninety === undefined) { pattern.ninety = Math.round(f2.z); pidx.ninety = track.length - 1; }
           if (pattern.ninety !== undefined && rel < 53 && rel > 37 && pattern.fortyfive === undefined) { pattern.fortyfive = Math.round(f2.z); pidx.fortyfive = track.length - 1; }
         }
@@ -657,7 +677,7 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       prof.forEach(([y], i) => { if (i % 2) return; const al = aoaAt(ptime[i]); if (al !== undefined) aoaS.push([y, r1(al)]); spdS.push([y, ktAt(ptime[i])]); });
       const step = Math.max(1, Math.ceil(prof.length / 60));
       out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true, ...(shitHot ? { shitHot } : {}), ...(brkKt !== undefined ? { brkKt, brkG } : {}), ...(initKt !== undefined ? { initKt, initZ } : {}),
-        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi, onSpeed), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
+        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi, onSpeed), groove, gin, ramp, pts, pattern, ang: angled, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
     }
   }
   return out;

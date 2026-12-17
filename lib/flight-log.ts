@@ -8,10 +8,12 @@ import { LANDING_STD } from "./landing-std.ts";
 import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
 import { live } from "./tacstats.ts";
 import { seatOf } from "./crew.ts";
-import { gradeLanding, runwayOf, tdzOf, type RunwayLanding } from "./landing.ts";
+import { gradeLanding, runwayOf, tdzOf, isImpact, type RunwayLanding } from "./landing.ts";
 import { slideDir, slideLevel, heliApproach } from "./heli.ts";
 import { readCircuit } from "./circuit.ts";
-import { withDefaults, type Params } from "./stats-params.ts";
+import { nearAirbase } from "./runways.ts";
+import { withDefaults, num, type Params } from "./stats-params.ts";
+import { toShip } from "./ship-frame.ts";
 
 export type LogEvent = { id: string; title: string; date: string; kind: string; campaign?: string; day?: number };
 export type LogPilot = { id: string; name: string; modex?: string; slug?: string; avatar?: string; cadet?: boolean };
@@ -41,7 +43,7 @@ export type LogLanding = { e: number; p: number; id: string; at: number; ac: str
   /** For the trends (Tommy 12/12): level of each graded item, touchdown from the aiming point (m) and off the
    *  centreline (fraction of half the width), speed at the contact, the base; helicopters: slide (kt forward,
    *  kt right), from a hover or not, approach angle; the visual circuit (values, levels, track: m along the
-   *  runway from the threshold, m out to the circuit side, ft, s to the contact). */
+   *  runway from the threshold, m to the left of the runway (negative = right-hand circuit), ft, s to the contact). */
   it?: Record<string, number>; al?: number; cr?: number; /** Runway: name, and length, width, aiming point centre, TDZ end (m). */ rn?: string; rl?: [number, number, number, number]; kt?: number; base?: string; sv?: [number, number]; hk?: string; ang?: string;
   ci?: { f: "usaf" | "navy"; nb?: boolean; v: Record<string, number>; l: Record<string, number>; pts: [number, number, number, number][]; mk: Record<string, number> } };
 export type FlightLog = { events: LogEvent[]; pilots: LogPilot[]; sorties: LogSortie[]; kills: LogKill[]; ff: LogFF[]; losses: LogLoss[]; shots: LogShots[]; passes: LogPass[]; landings: LogLanding[] };
@@ -75,13 +77,18 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       return (m.crew?.[tac] ?? []).filter((id) => id && id !== "__ai" && id !== who(tac)).slice(0, seat.max).flatMap((id) => { const q = pilot(id); return q < 0 ? [] : [{ q, seat: seat.en }]; });
     };
     const acOf = (tac?: string) => (tac ? m.stats.pilots[tac]?.ac ?? m.stats.sorties.find((x) => x.pilot === tac)?.ac : undefined);
-    for (const s of live(m.stats.sorties)) {
+    for (let s of live(m.stats.sorties)) {
       const id = who(s.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
       const near = moments.filter((x) => x.pilot === s.pilot && x.at >= s.t0 - 5000 && x.at <= s.t1 + 30_000);
       const mine = near.filter((x) => !x.tk);
       const ff = near.filter((x) => x.tk && (x.kind === "aa" || x.kind === "ag" || x.kind === "ship")).length;
       const sum = (k: string, f = (_: (typeof mine)[number]) => true) => mine.filter((x) => x.kind === k && f(x)).reduce((a, x) => a + (x.share ?? 1), 0);
+      // Files imported before 17/12: a "landing" into the ground from above is a crash (Tommy 17/12).
+      const impact = !!s.land && !s.land.carrier && isImpact(s.land.fpm, HELO_AC.test(s.ac), P);
+      if (impact) s = { ...s, end: "crash", land: undefined };
+      // A plane that stops away from any runway or airport didn't land (Tommy 17/12): no landing.
+      else if (s.land && !s.land.carrier && !s.land.hl && !HELO_AC.test(s.ac) && !runwayOf(s.land) && s.land.u !== undefined && s.land.v !== undefined && !nearAirbase(s.land.u, s.land.v, 4500, s.land.ll)) s = { ...s, land: undefined };
       log.sorties.push({ e, p, ac: acName(s.ac), task: m.task(id), t0: s.t0, dur: s.dur, end: s.end, ff, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), helo: sum("aa", (x) => !!x.helo), sead: sum("ag", (x) => !!x.sead),
         maxAlt: s.maxAlt, maxMach: s.maxMach, maxG: s.maxG, gEst: s.gEst, aar: s.refuels.length, aarMax: Math.max(0, ...s.refuels.map((r) => r.contact)),
         ...(s.land ? { land: { fpm: s.land.fpm, g: s.land.g, carrier: s.land.carrier } } : {}) });
@@ -103,7 +110,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
     for (const x of moments) {
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      const crew = crewOf(x.pilot, acOf(x.pilot));
+      const crew = crewOf(x.pilot, x.ac ?? acOf(x.pilot));
       if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && !x.tk) {
         const k: LogKill = { e, p, at: x.at, kind: x.kind, share: x.share ?? 1, target: x.target ?? "", victim: x.targetPilot, victimId: who(x.targetPilot) || undefined, weapon: x.weapon && weaponName(x.weapon), dist: x.dist, tAlt: x.tAlt, helo: x.helo, sead: x.sead };
         log.kills.push(k, ...crew.map((c) => ({ ...k, p: c.q, crew: true })));
@@ -124,7 +131,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
       log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined, pat: x.pattern && Object.keys(x.pattern).length ? x.pattern : undefined, groove: x.groove, ramp: x.ramp,
-        brkKt: x.brkKt, initKt: x.initKt, initZ: x.initZ, ...passTrend(x) });
+        brkKt: x.brkKt, initKt: x.initKt, initZ: x.initZ, ...passTrend(x, x.ang ?? num(P, "angled")) });
     }
   }
   return log;
@@ -491,22 +498,21 @@ export function totalRank(log: FlightLog, p: number, key: "sorties" | "hours" | 
 /** The visual circuit, small enough for the trends: values and levels of each item, the track every ~4 s. */
 function circuitTrend(l: RunwayLanding, P: Params, rw: ReturnType<typeof runwayOf>): LogLanding["ci"] {
   const c = rw && readCircuit(l, P, rw); if (!c) return undefined;
-  const side = Math.sign(c.dw.c === 0 ? -1 : c.pts.find((q) => Math.abs(q.c) > 800)?.c ?? -1) || -1;
   const step = Math.max(1, Math.round(c.pts.length / 60));
   const rel = (q?: { t: number }) => (q ? Math.round((q.t - c.td.t) * 10) / 10 : undefined);
   const mk: Record<string, number> = {}; for (const [k, q] of [["brk", c.brk], ["abeam", c.abeam], ["perch", c.perch], ["roll", c.roll]] as const) { const v = rel(q); if (v !== undefined) mk[k] = v; }
   return { f: c.fam, ...(c.nobreak ? { nb: true } : {}), v: Object.fromEntries(c.items.map((x) => [x.k, x.v])), l: Object.fromEntries(c.items.map((x) => [x.k, x.level])),
-    pts: c.pts.filter((_, i) => i % step === 0 || i === c.pts.length - 1).map((q) => [Math.round(q.a), Math.round(q.c * side), Math.round(q.h), Math.round((q.t - c.td.t) * 10) / 10]), mk };
+    pts: c.pts.filter((_, i) => i % step === 0 || i === c.pts.length - 1).map((q) => [Math.round(q.a), Math.round(-q.c), Math.round(q.h), Math.round((q.t - c.td.t) * 10) / 10]), mk };
 }
 
 /** Case I pattern from the break and Case III straight-in, small enough for the trends. */
-function passTrend(x: Pass): Pick<LogPass, "trk" | "pk" | "c3"> {
+function passTrend(x: Pass, angled: number): Pick<LogPass, "trk" | "pk" | "c3"> {
   const out: Pick<LogPass, "trk" | "pk" | "c3"> = {};
   if (x.case === 1 && x.track?.length && x.talt?.length && x.pidx?.break !== undefined) {
     const i0 = x.pidx.break, n = x.track.length, step = Math.max(1, Math.round((n - i0) / 50));
     const keys = new Set(Object.values(x.pidx).filter((v): v is number => v !== undefined));
     const idx: number[] = []; for (let i = i0; i < n; i++) if ((i - i0) % step === 0 || keys.has(i) || i === n - 1) idx.push(i);
-    out.trk = idx.map((i) => [x.track[i][1], -x.track[i][0], x.talt![i] ?? 0]);
+    out.trk = idx.map((i) => { const [sx, sy] = toShip(x.track[i], angled); return [Math.round(sy), -Math.round(sx), x.talt![i] ?? 0]; });   // on the ship's course (Tommy 16/12)
     out.pk = Object.fromEntries(Object.entries(x.pidx).flatMap(([k, v]) => { if (v === undefined) return []; const j = idx.findIndex((i) => i >= v); return j < 0 ? (k === "groove" ? [[k, idx.length - 1]] : []) : [[k, j]]; }));
   }
   if (x.case === 3 && x.far?.length) {

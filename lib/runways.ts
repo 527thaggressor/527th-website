@@ -9,6 +9,7 @@
 // thr = centre of the threshold of this landing direction; hdg = course of the landing on the DCS
 // grid; aim = measured distance from the threshold to the start of the aiming point (m).
 
+import { AIRBASE_DATA } from "./airbases-data.ts";
 import { RUNWAY_DATA } from "./runways-data.ts";
 import { RUNWAY_AIM } from "./runways-aim.ts";
 import { aimCentre } from "./runway-marks.ts";
@@ -58,4 +59,10 @@ export function nearRunway(u: number, v: number, m: number, list: Runway[] = RUN
     const { along, cross } = onAxis(r, u, v);
     return Math.hypot(Math.max(0, -along, along - r.len), Math.max(0, Math.abs(cross) - r.wid / 2)) <= m;
   });
+}
+
+/** Whether (u, v) is within `m` metres of the reference point of a DCS airbase (every map's
+ *  airports, also those not yet in the runway table): told apart from a stop in the open. */
+export function nearAirbase(u: number, v: number, m = 4500, ll?: [number, number]): boolean {
+  return AIRBASE_DATA.some(([, , x, z, lat, lon]) => (!ll || (Math.abs(ll[0] - lat) <= 0.3 && Math.abs(ll[1] - lon) <= 0.3)) && Math.hypot(u - z, v - x) <= m);
 }

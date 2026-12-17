@@ -355,3 +355,7 @@ function gradeHeli(l: RunwayLanding, h: HeliLanding, rate: [number, number], P: 
   if (l.over) return { pts: l.over.pts, auto: false, items, off: false, long: false, big, star: star && l.over.pts === 5, crash: l.over.pts === 0 };
   return { pts, auto: true, items, off: false, long: false, big, star, crash };
 }
+
+/** A "landing" that is really a crash (Tommy 17/12/2026): it hit the ground from above, far faster
+ *  than any landing gear takes (tens of thousands of ft/min). Not a landing: the sortie ends in a crash. */
+export const isImpact = (fpm: number, helo: boolean, P: Params) => Math.abs(fpm) >= (num(P, helo ? "hCrashFpm" : "ldCrashFpm") || (helo ? 2000 : 3000));
