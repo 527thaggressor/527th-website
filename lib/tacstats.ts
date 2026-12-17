@@ -113,7 +113,9 @@ const epoch = (a: Acmi, t: number) => (Date.parse(a.ref) || 0) + Math.round(t * 
 
 function airborneAt(o: Obj, t: number) {
   const v = velAt(o, t, 2);
-  if (o.kind !== "helo") return v.gs > 40;
+  // 3D speed, not ground speed: in a vertical climb or dive the ground speed drops near zero
+  // (Spin, 5/5/2026: two "landings" at 3,000 m in files without TakenOff/Landed events).
+  if (o.kind !== "helo") return v.tas > 40;
   if (v.tas > 12) return true;
   // A helicopter also flies slowly (repositioning, hover, CTLD pick-ups: Day 6 of Silent Strait):
   // up when it is more than 4 m above the lowest height over ground of the 2 minutes around it
