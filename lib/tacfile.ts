@@ -7,7 +7,7 @@
 export type TacOrigin = "panel" | "post" | "dks" | "extra";
 export const TAC_ORIGINS: TacOrigin[] = ["panel", "post", "dks", "extra"];
 /** What is saved for each file. */
-export type TacFile = { sha: string; name: string; size: number; pilots?: number; dur?: number; origin: TacOrigin; byName?: string };
+export type TacFile = { sha: string; name: string; size: number; pilots?: number; dur?: number; origin: TacOrigin; byName?: string; author?: string; rec?: string };
 /** One row of the registry / one match of the duplicate check. */
 export type TacRow = TacFile & { event: string; title: string; date: string; at: string; test?: boolean; legacy?: boolean; official?: boolean; fileId?: string; imported?: boolean; att?: number };
 
@@ -17,10 +17,32 @@ export async function tacSha(f: Blob): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Pilots (human slots) and length in seconds, from the ACMI text: for the registry. */
-export function tacFacts(text: string): { pilots: number; dur: number } {
+/** Pilots (human slots), length in seconds, who recorded it (header Author) and when (RecordingTime, UTC). */
+export function tacFacts(text: string): { pilots: number; dur: number; author?: string; rec?: string } {
   const times = [...text.slice(-300_000).matchAll(/\n#([\d.]+)/g)];
   const dur = times.length ? Math.round(Number(times[times.length - 1][1])) : 0;
   const pilots = new Set([...text.matchAll(/Type=[^,\n]*Air[^\n]*?Pilot=([^,\n]+)/g)].map((m) => m[1].trim())).size;
-  return { pilots, dur };
+  const head = text.slice(0, 20_000);
+  const get = (k: string) => new RegExp(`(?:^|\\n)0,${k}=([^\\n]*)`).exec(head)?.[1]?.trim() ?? "";
+  const author = get("Author").slice(0, 100), rec = get("RecordingTime");
+  return { pilots, dur, ...(author ? { author } : {}), ...(Date.parse(rec) ? { rec } : {}) };
+}
+
+// Who recorded a Tacview (Tommy 17/12/2026): the file name carries the local time of the PC that
+// recorded it ("Tacview-20261102-004755-…"), the header the same moment in UTC: the difference is
+// that PC's time zone (Italy +1 in winter, +2 in summer).
+/** UTC offset of the recording PC in minutes, or null when the name has no time or the gap is not a zone. */
+export function tacZone(name: string, rec?: string): number | null {
+  const m = /Tacview-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name);
+  const t = rec ? Date.parse(rec) : NaN;
+  if (!m || !Number.isFinite(t)) return null;
+  const local = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+  const off = Math.round((local - t) / 900_000) * 15;
+  return Math.abs(off) <= 14 * 60 ? off : null;
+}
+/** "UTC+1", "UTC-5", "UTC+5:30", "UTC". */
+export function zoneLabel(min: number): string {
+  if (!min) return "UTC";
+  const a = Math.abs(min);
+  return `UTC${min < 0 ? "-" : "+"}${Math.floor(a / 60)}${a % 60 ? `:${String(a % 60).padStart(2, "0")}` : ""}`;
 }

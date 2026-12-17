@@ -8,7 +8,7 @@ import { tacviewPilots } from "@/lib/debrief";
 import { useEffect, useState } from "react";
 import { useTacDup } from "./TacDup";
 import { Dropdown } from "./Dropdown";
-import type { TacRow, TacOrigin } from "@/lib/tacfile";
+import { tacZone, zoneLabel, type TacRow, type TacOrigin } from "@/lib/tacfile";
 import { useRouter } from "next/navigation";
 import { MAPS, mapName } from "@/lib/dcs";
 import { EMPTY, toEventV2, type Draft } from "@/lib/op-draft";
@@ -19,11 +19,11 @@ import { zonedIso } from "@/lib/time";
 
 const TX = {
   it: { lead: "Carica un Tacview di una missione passata: diventa una missione del sito, con debrief, abbinamento dei nomi, presenze e statistiche come tutte le altre. Non viene annunciata su Discord e nessuno riceve promemoria.", file: "Tacview (.acmi o .zip.acmi)", reading: "Leggo il file…", bad: "Non riesco a leggere questo file: dev'essere un Tacview.", title: "Titolo", date: "Data (ora italiana)", time: "Ora", kind: "Tipo", camp: "Campagna", campNew: "Nuova campagna…", campName: "Nome della campagna", campHas: "Già sul sito: Day {d}", day: "Day", theatre: "Mappa", hours: "Durata (ore)", test: "Evento di test (escluso da statistiche, presenze e medagliere)", go: "Crea la missione e continua", busy: "Creo la missione…", err: "Non riuscito: riprova.", next: "Dopo: nella pagina della missione abbini i nomi del Tacview ai membri, confermi le presenze e controlli le statistiche.", found: "Nel file", pilots: "piloti", dur: "durata", kinds: { training: "Training", operation: "Operazione", campaign: "Campagna", impromptu: "Volo improvvisato", free: "Volo libero (server pubblico)", jatf: "Operazione JATF" }, jatfUrl: "Link all'evento sul sito JATF (facoltativo)", sameT: "C'è già un evento a quell'ora", sameP: "«{t}» del {d} è già sul sito. Carica il Tacview nella sua pagina: il Post missione lo legge lì, con abbinamento dei nomi, presenze e statistiche.", sameGo: "Carica nella pagina dell'evento", sameNew: "Crea comunque una missione nuova", cancel: "Annulla",
-    reg: "Registro dei Tacview", regD: "Tutti i Tacview caricati sul sito. Lo stesso identico file (anche rinominato) non entra due volte senza conferma.", all: "Tutti", none: "Ancora nessun Tacview.", rFile: "File", rMission: "Missione", rPilots: "Piloti", rLoaded: "Caricato", get: "Scarica",
+    reg: "Registro dei Tacview", regD: "Tutti i Tacview caricati sul sito. Lo stesso identico file (anche rinominato) non entra due volte senza conferma.", all: "Tutti", none: "Ancora nessun Tacview.", rFile: "File", rMission: "Missione", rPilots: "Piloti", rRec: "Registrato da", rLoaded: "Caricato", get: "Scarica",
     origins: { panel: "Pannello", post: "Post missione", dks: "DKS", extra: "Tacview aggiunto" } as Record<TacOrigin, string>, originsF: { panel: "Importati dal pannello", post: "Post missione", dks: "Da DKS", extra: "Tacview aggiunti" } as Record<TacOrigin, string>, testTag: "Test", old: "prima del registro", more: "Mostra altri {n}", sortL: "Ordina per", sorts: { at: "Data di caricamento", date: "Data della missione", title: "Nome della missione", by: "Caricato da" } as Record<TacSort, string>,
     del: "Elimina", delT: "Eliminare questo Tacview?", delMis: "Missione: {t} ({d})", delImp: ", creata da Importa Tacview", onlyT: "Solo il Tacview", onlyD: "Tolgo il file, le statistiche che venivano da lui e l'abbinamento dei nomi. La missione resta, con debrief e foto: potrai caricare un altro Tacview dal Post missione.", wholeT: "Tutta la missione", wholeD: "Cancello la missione dal sito: Tacview, statistiche, debrief, foto, Intel e presenze. Non si può annullare.", normD: "Tolgo il file, le statistiche che venivano da lui e l'abbinamento dei nomi. La missione resta com'è, con iscritti, debrief e foto.", extraD: "È un Tacview aggiunto: tolgo solo la sua riga dal registro. Le statistiche della missione restano come sono (correggile in Statistiche missione se serve).", attX: "Togli anche le presenze confermate da questo Tacview ({n} piloti)", delGo: "Elimina il Tacview", delWhole: "Elimina la missione", deleting: "Elimino…", delErr: "Non è andato: riprova." },
   en: { lead: "Upload the Tacview of a past mission: it becomes a mission of the site, with debriefs, name matching, attendance and statistics like any other. It isn't announced on Discord and nobody gets reminders.", file: "Tacview (.acmi or .zip.acmi)", reading: "Reading the file…", bad: "Can't read this file: it must be a Tacview.", title: "Title", date: "Date (Italian time)", time: "Time", kind: "Type", camp: "Campaign", campNew: "New campaign…", campName: "Campaign name", campHas: "Already on the site: Day {d}", day: "Day", theatre: "Map", hours: "Length (hours)", test: "Test event (left out of statistics, attendance and medals)", go: "Create the mission and go on", busy: "Creating the mission…", err: "Failed: try again.", next: "Next: on the mission page you match the Tacview names to members, confirm attendance and check the statistics.", found: "In the file", pilots: "pilots", dur: "length", kinds: { training: "Training", operation: "Operation", campaign: "Campaign", impromptu: "Impromptu flight", free: "Free flight (public server)", jatf: "JATF operation" }, jatfUrl: "Link to the event on the JATF site (optional)", sameT: "There's already an event at that time", sameP: "«{t}» of {d} is already on the site. Load the Tacview on its page: the After-mission reads it there, with name matching, attendance and statistics.", sameGo: "Load on the event's page", sameNew: "Create a new mission anyway", cancel: "Cancel",
-    reg: "Tacview register", regD: "Every Tacview loaded on the site. The very same file (even renamed) never goes in twice without asking.", all: "All", none: "No Tacview yet.", rFile: "File", rMission: "Mission", rPilots: "Pilots", rLoaded: "Loaded", get: "Download",
+    reg: "Tacview register", regD: "Every Tacview loaded on the site. The very same file (even renamed) never goes in twice without asking.", all: "All", none: "No Tacview yet.", rFile: "File", rMission: "Mission", rPilots: "Pilots", rRec: "Recorded by", rLoaded: "Loaded", get: "Download",
     origins: { panel: "Panel", post: "After the mission", dks: "DKS", extra: "Added Tacview" } as Record<TacOrigin, string>, originsF: { panel: "Imported from the panel", post: "After the mission", dks: "From DKS", extra: "Added Tacviews" } as Record<TacOrigin, string>, testTag: "Test", old: "before the register", more: "Show {n} more", sortL: "Sort by", sorts: { at: "Upload date", date: "Mission date", title: "Mission name", by: "Uploaded by" } as Record<TacSort, string>,
     del: "Delete", delT: "Delete this Tacview?", delMis: "Mission: {t} ({d})", delImp: ", made by Import Tacview", onlyT: "Only the Tacview", onlyD: "I remove the file, the statistics that came from it and the name matching. The mission stays, with debriefs and photos: you can load another Tacview from After the mission.", wholeT: "The whole mission", wholeD: "I delete the mission from the site: Tacview, statistics, debriefs, photos, Intel and attendance. This can't be undone.", normD: "I remove the file, the statistics that came from it and the name matching. The mission stays as it is, with signups, debriefs and photos.", extraD: "It's an added Tacview: I only remove its row from the register. The mission statistics stay as they are (fix them in Mission statistics if needed).", attX: "Also take back the attendance confirmed from this Tacview ({n} pilots)", delGo: "Delete the Tacview", delWhole: "Delete the mission", deleting: "Deleting…", delErr: "It didn't work: try again." },
 };
@@ -47,6 +47,13 @@ function header(text: string) {
   const dur = times.length ? Number(times[times.length - 1][1]) : 0;
   const pilots = tacviewPilots(text).length;   // players only, AI left out
   return { title: get("Title").replace(/_S\d+$/, "").replace(/_/g, " "), rec: get("RecordingTime"), theatre: lon || lat ? best : "", dur, pilots };
+}
+
+/** Registro: who recorded the file (header Author) and the time zone of that PC. */
+function RecBy({ r }: { r: TacRow }) {
+  const z = tacZone(r.name, r.rec);
+  if (!r.author && z == null) return <>–</>;
+  return <>{r.author ?? ""}{z != null && <small className="meta">{zoneLabel(z)}</small>}</>;
 }
 
 const romeParts = (iso: string) => {
@@ -217,12 +224,13 @@ function TacRegister({ lang }: { lang: string }) {
         <span className="sfilt"><span className="sf"><span className="lab">{L.sortL}</span><Dropdown small label={L.sortL} value={sort} onChange={(v) => setSort(v as TacSort)} items={(Object.keys(L.sorts) as TacSort[]).map((v) => ({ v, t: L.sorts[v] }))} /></span></span>
         </div>
         <div className="tacregw"><table className="tacregt">
-          <thead><tr><th>{L.rFile}</th><th>{L.rMission}</th><th>{L.rPilots}</th><th>{L.rLoaded}</th><th /></tr></thead>
+          <thead><tr><th>{L.rFile}</th><th>{L.rMission}</th><th>{L.rPilots}</th><th>{L.rRec}</th><th>{L.rLoaded}</th><th /></tr></thead>
           <tbody>{list.slice(0, n).map((r) => (
             <tr key={r.event + r.name + r.at}>
               <td><b className="fn">{r.name}</b><small className="meta">{[r.size ? (r.size < 1e5 ? `${Math.max(1, Math.round(r.size / 1e3))} KB` : `${(r.size / 1e6).toFixed(1).replace(".", lang === "en" ? "." : ",")} MB`) : "", fmtDur(r.dur)].filter(Boolean).join(" · ")}</small></td>
               <td><a href={href(r)}>{r.title}</a><small className="meta">{fmtWhen(r.date, lang, false)}</small></td>
               <td>{r.pilots || "–"}</td>
+              <td><RecBy r={r} /></td>
               <td>{r.byName ?? ""}<small className="meta">{fmtWhen(r.at, lang)} · <span className="ttag">{L.origins[r.origin]}</span>{r.test && <> <span className="ttag t">{L.testTag}</span></>}{r.legacy && <> · {L.old}</>}</small></td>
               <td className="tracts">{r.fileId && <a href={`/api/events/${encodeURIComponent(r.event)}/file?f=${encodeURIComponent(r.fileId)}`}>{L.get}</a>}{staff && <button type="button" className="btn s o tdel" onClick={() => ask(r)}>{L.del}</button>}</td>
             </tr>))}</tbody>

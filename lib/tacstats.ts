@@ -113,7 +113,16 @@ const epoch = (a: Acmi, t: number) => (Date.parse(a.ref) || 0) + Math.round(t * 
 
 function airborneAt(o: Obj, t: number) {
   const v = velAt(o, t, 2);
-  return o.kind === "helo" ? v.tas > 12 : v.gs > 40;
+  if (o.kind !== "helo") return v.gs > 40;
+  if (v.tas > 12) return true;
+  // A helicopter also flies slowly (repositioning, hover, CTLD pick-ups: Day 6 of Silent Strait):
+  // up when it is more than 4 m above the lowest height over ground of the 2 minutes around it
+  // (the deck of a ship counts as ground: its height stays the same while parked).
+  const agl = o.props.AGL;
+  if (!agl?.length) return false;
+  let now: number | undefined, low = Infinity;
+  for (const [tt, h] of agl) { if (tt < t - 60) continue; if (tt > t + 60) break; if (tt <= t) now = h; if (h < low) low = h; }
+  return now !== undefined && now - low > 4;
 }
 
 /** Everything the statistics need from one Tacview file. */
@@ -138,13 +147,16 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
   const enemy = (x: Obj, y: Obj) => coalOf(x) !== coalOf(y);
   const fileEnd = Math.max(0, ...objs.map((o) => o.t1));
 
-  // Who launched each weapon: Parent=, or the nearest aircraft at launch (within 300 m).
+  // Who launched each weapon: Parent= when the file has it. DCS files never write it, so it is the
+  // aircraft the weapon appears next to: a missile or bomb is born 2–6 m from the aircraft that fires it.
+  // Farther than 30 m, nobody: launched from the ground or a ship (Day 6 of Silent Strait: an AIM-120
+  // from a NASAMS 104 m from a parked UH-60L), never "the nearest aircraft" (Tommy 17/12).
   const shooter = new Map<string, Obj>();
   for (const w of weapons) {
     let s = w.parent ? a.objects.get(w.parent) : undefined;
     if (!s || (s.kind !== "plane" && s.kind !== "helo")) {
       const p = { x: w.x[0], y: w.y[0], z: w.z[0] };
-      let best: Obj | undefined, bd = 300;
+      let best: Obj | undefined, bd = 30;
       for (const o of air) {
         if (w.t0 < o.t0 - 1 || w.t0 > o.t1 + 1) continue;
         const q = posAt(o, w.t0); if (!q) continue;
@@ -274,14 +286,15 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
       }
       if (start !== null) segs.push({ t0: start, t1: o.t1, air: air0, landed: false });
     } else {
-      // No events in the file: airborne while fast enough (60 s at least).
+      // No events in the file: airborne while fast enough (60 s at least, 20 s for a helicopter hop).
+      const minUp = o.kind === "helo" ? 20 : 60;
       let start: number | null = null;
       for (let t = o.t0; t <= o.t1 + 1; t += 2) {
         const up = t <= o.t1 && airborneAt(o, t);
         if (up && start === null) start = t;
-        if (!up && start !== null) { if (t - start > 60) segs.push({ t0: start, t1: t, air: start <= o.t0 + 2, landed: t <= o.t1 }); start = null; }
+        if (!up && start !== null) { if (t - start > minUp) segs.push({ t0: start, t1: t, air: start <= o.t0 + 2, landed: t <= o.t1 }); start = null; }
       }
-      if (start !== null && o.t1 - start > 60) segs.push({ t0: start, t1: o.t1, air: start <= o.t0 + 2, landed: false });
+      if (start !== null && o.t1 - start > minUp) segs.push({ t0: start, t1: o.t1, air: start <= o.t0 + 2, landed: false });
     }
     segs.forEach((sg, k) => {
       const last = k === segs.length - 1;
@@ -321,10 +334,13 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
       if (mach.length) maxMach = Math.max(...mach);
       const s: Sortie = { id: `s:${Math.round(epoch(a, sg.t0) / 1000)}:${o.pilot}`.slice(0, 120), pilot: o.pilot, ac: label(o), coal: coalOf(o), t0: epoch(a, sg.t0), t1: epoch(a, sg.t1), dur: Math.round(sg.t1 - sg.t0), air: sg.air,
         end, maxAlt: Math.round(maxAlt), maxMach: r1(maxMach, 2), maxG: r1(maxG), gEst, refuels: refuels(o, sg.t0, sg.t1) };
-      if (sg.landed) { s.land = touchdown(o, sg.t1); if (s.land && !s.land.place) { const pl = placeOf(ons, sg.t1, true); if (pl) s.land.place = pl; } }
+      if (sg.landed) { s.land = touchdown(o, sg.t1, segs[k + 1]?.t0); if (s.land && !s.land.place) { const pl = placeOf(ons, sg.t1, true); if (pl) s.land.place = pl; } }
       // Into the ground from above (Tommy 17/12): a crash, not a landing.
       const impact = !!s.land && !s.land.carrier && isImpact(s.land.fpm, o.kind === "helo", P);
       if (impact) { end = s.end = "crash"; delete s.land; }
+      // A helicopter's short move that ends in a field (Tommy 17/12: Day 6, CTLD pick-ups) is neither
+      // a sortie nor a landing. A short flight to a pad, a FARP, a ship or a runway still counts.
+      if (o.kind === "helo" && sg.landed && !impact && !sg.air && s.dur < num(P, "hMove") && s.land?.hl?.site === "field") return;
       sorties.push(s);
       if (!sg.air) moments.push({ id: mid("takeoff", sg.t0, o.pilot), at: epoch(a, sg.t0), kind: "takeoff", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(offs, sg.t0) });
       if (sg.landed && !impact) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
@@ -382,10 +398,10 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
     if (l.u !== undefined && l.v !== undefined && nearRunway(l.u, l.v, num(P, "hBase"), undefined, l.ll)) return undefined;
     return "field";
   }
-  function touchdown(o: Obj, tl: number): Landing | undefined {
+  function touchdown(o: Obj, tl: number, until?: number): Landing | undefined {
     // Helicopters (Tommy 11/12): their own reading (hover, slide, attitude), on a runway, a pad or a field.
     if (o.kind === "helo") {
-      const rl = readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, helo: true }, false);
+      const rl = readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, helo: true, until }, false);
       if (rl?.hl) { const s = siteOf(o, (rl.at - epoch(a, 0)) / 1000, rl); if (s) rl.hl.site = s; }
       return rl;
     }
