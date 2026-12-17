@@ -5,6 +5,7 @@ import { audit, actorOf } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-store" };
+let fresh = 0;   // last read of Discord from this server, to skip it when the panel is reopened at once
 
 // Pannello admin › Gulag (Tommy, 10/12/2026): officers and warrants, on anyone (it's a joke,
 // not a sanction). GET: detainees and server members. POST { act: "in"|"out"|"date", id, since? }.
@@ -12,6 +13,8 @@ export async function GET(req: NextRequest) {
   const s = await panelSession(req, "gulag");
   if (!s) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
+  // On request (Tommy 17/12/2026): opening the panel reads who has the role on Discord now.
+  if (Date.now() - fresh > 120_000) { fresh = Date.now(); await (await import("@/lib/sync")).runSync(["discord.members", "discord.gulag"]).catch(() => null); }
   try { return NextResponse.json(await (await import("@/lib/gulag")).gulagAdmin(), { headers: NO_STORE }); }
   catch { return NextResponse.json({ error: "failed" }, { status: 500 }); }
 }

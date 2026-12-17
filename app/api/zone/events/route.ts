@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   try {
     if (id) {
-      const e = await m.getEvent(id);
+      const e = await m.getEvent(id, { image: true });
       if (!e) return NextResponse.json({ error: "not-found" }, { status: 404 });
       if (!who.staff && !mayEdit(e.event.op, s)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
       // PvP: the other sides' briefings and the "Vede tutto" list only for the editor and who sees all (Tommy 7/12).
@@ -123,8 +123,10 @@ export async function POST(req: NextRequest) {
     if (b.published === true && ev.op?.support.some((x) => x.who)) await assignSupport(id, ev.op.support).catch((e) => console.error("[events] support", e));
     // Published (or edited while published): the Discord post goes out or follows; back to draft: it goes away.
     if (b.published === true || was?.published) await afterChange(id);
+    // Which missions count for the flight log may have changed (published, type).
+    if (ev.op && (b.published === true || was?.published)) (await import("@/lib/db/flight-stats")).touchStats();
     else revalidatePath("/", "layout");
-    // From DKS: seats and answers are read at once (then every 10 minutes by the sync).
+    // From DKS: seats and answers are read at once (then every 2 hours by the sync).
     if (ev.op?.dks && (!was || was.event.op?.dks?.id !== ev.op.dks.id || b.published === true)) {
       const eid = id;
       after(async () => { try { await (await import("@/lib/planner-events")).syncPlannerEvents(eid); } catch { /* DKS down: the sync retries */ } });
@@ -152,6 +154,7 @@ export async function PATCH(req: NextRequest) {
     if (!!event.cancelled !== !!e.event.cancelled) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: event.cancelled ? "event-cancel" : "event-restore", target: e.event.title, targetId: e.id, before: e.event.cancelled ? "annullato" : "attivo", after: event.cancelled ? "annullato" : "attivo" });
     await afterChange(e.id);
     // Cancelled: a message to everyone signed up and to the editor (Tommy 6/12).
+    if (!!event.cancelled !== !!e.event.cancelled) (await import("@/lib/db/flight-stats")).touchStats();
     if (event.cancelled && !e.event.cancelled) after(async () => { try { await (await import("@/lib/notify")).notifyCancel(event, event.op?.editor ?? null); } catch { /* bot down */ } });
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
@@ -173,6 +176,7 @@ export async function DELETE(req: NextRequest) {
     const old = await m.getEvent(id);
     if (old) await (await import("@/lib/discord-events")).withdraw(id, old.meta).catch(() => {});
     await m.deleteEvent(id);
+    (await import("@/lib/db/flight-stats")).touchStats();
     if (old) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: "event-delete", target: old.event.title, targetId: id, before: old.published ? "pubblicato" : "bozza", details: old.event.date.slice(0, 10) });
     revalidatePath("/", "layout");   // calendar, home and event pages
     return NextResponse.json({ ok: true });

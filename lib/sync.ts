@@ -19,7 +19,9 @@ import { CONNECTORS, missingEnv, type Connector } from "./connectors/index.ts";
 import { guildMembers, type Member } from "./discord.ts";
 import { JATF_API } from "./jatf.ts";
 
-export type SyncJob = { source: string; run: () => Promise<number>; tags?: string[] };
+/** A job answers how many rows it handled; with `changed: false` its tags are left alone, so the
+ *  pages keep their copy and read nothing again (Supabase egress, 17/12/2026). */
+export type SyncJob = { source: string; run: () => Promise<number | { rows: number; changed: boolean }>; tags?: string[] };
 export type SyncResult = { source: string; ok: boolean; rows: number; ms: number; message?: string };
 
 const JOBS: SyncJob[] = [
@@ -27,7 +29,7 @@ const JOBS: SyncJob[] = [
     source: "sheet", tags: [PILOTS_TAG],
     async run() {
       // Once the database is the reference (Presenze e medaglie), the old sheet is an archive.
-      if (await (await import("./db/presenze.ts")).masterInfo()) return 0;
+      if (await (await import("./db/presenze.ts")).masterInfo()) return { rows: 0, changed: false };
       const s = await fetchSheet();
       if (!s) throw new Error("Foglio Presenze non raggiungibile o vuoto: resta l'ultima copia");
       await saveSnapshot("sheet.csv", s.csv);
@@ -38,11 +40,12 @@ const JOBS: SyncJob[] = [
     // Once: the profiles and the file register kept as JSON on the FTP before the database.
     source: "ftp-json-import", tags: ["profiles"],
     async run() {
-      if (!ftpReady()) return 0;
+      if (!ftpReady()) return { rows: 0, changed: false };
       const [{ readProfilesFtp }, { importProfiles }, { readRegistryFtp }, { importRegistry }] = await Promise.all([
         import("./profiles.ts"), import("./db/profiles.ts"), import("./file-registry.ts"), import("./db/registry.ts"),
       ]);
-      return (await importProfiles(await readProfilesFtp())) + (await importRegistry(await readRegistryFtp()));
+      const n = (await importProfiles(await readProfilesFtp())) + (await importRegistry(await readRegistryFtp()));
+      return { rows: n, changed: n > 0 };
     },
   },
 ];
@@ -53,18 +56,23 @@ JOBS.push(
   {
     // Also the list the site checks the members' level on (lib/members.ts), and
     // who lost every squadron role since the last copy (Gestione dati).
-    source: "discord.members", tags: [MEMBERS_TAG],
+    // The pages keep their copy (lib/members.ts membersLite) until this one changes: the tag is
+    // refreshed only then, so an unchanged list costs no new reads (Supabase egress, 17/12/2026).
+    source: "discord.members",
     async run() {
       if (!process.env.DISCORD_BOT_TOKEN || !process.env.DISCORD_GUILD_ID) return 0;
       const { members } = await guildMembers({ live: true });
       if (!members.length) throw new Error("Discord non ha restituito membri: resta l'ultima copia");
+      const text = JSON.stringify(members);
       const last = await readSnapshot("discord.members");
+      if (last?.data === text) return members.length;
       if (last) {
         const { left, back } = departures(JSON.parse(last.data) as Member[], members, now());
         await recordDepartures(left, back);
       }
       await rememberNames(members.filter((m) => levelOf(m)).map((m) => ({ id: m.user.id, name: nameOf(m) })));
-      await saveSnapshot("discord.members", JSON.stringify(members));
+      await saveSnapshot("discord.members", text);
+      try { revalidateTag(MEMBERS_TAG); } catch { /* outside Next (scripts) */ }
       return members.length;
     },
   },
@@ -90,11 +98,11 @@ JOBS.push(
 JOBS.push({
   // "Membro da" from the day of the Aggressor role (lib/promotion.ts). Before medals.auto.
   source: "medals.ranks", tags: [PILOTS_TAG],
-  async run() { return (await import("./db/presenze.ts")).rankJob(); },
+  async run() { const n = await (await import("./db/presenze.ts")).rankJob(); return { rows: n, changed: n > 0 }; },
 });
 JOBS.push({
   source: "medals.auto", tags: [PILOTS_TAG],
-  async run() { return (await import("./db/presenze.ts")).autoJob(); },
+  async run() { const n = await (await import("./db/presenze.ts")).autoJob(); return { rows: n, changed: n > 0 }; },
 });
 JOBS.push({
   source: "medals.backup",
@@ -117,7 +125,9 @@ JOBS.push({
     const { pullAllyEvents } = await import("./allies-store.ts");
     const { events, errors } = await pullAllyEvents();
     if (errors.length && !events.length) throw new Error(`Eventi dei gruppi alleati non letti: ${errors.join(", ")}`);
-    await saveSnapshot("allies.events", JSON.stringify(events));
+    const text = JSON.stringify(events);
+    if ((await readSnapshot("allies.events"))?.data === text) return { rows: events.length, changed: false };
+    await saveSnapshot("allies.events", text);
     return events.length;
   },
 });
@@ -175,6 +185,17 @@ const connectorJob = (c: Connector): SyncJob => ({
 // The sheet has its own job above (its connector reads through the database).
 for (const c of CONNECTORS) if (c.pull && c.id !== "sheet") JOBS.push(connectorJob(c));
 
+/** How often each source runs (Tommy, 17/12/2026: every 12 minutes everything was too much for
+ *  Supabase's free egress). GitHub Actions calls /api/cron/sync?group=… (.github/workflows/sync.yml);
+ *  the daily run does every source. What follows a change on the site runs at that moment instead:
+ *  announcements, medals given by hand or from attendance, debriefs on Drive, the Gulag. */
+export const SYNC_GROUPS: Record<string, string[]> = {
+  // Every 10 minutes: the JATF calendar and bookings change often; DM reminders before the events.
+  often: ["jatf", "jatf.bookings", "discord.events"],
+  // Every 2 hours: members, roles and nicknames (and what follows from them), the rest of the services.
+  members: ["discord.members", "discord", "discord.gulag", "medals.ranks", "discord.emoji", "allies.events", "drive.debrief", "dks.session", "dks.events", "planner-dks", "instagram"],
+};
+
 export function addSyncJob(job: SyncJob) {
   if (!JOBS.some((j) => j.source === job.source)) JOBS.push(job);
 }
@@ -188,9 +209,10 @@ export async function runSync(only?: string[]): Promise<{ migrated: string[]; re
     const started = now(), t0 = Date.now();
     let r: SyncResult;
     try {
-      const rows = await job.run();
+      const out = await job.run();
+      const rows = typeof out === "number" ? out : out.rows;
       r = { source: job.source, ok: true, rows, ms: Date.now() - t0 };
-      for (const tag of job.tags ?? []) try { revalidateTag(tag); } catch { /* outside Next (scripts) */ }
+      if (typeof out === "number" || out.changed) for (const tag of job.tags ?? []) try { revalidateTag(tag); } catch { /* outside Next (scripts) */ }
     } catch (e) {
       r = { source: job.source, ok: false, rows: 0, ms: Date.now() - t0, message: String((e as Error)?.message ?? e).slice(0, 500) };
     }
@@ -205,12 +227,15 @@ export async function runSync(only?: string[]): Promise<{ migrated: string[]; re
 /** Latest run of each source, for the admin panel. */
 export async function syncStatus() {
   const k = await db();
-  const rows = await k.selectFrom("sync_runs").selectAll().orderBy("started_at", "desc").limit(200).execute();
+  // Per source (the frequent ones would push the daily ones out of a plain "latest 200").
+  const [lastAt, okAt] = await Promise.all([
+    k.selectFrom("sync_runs").select(["source", (e) => e.fn.max("started_at").as("at")]).groupBy("source").execute(),
+    k.selectFrom("sync_runs").select(["source", (e) => e.fn.max("finished_at").as("at")]).where("ok", "=", 1).groupBy("source").execute(),
+  ]);
+  const starts = [...new Set(lastAt.map((r) => String(r.at)))];
+  const rows = starts.length ? await k.selectFrom("sync_runs").selectAll().where("started_at", "in", starts).execute() : [];
   const last = new Map<string, (typeof rows)[number]>();
-  const lastOk = new Map<string, string>();
-  for (const r of rows) {
-    if (!last.has(r.source)) last.set(r.source, r);
-    if (Number(r.ok) === 1 && !lastOk.has(r.source)) lastOk.set(r.source, r.finished_at);
-  }
+  for (const r of rows) if (lastAt.some((x) => x.source === r.source && String(x.at) === r.started_at)) last.set(r.source, r);
+  const lastOk = new Map(okAt.map((r) => [r.source, String(r.at)]));
   return [...last.values()].map((r) => ({ source: r.source, ok: Number(r.ok) === 1, at: r.finished_at, rows: Number(r.rows), message: r.message, lastOk: lastOk.get(r.source) ?? null }));
 }
