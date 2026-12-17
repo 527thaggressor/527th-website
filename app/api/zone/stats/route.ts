@@ -198,7 +198,7 @@ export async function POST(req: NextRequest) {
     const { TAC_ORIGINS } = await import("@/lib/tacfile");
     await (await import("@/lib/db/tacfiles")).tacRecord(ev.id, s.id, { sha, name: clip(f.name, 200), size: Number(f.size) || 0, pilots: Number(f.pilots) || 0, dur: Number(f.dur) || 0,
       origin: TAC_ORIGINS.includes(f.origin) ? f.origin : "post", byName: s.name,
-      ...(f.author ? { author: clip(f.author, 100) } : {}), ...(typeof f.rec === "string" && Date.parse(f.rec) ? { rec: new Date(f.rec).toISOString() } : {}) });
+      ...(f.author ? { author: clip(f.author, 100) } : {}), ...(typeof f.rec === "string" && Date.parse(f.rec) ? { rec: new Date(f.rec).toISOString() } : {}), ...(f.cl === true ? { cl: true as const } : {}) });
     return NextResponse.json({ ok: true }, { headers: NO_STORE });
   }
   if (b.act === "save") {

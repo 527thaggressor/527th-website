@@ -260,6 +260,16 @@
 .tacregt td{padding:8px;border-bottom:1px solid #2e3036;vertical-align:top}.tacregt td small{display:block;font-size:12.5px}
 .tacregt .fn{font-weight:500;word-break:break-all}.tacregt a{color:#ff6b78;text-decoration:none}.tacregt a:hover{text-decoration:underline}
 .ttag{display:inline-block;font-size:11px;line-height:1.4;padding:0 6px;border:1px solid #5a5d66;border-radius:2px;color:var(--grey)}.ttag.t{border-color:#8a6d1e;color:var(--yel)}
+/* Computer (Tommy 17/12/2026): the whole register in one view, no side scrollbar; the file name a little smaller and wrapped. */
+@media(min-width:701px){.tacregw{overflow-x:visible}.tacregt{width:100%;table-layout:fixed}
+  .tacregt th:nth-child(1){width:32%}.tacregt th:nth-child(2){width:21%}.tacregt th:nth-child(3){width:52px}.tacregt th:nth-child(4){width:13%}.tacregt th:nth-child(5){width:15%}.tacregt th:nth-child(6){width:150px}
+  .tacregt td,.tacregt th{white-space:normal;overflow-wrap:anywhere}.tacregt .fn{word-break:normal}.tacregt .fn{font-size:12.5px;line-height:1.35}.tacregt td.tracts{white-space:normal}}
+/* Search by mission name (Tommy 17/12/2026). */
+.tsrch{position:relative;display:flex;align-items:center;margin:12px 0 4px;max-width:420px}.tsrch .ico{position:absolute;left:11px;top:9px;width:14px;height:14px;color:var(--mute);pointer-events:none}
+.tsrch .hsearch{width:100%;max-width:none;height:32px;margin:0;padding:0 30px 0 32px;font-size:14px}.tsrch .hsearch::-webkit-search-cancel-button{display:none}
+.tsrch .x{position:absolute;right:6px;top:4px;background:none;border:0;color:var(--mute);cursor:pointer;font-size:14px;padding:3px 5px}.tsrch .x:hover{color:var(--ink)}
+.tacreg .tfound{margin:2px 0 6px}
+@media(max-width:640px){.tsrch{max-width:none}.tsrch .hsearch{font-size:16px}}
 .tacdup .tdbox{background:var(--bg);border:1px solid var(--line);padding:10px 12px;display:grid;gap:2px}
 .tacdup .tdacts{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:700px){.tacregt th:nth-child(3),.tacregt td:nth-child(3){display:none}}
