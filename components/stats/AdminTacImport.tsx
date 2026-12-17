@@ -237,7 +237,7 @@ function TacRegister({ lang }: { lang: string }) {
           <thead><tr><th>{L.rFile}</th><th>{L.rMission}</th><th>{L.rPilots}</th><th>{L.rRec}</th><th>{L.rLoaded}</th><th /></tr></thead>
           <tbody>{list.slice(0, n).map((r) => (
             <tr key={r.event + r.name + r.at}>
-              <td><b className="fn">{r.name}</b><small className="meta">{[r.size ? (r.size < 1e5 ? `${Math.max(1, Math.round(r.size / 1e3))} KB` : `${(r.size / 1e6).toFixed(1).replace(".", lang === "en" ? "." : ",")} MB`) : "", fmtDur(r.dur)].filter(Boolean).join(" · ")}</small></td>
+              <td><b className="fn" title={r.name}>{r.name}</b><small className="meta">{[r.size ? (r.size < 1e5 ? `${Math.max(1, Math.round(r.size / 1e3))} KB` : `${(r.size / 1e6).toFixed(1).replace(".", lang === "en" ? "." : ",")} MB`) : "", fmtDur(r.dur)].filter(Boolean).join(" · ")}</small></td>
               <td><a href={href(r)}>{r.title}</a><small className="meta">{fmtWhen(r.date, lang, false)}</small></td>
               <td>{r.pilots || "–"}</td>
               <td data-l={L.rRec}><RecBy r={r} /></td>
