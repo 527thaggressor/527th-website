@@ -11,7 +11,7 @@ import { acName } from "@/lib/flight-log";
 import type { Grade, Pass } from "@/lib/tacstats";
 import { lsoTranslate, aoaDev } from "@/lib/tacstats";
 import { windows } from "@/lib/landing";
-import { toShip } from "@/lib/ship-frame";
+import { caseIPattern, toShip } from "@/lib/ship-frame";
 import { GRADE_STYLE, GRADES, gradeLabel } from "@/lib/greenie";
 import { withDefaults, range, num, win, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
@@ -240,13 +240,7 @@ export function PassDebrief({ pass, params, lang, canEdit, onClose, onSave }: { 
   const ang = pass.ang ?? num(P, "angled"), toS = (p: [number, number]) => toShip(p, ang);
   const trS = tr.map(toS);
   const ab = ((range(P, "abeam")[0] + range(P, "abeam")[1]) / 2) * NM;
-  const stdPath: [number, number][] = [];
-  for (let y = -3 * NM; y <= 0.6 * NM; y += 200) stdPath.push([250, y]);
-  for (let a = 0; a <= 180; a += 10) { const t = (a * Math.PI) / 180; stdPath.push([(250 - ab) / 2 + ((250 + ab) / 2) * Math.cos(t), 0.6 * NM + 0.35 * NM * Math.sin(t)]); }
-  for (let y = 0.6 * NM; y >= -0.75 * NM; y -= 200) stdPath.push([-ab, y]);
-  const [gx, gy] = toS([0, -0.75 * NM]);   // groove start, on the final course
-  for (let a = 180; a <= 360; a += 10) { const t = (a * Math.PI) / 180; stdPath.push([(gx - ab) / 2 + ((gx + ab) / 2) * Math.cos(t), gy + (ab / 2) * 0.8 * Math.sin(t)]); }
-  stdPath.push([gx, gy], [0, 0]);
+  const stdPath = caseIPattern(ab, 0.6 * NM, 0.75 * NM, ang, -3 * NM);
   // Rotated 90° (Tommy 8/12): the ship's course points right, port side up; the whole width, same scale both ways.
   const TW = 1000, TH = 380, PAD = 30;
   // Framed on the green standard only (Tommy 17/12): what the flight does outside it is cut at the edges.
