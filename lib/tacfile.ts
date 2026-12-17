@@ -23,6 +23,31 @@ export async function tacSha(f: Blob): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Tacview from a server with a recording delay (Tommy 17/12/2026: Foothold 5/5, Pretense 29/4): the
+ *  header has PlaybackDelay and every moving object's position is encrypted (only the altitude is in
+ *  clear), so no launch, kill or landing can be read. Tacview decodes it: the copy saved with
+ *  File › Save As has the positions in clear (but not the last 10 minutes, the delay). */
+export function tacDelayed(head: string): boolean {
+  const d = Number(/(?:^|\n)0,PlaybackDelay=([\d.]+)/.exec(head.slice(0, 20_000))?.[1] ?? 0);
+  return d > 0;
+}
+
+/** The first `max` characters of a Tacview (plain .acmi or zipped), without reading the whole file. */
+export async function acmiHead(f: Blob, max = 3_000_000): Promise<string> {
+  const buf = new Uint8Array(await f.slice(0, 4096).arrayBuffer());
+  if (buf[0] !== 0x50 || buf[1] !== 0x4b) return new TextDecoder().decode(new Uint8Array(await f.slice(0, max).arrayBuffer()));
+  const dv = new DataView(buf.buffer);
+  const method = dv.getUint16(8, true), csize = dv.getUint32(18, true), nlen = dv.getUint16(26, true), xlen = dv.getUint16(28, true);
+  const start = 30 + nlen + xlen;
+  const data = f.slice(start, csize ? start + csize : undefined);
+  if (method === 0) return new TextDecoder().decode(new Uint8Array(await data.slice(0, max).arrayBuffer()));
+  const rd = data.stream().pipeThrough(new DecompressionStream("deflate-raw")).pipeThrough(new TextDecoderStream()).getReader();
+  let out = "";
+  while (out.length < max) { const { done, value } = await rd.read(); if (done) break; out += value; }
+  await rd.cancel().catch(() => undefined);
+  return out.slice(0, max);
+}
+
 /** Pilots (clients only, AI left out), length in seconds, who recorded it (header Author) and when (RecordingTime, UTC). */
 export function tacFacts(text: string): { pilots: number; dur: number; author?: string; rec?: string; cl: true } {
   const times = [...text.slice(-300_000).matchAll(/\n#([\d.]+)/g)];
