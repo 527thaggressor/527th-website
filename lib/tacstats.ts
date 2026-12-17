@@ -434,7 +434,19 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
   for (const p of passes) if (p.result === "trap") moments.push({ id: mid("trap", (p.at - epoch(a, 0)) / 1000, p.pilot), at: p.at, kind: "trap", pilot: p.pilot, ac: p.ac, target: p.ship, text: `${p.grade}${p.wire ? ` · ${p.wire}` : ""}` });
 
   const pilots: MissionStats["pilots"] = {};
-  for (const o of humans) pilots[o.pilot] ??= { ac: label(o), coal: coalOf(o) };
+  // The aircraft of each pilot = the one flown longest. A pilot who sat in a slot and then changed
+  // (an F/A-18C for a few seconds, then the UH-60L for the mission) has one object per slot: the first
+  // object is not the aircraft of the mission.
+  const flown = new Map<string, number>();
+  for (const s of sorties) flown.set(`${s.pilot}\u0000${s.ac}`, (flown.get(`${s.pilot}\u0000${s.ac}`) ?? 0) + s.dur);
+  const score = (o: Obj) => [flown.get(`${o.pilot}\u0000${label(o)}`) ?? 0, o.t1 - o.t0];
+  const best = new Map<string, Obj>();
+  for (const o of humans) {
+    const b = best.get(o.pilot); if (!b) { best.set(o.pilot, o); continue; }
+    const [f, l] = score(o), [fb, lb] = score(b);
+    if (f > fb || (f === fb && l > lb)) best.set(o.pilot, o);
+  }
+  for (const [p, o] of best) pilots[p] = { ac: label(o), coal: coalOf(o) };
   moments.sort((x, y) => x.at - y.at);
   return { v: 1, files: [{ name: fileName, ref: a.ref, dur: Math.round(a.duration) }], start: epoch(a, 0), pilots, sorties, moments, launches, passes };
 }
