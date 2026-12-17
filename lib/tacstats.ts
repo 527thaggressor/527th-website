@@ -16,6 +16,7 @@ import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName,
 import { withDefaults, num, range, win, type Params } from "./stats-params.ts";
 import { readLanding, windows, isImpact, type RunwayLanding } from "./landing.ts";
 import { nearRunway } from "./runways.ts";
+import { toShip } from "./ship-frame.ts";
 
 export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
 export type Moment = {
@@ -61,6 +62,8 @@ export type Pass = {
   pattern: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive", number>>;
   /** Track around the ship (m, ramp at 0,0, final course up) and glideslope profile (m from the ramp, ft, lineup m). */
   track: [number, number][]; prof: [number, number, number][];
+  /** Angled deck used for the track (degrees from the bow): the views turn it onto the ship's course with it. */
+  ang?: number;
   /** Height (ft above the deck) at each point of the track, and where the pattern points are in it (indexes). */
   talt?: number[]; pidx?: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive" | "groove", number>>;
   /** Case III: the whole approach, from the marshal stack to the groove (m along the final course, ft, m to the side). Case I: up to 10 nm behind the ship. */
@@ -578,13 +581,14 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
         track.push([Math.round(f2.x), Math.round(f2.y)]); talt.push(Math.round(Math.max(0, f2.z)));
         const v = velAt(o, u, 2), sv = velAt(c, u, 10);
         const h = deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy));
-        const course = shipHdg(c, u) - angled;
-        const rel = Math.abs(wrap(h - course));
+        // The pattern (break, downwind, abeam, 90, 45) is flown on the ship's course (BRC), not on the final course (Tommy 16/12).
+        const rel = Math.abs(wrap(h - shipHdg(c, u)));
+        const [sxs, sys] = toShip([f2.x, f2.y], angled);
         const dist = Math.hypot(f2.x, f2.y);
         if (u < start) {
           if (prevH !== null && brk === null && dist < 4 * NM && f2.z < 1500 && Math.abs(wrap(h - prevH)) / 2 > 6) { brk = u; pattern.break = Math.round(f2.z); pidx.break = track.length - 1; }
           if (brk !== null && rel > 160 && pattern.downwind === undefined && dist > 0.5 * NM) { pattern.downwind = Math.round(f2.z); pidx.downwind = track.length - 1; }
-          if (brk !== null && rel > 150 && pattern.abeam === undefined && f2.y < 0 && f2.y > -400) { pattern.abeam = r1(Math.abs(f2.x) / NM, 2); pidx.abeam = track.length - 1; }
+          if (brk !== null && rel > 150 && pattern.abeam === undefined && sys < 0 && sys > -400) { pattern.abeam = r1(Math.abs(sxs) / NM, 2); pidx.abeam = track.length - 1; }
           if (pattern.abeam !== undefined && rel < 100 && rel > 80 && pattern.ninety === undefined) { pattern.ninety = Math.round(f2.z); pidx.ninety = track.length - 1; }
           if (pattern.ninety !== undefined && rel < 53 && rel > 37 && pattern.fortyfive === undefined) { pattern.fortyfive = Math.round(f2.z); pidx.fortyfive = track.length - 1; }
         }
@@ -673,7 +677,7 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       prof.forEach(([y], i) => { if (i % 2) return; const al = aoaAt(ptime[i]); if (al !== undefined) aoaS.push([y, r1(al)]); spdS.push([y, ktAt(ptime[i])]); });
       const step = Math.max(1, Math.ceil(prof.length / 60));
       out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true, ...(shitHot ? { shitHot } : {}), ...(brkKt !== undefined ? { brkKt, brkG } : {}), ...(initKt !== undefined ? { initKt, initZ } : {}),
-        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi, onSpeed), groove, gin, ramp, pts, pattern, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
+        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi, onSpeed), groove, gin, ramp, pts, pattern, ang: angled, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
     }
   }
   return out;
