@@ -186,7 +186,9 @@ export async function pilots(): Promise<PilotView[]> {
     const dnick = parseNickname(m.nick || m.user.global_name || m.user.username), dn = dnick.callsign;
     // The sheet's ID column can come back empty: the modex on Discord fills it.
     const modex = p.modex || (dnick.modex && dnick.modex !== "CDT" ? dnick.modex : p.modex);
-    return { ...p, modex, discordId: m.user.id, avatar: avatarUrl(m, guild) ?? avatars.find(p.modex, p.callsign), level: r.level ?? p.level, qualifications: m.roles ? quals : p.qualifications,
+    const level = r.level ?? p.level;
+    // Cadets don't count time in the squadron: it starts with the Aggressor role (Tommy 17/12/2026).
+    return { ...p, modex, discordId: m.user.id, avatar: avatarUrl(m, guild) ?? avatars.find(p.modex, p.callsign), level, joined: level === "cadet" ? "" : p.joined, qualifications: m.roles ? quals : p.qualifications,
       aka: dn && dn.toLowerCase() !== p.callsign.toLowerCase() ? dn : undefined };
   });
   // Squadron members on Discord who are not in the sheet yet (new pilots, cadets):
@@ -195,7 +197,8 @@ export async function pilots(): Promise<PilotView[]> {
     const r = fromRoles(m.roles);
     const p: Pilot = {
       discordId: m.user.id, nickname: m.nick || m.user.global_name || m.user.username, level: r.level!, qualifications: r.quals,
-      joined: (m.joined_at ?? "").slice(0, 7), medals: [], attendance: { squadron: 0, jatf: 0, food: 0 }, combatReady: [],
+      // Not the day they joined the Discord server: "Membro da" comes with the Aggressor role.
+      joined: "", medals: [], attendance: { squadron: 0, jatf: 0, food: 0 }, combatReady: [],
     };
     return { ...pilotView(p), avatar: avatars.find(pilotView(p).modex, pilotView(p).callsign) };
   });

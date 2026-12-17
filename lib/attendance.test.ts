@@ -17,7 +17,10 @@ test("the sheet formulas", () => {
   assert.ok(a.includes("aggressor-year-6") && !a.includes("aggressor-year-7"));
   assert.ok(a.includes("presenza-x50plus") && a.includes("jatf-x45") && !a.includes("jatf-x50plus"));
   assert.ok(a.includes("food-meets") && !a.includes("food-meets-x2"));
-  assert.deepEqual(autoAwards("2026-11-20", { squadron: 0, jatf: 0, food: 0 }, "2026-12-07"), []);
+  // Cadetto from the day of the promotion, Aggressor at six months (Tommy 17/12/2026).
+  assert.deepEqual(autoAwards("2026-11-20", { squadron: 0, jatf: 0, food: 0 }, "2026-12-07"), ["cadet-2"]);
+  // No "Membro da" = still a cadet: attendance is kept, no medals.
+  assert.deepEqual(autoAwards("", { squadron: 12, jatf: 5, food: 2 }, "2026-12-07"), []);
   assert.deepEqual(autoAwards("2026-10-20", { squadron: 4, jatf: 0, food: 0 }, "2026-12-07"), ["cadet-2"]);
   assert.ok(autoAwards("2026-05-01", { squadron: 0, jatf: 0, food: 10 }, "2026-12-07").includes("food-meets-x10plus"));
 });

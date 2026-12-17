@@ -14,6 +14,8 @@ import { DISCORD_IDS } from "../pilot-ids.ts";
 
 export const MASTER = "pm.master";
 const WORN = "pm.worn";
+const RANKS = "pm.ranks";
+const HIST = "pm.ranks.hist";
 const COLNAME: Record<Col, string> = { squadron: "527th", jatf: "JATF", food: "Food Meets" };
 const attCol = { squadron: "att_squadron", jatf: "att_jatf", food: "att_food" } as const;
 
@@ -78,6 +80,75 @@ export async function autoJob(): Promise<number> {
   if (d.length) await (async () => { const k = await db(); await log(k, "Sito (automatico)", "auto", `nastrini automatici aggiornati: ${d.length} ${d.length === 1 ? "pilota" : "piloti"}`, detOf(d), newsOf(d, "anniversario nel gruppo")); })();
   await announce(d, { kind: "auto" });
   return d.length;
+}
+
+/** Sync job: "Membro da" set on the day a member becomes Aggressor, taken away from
+ *  cadets (lib/promotion.ts). Logged, so the officers can fix a date by hand. */
+export async function rankJob(): Promise<number> {
+  if (!(await masterInfo())) return 0;
+  const snap = await readSnapshot("discord.members");
+  if (!snap) return 0;
+  const { fromRoles } = await import("../discord.ts");
+  const { parseNickname } = await import("../nickname.ts");
+  const { rankSteps } = await import("../promotion.ts");
+  const members = JSON.parse(snap.data) as import("../discord.ts").Member[];
+  if (!members.length) return 0;
+  const ranks: Record<string, string> = Object.fromEntries(members.map((m) => [m.user.id, fromRoles(m.roles).level ?? ""]));
+  const prev = parse<Record<string, string> | null>((await readSnapshot(RANKS))?.data, null);
+  const k = await db();
+  const rows = await k.selectFrom("pilots").select(["key", "discord_id", "since", "name"]).execute();
+  const day = today();
+  const { steps, hist } = rankSteps(prev, ranks, rows.map((r) => ({ key: r.key, id: r.discord_id, since: r.since })), await rankHist(), day);
+  const det: string[] = [], keys: string[] = [];
+  if (steps.length) await k.transaction().execute(async (t) => {
+    for (const s of steps) {
+      const m = members.find((x) => x.user.id === s.id);
+      const n = m ? parseNickname(m.nick || m.user.global_name || m.user.username) : null;
+      const name = rows.find((r) => r.key === (s.key ?? ""))?.name ?? n?.callsign ?? s.id;
+      if (s.kind === "cadet") {
+        await t.updateTable("pilots").set({ since: "", updated_at: now() }).where("key", "=", s.key).execute();
+        det.push(`${name}: Membro da ${s.was} tolto (cadetto)`);
+        keys.push(s.key);
+        continue;
+      }
+      const key = s.key ?? await keyFor(t, s.id, { name, modex: n?.modex ?? null });
+      await t.updateTable("pilots").set({ since: s.since, updated_at: now() }).where("key", "=", key).execute();
+      det.push(s.why === "new" ? `${name}: Membro da ${s.since} (nuovo Aggressor)` : `${name}: di nuovo Aggressor, Membro da ${s.since} (la prima data; da controllare)`);
+      keys.push(key);
+    }
+    await log(t, "Sito (automatico)", "auto", `membro da aggiornato dai ruoli Discord: ${steps.length} ${steps.length === 1 ? "pilota" : "piloti"}`, det);
+  });
+  await saveSnapshot(HIST, json(hist));
+  await saveSnapshot(RANKS, json(ranks));
+  if (keys.length) {
+    const d = await recompute(keys);
+    await announce(d, { kind: "auto" });
+  }
+  return steps.length;
+}
+
+async function rankHist(): Promise<import("../promotion.ts").RankHist> { return parse((await readSnapshot(HIST))?.data, {}); }
+
+export type RankCheck = { key: string; name: string; since: string; first: string; moves: { at: string; on: boolean }[] };
+/** Pilots whose Aggressor role was taken and given back: "Date da controllare". */
+export async function rankChecks(): Promise<RankCheck[]> {
+  const hist = await rankHist();
+  const ids = Object.keys(hist).filter((id) => hist[id].check);
+  if (!ids.length) return [];
+  const rows = (await (await db()).selectFrom("pilots").select(["key", "name", "since", "discord_id"]).execute());
+  return ids.flatMap((id) => {
+    const r = rows.find((x) => x.discord_id === id);
+    return r ? [{ key: r.key, name: r.name, since: r.since, first: hist[id].first, moves: hist[id].moves }] : [];
+  });
+}
+/** The date was checked (or set by hand): out of "Date da controllare". A new date becomes the first one. */
+export async function rankChecked(key: string, since?: string): Promise<void> {
+  const r = await (await db()).selectFrom("pilots").select(["discord_id"]).where("key", "=", key).executeTakeFirst();
+  const hist = await rankHist(), h = r?.discord_id ? hist[r.discord_id] : undefined;
+  if (!h) return;
+  h.check = false;
+  if (since) h.first = since;
+  await saveSnapshot(HIST, json(hist));
 }
 
 /** Imports the pilots of the sheet (or of the .xlsx turned into JSON): from now on the database is the reference. */
@@ -165,7 +236,8 @@ async function keyFor(t: Kysely<Database> | Transaction<Database>, id: string, m
   if (hit) { if (!hit.discord_id) await t.updateTable("pilots").set({ discord_id: id }).where("key", "=", hit.key).execute(); return hit.key; }
   const key = `d:${id}`.slice(0, 64);
   await t.insertInto("pilots").values({ key, pos: Math.max(0, ...rows.map((r) => Number(r.pos))) + 1, name: member?.name ?? id, modex: member?.modex && member.modex !== "CDT" ? member.modex : "",
-    since: (member?.joined ?? today()).slice(0, 10), att_squadron: 0, att_jatf: 0, att_food: 0, awards: "[]", aircraft: "[]", overlays: "[]", grounded: 0,
+    // No date: a cadet. "Membro da" comes when the Aggressor role does (rankJob).
+    since: "", att_squadron: 0, att_jatf: 0, att_food: 0, awards: "[]", aircraft: "[]", overlays: "[]", grounded: 0,
     discord_id: id, city: null, motto: null, source: "master", updated_at: now() }).execute();
   return key;
 }

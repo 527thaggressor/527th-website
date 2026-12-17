@@ -29,7 +29,7 @@ export const ACTION_LABEL: Record<string, L> = {
   attendance: { it: "presenze corrette", en: "attendance corrected" }, "pilot-edit": { it: "dati pilota corretti", en: "pilot data corrected" }, medals: { it: "medaglie", en: "medals" },
   "event-ignore": { it: "missione ignorata", en: "mission ignored" }, "event-unignore": { it: "missione ripresa", en: "mission restored" },
   "attendance-confirm": { it: "presenze confermate", en: "attendance confirmed" }, "attendance-undo": { it: "presenze annullate", en: "attendance undone" },
-  "tacview-forget": { it: "nome Tacview dimenticato", en: "Tacview name forgotten" }, "pm-seen": { it: "novità segnate come viste", en: "news marked as seen" },
+  "tacview-forget": { it: "nome Tacview dimenticato", en: "Tacview name forgotten" }, "pm-seen": { it: "novità segnate come viste", en: "news marked as seen" }, "rank-ok": { it: "data «Membro da» confermata", en: "“Member since” date confirmed" },
   "pm-backup": { it: "copia nel foglio di backup", en: "copy to the backup sheet" }, "pm-import": { it: "import dal foglio", en: "import from the sheet" },
   "pm-confirm": { it: "presenze confermate", en: "attendance confirmed" }, "pm-undo": { it: "presenze annullate", en: "attendance undone" }, "pm-edit": { it: "correzione", en: "correction" },
   "pm-auto": { it: "nastrini automatici", en: "automatic ribbons" }, "pm-name": { it: "nome Tacview", en: "Tacview name" },
