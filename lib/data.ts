@@ -285,11 +285,11 @@ export async function events(): Promise<SquadEvent[]> {
 async function siteEvents(): Promise<SquadEvent[]> {
   if (!process.env.DATABASE_URL) return [];
   try {
-    const { listEvents } = await import("./db/events.ts");
+    const { listEvents, hasSiteImage } = await import("./db/events.ts");
     const now = Date.now();
     // Scheduled ones appear at their time (pages refresh every 10 minutes).
     return (await listEvents()).filter((e) => e.published && !(e.event.op?.publishAt && Date.parse(e.event.op.publishAt) > now)).map((e) => {
-      const img = typeof e.draft.image === "string" && e.draft.image.startsWith("data:");
+      const img = hasSiteImage(e.draft.image);
       // "Vede tutto" is only for the editor (Tommy 7/12): never in the pages, read apart by /api/zone/signup.
       // The Intel map too: each viewer gets only his coalition's part from /api/zone/intel-map (Tommy 8/12).
       const op = e.event.op ? { ...e.event.op, seeAll: undefined, map: e.event.op.map?.on ? { on: true, els: [] } : undefined } : undefined;

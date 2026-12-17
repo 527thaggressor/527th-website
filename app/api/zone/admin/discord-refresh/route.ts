@@ -8,9 +8,8 @@ import { ADMIN } from "@/lib/hangar";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Membri e accessi › "Aggiorna da Discord" (Tommy 11/12/2026): the sync every 10 minutes runs
-// from GitHub Actions, which in practice starts it about every hour and a half. This copies the
-// members and their roles now (and the Gulag, which reads the same roles).
+// Membri e accessi › "Aggiorna da Discord" (Tommy 11/12/2026): the sync copies the members every
+// 2 hours (17/12/2026). This copies the members and their roles now (and the Gulag, which reads the same roles).
 // ?all=1, Integrazioni › "Aggiorna tutti i dati adesso": every source, officers only.
 export async function POST(req: NextRequest) {
   const all = req.nextUrl.searchParams.get("all") === "1";

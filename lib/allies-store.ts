@@ -25,14 +25,11 @@ export async function saveAllies(list: Ally[]) {
   revalidateTag(ALLIES_TAG);
 }
 
-/** Roles of everyone in our server, from the copy the sync saves every 10 minutes. */
-async function rolesRead(): Promise<Record<string, string[]>> {
-  if (!process.env.DATABASE_URL) return {};
-  const s = await (await import("./db/snapshots.ts")).readSnapshot("discord.members");
-  if (!s) return {};
-  return Object.fromEntries((JSON.parse(s.data) as Member[]).map((m) => [m.user.id, m.roles ?? []]));
+/** Roles of everyone in our server, from the shared members copy (lib/members.ts). */
+async function rolesCached(): Promise<Record<string, string[]>> {
+  const all = await (await import("./members.ts")).membersLite();
+  return Object.fromEntries((all ?? []).map((m) => [m.id, m.roles]));
 }
-const rolesCached = unstable_cache(rolesRead, ["discord-roles"], { revalidate: 120, tags: ["discord-members"] });
 /** Roles of one person in our server ([] when unknown). */
 export async function homeRoles(id: string): Promise<string[]> {
   try { return (await rolesCached())[id] ?? []; } catch { return []; }
@@ -40,20 +37,17 @@ export async function homeRoles(id: string): Promise<string[]> {
 /** Everyone in our server with a role (for the referents' picker and the group's guests). */
 export async function membersWith(role: string): Promise<{ id: string; name: string }[]> {
   if (!process.env.DATABASE_URL) return [];
-  const s = await (await import("./db/snapshots.ts")).readSnapshot("discord.members").catch(() => null);
-  if (!s) return [];
-  const { nameOf } = await import("./departures.ts");
-  return (JSON.parse(s.data) as Member[]).filter((m) => m.roles?.includes(role)).map((m) => ({ id: m.user.id, name: nameOf(m) })).sort((a, b) => a.name.localeCompare(b.name));
+  const all = await (await import("./members.ts")).membersLite().catch(() => null);
+  if (!all) return [];
+  return all.filter((m) => m.roles.includes(role)).map((m) => ({ id: m.id, name: m.name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Names of some people, from the members snapshot (who isn't there keeps the id out). */
 export async function namesOf(ids: string[]): Promise<{ id: string; name: string }[]> {
   if (!ids.length || !process.env.DATABASE_URL) return [];
-  const s = await (await import("./db/snapshots.ts")).readSnapshot("discord.members").catch(() => null);
-  if (!s) return [];
-  const { nameOf } = await import("./departures.ts");
-  const all = JSON.parse(s.data) as Member[];
-  return ids.flatMap((id) => { const m = all.find((x) => x.user.id === id); return m ? [{ id, name: nameOf(m) }] : []; });
+  const all = await (await import("./members.ts")).membersLite().catch(() => null);
+  if (!all) return [];
+  return ids.flatMap((id) => { const m = all.find((x) => x.id === id); return m ? [{ id, name: m.name }] : []; });
 }
 
 /** The group someone belongs to through THEIR server (our bot there, their role), or undefined.

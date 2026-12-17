@@ -3,6 +3,7 @@
 // "Standard e parametri" in event "-", and the squadron's flight log built from
 // all the missions that count (published, not cancelled, not a test).
 import { unstable_cache, revalidateTag } from "next/cache";
+import { after } from "next/server";
 import { items, addItem, updateItem, type Item } from "./items.ts";
 import type { MissionStats } from "../tacstats.ts";
 import type { TacMap, Debrief } from "../debrief.ts";
@@ -10,11 +11,24 @@ import type { StoredParams, Params } from "../stats-params.ts";
 import { buildLog, type FlightLog, type MissionInput, type LogPilot } from "../flight-log.ts";
 
 export const STATS_TAG = "flight-stats";
-export const touchStats = () => { try { revalidateTag(STATS_TAG); } catch { /* outside a request */ } };
+/** Something that counts for the statistics changed: the pages refresh, and the squadron's flight
+ *  log is built again at the next read (see flightLog). */
+export const touchStats = () => {
+  try { revalidateTag(STATS_TAG); } catch { /* outside a request */ }
+  try { after(markStats); } catch { void markStats(); }   // outside a request (scripts): at once
+};
+const LOG = "flight.log", LOG_V = "flight.log.v", LOG_BUILT = "flight.log.built";
+async function markStats() {
+  try { await (await import("./snapshots.ts")).saveSnapshot(LOG_V, new Date().toISOString()); } catch { /* database down: the day-old rule rebuilds it */ }
+}
 
 export async function statsItem(event: string): Promise<Item<MissionStats> | null> {
   return (await items<MissionStats>(event, ["stats"]))[0] ?? null;
 }
+/** One mission's statistics for the pages that only read them (Greenie popup, mission tab): kept
+ *  until a change (touchStats), so a click doesn't read the whole mission again (17/12/2026). */
+export const cachedStats = (event: string) =>
+  unstable_cache(async () => (await statsItem(event))?.data ?? null, ["stats-item", event], { revalidate: 86400, tags: [STATS_TAG] })();
 export async function saveStats(event: string, stats: MissionStats) {
   const it = await statsItem(event);
   if (it) await updateItem(it.id, stats); else await addItem(event, "stats", null, stats);
@@ -78,4 +92,29 @@ async function readLog(): Promise<FlightLog> {
   inputs.sort((a, b) => Date.parse(a.event.date) - Date.parse(b.event.date));
   return buildLog(inputs, members, (await readParams().catch(() => ({ values: {} }))).values);
 }
-export const flightLog = unstable_cache(readLog, ["flight-log"], { revalidate: 900, tags: [STATS_TAG, "pilots"] });
+// The squadron's flight log (Supabase egress, Tommy 17/12/2026): building it reads every mission's
+// statistics (100–600 KB each), so it is built only when a Tacview or a correction changes them
+// (touchStats), or once a day at most, and saved; each server keeps it in memory between reads.
+let mem: { v: string; log: FlightLog } | null = null;
+const DAY = 864e5;
+export async function flightLog(): Promise<FlightLog> {
+  const k = await (await import("./index.ts")).db();
+  const marks = await k.selectFrom("snapshots").select(["source", "data", "fetched_at"]).where("source", "in", [LOG_V, LOG_BUILT]).execute();
+  const v = marks.find((m) => m.source === LOG_V)?.data ?? "0";
+  const built = marks.find((m) => m.source === LOG_BUILT);
+  const fresh = built?.data === v && Date.now() - Date.parse(built.fetched_at) < DAY;
+  if (fresh && mem?.v === `${v}|${built!.fetched_at}`) return mem.log;
+  const snaps = await import("./snapshots.ts");
+  if (fresh) {
+    const s = await snaps.readSnapshot(LOG).catch(() => null);
+    if (s) { const log = JSON.parse(s.data) as FlightLog; mem = { v: `${v}|${built!.fetched_at}`, log }; return log; }
+  }
+  const log = await readLog();
+  try {
+    await snaps.saveSnapshot(LOG, JSON.stringify(log));
+    await snaps.saveSnapshot(LOG_BUILT, v);
+    const b = await snaps.readSnapshot(LOG_BUILT);
+    mem = { v: `${v}|${b?.fetched_at ?? ""}`, log };
+  } catch { /* not saved: built again next time */ }
+  return log;
+}
