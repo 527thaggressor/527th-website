@@ -534,6 +534,37 @@ export const MIGRATIONS: Record<string, Migration> = {
       await k.schema.alterTable("event_flights").dropColumn("pack").execute();
     },
   },
+  // Supabase egress (Tommy, 17/12/2026): the event pictures leave the events table, which every
+  // list of events reads whole; the draft keeps "stored" where the data: URL was.
+  "2026-12-17-01-event-images": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("event_images")
+        .addColumn("event_id", ID, (c) => c.primaryKey())
+        .addColumn("data", "text", (c) => c.notNull())
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+      const rows: { id: string; data: string; updated_at: string }[] = await k.selectFrom("events").select(["id", "data", "updated_at"]).execute();
+      for (const r of rows) {
+        const d = JSON.parse(r.data) as { draft?: Record<string, unknown> };
+        const img = d.draft?.image;
+        if (typeof img !== "string" || !img.startsWith("data:")) continue;
+        await k.insertInto("event_images").values({ event_id: r.id, data: img, updated_at: r.updated_at }).execute();
+        d.draft!.image = "stored";
+        await k.updateTable("events").set({ data: JSON.stringify(d) }).where("id", "=", r.id).execute();
+      }
+    },
+    async down(k: Kysely<any>) {
+      const imgs = (await k.selectFrom("event_images").selectAll().execute()) as { event_id: string; data: string }[];
+      for (const i of imgs) {
+        const r = await k.selectFrom("events").select("data").where("id", "=", i.event_id).executeTakeFirst();
+        if (!r) continue;
+        const d = JSON.parse(r.data) as { draft?: Record<string, unknown> };
+        if (d.draft) d.draft.image = i.data;
+        await k.updateTable("events").set({ data: JSON.stringify(d) }).where("id", "=", i.event_id).execute();
+      }
+      await k.schema.dropTable("event_images").ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

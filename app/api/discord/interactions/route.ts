@@ -134,7 +134,7 @@ export async function POST(req: Request) {
     });
   }
   // Answer by redrawing the announcement with the new sign-up.
-  const img = typeof stored.draft.image === "string" && stored.draft.image.startsWith("data:") ? `/api/events/${stored.id}/image?v=${Date.parse(stored.at)}` : ev.image;
+  const img = (await import("@/lib/db/events")).hasSiteImage(stored.draft.image) ? `/api/events/${stored.id}/image?v=${Date.parse(stored.at)}` : ev.image;
   return NextResponse.json({ type: 7, data: announcement({ ...ev, image: img }, ev.op ? await withDiscordNames(await readSignups(id)) : await readSignups(id), "it", Date.now(), ev.op ? await quickEmoji() : {}, ev.op ? await (await import("@/lib/discord-events")).seatGroups() : []) });
 }
 
