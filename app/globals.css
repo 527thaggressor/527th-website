@@ -2006,3 +2006,5 @@ input[type=checkbox]:not(.pswitch):not(.navt):focus-visible{outline:2px solid va
 .nodl .ext{flex:none;width:44px;height:52px;display:grid;place-items:center;border:1px solid #8a8d96;border-radius:2px;font:700 12px var(--display);color:var(--ink);text-transform:uppercase}
 .nodl b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nodl .meta{font-size:13px}
+/* NOTAM for several files (Tommy 17/12/2026): the tick before each file in Gestisci pubblicazioni. */
+.pman .ptn .ptck{flex:none;margin:0;accent-color:var(--red);cursor:pointer}
