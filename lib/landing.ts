@@ -74,12 +74,13 @@ export function sunElevation(lat: number, lon: number, ms: number) {
   return deg(Math.asin(Math.sin(rad(lat)) * Math.sin(dec) + Math.cos(rad(lat)) * Math.cos(dec) * Math.cos(ha)));
 }
 
-type Ctx = { epoch: (t: number) => number; latLon: (x: number, y: number) => [number, number]; P: Params; /** A helicopter: contact after the hover, not where the descent stops. */ helo?: boolean };
+type Ctx = { epoch: (t: number) => number; latLon: (x: number, y: number) => [number, number]; P: Params; /** A helicopter: contact after the hover, not where the descent stops. */ helo?: boolean;
+  /** Read nothing after this time: the next take-off of the same aircraft (helicopter hops). */ until?: number };
 
 /** The landing that ends at about tl (the "Landed" time or the stop): undefined if no contact is found. */
 export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): RunwayLanding | undefined {
   const agl = o.props.AGL;
-  const i0 = Math.max(1, idxAt(o, tl - 300)), i1 = Math.max(i0, idxAt(o, tl + (c.helo ? 180 : 30)));
+  const i0 = Math.max(1, idxAt(o, tl - 300)), i1 = Math.max(i0, idxAt(o, Math.min(tl + (c.helo ? 180 : 30), c.until ?? Infinity)));
   if (i1 - i0 < 5) return undefined;
   const aglAt = (t: number) => { if (!agl?.length) return NaN; let lo = 0, hi = agl.length - 1; if (t <= agl[0][0]) return agl[0][1]; if (t >= agl[hi][0]) return agl[hi][1];
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (agl[m][0] <= t) lo = m; else hi = m; } const f = (t - agl[lo][0]) / (agl[hi][0] - agl[lo][0] || 1); return agl[lo][1] + (agl[hi][1] - agl[lo][1]) * f; };
