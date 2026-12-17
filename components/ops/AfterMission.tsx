@@ -238,6 +238,9 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const viewable = (n: string) => /\.(png|jpe?g|webp|gif|pdf)$/i.test(n);
   const tile = (f: EvFile, icon = "📎") => <button type="button" key={f.id} className="ftile" onClick={() => (viewable(f.name) ? setView(f) : (location.href = fileUrl(f)))}><span className="fi">{/\.(png|jpe?g|webp|gif)$/i.test(f.name) ? "🖼" : icon}</span><span className="fn">{f.name}</span></button>;
   const people = st.rows.filter((r) => r.flight);
+  // Bravo Zulu "A chi" (Tommy 17/12): with a Tacview, everyone matched in it (and marked present by hand);
+  // without one, everyone signed up in a flight. The author is left out in the form.
+  const bzPeople = tm ? [...presentIds].map((id) => ({ id, name: nameOf(id) })).sort((a, b) => a.name.localeCompare(b.name)) : people.map((r) => ({ id: r.id, name: r.name }));
   return (
     <section className="after" id="debrief">
       <h2 className="disp sub">{L.title}{(d.editor || st.rows.some((r) => r.id === me.id) || mayJoin(ev, me.level)) && <GuideButton topic="after" lang={lang} label={lang === "en" ? "Guide" : "Guida"} />}</h2>
@@ -385,7 +388,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
         {x.photos.length > 0 && <span className="wrow">{x.photos.map((p) => tile(p, "🖼"))}</span>}</li>)}</ul>
       {op.campaign && <p><a className="btn s o" href={`/${lang}/operazioni/intel/${encodeURIComponent(op.campaign.name)}`}>{L.intelAll} →</a></p>}
       </div>
-      {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={st.rows.filter((r) => r.flight && r.id !== me.id)} tac={!!post?.tacview} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}
+      {form && <DebriefForm L={L} lang={lang} ev={ev} flightKey={form} flight={flights.find((x) => x.key === form)!.f} people={bzPeople.filter((r) => r.id !== me.id)} tac={!!post?.tacview} folder={folder} onClose={() => setForm(null)} onDone={() => { setForm(null); load(); }} onTac={upTac} />}
       {dup.dialog}
       {tacStep !== null && <div className="opmodal" role="dialog" aria-modal aria-label={L.tacUp}>
         <div className="opmodal-box tacload">
