@@ -62,6 +62,7 @@ export const PARAMS: ParamDef[] = [
   { id: "ldBounce", group: "land", it: "Rimbalzone", en: "Big bounce", unit: "punti", std: 1, src: "Tommy 8/12" },
   { id: "ldBounceM", group: "land", it: "Rimbalzone: più alto di", en: "Big bounce: higher than", unit: "m", std: 1, src: "Tommy 8/12" },
   { id: "ldBounceS", group: "land", it: "Rimbalzone: più lungo di", en: "Big bounce: longer than", unit: "s", std: 1, src: "Tommy 8/12" },
+  { id: "ldCrashFpm", group: "land", it: "Schianto, non atterraggio: rateo al contatto da", en: "A crash, not a landing: sink rate at the contact from", unit: "ft/min", std: 3000, src: "Tommy 17/12 (un atterraggio duro vero resta sotto ~1.500)" },
   { id: "ldRateTol", group: "land", it: "Rateo di discesa: \"un po'\" oltre il massimo fino a", en: "Rate: \"a little\" over the top up to", unit: "%", std: 50, src: "predefinito del sito" },
   { id: "ldAoaTol", group: "land", it: "AoA: \"un po'\" fuori finestra fino a", en: "AoA: \"a little\" out up to", unit: "°", std: 1.5, src: "predefinito del sito" },
   { id: "ldPitchTol", group: "land", it: "Assetto (pitch): \"un po'\" sopra il massimo fino a", en: "Pitch: \"a little\" over the top up to", unit: "°", std: 1, src: "predefinito del sito" },
@@ -80,6 +81,7 @@ export const PARAMS: ParamDef[] = [
   ...(["usaf", "navy"] as Family[]).flatMap((f) => CIRCUIT_ITEMS.filter((x) => CIRCUIT_STD[f][x.k]).map((x): ParamDef => (
     { id: `cu.${f}.${x.k}`, group: "circuit", it: `${CIRCUIT_NAME[f].it} · ${x.it}`, en: `${CIRCUIT_NAME[f].en} · ${x.en}`, unit: x.unit, std: CIRCUIT_STD[f][x.k]!, src: CIRCUIT_NAME[f].src }))),
   // Helicopters (Tommy 11/12/2026): in window / a little (beyond = a lot).
+  { id: "hCrashFpm", group: "heli", it: "Schianto, non atterraggio: rateo al contatto da", en: "A crash, not a landing: sink rate at the contact from", unit: "ft/min", std: 2000, src: "Tommy 17/12 (limite del carrello ~500 ft/min)" },
   { id: "hRate", group: "heli", it: "Rateo al contatto: \"un po'\" oltre la finestra fino a (finestra in Atterraggi per velivolo)", en: "Sink rate: \"a little\" over the window up to (window in Landings by aircraft)", unit: "ft/min", std: 250, src: "14 CFR 27.725 (limite del carrello ~500 ft/min)" },
   { id: "hSlLat", group: "heli", it: "Scivolata di lato al contatto (media dell'ultimo secondo)", en: "Sideways slide at the contact (last second's average)", unit: "kt", std: [2, 4], src: "US Army ATM (TC 3-04.42)" },
   { id: "hSlBack", group: "heli", it: "Scivolata all'indietro al contatto", en: "Backward slide at the contact", unit: "kt", std: [1, 2], src: "US Army ATM (TC 3-04.42)" },

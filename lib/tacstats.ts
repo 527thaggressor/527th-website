@@ -14,7 +14,7 @@
 //   the LSO; DCS's "no comms" is ignored: only the landing counts.
 import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
 import { withDefaults, num, range, win, type Params } from "./stats-params.ts";
-import { readLanding, windows, type RunwayLanding } from "./landing.ts";
+import { readLanding, windows, isImpact, type RunwayLanding } from "./landing.ts";
 import { nearRunway } from "./runways.ts";
 
 export type MomentKind = "takeoff" | "landing" | "aa" | "ag" | "ship" | "loss" | "eject" | "refuel" | "trap" | "manual";
@@ -287,7 +287,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
       // Destroyed while standing on the ground is not a loss (Tommy 8/12): only in the air or moving.
       const flying = airborneAt(o, Math.max(o.t0, o.t1 - 2));
       const dead = last && !sg.landed && (o.destroyed || !!killedBy) && flying;
-      const end: Sortie["end"] = sg.landed ? "landed" : !last ? "open" : chute && flying ? "ejected" : dead ? (killedBy ? "lost" : "crash")
+      let end: Sortie["end"] = sg.landed ? "landed" : !last ? "open" : chute && flying ? "ejected" : dead ? (killedBy ? "lost" : "crash")
         : o.removed && flying && o.t1 < fileEnd - 5 ? "disconnected" : "open";
       // Highest, fastest, most G.
       let maxAlt = 0, maxMach = 0, maxG = 1, gEst = true;
@@ -319,11 +319,15 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
       const s: Sortie = { id: `s:${Math.round(epoch(a, sg.t0) / 1000)}:${o.pilot}`.slice(0, 120), pilot: o.pilot, ac: label(o), coal: coalOf(o), t0: epoch(a, sg.t0), t1: epoch(a, sg.t1), dur: Math.round(sg.t1 - sg.t0), air: sg.air,
         end, maxAlt: Math.round(maxAlt), maxMach: r1(maxMach, 2), maxG: r1(maxG), gEst, refuels: refuels(o, sg.t0, sg.t1) };
       if (sg.landed) { s.land = touchdown(o, sg.t1); if (s.land && !s.land.place) { const pl = placeOf(ons, sg.t1, true); if (pl) s.land.place = pl; } }
+      // Into the ground from above (Tommy 17/12): a crash, not a landing.
+      const impact = !!s.land && !s.land.carrier && isImpact(s.land.fpm, o.kind === "helo", P);
+      if (impact) { end = s.end = "crash"; delete s.land; }
       sorties.push(s);
       if (!sg.air) moments.push({ id: mid("takeoff", sg.t0, o.pilot), at: epoch(a, sg.t0), kind: "takeoff", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(offs, sg.t0) });
-      if (sg.landed) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
+      if (sg.landed && !impact) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
       if (end === "lost" || end === "ejected" || end === "crash") {
-        moments.push({ id: mid("loss", o.t1, o.pilot), at: epoch(a, o.t1), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot, killedBy.name, known) ? killedBy.pilot : undefined,
+        const tl = impact ? sg.t1 : o.t1;
+        moments.push({ id: mid("loss", tl, o.pilot), at: epoch(a, tl), kind: "loss", pilot: o.pilot, ac: label(o), coal: coalOf(o), by: killedBy ? label(killedBy) : undefined, byPilot: killedBy && isHumanName(killedBy.pilot, killedBy.name, known) ? killedBy.pilot : undefined,
           weapon: hits.get(o.id)?.[0]?.name, tk: killedBy && !enemy(killedBy, o) ? true : undefined, text: end === "crash" ? "crash" : undefined });
         if (chute) moments.push({ id: mid("eject", chute.t0, o.pilot), at: epoch(a, chute.t0), kind: "eject", pilot: o.pilot, ac: label(o), coal: coalOf(o) });
       }
