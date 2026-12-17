@@ -338,6 +338,9 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
       // Into the ground from above (Tommy 17/12): a crash, not a landing.
       const impact = !!s.land && !s.land.carrier && isImpact(s.land.fpm, o.kind === "helo", P);
       if (impact) { end = s.end = "crash"; delete s.land; }
+      // A helicopter's short move that ends in a field (Tommy 17/12: Day 6, CTLD pick-ups) is neither
+      // a sortie nor a landing. A short flight to a pad, a FARP, a ship or a runway still counts.
+      if (o.kind === "helo" && sg.landed && !impact && !sg.air && s.dur < num(P, "hMove") && s.land?.hl?.site === "field") return;
       sorties.push(s);
       if (!sg.air) moments.push({ id: mid("takeoff", sg.t0, o.pilot), at: epoch(a, sg.t0), kind: "takeoff", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(offs, sg.t0) });
       if (sg.landed && !impact) moments.push({ id: mid("landing", sg.t1, o.pilot), at: epoch(a, sg.t1), kind: "landing", pilot: o.pilot, ac: label(o), coal: coalOf(o), place: placeOf(ons, sg.t1, true) });
