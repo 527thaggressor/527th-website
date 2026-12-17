@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
     const saved = await it.addItem(ev.id, "debrief", s.id, deb, flight);
     if (!inFlight) await log("debrief-write", { target: label, details: "scritto da un admin che non era nel volo" });
     await it.addItem(ev.id, "feedback", s.id, { flight, label, vote, comment: comment || undefined, byName: s.name } satisfies Feedback, flight);
-    const people = new Set([...st.rows.map((r) => r.id), ...Object.values(tm?.map ?? {})]);
+    const people = new Set([...st.rows.map((r) => r.id), ...(tm ? [...tacIds(tm), ...(tm.manual ?? [])] : [])]);
     for (const z of (Array.isArray(b.bz) ? b.bz : []).slice(0, 20)) {
       const to = clip(z.to, 32);
       if (!to || to === s.id || !people.has(to)) continue;
