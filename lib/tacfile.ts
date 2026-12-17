@@ -4,12 +4,18 @@
 // bytes, whatever the name; Tacviews loaded before the registry existed (no fingerprint) are
 // recognised by name and size.
 
+import { tacviewPilots } from "./debrief.ts";
+
 export type TacOrigin = "panel" | "post" | "dks" | "extra";
 export const TAC_ORIGINS: TacOrigin[] = ["panel", "post", "dks", "extra"];
 /** What is saved for each file. */
-export type TacFile = { sha: string; name: string; size: number; pilots?: number; dur?: number; origin: TacOrigin; byName?: string; author?: string; rec?: string };
+export type TacFile = { sha: string; name: string; size: number; pilots?: number; dur?: number; origin: TacOrigin; byName?: string; author?: string; rec?: string;
+  /** pilots counts clients only (Tommy 17/12/2026); older records counted the AI too. */
+  cl?: true };
 /** One row of the registry / one match of the duplicate check. */
-export type TacRow = TacFile & { event: string; title: string; date: string; at: string; test?: boolean; legacy?: boolean; official?: boolean; fileId?: string; imported?: boolean; att?: number };
+export type TacRow = TacFile & { event: string; title: string; date: string; at: string;
+  /** Who recorded it, as a 527th name when the Author is matched to a member, otherwise the Author itself. */
+  recBy?: string; test?: boolean; legacy?: boolean; official?: boolean; fileId?: string; imported?: boolean; att?: number };
 
 /** SHA-256 of the file, in hex (the browser does it, the file never travels for this). */
 export async function tacSha(f: Blob): Promise<string> {
@@ -17,15 +23,15 @@ export async function tacSha(f: Blob): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Pilots (human slots), length in seconds, who recorded it (header Author) and when (RecordingTime, UTC). */
-export function tacFacts(text: string): { pilots: number; dur: number; author?: string; rec?: string } {
+/** Pilots (clients only, AI left out), length in seconds, who recorded it (header Author) and when (RecordingTime, UTC). */
+export function tacFacts(text: string): { pilots: number; dur: number; author?: string; rec?: string; cl: true } {
   const times = [...text.slice(-300_000).matchAll(/\n#([\d.]+)/g)];
   const dur = times.length ? Math.round(Number(times[times.length - 1][1])) : 0;
-  const pilots = new Set([...text.matchAll(/Type=[^,\n]*Air[^\n]*?Pilot=([^,\n]+)/g)].map((m) => m[1].trim())).size;
+  const pilots = tacviewPilots(text).length;
   const head = text.slice(0, 20_000);
   const get = (k: string) => new RegExp(`(?:^|\\n)0,${k}=([^\\n]*)`).exec(head)?.[1]?.trim() ?? "";
   const author = get("Author").slice(0, 100), rec = get("RecordingTime");
-  return { pilots, dur, ...(author ? { author } : {}), ...(Date.parse(rec) ? { rec } : {}) };
+  return { pilots, dur, ...(author ? { author } : {}), ...(Date.parse(rec) ? { rec } : {}), cl: true };
 }
 
 // Who recorded a Tacview (Tommy 17/12/2026): the file name carries the local time of the PC that
