@@ -124,7 +124,8 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
                 // passes through the site (Tommy, 17/12/2026: Vercel's free traffic). The name is not a link.
                 <span className="hname"><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}<a className="btn s o" href={driveFileUrl(f.path)} target="_blank" rel="noopener noreferrer">{t.onDrive} ↗</a></span>
               ) : (
-                <a href={fileUrl(f, !!viewOf(f.name))} onClick={(e) => { e.preventDefault(); setView(f); }} title={viewOf(f.name) ? t.open : undefined}><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}</a>
+                // FTP files: the Scarica button, from Aruba with a signed link (app/api/zone/files/download).
+                <span className="hname"><b>{f.name}</b>{searching && <span className="meta">{f.dir || "/"}</span>}<a className="btn s o" href={fileUrl(f, false)}>{t.download}</a></span>
               )}
               <ShareButton lang={lang} className="dcsend" plain src={f.source === "drive" ? "drive" : "ftp"} path={f.path} url={f.url ?? (f.source === "drive" ? driveFileUrl(f.path) : undefined)} />
               {!f.url && <button type="button" className={`dcsend ${dc[f.path] ?? ""}`} disabled={dc[f.path] === "sending"} onClick={() => toDiscord(f)} title={dcText(dc[f.path])} aria-label={`${t.dc}: ${f.name}`}>{dcText(dc[f.path])}</button>}

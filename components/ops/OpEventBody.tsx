@@ -205,11 +205,14 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
   const omni = new Set(pvp ? st.see?.list?.users ?? [] : []);
   const eye = (id: string) => (omni.has(id) ? <span className="omni" title={L.seeAllT}>👁</span> : null);
   const tile = (f: EvFile) => (
-    <button type="button" key={f.id} className={`ftile v-${f.vis}${f.slot ? " slot" : ""}`} onClick={() => (viewable(f.name) ? setView(f) : (location.href = fileUrl(f, false)))} disabled={!me}>
+    // The name is not a link (Tommy, 17/12/2026): the file comes with the Scarica button, from Aruba
+    // with a signed link (app/api/events/[id]/file), never through Vercel.
+    <div key={f.id} className={`ftile v-${f.vis}${f.slot ? " slot" : ""}`}>
       <span className="fx" aria-hidden>{ext(f.name).toUpperCase()}</span>
       <span className="fn">{f.slot ? <b className={`s-${f.slot}`}>{T.slot[f.slot]}</b> : null}{f.name}</span>
-      <small className="meta">{f.size ? `${(f.size / 1e6).toFixed(1)} MB · ` : ""}{viewable(f.name) ? L.open : L.download}</small>
-    </button>
+      <small className="meta">{f.size ? `${(f.size / 1e6).toFixed(1)} MB` : ""}</small>
+      {me && <a className="btn s o" href={fileUrl(f, false)}>{L.download}</a>}
+    </div>
   );
   const fileUrl = (f: EvFile, inline: boolean) => `/api/events/${ev.id}/file?f=${encodeURIComponent(f.id)}${inline ? "&inline=1" : ""}`;
   const coalTab = (c: Coal) => {

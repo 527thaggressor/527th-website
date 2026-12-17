@@ -41,6 +41,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!p) return NextResponse.json({ error: "bad path" }, { status: 400 });
   const ext = (f.name.split(".").pop() ?? "").toLowerCase();
   const inline = req.nextUrl.searchParams.get("inline") === "1" && TYPES[ext];
+  // The file itself comes from Aruba with a signed link (lib/file-links.ts, Tommy 17/12/2026):
+  // through the site it would use up Vercel's free traffic. Without the secret, the old way.
+  const signed = (await import("@/lib/file-links")).signedFtpLink(f.path, !!inline);
+  if (signed) return NextResponse.redirect(signed, { status: 302, headers: { "Cache-Control": "private, no-store" } });
   try {
     return new Response(await fileStream(p), { headers: {
       "Content-Type": inline ? TYPES[ext] : "application/octet-stream",
