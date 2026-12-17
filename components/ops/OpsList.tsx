@@ -25,14 +25,14 @@ const TX = {
     next: "Prossima operazione del 527th", days: "giorni", hours: "ore", mins: "min", live: "In corso", open: "Apri l'evento", upcoming: "In programma", done: "Completate", none: "Nessun evento con questi filtri.",
     show: "Mostra", all: "Tutti", mission: "Missione", mine: "Solo dove sono iscritto", in: "ISCRITTO", reserve: "IN RISERVA", maybe: "FORSE", notIn: "NON ISCRITTO", cancelled: "ANNULLATO", updated: "Aggiornato", more: "Mostra altre",
     kinds: { campaign: "Campagna", operation: "Operazione", training: "Training", meeting: "Riunione", impromptu: "Volo improvvisato", free: "Volo libero", jatf: "JATF", allies: "Alleati" }, kindsPl: { campaign: "Campagne", operation: "Operazioni", training: "Training", meeting: "Riunioni", impromptu: "Voli improvvisati", free: "Voli liberi", jatf: "JATF", allies: "Alleati" },
-    calHint: "Orari nel tuo fuso · clic su un evento per aprirlo", dayHint: "Clic su una giornata per aprirla.", today: "Oggi", ext: "Sito esterno", extSeats: "Iscrizioni sul loro sito",
+    calHint: "Orari in Zulu · clic su un evento per aprirlo", dayHint: "Clic su una giornata per aprirla.", today: "Oggi", ext: "Sito esterno", extSeats: "Iscrizioni sul loro sito",
     blue: "BLU", red: "ROSSA", vs: "vs", noDur: "durata non specificata", completed: "COMPLETATA", present: "presenti", files: "file", debrief: "debrief", hangar: "{n} voli in hangar per te", hangar1: "1 volo in hangar per te",
   },
   en: {
     next: "Next 527th operation", days: "days", hours: "hours", mins: "min", live: "Live", open: "Open the event", upcoming: "Coming up", done: "Completed", none: "No events with these filters.",
     show: "Show", all: "All", mission: "Mission", mine: "Only where I'm signed up", in: "SIGNED UP", reserve: "IN RESERVE", maybe: "MAYBE", notIn: "NOT SIGNED UP", cancelled: "CANCELLED", updated: "Updated", more: "Show more",
     kinds: { campaign: "Campaign", operation: "Operation", training: "Training", meeting: "Meeting", impromptu: "Impromptu flight", free: "Free flight", jatf: "JATF", allies: "Allies" }, kindsPl: { campaign: "Campaigns", operation: "Operations", training: "Training", meeting: "Meetings", impromptu: "Impromptu flights", free: "Free flights", jatf: "JATF", allies: "Allies" },
-    calHint: "Times in your time zone · click an event to open it", dayHint: "Click a day to open it.", today: "Today", ext: "External site", extSeats: "Sign-ups on their site",
+    calHint: "Times in Zulu · click an event to open it", dayHint: "Click a day to open it.", today: "Today", ext: "External site", extSeats: "Sign-ups on their site",
     blue: "BLUE", red: "RED", vs: "vs", noDur: "duration not given", completed: "COMPLETED", present: "flew", files: "files", debrief: "debrief", hangar: "{n} flights in your hangar", hangar1: "1 flight in your hangar",
   },
 };
@@ -96,8 +96,11 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
   const cells = Array.from({ length: Math.ceil((lead + nDays) / 7) * 7 }, (_, i) => new Date(first.getFullYear(), first.getMonth(), i - lead + 1));
   const keyOf = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
   const byDay = new Map<string, ListItem[]>();
-  for (const i of shown) { const k = keyOf(new Date(i.date)); byDay.set(k, [...(byDay.get(k) ?? []), i]); }
-  const todayKey = keyOf(new Date());
+  // The calendar runs on Zulu (Tommy 17/12/2026): day and time of each event are the UTC ones, so an
+  // evening flight never slips to the next day for readers east of Rome; the event page keeps the local time.
+  const zKey = (iso: string | number) => { const d = new Date(iso); return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`; };
+  for (const i of shown) { const k = zKey(i.date); byDay.set(k, [...(byDay.get(k) ?? []), i]); }
+  const todayKey = zKey(Date.now());
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(loc(lang), { weekday: "short" }).replace(".", ""));
 
   const tag = (k: ListKind, text?: string) => <span className={`otg k-${k}`}>{text ?? L.kinds[k]}</span>;
@@ -201,7 +204,7 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
               <div key={i} className={`ocd${out ? " e" : ""}${k === todayKey ? " today" : ""}`}>
                 <b>{d.getDate()}</b>
                 {!out && (byDay.get(k) ?? []).map((e) => {
-                  const inner = <><em>{fmt(e.date, lang, { hour: "2-digit", minute: "2-digit" })}</em> {e.title}</>;
+                  const inner = <><em>{zulu(e.date)}</em> {e.title}</>;
                   const cls = `oce k-${e.kind}${e.cancelled ? " off" : ""}`;
                   return e.href ? <a key={e.id} className={cls} title={e.title} href={e.href} {...(e.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{inner}</a> : <span key={e.id} className={cls}>{inner}</span>;
                 })}
@@ -212,7 +215,7 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
         {/* phones: the grid only shows coloured marks, the month's events are listed under it (Tommy 9/12/2026) */}
         <ul className="ocal-list">
           {cells.filter((d) => d.getMonth() === first.getMonth()).flatMap((d) => byDay.get(keyOf(d)) ?? []).map((e) => {
-            const inner = <><em>{fmt(e.date, lang, { weekday: "short", day: "numeric" })} · {fmt(e.date, lang, { hour: "2-digit", minute: "2-digit" })}</em>{e.title}</>;
+            const inner = <><em>{new Date(e.date).toLocaleDateString(loc(lang), { weekday: "short", day: "numeric", timeZone: "UTC" })} · {zulu(e.date)}</em>{e.title}</>;
             const cls = `k-${e.kind}${e.cancelled ? " off" : ""}`;
             return <li key={e.id} className={cls}>{e.href ? <a href={e.href} {...(e.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{inner}</a> : <span>{inner}</span>}</li>;
           })}
