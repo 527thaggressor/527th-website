@@ -6,6 +6,7 @@
 // speak, who's in the voice channel, decisions and actions, notes. What's written
 // live is the minutes: nothing to rewrite afterwards.
 import { DropPick } from "@/components/DropPick";
+import { HANGAR_FOLDER_URL } from "@/lib/drive-links";
 import { useEffect, useState } from "react";
 import { useHdr } from "./useHdr";
 import type { SquadEvent } from "@/lib/data";
@@ -206,7 +207,9 @@ export function MeetingBody({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           <section className="mbox">
             <p className="wlab">{L.docs}</p>
             <div className="ftiles one">{docs.map((f) => <a key={f.id} className="ftile" href={`/api/events/${ev.id}/file?f=${encodeURIComponent(f.id)}`}><span className="fi">📄</span><span className="fn">{f.name}</span></a>)}</div>
-            {me && d.see && <DropPick lang={lang} label={L.addDoc} multiple onFiles={(fs) => addDoc(fs)} />}
+            {/* Uploads through the site: officers and warrants only (Tommy, 17/12/2026: Vercel's free traffic). */}
+            {me && d.see && (["officer", "warrant"].includes(me.level) ? <DropPick lang={lang} label={L.addDoc} multiple onFiles={(fs) => addDoc(fs)} />
+              : <p className="meta">{lang === "en" ? "Upload the documents to the Hangar folder on Google Drive." : "Carica i documenti nella cartella dell'Hangar su Google Drive."} <a className="btn s o" href={HANGAR_FOLDER_URL} target="_blank" rel="noopener noreferrer">{lang === "en" ? "Open the folder on Google Drive" : "Apri la cartella su Google Drive"} ↗</a></p>)}
           </section>
         </div>
       </div>

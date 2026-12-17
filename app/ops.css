@@ -132,6 +132,8 @@
 .ftile .fn b.s-brief-blue{color:var(--blue)}.ftile .fn b.s-brief-red{color:var(--redc)}
 .ftile.v-blue{border-left:3px solid var(--blue)}.ftile.v-red{border-left:3px solid var(--redc)}
 .ftile small{grid-column:2}
+.ftile .fact{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+div.ftile{cursor:default}
 .optabs{display:flex;gap:8px;margin-top:6px}
 .classified{border:1px solid #5a1d22;border-radius:3px;overflow:hidden;background:#1a1416}
 .band-r{background:repeating-linear-gradient(-45deg,#b3121f 0 14px,#8c0e18 14px 28px);color:#fff;font:700 12px var(--mono,monospace);letter-spacing:.18em;text-align:center;padding:5px 8px}

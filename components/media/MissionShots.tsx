@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import { toWebp, guessModule, type Webp } from "./webp";
 import { MODULES, MAP_NAMES } from "./MediaAdmin";
+import { useMe } from "../Zone";
+import { HANGAR_FOLDER_URL } from "@/lib/drive-links";
 
 // "Scatti della missione" (Tommy, 8/12/2026): members share the good screenshots of a
 // mission from its debrief, up to a week after it ended. Same fields as the admin panel
@@ -12,11 +14,11 @@ const L = {
   it: { title: "Scatti della missione", sec: "Scatti della missione", tag: "FACOLTATIVA", lead: "Hai fatto qualche screenshot spettacolare? Caricalo qui.", leadD: "Finisce in Media, nel Dal cockpit, con il nome della missione e la data. Così lo vedono tutti, non solo chi era in volo.",
     drop: "Trascina qui gli screenshot o", pick: "sfoglia", dropD: "anche i PNG di DCS così come sono", module: "Modulo", map: "Mappa", none: "Nessuna", caption: "Didascalia", optional: "facoltativa", capPh: "Chi, cosa, dove…", pickModule: "Scegli il modulo",
     fromFlight: "Dal tuo volo", fromMission: "Dalla missione", auto: "Dal debrief: missione {m} · scattata da te", send: (n: number) => `Carica ${n === 1 ? "lo scatto" : `${n} scatti`}`, sending: "Caricamento…", done: "Caricato ✓", fail: "Non caricato: riprova", bad: "Immagine non leggibile", remove: "Togli",
-    closed: "Gli scatti si possono caricare fino a 7 giorni dopo la missione.", off: "Il caricamento degli scatti non è ancora attivo.", shared: "Già condivisi", by: "di", note: "Si possono caricare anche senza inviare il debrief, fino a 7 giorni dopo la missione, e anche da chi non era del volo." },
+    closed: "Gli scatti si possono caricare fino a 7 giorni dopo la missione.", off: "Il caricamento degli scatti non è ancora attivo.", shared: "Già condivisi", drive: "Carica gli screenshot nella cartella dell'Hangar su Google Drive.", driveGo: "Apri la cartella su Google Drive", by: "di", note: "Si possono caricare anche senza inviare il debrief, fino a 7 giorni dopo la missione, e anche da chi non era del volo." },
   en: { title: "Mission screenshots", sec: "Mission screenshots", tag: "OPTIONAL", lead: "Got a spectacular screenshot? Upload it here.", leadD: "It goes to Media, From the cockpit, with the mission's name and date. So everyone sees it, not only who flew.",
     drop: "Drop the screenshots here or", pick: "browse", dropD: "DCS PNGs as they are are fine", module: "Module", map: "Map", none: "None", caption: "Caption", optional: "optional", capPh: "Who, what, where…", pickModule: "Pick the module",
     fromFlight: "From your flight", fromMission: "From the mission", auto: "From the debrief: mission {m} · taken by you", send: (n: number) => `Upload ${n === 1 ? "the screenshot" : `${n} screenshots`}`, sending: "Uploading…", done: "Uploaded ✓", fail: "Not uploaded: try again", bad: "Can't read the picture", remove: "Remove",
-    closed: "Screenshots can be uploaded up to 7 days after the mission.", off: "Screenshot uploads aren't on yet.", shared: "Already shared", by: "by", note: "You can upload them without sending the debrief, up to 7 days after the mission, even if you weren't in the flight." },
+    closed: "Screenshots can be uploaded up to 7 days after the mission.", off: "Screenshot uploads aren't on yet.", shared: "Already shared", drive: "Upload the screenshots to the Hangar folder on Google Drive.", driveGo: "Open the folder on Google Drive", by: "by", note: "You can upload them without sending the debrief, up to 7 days after the mission, even if you weren't in the flight." },
 };
 type Shot = { id: string; src: string; thumb: string; module: string; map: string | null; author: string | null; mine: boolean };
 type Item = { key: string; file: File; img?: Webp; module: string; why: "flight" | "name" | null; map: string; mapAuto: boolean; caption: string; state: "wait" | "ready" | "up" | "done" | "fail" };
@@ -24,6 +26,8 @@ type Item = { key: string; file: File; img?: Webp; module: string; why: "flight"
 /** inForm: the section inside the debrief (numbered like the others); otherwise the block of the after-mission page with the gallery. */
 export function MissionShots({ ev, lang, aircraft, inForm, num }: { ev: SquadEvent; lang: string; aircraft?: string; inForm?: boolean; num?: number }) {
   const t = lang === "en" ? L.en : L.it;
+  const me = useMe();
+  const staff = !!me && ["officer", "warrant"].includes(me.level);
   const [st, setSt] = useState<{ list: Shot[]; open: boolean; drive: boolean; map: string | null } | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
@@ -31,6 +35,9 @@ export function MissionShots({ ev, lang, aircraft, inForm, num }: { ev: SquadEve
   const load = () => fetch(`/api/zone/media?event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setSt).catch(() => {});
   useEffect(() => { load(); }, [ev.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!st) return null;
+  // Uploads through the site: officers and warrants only (Tommy, 17/12/2026: Vercel's free traffic).
+  // The others share the screenshots in the Hangar on Google Drive; the debrief has no upload section for them.
+  if (inForm && !staff) return null;
   const mission = ev.op?.campaign ? `${ev.op.campaign.name} · Day ${ev.op.campaign.day}` : ev.title;
   const flightMod = aircraft ? guessModule(aircraft, MODULES) : null;
   const mapOf = MAP_NAMES.includes(st.map ?? "") ? st.map! : "";
@@ -63,7 +70,7 @@ export function MissionShots({ ev, lang, aircraft, inForm, num }: { ev: SquadEve
     <>
       <p className="mslead">{t.lead}</p>
       <p className="meta">{t.leadD}</p>
-      {!st.drive ? <p className="meta">{t.off}</p> : !st.open ? <p className="meta">{t.closed}</p> : <>
+      {!staff ? <p className="meta">{t.drive} <a className="btn s o" href={HANGAR_FOLDER_URL} target="_blank" rel="noopener noreferrer">{t.driveGo} ↗</a></p> : !st.drive ? <p className="meta">{t.off}</p> : !st.open ? <p className="meta">{t.closed}</p> : <>
         <div className="mdrop sm" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
           {t.drop} <button type="button" className="linkish" onClick={() => pick.current?.click()}>{t.pick}</button> · <span className="meta">{t.dropD}</span>
           <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
