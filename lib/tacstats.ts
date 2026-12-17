@@ -139,6 +139,10 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
   const fileEnd = Math.max(0, ...objs.map((o) => o.t1));
 
   // Who launched each weapon: Parent=, or the nearest aircraft at launch (within 300 m).
+  // Not an aircraft sitting on the ground, and not when a ground unit or a ship is nearer: that is a
+  // launch from the ground (Day 6 of Silent Strait: an AIM-120 from a NASAMS next to a parked UH-60L).
+  const surface = objs.filter((o) => (o.kind === "ground" || o.kind === "ship") && o.t.length);
+  const parked = (o: Obj, t: number) => (propAt(o, "AGL", t) ?? posAt(o, t)?.z ?? 99) < 5 && velAt(o, t, 2).gs < 2;
   const shooter = new Map<string, Obj>();
   for (const w of weapons) {
     let s = w.parent ? a.objects.get(w.parent) : undefined;
@@ -149,8 +153,9 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
         if (w.t0 < o.t0 - 1 || w.t0 > o.t1 + 1) continue;
         const q = posAt(o, w.t0); if (!q) continue;
         const d = dist3(p, q);
-        if (d < bd) { bd = d; best = o; }
+        if (d < bd && !parked(o, w.t0)) { bd = d; best = o; }
       }
+      if (best && surface.some((o) => w.t0 >= o.t0 - 1 && w.t0 <= o.t1 + 1 && (() => { const q = posAt(o, w.t0); return !!q && dist3(p, q) < bd; })())) best = undefined;
       s = best;
     }
     if (s) shooter.set(w.id, s);
