@@ -1,7 +1,7 @@
 import { readSession } from "@/lib/revoke";
 import { NextResponse, type NextRequest } from "next/server";
 import { ftpReady, fileStream, safePath } from "@/lib/ftp";
-import { driveReady, driveFile, isPubsFolder } from "@/lib/gdrive";
+import { driveReady, driveCheck, isPubsFolder } from "@/lib/gdrive";
 import { dbReady } from "@/lib/db";
 import { cadetSees, canPublish, hiddenIn } from "@/lib/pubs";
 import { canSee, dirsOf, extOf, INLINE } from "@/lib/hangar";
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     if (q.get("src") === "drive") {
       if (!driveReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
       const id = q.get("path") ?? "";
-      const f = await driveFile(id, async (dirs) => {
+      const f = await driveCheck(id, async (dirs) => {
         if (!canSee(dirs, s.level)) return false;
         if (!dirs.length || !isPubsFolder(dirs[0])) return true;
         if (!dbReady()) return s.level !== "cadet";
@@ -47,7 +47,13 @@ export async function GET(req: NextRequest) {
         if (s.level !== "cadet") return true;
         return cadetSees(id, dirs.slice(1).join("/"), (k) => !!rows.find((r) => r.driveId === k)?.cadets);
       });
-      return f ? send(f.body, f.name) : NextResponse.json({ error: "not found" }, { status: 404 });
+      if (!f) return NextResponse.json({ error: "not found" }, { status: 404 });
+      // Tommy, 17/12/2026: through the site every file used up Vercel's free traffic. After the
+      // checks above the browser goes to Google: the viewer (?inline=1) or the download.
+      const links = await import("@/lib/drive-links");
+      const doc = f.mimeType.startsWith("application/vnd.google-apps.");
+      const to = q.get("inline") === "1" ? links.driveViewUrl(id, doc ? `${f.name}.pdf` : f.name) : doc ? links.driveFileUrl(id) : links.driveDownloadUrl(id);
+      return NextResponse.redirect(to, { status: 302, headers: { "Cache-Control": "private, no-store" } });
     }
     if (!ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
     const p = safePath(q.get("path") ?? "");

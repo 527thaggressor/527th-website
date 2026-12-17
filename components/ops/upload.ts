@@ -1,31 +1,27 @@
 "use client";
-// Uploads a file to the Hangar FTP through the site, in 3.5 MB pieces (the hosting's
-// body limit), creating the folder first. Used by Crea evento, debrief and meetings.
-const CHUNK = 3_500_000;
-const api = (op: string, dir: string, name: string, extra = "") => `/api/zone/admin/ftp?op=${op}&dir=${encodeURIComponent(dir)}&name=${encodeURIComponent(name)}${extra}`;
+// Uploads a file straight from the browser to the 527th Google Drive (Tommy, 17/12/2026): the site
+// only asks Google for an upload address (app/api/zone/drive/upload), the file itself never passes
+// through Vercel. The folder (e.g. Operazioni/<evento>/File) is created under the Hangar if missing.
+// Used by Crea evento, debrief, post-mission and meetings. Returns "drive:<id>" (lib/drive-links.ts).
 export const cleanName = (n: string) => n.replace(/[\\/\x00-\x1f]+/g, "_").slice(0, 180) || "file";
 
-export async function ensureDir(dir: string) {
-  const parts = dir.split("/").filter(Boolean);
-  if (!parts.length) return;
-  await fetch(api("mkdir", parts.slice(0, -1).join("/"), parts[parts.length - 1]), { method: "POST" }).catch(() => null);
-}
-
-/** Returns the FTP path, or throws "forbidden" | "off" | "failed". */
+/** Returns the stored path ("drive:<id>"), or throws "forbidden" | "off" | "failed". */
 export async function uploadFile(dir: string, f: File, onProgress?: (done: number) => void): Promise<string> {
-  await ensureDir(dir);
   const name = cleanName(f.name);
-  let off = 0;
-  do {
-    const body = f.slice(off, Math.min(f.size, off + CHUNK));
-    const extra = `&offset=${off}${off + body.size >= f.size ? "&last=1&replace=1" : ""}`;
-    let r = await fetch(api("chunk", dir, name, extra), { method: "POST", body }).catch(() => null);
-    if (r?.status === 403) throw new Error("forbidden");
-    if (r?.status === 503) throw new Error("off");
-    if (!r || !r.ok) r = await fetch(api("chunk", dir, name, extra), { method: "POST", body }).catch(() => null);
-    if (!r || !r.ok) throw new Error("failed");
-    off = (await r.json()).size;
-    onProgress?.(off);
-  } while (off < f.size);
-  return `${dir}/${name}`;
+  const r = await fetch("/api/zone/drive/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dir, name, mime: f.type || "application/octet-stream", size: f.size }) }).catch(() => null);
+  if (r?.status === 401 || r?.status === 403) throw new Error("forbidden");
+  if (r?.status === 503) throw new Error("off");
+  const url = r?.ok ? ((await r.json()) as { url?: string }).url : undefined;
+  if (!url) throw new Error("failed");
+  const id = await new Promise<string>((done, fail) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", url);
+    x.setRequestHeader("Content-Type", f.type || "application/octet-stream");
+    x.upload.onprogress = (e) => onProgress?.(e.loaded);
+    x.onload = () => { try { const j = JSON.parse(x.responseText) as { id?: string }; if (x.status < 300 && j.id) done(j.id); else fail(new Error("failed")); } catch { fail(new Error("failed")); } };
+    x.onerror = () => fail(new Error("failed"));
+    x.send(f);
+  });
+  onProgress?.(f.size);
+  return `drive:${id}`;
 }

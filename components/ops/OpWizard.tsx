@@ -188,10 +188,10 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
       setUp((u) => ({ ...u, [fid]: "0%" }));
       try {
         const path = await uploadFile(dir, f, (n) => setUp((u) => ({ ...u, [fid]: `${Math.round((100 * n) / f.size)}%` })));
-        const file: EvFile = { id: fid, name: f.name, vis, slot, src: "ftp", path, size: f.size, folder: "file", by: me?.name, at: new Date().toISOString() };
+        const file: EvFile = { id: fid, name: f.name, vis, slot, src: "drive", path, size: f.size, folder: "file", by: me?.name, at: new Date().toISOString() };
         setD((x) => ({ ...x, files: [...x.files.filter((o) => !(slot && o.slot === slot)), file] }));
         setUp((u) => { const { [fid]: _, ...rest } = u; return rest; });
-      } catch (e) { setUp((u) => ({ ...u, [fid]: `${f.name}: ${(e as Error).message === "off" ? "FTP" : w.err}` })); }
+      } catch (e) { setUp((u) => ({ ...u, [fid]: `${f.name}: ${(e as Error).message === "off" ? "Google Drive" : w.err}` })); }
     }
   };
   const setFile = (fid: string, p: Partial<EvFile>) => set({ files: d.files.map((f) => (f.id === fid ? { ...f, ...p } : f)) });
