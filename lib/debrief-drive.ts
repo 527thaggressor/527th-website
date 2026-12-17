@@ -1,7 +1,7 @@
 // Database side of the Drive copy of the debriefs (texts in lib/debrief-doc.ts).
 // Each copy is remembered as an event item of kind "drive": ref = the debrief's
 // item id (or "summary"), data = the Google Doc, the attachments copied, the last
-// error. A copy that fails is tried again by the sync every 10 minutes (driveJob).
+// error. A copy that fails is tried again by the sync every 2 hours (driveJob).
 import type { Debrief, BravoZulu, Intel } from "./debrief.ts";
 import { debriefHtml, summaryHtml, debriefPath, docName, summaryName, type DocEvent, type DocFile, type DocFlight } from "./debrief-doc.ts";
 import { driveWriteReady } from "./drive-write.ts";

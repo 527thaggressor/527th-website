@@ -75,18 +75,37 @@ async function savedMembers(): Promise<Member[]> {
   } catch { return []; }
 }
 
-export async function guildMembers(opts: { live?: boolean } = {}): Promise<{ guild: string; members: Member[] }> {
-  const token = process.env.DISCORD_BOT_TOKEN, guild = process.env.DISCORD_GUILD_ID;
-  if (!token || !guild) return { guild: "", members: [] };
+// The whole member list is about 160 KB: kept in the Vercel cache it cost ~20 read units at every
+// page (Runtime Cache Reads, Tommy 17/12/2026). Each server keeps it in memory for an hour instead,
+// as the cache did; a request that finds it older asks Discord once for everybody.
+const MEMBERS_MS = 3_600_000;
+let memMembers: { at: number; guild: string; members: Member[] } | null = null;
+let fetching: Promise<{ guild: string; members: Member[] }> | null = null;
+
+async function fetchMembers(token: string, guild: string, live: boolean): Promise<{ guild: string; members: Member[] }> {
   try {
     const r = await fetch(`https://discord.com/api/v10/guilds/${guild}/members?limit=1000`, {
       headers: { Authorization: `Bot ${token}` },
-      ...(opts.live ? { cache: "no-store" } : { next: { revalidate: 3600 } }),
+      // No Vercel cache: the copy stays in memory. "no-store" only for the live reads, because in a
+      // page it would turn off its static copy (ISR).
+      ...(live ? { cache: "no-store" } : {}),
     } as RequestInit);
     if (r.ok) {
       const members = (await r.json()) as Member[];
-      if (members.length || opts.live) return { guild, members };
+      if (members.length) memMembers = { at: Date.now(), guild, members };
+      if (members.length || live) return { guild, members };
     }
   } catch { /* Discord down: use the saved copy */ }
-  return { guild, members: opts.live ? [] : await savedMembers() };
+  if (live) return { guild, members: [] };
+  if (memMembers?.guild === guild) return { guild, members: memMembers.members };   // older than an hour, still better than nothing
+  return { guild, members: await savedMembers() };
+}
+
+export async function guildMembers(opts: { live?: boolean } = {}): Promise<{ guild: string; members: Member[] }> {
+  const token = process.env.DISCORD_BOT_TOKEN, guild = process.env.DISCORD_GUILD_ID;
+  if (!token || !guild) return { guild: "", members: [] };
+  if (opts.live) return fetchMembers(token, guild, true);
+  if (memMembers?.guild === guild && Date.now() - memMembers.at < MEMBERS_MS) return { guild, members: memMembers.members };
+  fetching ??= fetchMembers(token, guild, false).finally(() => { fetching = null; });
+  return fetching;
 }
