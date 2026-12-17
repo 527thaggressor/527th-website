@@ -249,3 +249,13 @@ test("a missile launched from the ground next to a parked helicopter is not the 
   const st = analyzeAcmi(parseAcmi(txt), "day6.acmi");
   assert.equal(st.launches.length, 0);
 });
+
+test("a slow helicopter hop (under 23 kt) is a sortie with its landing (Day 6, 17/12)", () => {
+  // On the ground until 100, a 60 s hop at 5 m/s and 30 m, on the ground again until 300.
+  const hop: Track = (t) => (t < 100 ? [0, 0, 3] : t > 160 ? [300, 0, 3] : [(t - 100) * 5, 0, 3 + 27 * Math.sin(((t - 100) / 60) * Math.PI)]);
+  const txt = acmi([{ id: "401", props: "Type=Air+Rotorcraft,Name=UH-60L,Pilot=ienatom,Color=Blue,Coalition=Enemies", track: hop, t0: 0, t1: 300,
+    extra: (t) => { const p = hop(t)!; return `,AGL=${p[2].toFixed(2)}`; } }], [], 300);
+  const st = analyzeAcmi(parseAcmi(txt), "hop.acmi");
+  assert.equal(st.sorties.length, 1);
+  assert.equal(st.sorties[0].end, "landed");
+});
