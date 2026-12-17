@@ -31,12 +31,12 @@ export async function GET(req: NextRequest) {
     return new NextResponse(Buffer.from(body), { headers: { ...NO_STORE, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="527th-presenze-medaglie-${new Date().toISOString().slice(0, 10)}.xlsx"` } });
   }
   const { backupReady, backupUrl, backupInfo } = await import("@/lib/sheets-backup");
-  const [master, pilots, news, log, names, backup, pending] = await Promise.all([
-    pm.masterInfo(), pm.readPm(), pm.unseenNews().catch(() => []), pm.readLog(), pm.tacNames().catch(() => []), backupInfo().catch(() => null), toConfirm().catch(() => []),
+  const [master, pilots, news, log, names, backup, pending, checks] = await Promise.all([
+    pm.masterInfo(), pm.readPm(), pm.unseenNews().catch(() => []), pm.readLog(), pm.tacNames().catch(() => []), backupInfo().catch(() => null), toConfirm().catch(() => []), pm.rankChecks().catch(() => []),
   ]);
   const ign = await pm.ignoredEvents().catch(() => ({} as Awaited<ReturnType<typeof pm.ignoredEvents>>));
   const ignored = Object.entries(ign).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.date.localeCompare(a.date));
-  return NextResponse.json({ master, pilots, news, log, names, pending, ignored, canImport: ADMIN.includes(s.level),
+  return NextResponse.json({ master, pilots, news, log, names, pending, ignored, checks, canImport: ADMIN.includes(s.level),
     backup: { ready: backupReady(), url: backupUrl(), last: backup } }, { headers: NO_STORE });
 }
 
@@ -85,6 +85,8 @@ export async function POST(req: NextRequest) {
       const rest = { att, since, grounded: typeof b.grounded === "boolean" ? b.grounded : undefined, name: clip(b.name, 100) || undefined, modex: typeof b.modex === "string" ? clip(b.modex, 16) : undefined, note: clip(b.note, 280) };
       const r = await pm.editPilot(key, { ...rest, manual: askMedals ? undefined : manual }, s.name);
       if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.error === "not-found" ? 404 : 400 });
+      // A date set by hand settles "Date da controllare" and becomes the first one.
+      if (since && old && since !== old.since) await pm.rankChecked(key, since).catch(() => {});
       if (old) {
         const cols = (["squadron", "jatf", "food"] as const).filter((c) => att[c] !== undefined && att[c] !== old.att[c]);
         const label = { squadron: "527th", jatf: "JATF", food: "Food" } as const;
@@ -123,6 +125,14 @@ export async function POST(req: NextRequest) {
       }
       await pm.ignoreEvent(ev, b.act === "ignore", s.name);
       await audit(s, { section: "presenze", action: b.act === "ignore" ? "event-ignore" : "event-unignore", target: ev.title, targetId: id, before: b.act === "ignore" ? "da confermare" : "ignorata", after: b.act === "ignore" ? "ignorata" : "da confermare" });
+      return done();
+    }
+    if (b.act === "rank-ok") {
+      const key = clip(b.key, 64);
+      const old = (await pm.readPm()).find((p) => p.key === key);
+      if (!old) return NextResponse.json({ error: "not-found" }, { status: 404 });
+      await pm.rankChecked(key);
+      await audit(s, { section: "presenze", action: "rank-ok", target: old.name, targetId: old.discordId ?? key, after: `membro da ${old.since || "—"} confermato` });
       return done();
     }
     if (b.act === "seen") { await pm.markSeen(); await audit(s, { section: "presenze", action: "pm-seen" }); return done(); }

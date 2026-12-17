@@ -60,10 +60,13 @@ export function monthsIn(since: string, on = today()): number {
 
 /** Every ribbon the formulas give (all levels, as the sheet ticks them). */
 export function autoAwards(since: string, att: { squadron: number; jatf: number; food: number }, on = today()): string[] {
+  // No "Membro da" = still a cadet (Tommy 17/12/2026): attendance counts, medals wait for the promotion.
+  if (!ymd(since)) return [];
   const out: string[] = [];
   const mo = monthsIn(since, on);
-  if (ymd(since)) {
-    if (mo > 0) out.push("cadet-2");
+  {
+    // Cadetto from the day of the promotion, until Aggressor replaces it at six months.
+    out.push("cadet-2");
     if (mo >= 6) out.push("aggressor");
     for (let y = 1; y <= 9; y++) if (mo / 12 >= y) out.push(`aggressor-year-${y}`);
   }
