@@ -11,6 +11,7 @@ import { seatOf } from "./crew.ts";
 import { gradeLanding, runwayOf, tdzOf, isImpact, type RunwayLanding } from "./landing.ts";
 import { slideDir, slideLevel, heliApproach } from "./heli.ts";
 import { readCircuit } from "./circuit.ts";
+import { nearAirbase } from "./runways.ts";
 import { withDefaults, num, type Params } from "./stats-params.ts";
 import { toShip } from "./ship-frame.ts";
 
@@ -86,6 +87,8 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       // Files imported before 17/12: a "landing" into the ground from above is a crash (Tommy 17/12).
       const impact = !!s.land && !s.land.carrier && isImpact(s.land.fpm, HELO_AC.test(s.ac), P);
       if (impact) s = { ...s, end: "crash", land: undefined };
+      // A plane that stops away from any runway or airport didn't land (Tommy 17/12): no landing.
+      else if (s.land && !s.land.carrier && !s.land.hl && !HELO_AC.test(s.ac) && !runwayOf(s.land) && s.land.u !== undefined && s.land.v !== undefined && !nearAirbase(s.land.u, s.land.v, 4500, s.land.ll)) s = { ...s, land: undefined };
       log.sorties.push({ e, p, ac: acName(s.ac), task: m.task(id), t0: s.t0, dur: s.dur, end: s.end, ff, aa: sum("aa"), ag: sum("ag"), ship: sum("ship"), helo: sum("aa", (x) => !!x.helo), sead: sum("ag", (x) => !!x.sead),
         maxAlt: s.maxAlt, maxMach: s.maxMach, maxG: s.maxG, gEst: s.gEst, aar: s.refuels.length, aarMax: Math.max(0, ...s.refuels.map((r) => r.contact)),
         ...(s.land ? { land: { fpm: s.land.fpm, g: s.land.g, carrier: s.land.carrier } } : {}) });

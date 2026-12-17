@@ -127,3 +127,13 @@ test("into the ground from above is a crash, not a landing (Tommy 17/12)", async
   assert.equal(l.landings.filter((x) => x.id === id).length, 0);
   assert.ok(l.sorties.some((x) => x.end === "crash" && x.t0 === s.t0 && !x.land));
 });
+
+test("a plane stopping away from any runway or airport didn't land (Tommy 17/12)", async () => {
+  const { demoMissions } = await import("./demo-stats.ts");
+  const members = [{ id: "a", name: "Alpha" }, { id: "b", name: "Bravo" }, { id: "c", name: "Charlie" }];
+  const ms = demoMissions(members, Date.parse("2026-12-08T00:00:00Z"));
+  const s = ms.flatMap((m) => m.stats.sorties).find((x) => x.land && !x.land.carrier && x.land.path && !x.land.hl)!;
+  delete s.land!.rw; s.land!.u = 5e6; s.land!.v = 5e6; s.land!.ll = [0, 0];
+  const l = buildLog(ms, members);
+  assert.equal(l.landings.filter((x) => x.id === s.id).length, 0);
+});
