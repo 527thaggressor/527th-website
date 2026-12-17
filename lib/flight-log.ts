@@ -109,7 +109,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
     for (const x of moments) {
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      const crew = crewOf(x.pilot, acOf(x.pilot));
+      const crew = crewOf(x.pilot, x.ac ?? acOf(x.pilot));
       if ((x.kind === "aa" || x.kind === "ag" || x.kind === "ship") && !x.tk) {
         const k: LogKill = { e, p, at: x.at, kind: x.kind, share: x.share ?? 1, target: x.target ?? "", victim: x.targetPilot, victimId: who(x.targetPilot) || undefined, weapon: x.weapon && weaponName(x.weapon), dist: x.dist, tAlt: x.tAlt, helo: x.helo, sead: x.sead };
         log.kills.push(k, ...crew.map((c) => ({ ...k, p: c.q, crew: true })));
