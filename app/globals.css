@@ -2008,3 +2008,10 @@ input[type=checkbox]:not(.pswitch):not(.navt):focus-visible{outline:2px solid va
 .nodl .meta{font-size:13px}
 /* NOTAM for several files (Tommy 17/12/2026): the tick before each file in Gestisci pubblicazioni. */
 .pman .ptn .ptck{flex:none;margin:0;accent-color:var(--red);cursor:pointer}
+
+/* Scarica cartella in Pubblicazioni (Tommy 17/12/2026, anteprima scarica-cartella-v1): apre la cartella su Drive. */
+.pubs summary .pzip{position:relative;flex:none;gap:6px;margin:0 0 0 12px;align-self:center;text-transform:none;letter-spacing:0}
+.pubs .psub>summary .pzip{margin-left:auto;height:24px;padding:0 9px;font-size:13px}
+.pztip{display:none;position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:290px;padding:8px 10px;background:var(--bg);border:1px solid var(--red);border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.6);color:#fff;font:400 13px/1.4 var(--text);white-space:normal;text-align:left;pointer-events:none}
+@media (hover:hover){.pzip:hover .pztip,.pzip:focus-visible .pztip{display:block}}
+@media (max-width:560px){.pzip .pzl{display:none}.pubs summary .pzip{padding:0 8px}}

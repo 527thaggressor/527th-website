@@ -17,11 +17,11 @@ export const PX = {
   it: { title: "Pubblicazioni", lead: "Manuali, procedure e documenti della squadriglia.", off: "Le Pubblicazioni hanno bisogno del Drive e del database del sito.", err: "Non riesco a leggere le Pubblicazioni: riprova tra poco.", none: "Ancora niente qui: le pubblicazioni arrivano dalla cartella Hangar › Pubblicazioni del Drive.",
     open: "Apri", rev: "Revisione", released: "Uscita", read: "Hai letto {n} paragrafi su {t}", files: "file", other: "Altri file", front: "Frontespizio",
     doc: "Documento", docT: "Titolo", code: "Codice", uploaded: "Caricato", pdf: "Scarica il PDF completo", revs: "Revisioni", hl: "Evidenzia le modifiche dell'ultima versione",
-    nuovo: "NUOVO", nuovo1: "1 nuovo", nuovi: "{n} nuovi", who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", emptyDir: "Ancora niente qui.", hiddenTag: "NASCOSTA", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
+    nuovo: "NUOVO", nuovo1: "1 nuovo", nuovi: "{n} nuovi", who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", emptyDir: "Ancora niente qui.", hiddenTag: "NASCOSTA", zipTop: "Scarica cartella", zipSub: "Scarica", zipTip: "La cartella si apre su Google Drive. Premere «Scarica tutto» per ricevere tutti i file in un unico ZIP.", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
   en: { title: "Publications", lead: "The squadron's manuals, procedures and documents.", off: "Publications need the site's Drive and database.", err: "Couldn't read the Publications: try again shortly.", none: "Nothing here yet: publications come from the Hangar › Pubblicazioni folder on Drive.",
     open: "Open", rev: "Revision", released: "Released", read: "You read {n} of {t} paragraphs", files: "files", other: "Other files", front: "Front matter",
     doc: "Document", docT: "Title", code: "Code", uploaded: "Uploaded", pdf: "Download the full PDF", revs: "Revisions", hl: "Highlight the changes of the latest version",
-    nuovo: "NEW", nuovo1: "1 new", nuovi: "{n} new", who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", emptyDir: "Nothing here yet.", hiddenTag: "HIDDEN", gone: "This page is gone: maybe it changed with a new revision." },
+    nuovo: "NEW", nuovo1: "1 new", nuovi: "{n} new", who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", emptyDir: "Nothing here yet.", hiddenTag: "HIDDEN", zipTop: "Download folder", zipSub: "Download", zipTip: "The folder opens on Google Drive. Press «Download all» to get every file in a single ZIP.", gone: "This page is gone: maybe it changed with a new revision." },
 };
 type Lx = (typeof PX)["it"];
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
@@ -32,7 +32,9 @@ export const fileUrl = (id: string, inline = false) => `/api/zone/files/download
 
 export type PubFile = HangarFile & { cadets: boolean; word: boolean; classified?: boolean; hidden?: boolean };
 export type PubBook = { key: string; driveId: string; at?: string; title: string; code: string; rev: string; date: string; dir: string; name: string; receipts: boolean; cadets: boolean; classified?: boolean; hidden?: boolean; parts: { sid: string; title: string; n: number; chapters: { sid: string; title: string }[] }[]; pdf: string | null; first: string | null; pages: number; read: number };
-export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean; hidden?: boolean }[]; dirIds?: Record<string, string>; manage: boolean; staff: boolean; write: boolean;
+export type PubIndex = { folder: { id: string; url: string } | null; books: PubBook[]; files: PubFile[]; dirs: { path: string; cadets: boolean; hidden?: boolean }[]; dirIds?: Record<string, string>;
+  /** Folders I may download whole, path → Drive id (only where I see everything inside). */
+  zip?: Record<string, string>; manage: boolean; staff: boolean; write: boolean;
   /** For the publishers: next NOTAM number, the channel, the NOTAM of each file (Tommy 14/12/2026). */
   notam?: { next: string; ch: { id: string; name: string; cadets: boolean } | null; byFile: Record<string, { ref: string; temp: boolean; cancelled: string | null }[]> } | null };
 
@@ -198,10 +200,15 @@ function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
 
 // Blocchi apribili del sito (Tommy 11/12): capitolo = sezione (.foldh), sottocartella = gruppo (.fold);
 // il numero solo se il blocco contiene direttamente i file, non se ha sottocartelle.
-function Section({ name, n, crumb, open, sub, fresh, hid, children }: { name: string; n?: number; crumb?: string; open?: boolean; sub?: boolean; fresh?: string; hid?: string; children: React.ReactNode }) {
+function Section({ name, n, crumb, open, sub, fresh, hid, zip, children }: { name: string; n?: number; crumb?: string; open?: boolean; sub?: boolean; fresh?: string; hid?: string; zip?: { url: string; label: string; tip: string }; children: React.ReactNode }) {
   return (
     <details className={sub ? "psub fold" : "psec foldh"} open={open}>
-      <summary><span>{name}</span>{n !== undefined && <span className="fold-n">{n}</span>}{fresh && <span className="ntag">{fresh}</span>}{hid && <span className="ntag pthid">{hid}</span>}{crumb && <span className="pcrumb meta">{crumb}</span>}</summary>
+      <summary><span>{name}</span>{n !== undefined && <span className="fold-n">{n}</span>}{fresh && <span className="ntag">{fresh}</span>}{hid && <span className="ntag pthid">{hid}</span>}{crumb && <span className="pcrumb meta">{crumb}</span>}
+        {/* Scarica cartella (Tommy 17/12/2026): Drive makes the ZIP; the click must not open or close the section. */}
+        {zip && <a className="btn s o pzip" href={zip.url} target="_blank" rel="noopener noreferrer" aria-label={`${zip.label}: ${name}`} onClick={(e) => e.stopPropagation()}>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M8 2v8M4.5 6.8 8 10.3l3.5-3.5M2.5 13.5h11" /></svg><span className="pzl">{zip.label}</span><span className="pztip" role="tooltip">{zip.tip}</span>
+        </a>}
+      </summary>
       <div className="pbody">{children}</div>
     </details>
   );
@@ -216,8 +223,10 @@ function Folder({ path, d, L, lang, onView, mark }: { path: string; d: PubIndex;
   const top = !path.includes("/");
   const n = subs.length || !total ? undefined : here.length;
   const fresh = d.files.filter((f) => (f.dir === path || f.dir.startsWith(`${path}/`)) && isFresh(f.date)).length;
+  const zid = d.zip?.[path];
+  const zip = zid ? { url: `https://drive.google.com/drive/folders/${encodeURIComponent(zid)}`, label: top ? L.zipTop : L.zipSub, tip: L.zipTip } : undefined;
   return (
-    <Section name={name} n={n} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} hid={d.dirs.find((x) => x.path === path)?.hidden ? L.hiddenTag : undefined} sub={!top} fresh={fresh ? (fresh === 1 ? L.nuovo1 : fill(L.nuovi, { n: fresh })) : undefined}
+    <Section name={name} n={n} zip={zip} crumb={top ? `Drive › Pubblicazioni › ${name}` : undefined} hid={d.dirs.find((x) => x.path === path)?.hidden ? L.hiddenTag : undefined} sub={!top} fresh={fresh ? (fresh === 1 ? L.nuovo1 : fill(L.nuovi, { n: fresh })) : undefined}
       open={!!mark && d.files.some((f) => mark.has(f.path) && (f.dir === path || f.dir.startsWith(`${path}/`)))}>
       {subs.map((s) => <Folder key={s} path={s} d={d} L={L} lang={lang} onView={onView} mark={mark} />)}
       {here.length > 0 && <Files list={here} onView={onView} lang={lang} L={L} mark={mark} />}
