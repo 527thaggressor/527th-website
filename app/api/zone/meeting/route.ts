@@ -136,8 +136,8 @@ export async function POST(req: NextRequest) {
       case "action-done": { ed(); const a = await it.getItem<Action>(clip(b.id, 40)); if (a?.event === id) await it.updateItem(a.id, { ...a.data, done: !a.data.done }); return ok(); }
       case "notes": { ed(); await it.deleteItems(id, ["notes"]); await it.addItem(id, "notes", s.id, { text: clip(b.text, 20000) }); return ok(); }
       case "doc": {   // anyone may add documents (before and after)
-        const f = b.file ?? {}; if (typeof f.path !== "string" || !f.path.startsWith("Riunioni/") || /\.\./.test(f.path)) break;
-        await it.addItem(id, "post", s.id, { files: [{ id: Math.random().toString(36).slice(2, 9), name: clip(f.name, 200), path: clip(f.path, 400), size: Number(f.size) || undefined, vis: "all", src: "ftp", folder: "post", by: s.name }] }); return ok();
+        const f = b.file ?? {}; if (typeof f.path !== "string" || !(f.path.startsWith("Riunioni/") || /^drive:[\w-]+$/.test(f.path)) || /\.\./.test(f.path)) break;
+        await it.addItem(id, "post", s.id, { files: [{ id: Math.random().toString(36).slice(2, 9), name: clip(f.name, 200), path: clip(f.path, 400), size: Number(f.size) || undefined, vis: "all", src: f.path.startsWith("drive:") ? "drive" : "ftp", folder: "post", by: s.name }] }); return ok();
       }
     }
   } catch { return NextResponse.json({ error: "forbidden" }, { status: 403 }); }

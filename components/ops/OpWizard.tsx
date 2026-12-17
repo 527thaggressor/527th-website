@@ -4,6 +4,7 @@
 // Quando e dove → Chi partecipa → Ordine del giorno → Documenti → Pubblica.
 // The whole width is the form; the preview is only in the last step.
 import { DropPick } from "@/components/DropPick";
+import { HANGAR_FOLDER_URL } from "@/lib/drive-links";
 import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import { ALL_AIRCRAFT, MAPS, PARTICIPANT_ROLES, SQUAD_ONLY, TESTERS, AIRCRAFT_GROUPS, mapName } from "@/lib/dcs";
@@ -130,6 +131,9 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const folder = meeting ? meetingFolder(d.title, d.date || ev.date) : eventFolder(d.title || ev.title, d.kind === "campaign" && d.campaign.name ? d.campaign : undefined);
   const ok = !!((d.title || (d.kind === "campaign" && d.campaign.name)) && d.date && d.time);
   const staffMe = !!me && STAFF.includes(me.level);
+  // Uploads through the site: officers and warrants only (Tommy, 17/12/2026: Vercel's free traffic).
+  // The others put the files in the Hangar on Google Drive.
+  const driveNote = <p className="meta">{lang === "en" ? "Upload the files to the Hangar folder on Google Drive." : "Carica i file nella cartella dell'Hangar su Google Drive."} <a className="btn s o" href={HANGAR_FOLDER_URL} target="_blank" rel="noopener noreferrer">{lang === "en" ? "Open the folder on Google Drive" : "Apri la cartella su Google Drive"} ↗</a></p>;
   // Referents of an allied group start joint events as drafts; collaborators open the events they edit (the server checks).
   if (me && !staffMe && !me.ref && !hasQ) return <p className="meta">{labels.staffOnly}</p>;
   const draftOnly = !!me && !staffMe && !pub;
@@ -184,10 +188,10 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
       setUp((u) => ({ ...u, [fid]: "0%" }));
       try {
         const path = await uploadFile(dir, f, (n) => setUp((u) => ({ ...u, [fid]: `${Math.round((100 * n) / f.size)}%` })));
-        const file: EvFile = { id: fid, name: f.name, vis, slot, src: "ftp", path, size: f.size, folder: "file", by: me?.name, at: new Date().toISOString() };
+        const file: EvFile = { id: fid, name: f.name, vis, slot, src: "drive", path, size: f.size, folder: "file", by: me?.name, at: new Date().toISOString() };
         setD((x) => ({ ...x, files: [...x.files.filter((o) => !(slot && o.slot === slot)), file] }));
         setUp((u) => { const { [fid]: _, ...rest } = u; return rest; });
-      } catch (e) { setUp((u) => ({ ...u, [fid]: `${f.name}: ${(e as Error).message === "off" ? "FTP" : w.err}` })); }
+      } catch (e) { setUp((u) => ({ ...u, [fid]: `${f.name}: ${(e as Error).message === "off" ? "Google Drive" : w.err}` })); }
     }
   };
   const setFile = (fid: string, p: Partial<EvFile>) => set({ files: d.files.map((f) => (f.id === fid ? { ...f, ...p } : f)) });
@@ -649,20 +653,21 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
           <div key={s} className={`opslot s-${s}`}>
             <b>{T.slot[s]}</b>
             {f ? <span>{f.name} <small className="meta">{kb(f.size)}</small></span> : <span className="meta">—</span>}
-            <DropPick lang={lang} inline label={f ? w.replace : w.pick} onFiles={(fs) => addFiles(fs, s)} />
+            {staffMe && <DropPick lang={lang} inline label={f ? w.replace : w.pick} onFiles={(fs) => addFiles(fs, s)} />}
             {f && <button type="button" className="x" aria-label={w.remove} onClick={() => set({ files: d.files.filter((o) => o.id !== f.id) })}>×</button>}
           </div>
         );
       })}
     </div>
     {restricted && <p className="meta">🔒 {w.sideLocked}</p>}
+    {!staffMe && driveNote}
     </div>
   </>;
   const filesBox = <>
     <div className="gsec" data-guide="wiz-files/files">
     <p className="wlab">{w.files}</p>
     <p className="meta">{w.filesD}</p>
-    <DropPick lang={lang} label={w.pick} multiple onFiles={(fs) => addFiles(fs)} />
+    {staffMe ? <DropPick lang={lang} label={w.pick} multiple onFiles={(fs) => addFiles(fs)} /> : driveNote}
     {progress}
     <ul className="opfiles">{d.files.filter((f) => !f.slot).map(fileRow)}</ul>
     <p className="meta">📁 Hangar › {folder}</p>
@@ -724,7 +729,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   </div>;
   const stepDocs = <div className="gsec" data-guide="wiz-meeting/docs">
     <p className="meta">{w.docsD}</p>
-    <DropPick lang={lang} label={w.pick} multiple onFiles={(fs) => addFiles(fs)} />
+    {staffMe ? <DropPick lang={lang} label={w.pick} multiple onFiles={(fs) => addFiles(fs)} /> : driveNote}
     {progress}
     <ul className="opfiles">{d.files.map(fileRow)}</ul>
     <p className="meta">📁 Hangar › {folder}</p>

@@ -35,6 +35,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     open = sideOpen(op, stored.event.date, sib);
   }
   if (!canOpen(f, coal, open, all)) return NextResponse.json({ error: "classified" }, { status: 403 });
+  // Uploaded to Google Drive (Tommy, 17/12/2026): the browser goes to Google, the file never passes through Vercel.
+  const links = await import("@/lib/drive-links");
+  const did = links.drivePathId(f.path);
+  if (did) return NextResponse.redirect(req.nextUrl.searchParams.get("inline") === "1" ? links.driveViewUrl(did, f.name) : links.driveDownloadUrl(did), { status: 302, headers: { "Cache-Control": "private, no-store" } });
   const { ftpReady, fileStream, safePath } = await import("@/lib/ftp");
   if (!ftpReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const p = safePath(f.path);

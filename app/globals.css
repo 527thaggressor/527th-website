@@ -989,6 +989,10 @@ dialog.login .lnote a{color:var(--ink)}
 .hlist li a b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hlist li a:hover b{color:var(--red)}
 .hlist li.hdir{grid-template-columns:1fr}
+.hlist li .hname{display:flex;align-items:center;gap:10px;min-width:0}
+.hlist li .hname b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+.hlist li .hname .dcsend{flex:none;display:inline-block;text-decoration:none;color:var(--grey)}
+.hlist li .hname .dcsend:hover{border-color:var(--red)}
 .hlist li.hdir button{background:none;border:0;padding:0;text-align:left;color:var(--ink);cursor:pointer;font:inherit}
 .hlist li.hdir button:hover b{color:var(--red)}
 @media (max-width:640px){.hlist li{grid-template-columns:1fr auto auto auto;gap:8px}.hlist li>span:last-child{display:none}}
@@ -2002,3 +2006,5 @@ input[type=checkbox]:not(.pswitch):not(.navt):focus-visible{outline:2px solid va
 .nodl .ext{flex:none;width:44px;height:52px;display:grid;place-items:center;border:1px solid #8a8d96;border-radius:2px;font:700 12px var(--display);color:var(--ink);text-transform:uppercase}
 .nodl b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nodl .meta{font-size:13px}
+/* NOTAM for several files (Tommy 17/12/2026): the tick before each file in Gestisci pubblicazioni. */
+.pman .ptn .ptck{flex:none;margin:0;accent-color:var(--red);cursor:pointer}

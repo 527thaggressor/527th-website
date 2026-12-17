@@ -22,7 +22,7 @@ export const ACTION_LABEL: Record<string, L> = {
   "loc-set": { it: "posizione sulla mappa", en: "map position" }, "loc-ask": { it: "posizione chiesta", en: "position asked" }, "loc-cancel": { it: "richiesta posizione annullata", en: "position request cancelled" },
   "loc-remove": { it: "tolto dalla mappa", en: "removed from the map" }, "loc-ok": { it: "posizione confermata", en: "position confirmed" }, "loc-no": { it: "posizione rifiutata", en: "position refused" },
   "file-upload": { it: "file caricato", en: "file uploaded" }, "file-replace": { it: "file sostituito", en: "file replaced" }, "file-rename": { it: "file rinominato", en: "file renamed" },
-  "file-delete": { it: "file eliminato", en: "file deleted" }, "file-mkdir": { it: "cartella creata", en: "folder created" }, "file-request": { it: "cancellazione chiesta", en: "deletion asked" },
+  "file-delete": { it: "file eliminato", en: "file deleted" }, "file-mkdir": { it: "cartella creata", en: "folder created" }, "file-ftp-drive": { it: "file spostati dall'FTP a Drive", en: "files moved from the FTP to Drive" }, "file-request": { it: "cancellazione chiesta", en: "deletion asked" },
   "file-approve": { it: "cancellazione approvata", en: "deletion approved" }, "file-deny": { it: "cancellazione negata", en: "deletion denied" },
   "file-delete-approved": { it: "cancellazione approvata", en: "deletion approved" }, "file-delete-denied": { it: "cancellazione negata", en: "deletion denied" },
   "modules-edit": { it: "moduli cambiati", en: "modules changed" }, "modules-import": { it: "recupero moduli", en: "modules recovery" },
