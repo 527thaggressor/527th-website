@@ -22,3 +22,9 @@ test("tacFacts reads Author and RecordingTime from the header", () => {
   assert.equal(f.dur, 6746);
   assert.equal(tacFacts("FileType=text/acmi/tacview\n#1\n").author, undefined);
 });
+
+test("tacFacts counts the clients only, not the AI (Tommy 17/12/2026)", () => {
+  const f = tacFacts("FileType=text/acmi/tacview\n#0\n101,T=1|2|3,Type=Air+FixedWing,Name=FA-18C_hornet,Pilot=Cuda 3-1 {527th} iena,Coalition=Enemies\n103,T=1|2|3,Type=Air+FixedWing,Name=Su-27,Pilot=Enfield 1-1,Coalition=Allies\n#60\n");
+  assert.equal(f.pilots, 1);
+  assert.equal(f.cl, true);
+});
