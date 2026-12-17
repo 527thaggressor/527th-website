@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { viewOf } from "@/lib/hangar";
+import { driveFileUrl } from "@/lib/drive-links";
 import type { HangarFile } from "@/lib/ftp";
 import { Classified } from "./Classified";
 import { AskDownload } from "@/components/AskDownload";
@@ -28,6 +29,9 @@ const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w
 const size = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 /** NUOVO (Tommy 14/12/2026): uploaded or revised in the last month. */
 export const isFresh = (iso?: string) => !!iso && Date.now() - Date.parse(iso) < 31 * 86400_000;
+// Readers open the files on Google Drive (Tommy, 17/12/2026: a download through the site counts in
+// Vercel's free traffic); who may not see a file doesn't get its button. fileUrl stays for the
+// publishers' previews (PubUpload).
 export const fileUrl = (id: string, inline = false) => `/api/zone/files/download?src=drive&path=${encodeURIComponent(id)}${inline ? "&inline=1" : ""}`;
 
 export type PubFile = HangarFile & { cadets: boolean; word: boolean; classified?: boolean; hidden?: boolean };
@@ -45,11 +49,10 @@ export function usePubIndex(): [PubIndex | null | "off" | "err", () => void] {
   return [d, load];
 }
 
-/** A file: pictures and PDFs open in the viewer, the rest downloads. */
-export function FileLink({ f, onView }: { f: HangarFile; onView: (f: HangarFile) => void }) {
+/** A file: opened on Google Drive (Tommy, 17/12/2026), which previews it and offers the download. */
+export function FileLink({ f }: { f: HangarFile; onView?: (f: HangarFile) => void }) {
   if (f.url) return <a href={f.url} target="_blank" rel="noopener noreferrer"><b>{f.name}</b> ↗</a>;
-  // Not viewable: onView opens the "download it?" popup (the Viewer shows AskDownload).
-  return <a href={fileUrl(f.path, !!viewOf(f.name))} onClick={(e) => { e.preventDefault(); onView(f); }}><b>{f.name}</b></a>;
+  return <a href={driveFileUrl(f.path)} target="_blank" rel="noopener noreferrer"><b>{f.name}</b> ↗</a>;
 }
 
 /** The viewer; `nav` (the files of a NOTAM): ‹ › and the arrow keys go to the others. */
@@ -178,7 +181,7 @@ function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
         {b.classified && <Classified />}
         {isFresh(b.at) && <span className="ntag">{L.nuovo}</span>}
         {(b.rev || b.date) && <span className="prevpill">{[b.rev && `REV ${b.rev}`, b.date && dayOf(b.date, L === PX.it)].filter(Boolean).join(" · ")}</span>}
-        {b.pdf && <a className="btn s o pfull" href={fileUrl(b.pdf)} download>{L.full}</a>}
+        {b.pdf && <a className="btn s o pfull" href={driveFileUrl(b.pdf)} target="_blank" rel="noopener noreferrer">{L.full} ↗</a>}
       </div>
       {parts.length > 0 && <div className="pcols">{parts.map((p) => {
         const { L: letter, name } = partName(p.title);
@@ -244,7 +247,7 @@ function Files({ list, onView, lang, L, mark }: { list: (HangarFile & { classifi
       const id = `pf-${f.path}`;
       const c = mark?.has(f.path) ? "pfile hl" : "pfile";
       if (f.url) return <a key={f.path} id={id} className={c} href={f.url} target="_blank" rel="noopener noreferrer" lang={lang}>{inner}</a>;
-      return <a key={f.path} id={id} className={c} href={fileUrl(f.path, !!viewOf(f.name))} onClick={(e) => { e.preventDefault(); onView(f); }}>{inner}</a>;
+      return <a key={f.path} id={id} className={c} href={driveFileUrl(f.path)} target="_blank" rel="noopener noreferrer">{inner}</a>;
     })}</div>
   );
 }
@@ -412,7 +415,7 @@ export function PubReader({ lang, bookKey, sid }: { lang: string; bookKey: strin
             {m.rev && <div className="kv"><span className="meta">{L.rev}</span><b>{m.rev}</b></div>}
             {m.date && <div className="kv"><span className="meta">{L.released}</span><span>{m.date}</span></div>}
             {book.uploaded && <div className="kv"><span className="meta">{L.uploaded}</span><span>{new Date(book.uploaded.at).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric" })}{book.uploaded.by ? `, ${book.uploaded.by}` : ""}</span></div>}
-            {m.pdf && <p className="pdl"><a className="btn s" href={fileUrl(m.pdf)} download>{L.pdf}</a></p>}
+            {m.pdf && <p className="pdl"><a className="btn s" href={driveFileUrl(m.pdf)} target="_blank" rel="noopener noreferrer">{L.pdf} ↗</a></p>}
           </div>
           <div className="zcard"><h4>{L.revs}</h4>
             {!!m.revs?.length && <div className="prevs">{m.revs.map((r) => <div key={r.rev}><b>{r.rev}</b><span className="meta">{r.date}</span><span>{r.note}</span></div>)}</div>}
