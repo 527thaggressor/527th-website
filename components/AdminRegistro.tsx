@@ -98,6 +98,9 @@ export function AdminRegistro({ lang }: { lang: string }) {
   const sections = Object.keys(SECTION_LABEL).sort((a, b) => sectionLabel(a, lang).localeCompare(sectionLabel(b, lang)));
   const actions = Object.keys(ACTION_LABEL).filter((a) => !/^(pm|file)-(request|approve|deny|edit|auto|name|confirm|undo)$/.test(a)).sort((a, b) => actionLabel(a, lang).localeCompare(actionLabel(b, lang)));
   const filtered = !!(by || on || period !== "d30" || section || action || outcome || requests || qq);
+  // The filter chip stays on one line (Tommy 18/12/2026): only the first part of the target
+  // (a NOTAM's number, not its list of files), the whole of it in the tooltip.
+  const short = (t: string) => { const a = t.split(" · ")[0].trim(); return a.length > 40 ? `${a.slice(0, 39)}…` : a; };
   const clear = () => { setBy(""); setOn(null); setPeriod("d30"); setSection(""); setAction(""); setOutcome(""); setRequests(false); setQ(""); };
   const paramsOnly = section === "parametri";
 
@@ -132,7 +135,7 @@ export function AdminRegistro({ lang }: { lang: string }) {
         <label className="chip"><input type="checkbox" checked={requests} onChange={(e) => setRequests(e.target.checked)} /> {L.requests}</label>
         <button type="button" className={paramsOnly ? "chip on" : "chip"} aria-pressed={paramsOnly} onClick={() => { setSection(paramsOnly ? "" : "parametri"); setAction(""); }}>{L.params}</button>
         <input className="hsearch" type="search" placeholder={L.search} value={q} onChange={(e) => setQ(e.target.value)} />
-        {on && <button type="button" className="chip on" onClick={() => setOn(null)}>{L.onX.replace("{n}", on.name)} ✕</button>}
+        {on && <button type="button" className="chip on rgon" title={L.onX.replace("{n}", on.name)} onClick={() => setOn(null)}>{L.onX.replace("{n}", short(on.name))} ✕</button>}
         {filtered && <button type="button" className="chip" onClick={clear}>{L.clear}</button>}
         <a className="btn s" href={`/api/zone/admin/registro?${params}&format=xlsx&lang=${lang === "en" ? "en" : "it"}`}>{L.xlsx}</a>
       </div>
