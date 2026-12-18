@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
       return false;
     };
     const out = await Promise.all(shown.slice(0, 300).map(async (x) => ({
-      ref: x.ref, sec: x.sec, at: x.at, temp: x.temp, must: x.must, notes: x.notes, by: x.by, cancelled: x.cancelled ?? null,
+      ref: x.ref, sec: x.sec, at: x.at, temp: x.temp, must: x.must, tag: x.tag, notes: x.notes, by: x.by, cancelled: x.cancelled ?? null,
       files: x.files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, classified: cls(f.id), rev: f.rev ?? "", changes: f.changes ?? "", key: f.key ?? null, sid: f.sid ?? null })),
       unread: await unread(x),
     })));
@@ -212,6 +212,7 @@ export async function GET(req: NextRequest) {
 // POST { op: "rmdir", id, dir }                  an empty folder to the Drive bin (publishers)
 // POST { op: "notam", files, dir, temp, must, tag, notes }  announce files with a NOTAM (publishers; 14/12/2026)
 // POST { op: "notam-cancel", ref }               withdraw a NOTAM with a NOTAMC (publishers)
+// POST { op: "notam-edit", ref, notes, temp, must, changes: { [fileId]: text } }  correct a NOTAM sent (publishers; 18/12/2026)
 export async function POST(req: NextRequest) {
   const s = await readSession(req);
   if (!s || !READERS.includes(s.level)) return bad("unauthorized", 401);
@@ -326,6 +327,39 @@ export async function POST(req: NextRequest) {
     if (!c) return bad("not found", 404);
     await audit(s, { section: "pubblicazioni", action: "notam-cancel", target: `${ref} → ${c}`, targetId: ref });
     return NextResponse.json({ ok: true, ref: c });
+  }
+  // Modifica NOTAM (Tommy 18/12/2026, preview modifica-notam-v1): notes, what changes in each
+  // replaced file, temporary and mandatory reading; the Registro keeps what was there before.
+  if (b.op === "notam-edit") {
+    const { editNotam } = await import("@/lib/notam");
+    const ref = str("ref", 20);
+    const rows = await store.allPubs();
+    const changes: Record<string, string> = {};
+    const raw = b.changes && typeof b.changes === "object" ? (b.changes as Record<string, unknown>) : {};
+    for (const [id, v] of Object.entries(raw).slice(0, 30)) {
+      if (!/^[\w-]+$/.test(id) || typeof v !== "string") continue;
+      let c = v.replace(/[\x00-\x09\x0b-\x1f]/g, " ").trim().slice(0, 600);
+      // As when it was sent: a replaced manual left empty takes the last line of its revision list.
+      const book = rows.find((r) => r.driveId === id && r.kind === "book");
+      if (!c && book) c = book.meta.revs?.[book.meta.revs.length - 1]?.note ?? "";
+      changes[id] = c;
+    }
+    const r = await editNotam(ref, { notes: str("notes", 600), temp: b.temp === true, must: b.must === true, changes });
+    if (!r) return bad("not found", 404);
+    if (r.after.must) for (const f of r.after.files) {
+      const book = rows.find((x) => x.driveId === f.id && x.kind === "book");
+      if (book && !book.receipts) await store.setFlag(f.id, "book", "receipts", true, s.name);
+    }
+    const yes = (v: boolean) => (v ? "sì" : "no");
+    const q = (v?: string) => (v ? `«${v}»` : "—");
+    const was: string[] = [], now: string[] = [];
+    const diff = (k: string, a: string, z: string) => { if (a !== z) { was.push(`${k}: ${a}`); now.push(`${k}: ${z}`); } };
+    diff("Note", q(r.before.notes), q(r.after.notes));
+    diff("Temporaneo", yes(r.before.temp), yes(r.after.temp));
+    diff("Lettura obbligatoria", yes(r.before.must), yes(r.after.must));
+    for (const f of r.after.files) diff(`Modifiche ${f.name}`, q(r.before.files.find((x) => x.id === f.id)?.changes), q(f.changes));
+    await audit(s, { section: "pubblicazioni", action: "notam-edit", target: ref, targetId: ref, before: was.join(" · ") || null, after: now.join(" · ") || null });
+    return NextResponse.json({ ok: true, posted: r.posted });
   }
   // Gestisci pubblicazioni (Tommy 14/12/2026): rename and move files and folders, remove empty
   // folders, all on Drive through the 527 script; the switches kept by folder path follow them.
