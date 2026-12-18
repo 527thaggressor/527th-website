@@ -14,6 +14,7 @@ import { ShareButton, shareUrl, copyText } from "@/components/ShareLink";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePubIndex, FileLink, Viewer, PX, Classified, type PubIndex, type PubBook, type PubFile } from "./Pubs";
 import { Upload, type Existing } from "./PubUpload";
+import { NotamEdit } from "./NotamEdit";
 import { openGuide } from "@/components/guide/Guide";
 import type { HangarFile } from "@/lib/ftp";
 
@@ -26,7 +27,7 @@ const MX = {
     none: "La cartella Hangar › Pubblicazioni non c'è ancora: crea la prima sezione e la faccio io.", create: "Crea", empty: "Cartella vuota.", err: "Non riuscito: riprova.", big: "Troppo grande: massimo 100 MB (mod e livree vanno sull'FTP).",
     newSection: "+ Nuova sezione", addDir: "+ Cartella", upHere: "Carica qui", dirName: "Nome della cartella", inside: "dentro {d}", topLevel: "nuova sezione", mkdir: "Crea cartella", share: "Condividi", copyLink: "Copia il link",
     rename: "Rinomina", move: "Sposta in…", moveTo: "Sposta in", moveBtn: "Sposta", rmdir: "Elimina cartella", rmdirSure: "Eliminare la cartella vuota «{n}»?", notEmpty: "La cartella non è vuota: sposta o elimina prima quello che c'è dentro.", menu: "Altre azioni",
-    scriptOld: "Per rinominare, spostare ed eliminare cartelle serve la versione nuova dello script del Drive (Codice.gs del 14/12): incollala in Apps Script e pubblica una nuova versione.", root: "Pubblicazioni", loose: "Senza sezione", search: "Cerca file e cartelle…", noHits: "Niente trovato.", details: "Dettagli", size: "Dimensione", modified: "Modificato", by: "Caricato da", dropHere: "Rilascia per caricarlo in {d}", announce: "Annuncia NOTAM", announceN: "Annuncia NOTAM ({n} file)", pickT: "Seleziona per il NOTAM", yesN: "Sì, annulla il NOTAM", cancelN: "Annulla NOTAM {r}", cancelSure: "Annullare il NOTAM {r}? Su Discord diventa barrato con il NOTAMC sotto.", guide: "Guida ai NOTAM" },
+    scriptOld: "Per rinominare, spostare ed eliminare cartelle serve la versione nuova dello script del Drive (Codice.gs del 14/12): incollala in Apps Script e pubblica una nuova versione.", root: "Pubblicazioni", loose: "Senza sezione", search: "Cerca file e cartelle…", noHits: "Niente trovato.", details: "Dettagli", size: "Dimensione", modified: "Modificato", by: "Caricato da", dropHere: "Rilascia per caricarlo in {d}", announce: "Annuncia NOTAM", announceN: "Annuncia NOTAM ({n} file)", pickT: "Seleziona per il NOTAM", yesN: "Sì, annulla il NOTAM", cancelN: "Annulla NOTAM {r}", editN: "Modifica NOTAM {r}", cancelSure: "Annullare il NOTAM {r}? Su Discord diventa barrato con il NOTAMC sotto.", guide: "Guida ai NOTAM" },
   en: { lead: "Officers, warrants and instructors. The sections are the folders of Hangar › Pubblicazioni on Drive.", drive: "Open on Drive", up: "Upload to Publications", upAt: "Upload to {d}", newRev: "New revision", newRevOf: "New revision of “{n}”",
     sec: "Section", newSec: "+ New section…", secName: "Name of the new section (or Section/Subsection)", file: "File", any: "Any file: PDF, Word, Excel, pictures… Word files become manuals split into paragraphs.",
     title: "Title", rev: "Revision", date: "Release date", note: "What changes", auto: "Leave them empty and I read them from the document's revision table.", send: "Upload", cancel: "Cancel", sending: "Uploading… {p}%", convert: "Splitting the Word file into paragraphs…",
@@ -35,7 +36,7 @@ const MX = {
     none: "The Hangar › Pubblicazioni folder isn't there yet: create the first section and I'll make it.", create: "Create", empty: "Empty folder.", err: "Didn't work: try again.", big: "Too big: 100 MB at most (mods and liveries go on the FTP).",
     newSection: "+ New section", addDir: "+ Folder", upHere: "Upload here", dirName: "Folder name", inside: "inside {d}", topLevel: "new section", mkdir: "Create folder", share: "Share", copyLink: "Copy the link",
     rename: "Rename", move: "Move to…", moveTo: "Move to", moveBtn: "Move", rmdir: "Delete folder", rmdirSure: "Delete the empty folder “{n}”?", notEmpty: "The folder isn't empty: move or delete what's inside first.", menu: "More actions",
-    scriptOld: "Renaming, moving and deleting folders need the new version of the Drive script (Codice.gs of 14/12): paste it in Apps Script and deploy a new version.", root: "Publications", loose: "No section", search: "Search files and folders…", noHits: "Nothing found.", details: "Details", size: "Size", modified: "Modified", by: "Uploaded by", dropHere: "Drop to upload it to {d}", announce: "Announce NOTAM", announceN: "Announce NOTAM ({n} files)", pickT: "Select for the NOTAM", yesN: "Yes, withdraw it", cancelN: "Withdraw NOTAM {r}", cancelSure: "Withdraw NOTAM {r}? On Discord it gets struck through with the NOTAMC under it.", guide: "NOTAM guide" },
+    scriptOld: "Renaming, moving and deleting folders need the new version of the Drive script (Codice.gs of 14/12): paste it in Apps Script and deploy a new version.", root: "Publications", loose: "No section", search: "Search files and folders…", noHits: "Nothing found.", details: "Details", size: "Size", modified: "Modified", by: "Uploaded by", dropHere: "Drop to upload it to {d}", announce: "Announce NOTAM", announceN: "Announce NOTAM ({n} files)", pickT: "Select for the NOTAM", yesN: "Yes, withdraw it", cancelN: "Withdraw NOTAM {r}", editN: "Edit NOTAM {r}", cancelSure: "Withdraw NOTAM {r}? On Discord it gets struck through with the NOTAMC under it.", guide: "NOTAM guide" },
 };
 type Mx = (typeof MX)["it"];
 const CHUNK = 3.5 * 1024 * 1024;
@@ -87,6 +88,8 @@ export function PubManage({ lang }: { lang: string }) {
   // Files ticked for one NOTAM (Tommy 17/12/2026), by Drive id.
   const [sel, setSel] = useState<Map<string, Existing>>(new Map());
   const [edit, setEdit] = useState<Edit | null>(null);
+  // Modifica NOTAM (Tommy 18/12/2026): the NOTAM being corrected, by number.
+  const [nfix, setNfix] = useState<{ ref: string; n: number } | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [over, setOver] = useState<string | null>(null);
@@ -107,7 +110,7 @@ export function PubManage({ lang }: { lang: string }) {
     document.addEventListener("mousedown", off); document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
   }, [menu]);
-  useEffect(() => { if (form) formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [form]);
+  useEffect(() => { if (form || nfix) formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [form, nfix]);
   const t = useMemo(() => (d && typeof d === "object" ? tree(d) : null), [d]);
   const ql = q.trim().toLowerCase();
   const shown = useMemo(() => (t && ql ? t.tops.map((n) => filterTree(n, ql)).filter((x): x is Node => !!x) : t?.tops ?? []), [t, ql]);
@@ -207,7 +210,9 @@ export function PubManage({ lang }: { lang: string }) {
   const notamsOf = (id: string) => d.notam?.byFile?.[id] ?? [];
   const lastRef = (id: string) => notamsOf(id).find((x) => !x.cancelled)?.ref;
   const liveTemp = (id: string) => notamsOf(id).filter((x) => x.temp && !x.cancelled);
-  const announce = (e: Existing | Existing[]) => { setEdit(null); setForm({ existing: Array.isArray(e) ? e : [e], n: Date.now() }); };
+  const fixable = (id: string) => notamsOf(id).filter((x) => !x.cancelled);
+  const fixNotam = (ref: string) => { setEdit(null); setForm(null); setNfix({ ref, n: Date.now() }); };
+  const announce = (e: Existing | Existing[]) => { setEdit(null); setNfix(null); setForm({ existing: Array.isArray(e) ? e : [e], n: Date.now() }); };
   const exBook = (b: PubBook): Existing => ({ id: b.driveId, name: b.name, dir: b.dir, cadets: b.cadets, classified: b.classified, book: { key: b.key, title: b.title, rev: b.rev, pdf: b.pdf } });
   const exFile = (f: PubFile): Existing => ({ id: f.path, name: f.name, dir: f.dir, cadets: f.cadets, classified: f.classified, date: f.date });
   // Every manual and file of a folder, its subfolders included: one NOTAM for all of them.
@@ -216,6 +221,7 @@ export function PubManage({ lang }: { lang: string }) {
     onChange={(ev) => { const on = ev.target.checked; setSel((m) => { const x = new Map(m); if (on) x.set(e.id, e); else x.delete(e.id); return x; }); }} />;
   const notamItems = (k: string, e: Existing) => <>
     <hr />{mi(M.announce, () => announce(e))}
+    {fixable(e.id).map((x) => <Fragment key={`e${x.ref}`}>{mi(fill(M.editN, { r: x.ref }), () => fixNotam(x.ref))}</Fragment>)}
     {liveTemp(e.id).map((x) => <Fragment key={x.ref}>{mi(fill(M.cancelN, { r: x.ref }), () => setEdit({ kind: "ncancel", key: k, ref: x.ref }))}</Fragment>)}
   </>;
   const refChip = (id: string) => { const r = lastRef(id); return r ? <span className="ptref">{r}{liveTemp(id).some((x) => x.ref === r) ? " · TEMPO" : ""}</span> : null; };
@@ -338,6 +344,7 @@ export function PubManage({ lang }: { lang: string }) {
       {d.folder && <input className="hsearch ptsearch" type="search" placeholder={M.search} value={q} onChange={(e) => setQ(e.target.value)} />}
       {!d.write && <p className="meta">{M.driveOff}</p>}
       {form && !form.at && <div ref={formRef}><Upload lang={lang} key={form.n} d={d} replace={form.replace} existing={form.existing} onClose={() => setForm(null)} onDone={reload} /></div>}
+      {nfix && !form && <div ref={formRef}><NotamEdit lang={lang} key={nfix.n} nref={nfix.ref} channel={d.notam?.ch?.name} onClose={() => setNfix(null)} onDone={reload} /></div>}
       {note && <p className="warn">{note}</p>}
       {!d.folder ? <NewSection M={M} onDone={reload} /> : (
         <div className="pgtree">

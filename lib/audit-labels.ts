@@ -45,7 +45,7 @@ export const ACTION_LABEL: Record<string, L> = {
   "media-upload": { it: "foto caricata", en: "picture uploaded" }, "media-delete": { it: "foto eliminata", en: "picture deleted" }, "media-edit": { it: "foto corretta", en: "picture corrected" }, "media-seen": { it: "foto vista", en: "picture checked" }, "media-replace": { it: "foto sostituita", en: "picture replaced" },
   "media-order": { it: "ordine foto in evidenza", en: "featured photos order" }, "media-caption": { it: "didascalia", en: "caption" },
   "discord-buttons": { it: "pulsanti Discord attivati", en: "Discord buttons turned on" }, "channel-add": { it: "canale aggiunto", en: "channel added" }, "channel-remove": { it: "canale tolto", en: "channel removed" },
-  "channel-pubs": { it: "canale delle Pubblicazioni", en: "Publications channel" }, "notam-send": { it: "NOTAM mandato", en: "NOTAM sent" }, "notam-cancel": { it: "NOTAM annullato", en: "NOTAM withdrawn" },
+  "channel-pubs": { it: "canale delle Pubblicazioni", en: "Publications channel" }, "notam-send": { it: "NOTAM mandato", en: "NOTAM sent" }, "notam-cancel": { it: "NOTAM annullato", en: "NOTAM withdrawn" }, "notam-edit": { it: "NOTAM modificato", en: "NOTAM corrected" },
   "channel-default": { it: "canale predefinito", en: "default channel" }, "channel-medals": { it: "canale del medagliere", en: "medals channel" },
   "dks-channels": { it: "canali DKS", en: "DKS channels" }, "dks-session": { it: "sessione DKS", en: "DKS session" }, "fault-report": { it: "guasto segnalato", en: "fault reported" },
   "logout-all": { it: "disconnessi tutti", en: "everyone signed out" },
