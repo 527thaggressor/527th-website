@@ -9,7 +9,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Classified } from "./Classified";
 import { byName, dtg, heading, notamText, titleOf, type Notam } from "@/lib/notam-text";
 
-export type NotamItem = { ref: string; sec: string; at: string; temp: boolean; must: boolean; notes: string; by: string; cancelled: string | null; unread: boolean;
+export type NotamItem = { ref: string; sec: string; at: string; temp: boolean; must: boolean; tag?: "none" | "agg" | "cad"; notes: string; by: string; cancelled: string | null; unread: boolean;
   files: { id: string; name: string; kind: "pub" | "file" | "rev"; rev: string; changes: string; key: string | null; sid: string | null; classified?: boolean }[] };
 
 const NX = {

@@ -1047,6 +1047,7 @@ h2.sub{margin:34px 0 10px;font-size:22px}
 .registro .rgf label:not(.chip){display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--grey)}
 .registro .rgf select,.registro .rgf input[type=date]{background:var(--bg2);color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:5px 8px;font:inherit;font-size:14px}
 .registro .rgf .btn{margin-left:auto}
+.registro .rgf .rgon{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block}
 .registro .rgscroll{overflow-x:auto}
 .registro .rgtab td b{display:block}
 .registro .rgtab .nowrap{white-space:nowrap}

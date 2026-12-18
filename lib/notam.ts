@@ -91,6 +91,39 @@ export async function cancelNotam(ref: string, by: string, byId: string | null):
   return cref;
 }
 
+/** What can be corrected in a NOTAM already sent (Tommy 18/12/2026, preview modifica-notam-v1). */
+export type NotamFix = { notes: string; temp: boolean; must: boolean; changes: Record<string, string> };
+
+/** Corrects a NOTAM: same number, the stored text and the same Discord message updated (Discord
+ *  marks it "(modificato)" and pings nobody again; the gallery stays). Number, section, date and
+ *  time, files and tag don't change. Null when there's no such NOTAM or it was withdrawn. */
+export async function editNotam(ref: string, fix: NotamFix): Promise<{ before: Notam; after: Notam; posted: boolean | null } | null> {
+  const m = await import("./db/items.ts");
+  const it = (await all()).find((r) => r.ref === ref && !isC(r.data));
+  if (!it) return null;
+  const x = it.data as Omit<NotamRow, "ref" | "id">;
+  if (x.cancelled) return null;
+  const files = x.files.map((f) => {
+    if (!(f.id in fix.changes)) return f;
+    const c = fix.changes[f.id];
+    const { changes: _old, ...rest } = f;
+    return c ? { ...rest, changes: c } : rest;
+  });
+  const next = { ...x, notes: fix.notes, temp: fix.temp, must: fix.must, files };
+  await m.updateItem(it.id, next as Stored);
+  // null: it was never on Discord (no channel or no bot when it was sent).
+  let posted: boolean | null = x.posted?.length ? false : null;
+  for (const p of x.posted ?? []) {
+    // The gallery goes with the message as an attachment: an edit without "attachments" keeps it.
+    const cur = await bot(`/channels/${p.ch}/messages/${p.msg}`, { method: "GET" });
+    const had = cur?.ok ? ((await cur.json()) as { attachments?: { filename: string }[] }).attachments?.some((a) => a.filename === GALLERY) : false;
+    const { attachments: _a, ...msg } = notamMessage(next, SITE(), LOGO(), !!had);
+    const r = await bot(`/channels/${p.ch}/messages/${p.msg}`, { method: "PATCH", body: JSON.stringify(msg) });
+    if (r?.ok) posted = true; else console.error("[notam] modifica non riuscita", r?.status);
+  }
+  return { before: x, after: next, posted };
+}
+
 /** A file left Pubblicazioni: a NOTAM whose files are all gone is withdrawn. Never throws. */
 export async function fileGone(driveId: string, by: string, byId: string | null): Promise<string[]> {
   try {
