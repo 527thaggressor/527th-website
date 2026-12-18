@@ -12,7 +12,7 @@ import { CalendarSubscribe } from "@/components/CalendarSubscribe";
 
 const SITE = process.env.SITE_URL ?? "https://527th.it";
 
-export const revalidate = 300;
+export const revalidate = 900;   // the JATF calendar has no tag: 15 minutes (Vercel ISR Writes, 18/12/2026)
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const lang = langOf((await params).lang);

@@ -139,7 +139,7 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
         <div className="psearch">
           {hits === null ? <p className="meta">…</p> : !hits.length && !fileHits.length ? <p className="meta">{L.noHits}</p> : null}
           {!!hits?.length && <ul className="phits">{hits.map((h) => (
-            <li key={`${h.key}/${h.sid}`}><Link href={`${base}/${h.key}/${h.sid}`}><b>{h.title}</b><span className="meta">{h.book}{h.classified && <Classified />}</span></Link><p>{h.bit}</p></li>
+            <li key={`${h.key}/${h.sid}`}><Link prefetch={false} href={`${base}/${h.key}/${h.sid}`}><b>{h.title}</b><span className="meta">{h.book}{h.classified && <Classified />}</span></Link><p>{h.bit}</p></li>
           ))}</ul>}
           {fileHits.length > 0 && <Files list={fileHits} onView={setView} lang={lang} L={L} />}
         </div>
@@ -176,7 +176,7 @@ function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
     <div className="pbig">
       <div className="pbh">
         <span className="pcode">{b.code || "DOC"}</span>
-        <Link className="pbt" href={`${base}/${b.key}${b.first ? `/${b.first}` : ""}`}><h3 className="disp">{b.title}</h3></Link>
+        <Link prefetch={false} className="pbt" href={`${base}/${b.key}${b.first ? `/${b.first}` : ""}`}><h3 className="disp">{b.title}</h3></Link>
         {b.classified && <Classified />}
         {isFresh(b.at) && <span className="ntag">{L.nuovo}</span>}
         {(b.rev || b.date) && <span className="prevpill">{[b.rev && `REV ${b.rev}`, b.date && dayOf(b.date, L === PX.it)].filter(Boolean).join(" · ")}</span>}
@@ -187,9 +187,9 @@ function BookCard({ b, base, L }: { b: PubBook; base: string; L: Lx }) {
         if (!p.n) return <div key={p.sid} className="pcol off"><span className="pL">{letter || "·"}</span><h4>{name}</h4><p className="meta">{fill(L.notYet, { r: b.rev })}</p></div>;
         return (
           <div key={p.sid} className="pcol">
-            <Link href={`${base}/${b.key}/${p.sid}`} className="pcolh"><span className="pL">{letter || "·"}</span><h4>{name}</h4></Link>
+            <Link prefetch={false} href={`${base}/${b.key}/${p.sid}`} className="pcolh"><span className="pL">{letter || "·"}</span><h4>{name}</h4></Link>
             <p className="meta">{fill(L.chapters, { c: p.chapters.length, n: p.n })}</p>
-            <ul>{p.chapters.map((c) => <li key={c.sid}><Link href={`${base}/${b.key}/${c.sid}`}>{c.title.replace(/\s+[–—-]\s+/, " ")}</Link></li>)}</ul>
+            <ul>{p.chapters.map((c) => <li key={c.sid}><Link prefetch={false} href={`${base}/${b.key}/${c.sid}`}>{c.title.replace(/\s+[–—-]\s+/, " ")}</Link></li>)}</ul>
           </div>
         );
       })}</div>}

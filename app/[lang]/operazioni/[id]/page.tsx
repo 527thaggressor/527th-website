@@ -27,7 +27,9 @@ export function generateStaticParams() {
   return process.env.PREVIEW_EXPORT === "1" ? LANGS.flatMap((lang) => EVENTS.map((e) => ({ lang, id: e.id }))) : [];
 }
 
-export const revalidate = 60;   // DKS ops appear and change on their own
+// Changes on the site and from the sync (DKS every 2 hours) refresh the page at once (lib/revalidate-event.ts);
+// the 15 minutes only catch the JATF calendar, which has no tag (Vercel ISR Writes, 18/12/2026: it was 60 seconds).
+export const revalidate = 900;
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string; id: string }> }): Promise<Metadata> {
   const { lang: l, id } = await params;

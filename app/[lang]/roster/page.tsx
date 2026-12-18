@@ -8,7 +8,7 @@ import { t, isLang, type Lang } from "@/lib/i18n";
 import { PilotChip } from "@/components/PilotChip";
 import { profiles } from "@/lib/profiles";
 
-export const revalidate = 600;
+export const revalidate = 3600;   // data changes refresh it through the tags (pilots, profiles...)
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const lang = langOf((await params).lang);

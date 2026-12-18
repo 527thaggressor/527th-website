@@ -1,5 +1,5 @@
 import { NextResponse, after, type NextRequest } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidateEvent } from "@/lib/revalidate-event";
 import { readSession } from "@/lib/revoke";
 import { dbReady, newId } from "@/lib/db";
 import { STAFF } from "@/lib/hangar";
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
     if (b.published === true || was?.published) await afterChange(id);
     // Which missions count for the flight log may have changed (published, type).
     if (ev.op && (b.published === true || was?.published)) (await import("@/lib/db/flight-stats")).touchStats();
-    else revalidatePath("/", "layout");
+    else revalidateEvent(id);
     // From DKS: seats and answers are read at once (then every 2 hours by the sync).
     if (ev.op?.dks && (!was || was.event.op?.dks?.id !== ev.op.dks.id || b.published === true)) {
       const eid = id;
@@ -162,7 +162,7 @@ export async function PATCH(req: NextRequest) {
 
 // After an event changes: pages refresh, and the Discord post (and server event) follow, after the answer.
 async function afterChange(id: string) {
-  revalidatePath("/", "layout");   // calendar, home and event pages
+  revalidateEvent(id);   // calendar, home and event pages
   after(async () => { try { await (await import("@/lib/discord-events")).refreshAnnouncement(id); } catch { /* Discord down: next change retries */ } });
 }
 
@@ -178,7 +178,7 @@ export async function DELETE(req: NextRequest) {
     await m.deleteEvent(id);
     (await import("@/lib/db/flight-stats")).touchStats();
     if (old) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: "event-delete", target: old.event.title, targetId: id, before: old.published ? "pubblicato" : "bozza", details: old.event.date.slice(0, 10) });
-    revalidatePath("/", "layout");   // calendar, home and event pages
+    revalidateEvent(id);   // calendar, home and event pages
     return NextResponse.json({ ok: true });
   } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
 }

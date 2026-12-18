@@ -1,6 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { validSignature } from "@/lib/discord-verify";
-import { revalidatePath } from "next/cache";
+import { revalidateEvent } from "@/lib/revalidate-event";
 import { fromRoles, GUEST_ROLES } from "@/lib/discord";
 import { parseNickname } from "@/lib/nickname";
 import { DISCORD_IDS } from "@/lib/pilot-ids";
@@ -112,7 +112,7 @@ export async function POST(req: Request) {
     ? await (await import("@/lib/db/op")).applyOp(ev, { id: m.user.id, name }, { act: "rsvp", rsvp: act.rsvp }).then((r) => (r.ok ? r : { ok: false as const, error: r.error === "closed" ? "closed" as const : r.error === "taken" ? "taken" as const : "bad" as const })).catch(() => ({ ok: false as const, error: "bad" as const }))
     : await applySignup(ev, { id: m.user.id, name }, act).catch(() => ({ ok: false as const, error: "bad" as const }));
   if (!res.ok) return ephemeral(res.error === "closed" ? t.closed : res.error === "taken" ? t.taken : t.bad);
-  after(() => revalidatePath("/", "layout"));   // event page and calendar show the new names
+  after(() => revalidateEvent(id));   // event page and calendar show the new names
   // The same announcement in the other channels follows (the clicked one is redrawn by the answer below).
   after(async () => { try { await (await import("@/lib/discord-events")).refreshAnnouncement(id); } catch { /* Discord down */ } });
   // "Posto da scegliere" (Tommy 11/12): "Ci sono" without a seat in an event with only prepared seats → a reply only they see.
@@ -157,7 +157,7 @@ async function flightReq(i: Interaction) {
   const name = known ?? u.global_name ?? u.username;
   const r = await (await import("@/lib/db/flight-edit")).answerFlightReq(stored.event, req, verdict === "ok", { id: u.id, name }).catch(() => ({ ok: false as const, error: "gone" as const }));
   if (r.ok) {
-    after(() => revalidatePath("/", "layout"));
+    after(() => revalidateEvent(ev));
     if (verdict === "ok") after(async () => { try { await (await import("@/lib/discord-events")).refreshAnnouncement(ev); } catch { /* Discord down */ } });
   }
   const line = !r.ok ? (it ? "Richiesta già decisa o volo non più esistente." : "Request already answered or flight gone.") : verdict === "ok" ? (it ? "✅ Approvata" : "✅ Approved") : (it ? "❌ Rifiutata" : "❌ Rejected");

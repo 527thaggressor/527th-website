@@ -5,7 +5,7 @@ import { isLang, type Lang } from "@/lib/i18n";
 import { SquadYear } from "@/components/stats/Squad";
 import { withDefaults } from "@/lib/stats-params";
 
-export const revalidate = 600;
+export const revalidate = 3600;   // a new Tacview refreshes it through the tags
 const TITLE = { it: "Il nostro anno in volo", en: "Our year in the air" };
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {

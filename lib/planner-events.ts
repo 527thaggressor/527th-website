@@ -143,7 +143,7 @@ async function applyOp(e: StoredEvent, p: PlannerOp, idOf: (l: string) => string
   const draft = draftFromPlanner({ ...(e.draft as unknown as import("./op-draft.ts").Draft) }, p, link);
   await save(e, ev, { ...draft, image: e.draft.image });
   if (r.moved || r.flights || rowsChanged || ev.cancelled !== e.event.cancelled) {
-    try { const { revalidatePath } = await import("next/cache"); revalidatePath("/", "layout"); } catch { /* outside Next */ }
+    try { (await import("./revalidate-event.ts")).revalidateEvent(e.id); } catch { /* outside Next */ }
     if (e.published && link.announce) { try { await (await import("./discord-events.ts")).refreshAnnouncement(e.id); } catch { /* Discord down */ } }
   }
 }
