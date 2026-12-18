@@ -55,9 +55,9 @@ export async function writeTestMode(t: TestMode) {
   if (it) await updateItem(it.id, t); else await addItem("-", "testmode", null, t);
   touchStats();
 }
-export const testMode = unstable_cache(readTestMode, ["test-mode"], { revalidate: 600, tags: [STATS_TAG] });
+export const testMode = unstable_cache(readTestMode, ["test-mode"], { revalidate: 3600, tags: [STATS_TAG] });
 
-export const params = unstable_cache(async (): Promise<Params> => (await readParams()).values, ["stats-params"], { revalidate: 600, tags: [STATS_TAG] });
+export const params = unstable_cache(async (): Promise<Params> => (await readParams()).values, ["stats-params"], { revalidate: 3600, tags: [STATS_TAG] });
 
 /** The mission type each pilot flew: their debrief's (if the flight changed it), else the flight's (Tommy 8/12). */
 async function tasksOf(event: string, op: NonNullable<import("../data.ts").SquadEvent["op"]>, tm: TacMap | undefined) {

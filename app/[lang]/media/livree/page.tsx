@@ -7,7 +7,7 @@ import { LiveryCard } from "@/components/LiveryCard";
 import { LIVERY_GROUPS, LIVERY_MODULE_LIST } from "@/lib/liveries";
 
 export function generateStaticParams() { return LANGS.map((lang) => ({ lang })); }
-export const revalidate = 600;   // liveries dropped in the Drive folder show up on their own
+export const revalidate = 3600;   // liveries dropped in the Drive folder show up on their own (within an hour: Vercel ISR Writes, 18/12/2026)
 const anchor = (m: string) => `liv-${m.replace(/\W+/g, "")}`;
 
 // Public showcase: one card per livery, grouped by module; a click opens its pictures.

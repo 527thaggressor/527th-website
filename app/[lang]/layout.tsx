@@ -66,7 +66,7 @@ export default async function LangLayout({ children, params }: { children: React
         <GulagCorner lang={lang} />
         <ShowcaseBox lang={lang} />
         <Analytics />
-        <SpeedInsights />
+        <SpeedInsights sampleRate={0.3} />{/* 30% of the visits: 10,000 events a month on the free plan (18/12/2026) */}
       </body>
     </html>
   );

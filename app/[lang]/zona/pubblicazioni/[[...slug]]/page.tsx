@@ -15,7 +15,9 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   const { lang } = await params;
   return { robots: { index: false }, title: zt(isLang(lang) ? lang : "it").pubs };
 }
-export const revalidate = 300;
+// The texts are read in the browser (/api/zone/pubs): the page only carries the menu of the Zona,
+// refreshed through the tags. Once a day is enough (Vercel ISR Writes, 18/12/2026: 42% of all writes).
+export const revalidate = 86400;
 
 export default async function Pubs({ params }: { params: Promise<{ lang: string; slug?: string[] }> }) {
   const { lang: l, slug = [] } = await params;

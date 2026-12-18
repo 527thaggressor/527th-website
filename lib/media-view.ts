@@ -24,14 +24,14 @@ async function captionsRead(): Promise<Record<string, Caption>> {
   if (!dbReady()) return {};
   return (await import("./db/captions.ts")).readCaptions();
 }
-export const captions = unstable_cache(captionsRead, ["media-captions"], { revalidate: 600, tags: [MEDIA_TAG] });
+export const captions = unstable_cache(captionsRead, ["media-captions"], { revalidate: 3600, tags: [MEDIA_TAG] });
 const caps = () => captions().catch(() => ({} as Record<string, Caption>));
 type Up = import("./db/types.ts").MediaUploadsTable;
 async function uploadsRead(): Promise<Up[]> {
   if (!dbReady()) return [];
   return (await import("./db/media-uploads.ts")).listUploads();
 }
-export const uploads = unstable_cache(uploadsRead, ["media-uploads"], { revalidate: 600, tags: [MEDIA_TAG] });
+export const uploads = unstable_cache(uploadsRead, ["media-uploads"], { revalidate: 3600, tags: [MEDIA_TAG] });
 const ups = () => uploads().catch(() => [] as Up[]);
 const upSrc = (id: string) => `/api/media/${id}`;
 /** Uploaded photos, oldest first (they follow the repository's ones; "featured" puts any of them on top). */

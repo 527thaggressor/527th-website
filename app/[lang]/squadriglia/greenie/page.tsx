@@ -7,7 +7,7 @@ import { GreenieBoard } from "@/components/stats/Squad";
 import { LandingBoard, LandingTabs } from "@/components/stats/Landing";
 import { withDefaults } from "@/lib/stats-params";
 
-export const revalidate = 600;
+export const revalidate = 3600;   // a new Tacview refreshes it through the tags
 const TITLE = { it: "Landing Board", en: "Landing Board" };
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {

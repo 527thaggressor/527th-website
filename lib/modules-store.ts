@@ -13,7 +13,7 @@ async function read(): Promise<Record<string, string[]>> {
   if (!dbReady()) return {};
   return (await import("./db/modules.ts")).readChecks();
 }
-export const moduleChecks = unstable_cache(read, ["module-checks"], { revalidate: 600, tags: [MODULES_TAG] });
+export const moduleChecks = unstable_cache(read, ["module-checks"], { revalidate: 3600, tags: [MODULES_TAG] });
 
 
 /** The pilot's real Discord id: from Discord, else from the sheet/known list (never a stand-in id). */

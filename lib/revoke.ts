@@ -16,13 +16,25 @@ function edge(): { id: string; token: string } | null {
   try { const u = new URL(c); const id = u.pathname.replace(/\//g, ""); const token = u.searchParams.get("token"); return id && token ? { id, token } : null; } catch { return null; }
 }
 
+// Kept in the server's memory for a minute: every signed-in request used to read the Edge Config
+// (Vercel Global Config Reads, 50,000 a month on the free plan, 18/12/2026). The server that runs
+// "Disconnetti tutti" forgets it at once (forgetCutoff); the others follow within a minute.
+let memo: { at: number; value: number } | null = null;
+const MEMO_MS = 60_000;
+
+function forgetCutoff() { memo = null; }
+
 export async function cutoff(): Promise<number> {
   const e = edge();
   if (!e) return 0;
+  if (memo && Date.now() - memo.at < MEMO_MS) return memo.value;
   try {
     const r = await fetch(`https://edge-config.vercel.com/${e.id}/item/${ITEM}?token=${e.token}`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
-    return r.ok ? Number(await r.json()) || 0 : 0;
-  } catch { return 0; }
+    if (!r.ok) return memo?.value ?? 0;
+    const value = Number(await r.json()) || 0;
+    memo = { at: Date.now(), value };
+    return value;
+  } catch { return memo?.value ?? 0; }
 }
 
 /** The signed-in session, unless it was issued before the last "sign everybody out".
@@ -67,5 +79,6 @@ export async function revokeAll(): Promise<boolean> {
     method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ items: [{ operation: "upsert", key: ITEM, value: Date.now() }] }),
   });
+  if (r.ok) forgetCutoff();
   return r.ok;
 }

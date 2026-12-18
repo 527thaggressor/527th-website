@@ -23,7 +23,7 @@ import type { FlightLog } from "@/lib/flight-log";
 import { gulag } from "@/lib/gulag";
 import { releaseText, plateDate } from "@/lib/gulag-core";
 
-export const revalidate = 600;
+export const revalidate = 3600;   // data changes refresh it through the tags (pilots, flight-stats...)
 
 export async function generateStaticParams() {
   const ps = await pilots();
