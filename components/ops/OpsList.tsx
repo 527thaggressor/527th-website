@@ -158,7 +158,7 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
       </span>
     </>;
     const cls = `ocard k-${i.kind}${i.cancelled ? " off" : ""}`;
-    return i.href ? (i.external ? <a key={i.id} className={cls} href={i.href} target="_blank" rel="noopener noreferrer">{body}</a> : <Link key={i.id} className={cls} href={i.href}>{body}</Link>) : <div key={i.id} className={cls}>{body}</div>;
+    return i.href ? (i.external ? <a key={i.id} className={cls} href={i.href} target="_blank" rel="noopener noreferrer">{body}</a> : <Link prefetch={false} key={i.id} className={cls} href={i.href}>{body}</Link>) : <div key={i.id} className={cls}>{body}</div>;
   };
 
   const nm = next && mine[next.id];
@@ -174,7 +174,7 @@ export function OpsList({ items, lang, next, days }: { items: ListItem[]; lang: 
             <p className="owhen">{fmt(next.date, lang, { weekday: "short", day: "numeric", month: "long" })} · {fmt(next.date, lang, { hour: "2-digit", minute: "2-digit" })} ({zulu(next.date)}) · {dur(next.hours, L)}{next.theatre ? ` · ${next.theatre}` : ""}</p>
             {coalPills(next)}
             {days.length > 1 && <>
-              <nav className="odays" aria-label={next.campaign?.name}>{days.map((d) => <Link key={d.id} href={`/${lang}/operazioni/${d.id}`} className={d.id === next.id ? "nx" : d.done ? "dk" : ""}>Day {d.day}{d.done ? "" : ` · ${fmt(d.date, lang, { day: "2-digit", month: "2-digit" })}`}</Link>)}</nav>
+              <nav className="odays" aria-label={next.campaign?.name}>{days.map((d) => <Link prefetch={false} key={d.id} href={`/${lang}/operazioni/${d.id}`} className={d.id === next.id ? "nx" : d.done ? "dk" : ""}>Day {d.day}{d.done ? "" : ` · ${fmt(d.date, lang, { day: "2-digit", month: "2-digit" })}`}</Link>)}</nav>
               <p className="ohint">{L.dayHint}</p>
             </>}
             {now && Date.parse(next.date) <= now ? <p className="olive">● {L.live}</p> : <Countdown to={Date.parse(next.date)} lang={lang} />}

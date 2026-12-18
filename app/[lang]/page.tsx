@@ -16,7 +16,7 @@ import { ModuleStats } from "@/components/ModuleStats";
 import { liveriesView } from "@/lib/media-view";
 import { When } from "@/components/When";
 
-export const revalidate = 600;
+export const revalidate = 900;   // the JATF calendar has no tag: 15 minutes (Vercel ISR Writes, 18/12/2026)
 
 const TILE_IMG = ["/img/patch.webp", "/img/jatf.webp", "/img/coin.webp", "/img/school.webp", "/img/wing.webp", "/medals/full-medals/food-meets.webp"];
 

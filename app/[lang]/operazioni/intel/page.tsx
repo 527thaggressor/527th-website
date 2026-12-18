@@ -5,7 +5,7 @@ import { isLang, type Lang } from "@/lib/i18n";
 import { IntelIndex, type Camp } from "@/components/ops/IntelIndex";
 import { OpsGuide } from "@/components/guide/OpsGuide";
 
-export const revalidate = 300;
+export const revalidate = 3600;
 export const metadata = { robots: { index: false } };
 
 const LIVE_GAP = 21 * 86400_000;   // a campaign with no Day left to fly stays "in corso" for 3 weeks after the last one

@@ -51,7 +51,7 @@ export function MembersMap({ pilots, lang, t }: { pilots: PilotView[]; lang: str
             <span className="tip">
               <strong>{p.name}</strong>
               {p.pilots.map((v) => (
-                <Link key={v.slug} href={`/${lang}/roster/${v.slug}`} className="who">
+                <Link prefetch={false} key={v.slug} href={`/${lang}/roster/${v.slug}`} className="who">
                   {v.avatar ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={v.avatar} alt="" width={22} height={22} /> : <em>{v.callsign[0]}</em>}{v.callsign}
                 </Link>
               ))}

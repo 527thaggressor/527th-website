@@ -135,11 +135,20 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
   const loadOp = () => fetch(`/api/zone/signup?op=1&event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setSt(j)).catch(() => {});
   useEffect(() => {
     if (!me) return;
-    const load = loadOp;
-    load();
-    const t = setInterval(load, 30_000);
-    return () => clearInterval(t);
-  }, [me, ev.id]);
+    let last = Date.now();
+    loadOp();
+    // The board refreshes every 30 seconds only while the page is in view and the event is not over;
+    // back on the tab it refreshes at once. Before, a tab left open in the background asked for it all
+    // day long (Vercel Active CPU and Runtime Cache, 18/12/2026: 790 calls in 12 hours).
+    const tick = () => {
+      if (document.visibilityState !== "visible" || Date.now() >= end || Date.now() - last < 25_000) return;
+      last = Date.now();
+      loadOp();
+    };
+    const t = setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
+  }, [me, ev.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = st.rows.find((r) => r.id === me?.id);
   const myCoal = (mine?.coal as Coal | null) ?? null;
   const pvp = op.coals.length > 1;

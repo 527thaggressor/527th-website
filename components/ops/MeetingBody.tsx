@@ -70,7 +70,7 @@ export function MeetingBody({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const loadRsvp = () => fetch(`/api/zone/signup?op=1&event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setRsvp({ mine: j.rows.find((r: { id: string }) => r.id === me?.id)?.rsvp, counts: ["yes", "maybe", "no"].map((k) => j.rows.filter((r: { rsvp: string }) => r.rsvp === k).length) })).catch(() => {});
   useEffect(() => { load(); if (me) loadRsvp(); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = !!d?.live && !d.live.closedAt;
-  useEffect(() => { if (!live) return; const t = setInterval(load, 5000); return () => clearInterval(t); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!live) return; const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 5000); return () => clearInterval(t); }, [live]);   // only while the page is in view (Vercel Active CPU, 18/12/2026) // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (body: Record<string, unknown>) => { await fetch("/api/zone/meeting", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, ...body }) }); load(); };
   const answer = async (k: string) => { await fetch("/api/zone/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, act: "rsvp", rsvp: k }) }); loadRsvp(); };
   const agenda: AgendaItem[] = [...mt.agenda.filter((a) => a.state !== "proposed" && a.state !== "rejected"), ...(d?.proposals ?? []).filter((p) => p.state === "ok").map((p) => ({ id: p.id, text: p.text, by: p.byName, state: "ok" as const }))];

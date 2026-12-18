@@ -30,7 +30,7 @@ export function EventCard({ e, lang }: { e: SquadEvent; lang: Lang }) {
         <div className="fill"><i style={{ width: `${(taken / Math.max(total, 1)) * 100}%` }} /></div>
         <span className="meta">{taken}/{total} {d.ev.slots}</span>
       </div>
-      <Link className="btn s" href={`/${lang}/operazioni/${e.id}`}>{d.ev.details}</Link>
+      <Link prefetch={false} className="btn s" href={`/${lang}/operazioni/${e.id}`}>{d.ev.details}</Link>
     </div>
   );
 }
