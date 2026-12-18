@@ -22,7 +22,7 @@ async function read(): Promise<Record<string, Profile>> {
   return readProfilesFtp();
 }
 /** For the pages: cached 5 minutes, refreshed at once when someone saves. */
-export const profiles = unstable_cache(read, ["profiles"], { revalidate: 300, tags: ["profiles"] });
+export const profiles = unstable_cache(read, ["profiles"], { revalidate: 3600, tags: ["profiles"] });
 
 export const cleanMotto = (m: unknown) => (typeof m === "string" ? m.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 120) : undefined);
 export const cleanTop = (t: unknown, known: string[]): Profile["top"] | undefined =>

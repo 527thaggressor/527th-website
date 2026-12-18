@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: str
   return { robots: { index: false }, ...(title ? { title } : {}) };
 }
 
-export const revalidate = 300;
+export const revalidate = 3600;   // data changes refresh it through the tags (pilots, profiles, modules...)
 // The static preview has no server and no database: there the table gets made-up
 // ticks (never the real ones, which are private and only in the database).
 const PREVIEW = process.env.PREVIEW_EXPORT === "1";

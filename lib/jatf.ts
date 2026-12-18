@@ -32,7 +32,7 @@ export function jatfEvents(bookings: Record<string, Booking>): ExternalEvent[] {
 export async function upcomingJatf(now = new Date()): Promise<ExternalEvent[]> {
   let bookings: Record<string, Booking> = snapshot ;
   try {
-    const r = await fetch(JATF_API, { next: { revalidate: 600 }, signal: AbortSignal.timeout(8000) });
+    const r = await fetch(JATF_API, { next: { revalidate: 900 }, signal: AbortSignal.timeout(8000) });
     const j = await r.json();
     if (j?.ok && j.bookings) bookings = j.bookings;
     else throw new Error("invalid");

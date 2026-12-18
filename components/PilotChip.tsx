@@ -34,7 +34,7 @@ export function RibbonRack({ p, lang = "it" }: { p: PilotView; lang?: Lang }) {
 
 export function PilotChip({ p, lang }: { p: PilotView; lang: Lang }) {
   return (
-    <Link className="pc" href={`/${lang}/roster/${p.slug}`}>
+    <Link prefetch={false} className="pc" href={`/${lang}/roster/${p.slug}`}>
       {/* Top: modex, name and up to 3 aircraft, centred. Below: avatar and rack, half each. */}
       <div className="pt">
         <b><Modex value={p.modex} /><span className="cs">{p.callsign}</span></b>

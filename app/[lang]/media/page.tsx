@@ -8,7 +8,7 @@ import { Slideshow } from "@/components/Slideshow";
 import { MediaCover } from "@/components/MediaCover";
 import { instagramPosts, IG_PROFILE } from "@/lib/instagram";
 
-export const revalidate = 600;   // new pictures in the Drive folder show up on their own
+export const revalidate = 3600;   // new pictures in the Drive folder show up on their own (within an hour: Vercel ISR Writes, 18/12/2026)
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const lang = langOf((await params).lang);

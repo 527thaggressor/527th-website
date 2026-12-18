@@ -20,7 +20,7 @@ async function read(): Promise<Record<string, Permission>> {
   if (!dbReady()) return {};
   return (await import("./db/permissions.ts")).readPermissionsDb();
 }
-export const permissions = unstable_cache(read, ["permissions"], { revalidate: 120, tags: [PERMISSIONS_TAG] });
+export const permissions = unstable_cache(read, ["permissions"], { revalidate: 3600, tags: [PERMISSIONS_TAG] });
 
 /** The session as the admins set it: other level, or none at all if blocked. */
 export async function applyPermissions(s: Session): Promise<Session | null> {

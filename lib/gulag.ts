@@ -74,7 +74,7 @@ export const gulag = unstable_cache(async (): Promise<Record<string, { since: st
     const d = await days();
     return Object.fromEntries(Object.entries(JSON.parse(s.data) as GulagState).map(([id, v]) => [id, { since: v.since, until: releaseAt(v.since, d) }]));
   } catch { return {}; }
-}, ["gulag"], { revalidate: 600, tags: [GULAG_TAG, "flight-stats"] });
+}, ["gulag"], { revalidate: 3600, tags: [GULAG_TAG, "flight-stats"] });
 
 /** Release on request (Tommy 17/12/2026): when someone opens the site and a sentence is over, the
  *  bot takes the role away then (no sync every few minutes). Tried at most every 10 minutes per server. */

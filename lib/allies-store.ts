@@ -15,7 +15,7 @@ async function read(): Promise<Ally[]> {
   } catch { return ordered([]); }
 }
 /** Every group in the admins' order (the generic "Alleati" last). Cached two minutes; a save refreshes. */
-export const allies = unstable_cache(read, ["allies"], { revalidate: 120, tags: [ALLIES_TAG] });
+export const allies = unstable_cache(read, ["allies"], { revalidate: 3600, tags: [ALLIES_TAG] });
 
 export async function saveAllies(list: Ally[]) {
   const m = await import("./db/items.ts");
@@ -96,7 +96,7 @@ async function eventsRead(): Promise<AllyEvent[]> {
   return s ? (JSON.parse(s.data) as AllyEvent[]) : [];
 }
 /** Their events from the last read (every 10 minutes). */
-export const allyEvents = unstable_cache(eventsRead, ["ally-events"], { revalidate: 300, tags: [ALLIES_TAG] });
+export const allyEvents = unstable_cache(eventsRead, ["ally-events"], { revalidate: 3600, tags: [ALLIES_TAG] });
 
 /** Their upcoming events as calendar items (Operazioni list/calendar, like JATF: a click opens their link). */
 export async function upcomingAllyEvents(now = Date.now()): Promise<import("./ics.ts").ExternalEvent[]> {
