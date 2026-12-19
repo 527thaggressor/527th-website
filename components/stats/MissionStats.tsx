@@ -13,11 +13,12 @@ import { tacFacts } from "@/lib/tacfile";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MissionStats as MS, Moment, Pass } from "@/lib/tacstats";
 import type { Review } from "@/lib/dcs-merge";
-import { live } from "@/lib/tacstats";
+import { live, mslPass, regrade } from "@/lib/tacstats";
 import { knownNames, type TacMap } from "@/lib/debrief";
 import type { Params } from "@/lib/stats-params";
 import { GSquare, PassDebrief } from "./Greenie";
 import { LMark, LandingDetail } from "./Landing";
+import { markFormations } from "@/lib/landing";
 import { slideDir, slideLevel } from "@/lib/heli";
 import { gradeLanding } from "@/lib/landing";
 import { withDefaults } from "@/lib/stats-params";
@@ -153,10 +154,10 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
   const unlinked = st ? st.launches.filter((l) => !l.hit) : [];
   const aaL = st ? st.launches.filter((l) => l.aa && keep(l.pilot)) : [];
   const agL = st ? st.launches.filter((l) => !l.aa && keep(l.pilot)) : [];
-  const passes = st ? st.passes.filter((p) => keep(p.pilot)) : [];
+  const passes = st ? st.passes.filter((p) => keep(p.pilot)).map((p) => regrade(mslPass(p), withDefaults(d.params))) : [];
   // Runway landings (Landing Board) of this mission: the round with the grade, then the detail.
   const P = withDefaults(d.params);
-  const lands = st ? live(st.sorties).filter((x) => x.land && !x.land.carrier && x.land.path && keep(x.pilot)).sort((a, b) => a.land!.at - b.land!.at) : [];
+  const lands = st ? markFormations(live(st.sorties), P).filter((x) => x.land && !x.land.carrier && x.land.path && keep(x.pilot)).sort((a, b) => a.land!.at - b.land!.at) : [];
   // Key moments a page at a time (Tommy 8/12: 15, 30, 60 or all).
   const list = st ? st.moments.filter(fn) : [];
   const pages = per ? Math.max(1, Math.ceil(list.length / per)) : 1;
@@ -270,7 +271,7 @@ export function MissionStats({ event, lang, tm, names, ours, readAcmi, onText }:
         {lands.length > 0 && <Sec title={L.lands} n={lands.length}>
           <div className="swrap"><table className="stbl"><tbody>{lands.map((x) => { const l = x.land!, g = gradeLanding(l, acName(x.ac), P, x.end); return (
             <tr key={x.id}>
-              <td style={{ width: 44 }}><LMark l={{ pts: g.pts, night: l.night, star: g.star, long: g.long, big: g.big, crash: g.crash, heli: !!l.hl, sl: l.hl && slideLevel(l.hl, P) > 0 ? slideDir(l.hl.sl) : undefined, site: l.hl?.site }} onClick={() => setLand({ s: x })} title={L.openL} /></td>
+              <td style={{ width: 44 }}><LMark l={{ pts: g.pts, fm: l.form, night: l.night, star: g.star, long: g.long, big: g.big, crash: g.crash, heli: !!l.hl, sl: l.hl && slideLevel(l.hl, P) > 0 ? slideDir(l.hl.sl) : undefined, site: l.hl?.site }} onClick={() => setLand({ s: x })} title={L.openL} /></td>
               <td><b>{who(x.pilot)}</b> · {acName(x.ac)}{l.rw ? ` · ${l.rw.ab} ${l.rw.name}` : l.place ? ` · ${l.place}` : ""} · {Math.abs(Math.round(l.fpm))} ft/min</td>
               <td className="meta">{hms(l.at)}</td>
             </tr>); })}</tbody></table></div>

@@ -12,9 +12,9 @@ export const GRADE_STYLE: Record<Grade, { bg: string; fg: string; it: string; en
   B: { bg: "#2f68b0", fg: "#fff", it: "Bolter", en: "Bolter", pts: "2,5" },
   "---": { bg: "#7a4b2a", fg: "#fff", it: "No grade", en: "No grade", pts: "2" },
   "B---": { bg: "#5e3a24", fg: "#fff", it: "Bolter no grade", en: "Bolter, no grade", pts: "2" },
-  WO: { bg: "#5b6170", fg: "#fff", it: "Wave-off", en: "Wave-off", pts: "2" },
+  WO: { bg: "#5b6170", fg: "#fff", it: "Wave-off", en: "Wave-off", pts: "2 / 1" },
   OWO: { bg: "#454a57", fg: "#fff", it: "Wave-off proprio", en: "Own wave-off", pts: "2" },
-  C: { bg: "#b3202e", fg: "#fff", it: "Cut", en: "Cut", pts: "1" },
+  C: { bg: "#b3202e", fg: "#fff", it: "Cut", en: "Cut", pts: "0" },
   FD: { bg: "#3b4150", fg: "#cacaca", it: "Ponte occupato", en: "Foul deck", pts: "–" },
   NH: { bg: "#3b4150", fg: "#cacaca", it: "Senza gancio", en: "No hook", pts: "–" },
 };

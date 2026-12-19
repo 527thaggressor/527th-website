@@ -20,7 +20,7 @@ export type Obj = {
   /** Removed ("-id") or destroyed (Event=Destroyed) at t1. */
   removed: boolean; destroyed: boolean;
   /** Samples: time, x/y metres from the reference point (east/north), altitude (m), heading (deg, NaN if unknown). */
-  t: number[]; x: number[]; y: number[]; z: number[]; hdg: number[];
+  t: number[]; x: number[]; y: number[]; z: number[]; hdg: number[]; yaw?: number[];
   /** Aircraft only, for the landings (Landing Board, Tommy 8/12): pitch (deg) and DCS's flat
    *  coordinates U/V (m) of each sample, NaN where the file doesn't write them. */
   pitch?: number[]; roll?: number[]; u?: number[]; v?: number[];
@@ -30,7 +30,7 @@ export type Obj = {
 export type AcmiEvent = { t: number; type: string; ids: string[]; text: string };
 export type Acmi = { ref: string; refLon: number; refLat: number; title: string; duration: number; objects: Map<string, Obj>; events: AcmiEvent[] };
 
-const PROPS = ["IAS", "TAS", "Mach", "AOA", "VerticalGForce", "LandingGear", "FuelWeight", "FuelVolume", "OnGround", "AGL"];
+const PROPS = ["IAS", "TAS", "Mach", "AOA", "VerticalGForce", "LandingGear", "FuelWeight", "FuelVolume", "OnGround", "AGL", "WindSpeed", "WindDirection"];
 const air = (o: Obj) => o.kind === "plane" || o.kind === "helo";
 const M_PER_DEG = 111_320;
 
@@ -143,9 +143,9 @@ export function parseAcmi(text: string): Acmi {
       const k = o.t.length;
       // Same time twice: keep the newest values.
       const pit = prev[4], rol = prev[3], u = prev[6], vv = prev[7];
-      if (k && o.t[k - 1] === t) { o.x[k - 1] = x; o.y[k - 1] = y; o.z[k - 1] = alt; o.hdg[k - 1] = hdg; if (o.pitch) { o.pitch[k - 1] = pit; o.roll![k - 1] = rol; o.u![k - 1] = u; o.v![k - 1] = vv; } }
+      if (k && o.t[k - 1] === t) { o.x[k - 1] = x; o.y[k - 1] = y; o.z[k - 1] = alt; o.hdg[k - 1] = hdg; if (o.yaw) o.yaw[k - 1] = prev[5]; if (o.pitch) { o.pitch[k - 1] = pit; o.roll![k - 1] = rol; o.u![k - 1] = u; o.v![k - 1] = vv; } }
       else {
-        o.t.push(t); o.x.push(x); o.y.push(y); o.z.push(isFinite(alt) ? alt : (k ? o.z[k - 1] : 0)); o.hdg.push(hdg);
+        (o.yaw ??= new Array(k).fill(NaN)).push(prev[5]); o.t.push(t); o.x.push(x); o.y.push(y); o.z.push(isFinite(alt) ? alt : (k ? o.z[k - 1] : 0)); o.hdg.push(hdg);
         if (air(o)) { if (!o.pitch) { o.pitch = new Array(k).fill(NaN); o.roll = new Array(k).fill(NaN); o.u = new Array(k).fill(NaN); o.v = new Array(k).fill(NaN); } o.pitch.push(pit); o.roll!.push(rol); o.u!.push(u); o.v!.push(vv); }
       }
     }

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseAcmi } from "./acmi.ts";
-import { analyzeAcmi, merge, lsoComment, lsoTranslate, aoaDev } from "./tacstats.ts";
+import { analyzeAcmi, merge, lsoComment, lsoTranslate, aoaDev, tols } from "./tacstats.ts";
+import { withDefaults } from "./stats-params.ts";
 
 // A made-up mission written the way DCS writes it: positions in metres turned into lon/lat
 // around the reference point, one frame per second (0.5 s near the carrier).
@@ -167,7 +168,7 @@ test("carrier pass: trap, wire, grade on a clean glideslope", () => {
   const p = s.passes.find((x) => x.pilot === "Ned");
   assert.ok(p, JSON.stringify(s.passes));
   assert.equal(p!.result, "trap");
-  assert.ok(["OK", "(OK)"].includes(p!.grade), p!.grade + " " + JSON.stringify(p!.pts));
+  assert.ok(["_OK_", "OK", "(OK)"].includes(p!.grade), p!.grade + " " + JSON.stringify(p!.pts));
   assert.ok(p!.wire && p!.wire >= 2 && p!.wire <= 3, String(p!.wire));
   assert.ok(p!.prof.length > 10);
 });
@@ -182,16 +183,19 @@ test("merging two Tacviews of the same mission never counts an event twice", () 
 });
 
 test("LSO shorthand and its translation", () => {
-  const c = lsoComment({ X: { gs: 0.4, lu: 0 }, IC: { gs: -0.1, lu: -2 } }, "trap", 0.25, 0.6, 0.5, 1.5);
-  assert.equal(c, "(HI)X _LUL_IC");
-  assert.equal(lsoTranslate(c, "it"), "un po' alto all'inizio, molto allineato a sinistra vicino");
+  const T = tols(withDefaults());
+  const c = lsoComment({ X: { gs: 0.9, lu: 0 }, IM: { gs: 0, lu: 2 }, IC: { gs: -0.1, lu: -3.2 } }, "trap", T);
+  assert.equal(c, "(HI)X LURIM _LUL_IC");
+  assert.equal(lsoTranslate(c, "it"), "un po' alto all'inizio, allineato a destra a metà, molto allineato a sinistra vicino");
 });
 
 test("AoA in the groove: fast and slow against the aircraft's on-speed window (12/12)", () => {
   const w: [number, number] = [7.4, 8.8];
-  assert.equal(aoaDev(8.1, w), 0); assert.equal(aoaDev(9.5, w), 1); assert.equal(aoaDev(5.9, w), 2); assert.equal(aoaDev(undefined, w), 0);
-  assert.equal(lsoComment({ X: { gs: 0, lu: 0, aoa: 9.4 }, IC: { gs: 0, lu: 0, aoa: 5 } }, "trap", 0.25, 0.6, 0.5, 1.5, w), "(SLO)X _F_IC");
-  assert.equal(lsoComment({ X: { gs: 0, lu: 0, aoa: 9.4 } }, "trap", 0.25, 0.6, 0.5, 1.5), "");
+  const T = tols(withDefaults());
+  // Tommy's pass of 19/12, graded F X by DCS: 6.5° at the start is "fast", 7.1° in the middle is nothing.
+  assert.equal(aoaDev(8.1, w, T), 0); assert.equal(aoaDev(7.1, w, T), 0); assert.equal(aoaDev(6.5, w, T), 2); assert.equal(aoaDev(9.4, w, T), 1); assert.equal(aoaDev(5.5, w, T), 3); assert.equal(aoaDev(undefined, w, T), 0);
+  assert.equal(lsoComment({ X: { gs: 0, lu: 0, aoa: 6.5 }, IM: { gs: 0, lu: 0, aoa: 7.1 } }, "trap", T, w), "FX");
+  assert.equal(lsoComment({ X: { gs: 0, lu: 0, aoa: 9.4 } }, "trap", T), "");
 });
 
 test("Landing grade: perfect, off the runway, a big bounce", async () => {
@@ -261,4 +265,11 @@ test("helicopter: a slow flight (under 23 kt) is a sortie; a short move into a f
   assert.equal(long.length, 1);
   assert.equal(long[0].end, "landed");
   assert.equal(fly(60).length, 0);
+});
+
+test("groove time marks (CV Ops p.86)", async () => {
+  const { grooveMark } = await import("./tacstats.ts");
+  assert.equal(grooveMark(10), "NESA"); assert.equal(grooveMark(13), "(NESA)"); assert.equal(grooveMark(16), "");
+  assert.equal(grooveMark(20), "(LIG)"); assert.equal(grooveMark(27), "LIG"); assert.equal(grooveMark(27, 3), "");
+  assert.equal(lsoTranslate("(LIG)", "it"), "un po' troppo lungo nel groove");
 });

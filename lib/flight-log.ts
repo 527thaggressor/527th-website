@@ -6,9 +6,9 @@
 import { topRule, eventsIn, lastOf, type TopRule } from "./top-rule.ts";
 import { LANDING_STD } from "./landing-std.ts";
 import type { MissionStats, Grade, Sortie, Pass } from "./tacstats.ts";
-import { live } from "./tacstats.ts";
+import { live, mslPass, regrade } from "./tacstats.ts";
 import { seatOf } from "./crew.ts";
-import { gradeLanding, runwayOf, tdzOf, isImpact, type RunwayLanding } from "./landing.ts";
+import { gradeLanding, markFormations, runwayOf, tdzOf, isImpact, type RunwayLanding } from "./landing.ts";
 import { slideDir, slideLevel, heliApproach } from "./heli.ts";
 import { readCircuit } from "./circuit.ts";
 import { nearAirbase } from "./runways.ts";
@@ -37,6 +37,8 @@ export type LogPass = { e: number; p: number; id: string; at: number; ac: string
  *  GA = go-around (doesn't count). id = the sortie's (a go-around: "<sortie>#ga<n>"). */
 export type LogLanding = { e: number; p: number; id: string; at: number; ac: string; pts: number | null; ga?: boolean; auto: boolean;
   night?: boolean; star?: boolean; long?: boolean; big?: boolean; off?: boolean; crash?: boolean; fpm?: number; place?: string;
+  /** Landed in formation (Tommy 19/12): with whom (Tacview name) and the centre of its own half (m). */ fm?: { w: string; c: number };
+  /** Place in an overhead in formation (Tommy 19/12, 1 = lead). */ cp?: number;
   /** Grade of the visual circuit before it (Tommy 9/12: a bar under the round); none without a circuit. */ cg?: number;
   /** A helicopter landing (Tommy 11/12: a hexagon, its own tab); sl = the slide's direction (0 forward … 7, clockwise) when out of its window. */
   heli?: boolean; sl?: number; /** Where a helicopter landed: field or ship (none = runway, pad, FARP, airport). */ site?: "field" | "ship";
@@ -77,7 +79,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       return (m.crew?.[tac] ?? []).filter((id) => id && id !== "__ai" && id !== who(tac)).slice(0, seat.max).flatMap((id) => { const q = pilot(id); return q < 0 ? [] : [{ q, seat: seat.en }]; });
     };
     const acOf = (tac?: string) => (tac ? m.stats.pilots[tac]?.ac ?? m.stats.sorties.find((x) => x.pilot === tac)?.ac : undefined);
-    for (let s of live(m.stats.sorties)) {
+    for (let s of markFormations(live(m.stats.sorties), P)) {
       const id = who(s.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
       const near = moments.filter((x) => x.pilot === s.pilot && x.at >= s.t0 - 5000 && x.at <= s.t1 + 30_000);
@@ -102,7 +104,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
         const cg = heli ? undefined : readCircuit(l, P, runwayOf(l))?.grade;
         const sl = heli && slideLevel(l.hl!, P) > 0 ? slideDir(l.hl!.sl) : undefined;
         const rw = runwayOf(l), ci = heli ? undefined : circuitTrend(l, P, rw), ap = heli ? heliApproach(l.path!, P) : undefined;
-        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place, ...(heli ? { heli, sl, site: l.hl!.site } : {}),
+        log.landings.push({ e, p, id: s.id, at: l.at, ac: acName(s.ac), pts: g.pts, auto: g.auto, ...(l.form ? { fm: { w: l.form.with, c: l.form.c } } : {}), ...(l.cpos ? { cp: l.cpos } : {}), cg, night: l.night || undefined, star: g.star || undefined, long: g.long || undefined, big: g.big || undefined, off: g.off || undefined, crash: g.crash || undefined, fpm: l.fpm, place: l.rw ? `${l.rw.ab} ${l.rw.name}` : l.place, ...(heli ? { heli, sl, site: l.hl!.site } : {}),
           it: Object.fromEntries(g.items.map((x) => [x.k, x.level])), ...(rw ? { al: Math.round(rw.along - rw.aim), cr: Math.round((rw.cross / (rw.wid / 2)) * 100) / 100, base: rw.ab, rn: rw.name, rl: [rw.len, rw.wid, Math.round(rw.aim), tdzOf(rw, P)] as [number, number, number, number] } : {}), kt: l.kt !== undefined ? Math.round(l.kt) : undefined,
           ...(heli ? { sv: l.hl!.sl, hk: l.hl!.kind, ang: ap?.kind } : {}), ...(ci ? { ci } : {}) });
       }
@@ -127,7 +129,8 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       r.n++; if (l.hit) r.hits++;
     }
     log.shots.push(...shots.values());
-    for (const x of live(m.stats.passes)) {
+    for (const x0 of live(m.stats.passes)) {
+      const x = regrade(mslPass(x0), P);   // heights AMSL and today's grading rules, also for passes imported before 19/12
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
       log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined, pat: x.pattern && Object.keys(x.pattern).length ? x.pattern : undefined, groove: x.groove, ramp: x.ramp,
@@ -172,7 +175,10 @@ export function filterLog(log: FlightLog, f: Filter, now = Date.now()): FlightLo
 
 export type Totals = { sorties: number; hours: number; aa: number; ag: number; ship: number; helo: number; sead: number; landed: number; lost: number; ejected: number; crash: number; disconnected: number; ff: number;
   survivability: number; aar: number; missions: number; shots: number; hits: number; traps: number; gpa: number | null };
-export const GRADE_POINTS: Record<Grade, number | null> = { "_OK_": 5, OK: 4, "(OK)": 3, B: 2.5, "---": 2, "B---": 2, WO: 2, OWO: 2, C: 1, FD: null, NH: null };
+export const GRADE_POINTS: Record<Grade, number | null> = { "_OK_": 5, OK: 4, "(OK)": 3, B: 2.5, "---": 2, "B---": 2, WO: 2, OWO: 2, C: 0, FD: null, NH: null };
+/** Points of one pass (CV Ops p.86): a wave-off with a "very much" deviation is a technique wave-off (1), otherwise a pattern wave-off (2). */
+export const passPoints = (x: { grade: Grade; comment?: string }): number | null =>
+  x.grade === "WO" && /(^| )_[A-Z]+_/.test(x.comment ?? "") ? 1 : GRADE_POINTS[x.grade];
 
 /** Landing Board: average points of the last N landings (go-arounds don't count, D = 0). */
 export function landingAvg(ls: LogLanding[], last = 10): number | null {
@@ -197,7 +203,7 @@ export const recUnit = (d: RecordDef, v: number, lang: string) => {
     : u.replace(/^sortite rientrate\b/, "sortita rientrata").replace(/^sortite\b/, "sortita").replace(/^velivoli\b/, "velivolo").replace(/^bersagli\b/, "bersaglio").replace(/^navi\b/, "nave").replace(/^rifornimenti\b/, "rifornimento");
 };
 export function gpa(passes: LogPass[], last = 10): number | null {
-  const pts = [...passes].sort((a, b) => ord(b) - ord(a)).map((x) => (x.shitHot && x.grade !== "_OK_" ? Math.min(4, (GRADE_POINTS[x.grade] ?? 0) + 1) : GRADE_POINTS[x.grade])).filter((v): v is number => v !== null).slice(0, last);
+  const pts = [...passes].sort((a, b) => ord(b) - ord(a)).map((x) => (x.shitHot && x.grade !== "_OK_" ? Math.min(4, (passPoints(x) ?? 0) + 1) : passPoints(x))).filter((v): v is number => v !== null).slice(0, last);
   return pts.length ? Math.round((pts.reduce((a, b) => a + b, 0) / pts.length) * 100) / 100 : null;
 }
 

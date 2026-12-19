@@ -14,7 +14,10 @@
 //   the LSO; DCS's "no comms" is ignored: only the landing counts.
 import { parseAcmi, idxAt, posAt, velAt, propAt, gAt, dist2, dist3, isHumanName, type Acmi, type Obj } from "./acmi.ts";
 import { withDefaults, num, range, win, type Params } from "./stats-params.ts";
-import { readLanding, windows, isImpact, type RunwayLanding } from "./landing.ts";
+import { readLanding, groundMap, windows, isImpact, type RunwayLanding } from "./landing.ts";
+
+const GROUND = new WeakMap<Acmi, (x: number, y: number) => number | undefined>();
+const groundOf = (a: Acmi) => { let g = GROUND.get(a); if (!g) { g = groundMap(a.objects.values()); GROUND.set(a, g); } return g; };
 import { nearRunway } from "./runways.ts";
 import { toShip } from "./ship-frame.ts";
 
@@ -58,6 +61,9 @@ export type Grade = "_OK_" | "OK" | "(OK)" | "B" | "---" | "B---" | "WO" | "OWO"
 export type Pass = {
   id: string; at: number; pilot: string; ac: string; ship: string; case: 1 | 3; night: boolean; result: "trap" | "bolter" | "wo";
   grade: Grade; wire?: number; tdY?: number; auto: boolean; shitHot?: boolean; comment: string; groove?: number;
+  /** The ship at the groove: BRC (true course, deg), speed (kt), wind over the deck along the landing area and across it (kt, > 0 = from the left); wind only in the Tacview of the recorder. */
+  brc?: number; shipKt?: number; wod?: number; wodX?: number;
+  /** The true wind at the groove: where it comes from (true, deg) and its speed (kt). */ wFrom?: number; wKt?: number;
   pts: Partial<Record<"X" | "IM" | "IC" | "AR", PassPoint>>;
   pattern: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive", number>>;
   /** Track around the ship (m, ramp at 0,0, final course up) and glideslope profile (m from the ramp, ft, lineup m). */
@@ -82,6 +88,10 @@ export type Pass = {
   spdS?: [number, number][];
   /** Groove entry (NATOPS: wings level on final, lined up): metres behind the ramp. `groove` counts the seconds from there. */
   gin?: number;
+  /** Heights in ft AMSL (Tommy 19/12); older passes: ft above the deck (mslPass converts them). */
+  msl?: boolean;
+  /** Along the track: speed (kt) and AoA (degrees, null where unknown), for the detail boxes of the pattern views. */
+  tkt?: number[]; taoa?: (number | null)[];
   /** Height over the ramp when crossing it (ft above the deck, about the hook's: the ideal is ~14 ft on the Hornet). */
   ramp?: number;
   /** LSO corrections: who and when. */
@@ -98,6 +108,8 @@ export type MissionStats = {
 };
 
 const KT = 1.943844, FT = 3.28084, NM = 1852;
+/** 22 m: height of a parked jet's reference point on a Nimitz deck in DCS (measured on our Tacviews): the zero of the glideslope. */
+export const DECK_FT = 22 * 3.28084;
 const TANKER = /KC-?135|KC-?10\b|KC-?130|KC-?46|S-3B Tanker|IL-?78|A400|Texaco|Arco|Shell\b|Tanker/i;
 const CARRIER = /AircraftCarrier|CVN|Stennis|Roosevelt|Lincoln|Washington|Truman|Forrestal|Vinson|Kuznetsov|Tarawa|LHA|Supercarrier/i;
 export const SEAD = /AntiAircraft|\bSA-?\d|S-300|S-400|Buk|Kub|Tor\b|Osa|Strela|Tunguska|Shilka|ZSU|Patriot|Hawk|Roland|Rapier|NASAMS|SAM|EWR|radar|\bSR\b|\bTR\b|Flap Lid|Clam Shell|Big Bird|Snow Drift|Straight Flush|Dog Ear/i;
@@ -403,7 +415,8 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
   function touchdown(o: Obj, tl: number, until?: number): Landing | undefined {
     // Helicopters (Tommy 11/12): their own reading (hover, slide, attitude), on a runway, a pad or a field.
     if (o.kind === "helo") {
-      const rl = readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, helo: true, until }, false);
+      const hp = posAt(o, tl), ship = hp ? ships.find((s) => { const q = posAt(s, tl); return !!q && tl >= s.t0 && tl <= s.t1 + 1 && dist2(hp, q) < 150; }) : undefined;
+      const rl = readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, helo: true, until, groundZ: groundOf(a), ship }, false);
       if (rl?.hl) { const s = siteOf(o, (rl.at - epoch(a, 0)) / 1000, rl); if (s) rl.hl.site = s; }
       return rl;
     }
@@ -442,7 +455,7 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
     const base = { at: epoch(a, t), fpm: Math.round(vs * 60 * FT), g: r1(Math.min(9, g), 2), gEst, carrier };
     if (carrier) return base;
     // On a runway: the Landing Board's reading (contact from the AGL, bounces, attitude, approach).
-    const rl = readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P }, false);
+    const rl = readLanding(o, tl, { epoch: (x) => epoch(a, x), latLon: (x, y) => [a.refLat + y / 111_320, a.refLon + x / (111_320 * Math.cos((a.refLat * Math.PI) / 180))], P, groundZ: groundOf(a) }, false);
     return rl ? { ...rl, g: base.g, gEst: base.gEst } : base;
   }
 
@@ -475,9 +488,43 @@ export function analyzeAcmi(a: Acmi, fileName: string, pIn?: Params, known?: Set
 /** Ship heading (deg) at t, from its samples or from its track. */
 function shipHdg(s: Obj, t: number) {
   const i = idxAt(s, t);
+  if (i >= 0 && s.yaw && isFinite(s.yaw[i])) return s.yaw[i];
   if (i >= 0 && isFinite(s.hdg[i])) return s.hdg[i];
   const v = velAt(s, t, 20);
   return deg(Math.atan2(v.vx, v.vy));
+}
+
+/** On-speed AoA window of an aircraft (Standard e parametri › velivoli): F/A-18C 7.4–8.8°, F-14 9.4–11.3°… */
+export const onSpeedOf = (ac: string, P: Params): [number, number] => windows(ac, P).aoa ?? (range(P, "aoa")[0] === range(P, "aoa")[1] ? [num(P, "aoa") - 0.7, num(P, "aoa") + 0.7] : range(P, "aoa"));
+
+/** The grade from the groove only, as the DCS LSO (Tommy 19/12, DCS gave _OK_ · F X · wire 3): a deviation at the start
+ *  counts less than one in close. _OK_: nothing in close or at the ramp, at most "a lot" at the start; OK: at most "a little"
+ *  in close or at the ramp; (OK): "a lot" in close or at the ramp, or "very much" at the start; ---: "very much" in close or at the ramp. */
+export function gradeOf(pts: Pass["pts"], result: Pass["result"], P: Params, onSpeed?: [number, number]): Grade {
+  const T = tols(P);
+  const dv = (k: "X" | "IM" | "IC" | "AR") => { const v = pts[k]; return v ? Math.max(...secDevs(k, v, T, onSpeed)) : 0; };
+  const early = Math.max(dv("X"), dv("IM")), late = Math.max(dv("IC"), dv("AR"));
+  const ar = pts.AR;
+  if (result === "wo") return "WO";
+  if (result === "bolter") return late >= 3 ? "B---" : "B";
+  if (ar && ((ar.h ?? 0) < -num(P, "cutH") || Math.abs(ar.s ?? 0) > num(P, "cutS"))) return "C";
+  return late >= 3 ? "---" : late === 2 || early >= 3 ? "(OK)" : late === 0 ? "_OK_" : "OK";
+}
+
+/** An automatic grade worked out again from the stored deviations with today's Standard e parametri (Tommy 19/12: the passes
+ *  already on the site follow the new rules without loading the Tacview again). Grades of the LSO and of DCS stay as they are. */
+export function regrade(p: Pass, P: Params): Pass {
+  if (p.auto === false || p.src || !Object.keys(p.pts ?? {}).length) return p;
+  const on = onSpeedOf(p.ac, P), T = tols(P);
+  return { ...p, grade: gradeOf(p.pts, p.result, P, on), comment: lsoComment(p.pts, p.result, T, on) };
+}
+
+/** A pass with every height in ft AMSL: older passes were stored as height above the deck. */
+export function mslPass(p: Pass): Pass {
+  if (p.msl) return p;
+  const up = (a?: [number, number, number][]) => a?.map(([y, z, x]) => [y, Math.round(z + DECK_FT), x] as [number, number, number]);
+  const pat = Object.fromEntries(Object.entries(p.pattern ?? {}).map(([k, v]) => [k, k === "abeam" || v === undefined ? v : Math.round(v + DECK_FT)]));
+  return { ...p, msl: true, pattern: pat, talt: p.talt?.map((z) => Math.round(z + DECK_FT)), initZ: p.initZ !== undefined ? Math.round(p.initZ + DECK_FT) : undefined, prof: up(p.prof) ?? [], far: up(p.far), pre: up(p.pre) };
 }
 
 /** Position of an aircraft in the frame of the landing area: ramp at 0,0; y = metres along the final course
@@ -492,25 +539,27 @@ function frame(o: Obj, s: Obj, t: number, angled: number) {
   const rx = q.x - Math.sin(hs) * 160 + Math.cos(hs) * 9, ry = q.y - Math.cos(hs) * 160 - Math.sin(hs) * 9;
   const dx = p.x - rx, dy = p.y - ry;
   const along = dx * Math.sin(h) + dy * Math.cos(h), side = dx * Math.cos(h) - dy * Math.sin(h);
-  // 22 m: height of a parked jet's reference point on a Nimitz deck in DCS (measured on our Tacviews).
-  return { y: along, x: side, z: (p.z - 22) * FT };
+  // z: altitude AMSL (ft), as the altimeter and the Tacview (Tommy 19/12); d: ft above the deck, for the glideslope.
+  return { y: along, x: side, z: p.z * FT, d: p.z * FT - DECK_FT };
 }
 
-/** The last 180 points of the track, with their heights and the pattern indexes shifted to match. */
-function cut(track: [number, number][], talt: number[], pidx: NonNullable<Pass["pidx"]>) {
+/** The last 180 points of the track, with their heights, speeds, AoA and the pattern indexes shifted to match. */
+function cut(track: [number, number][], talt: number[], pidx: NonNullable<Pass["pidx"]>, tkt: number[], taoa: number[]) {
   const off = Math.max(0, track.length - 180);
   const idx: Pass["pidx"] = {};
   for (const [k, v] of Object.entries(pidx) as [keyof typeof pidx, number][]) if (v - off >= 0) idx[k] = v - off;
-  return { track: track.slice(off), talt: talt.slice(off), pidx: idx };
+  const ao = taoa.slice(off);
+  return { track: track.slice(off), talt: talt.slice(off), pidx: idx, tkt: tkt.slice(off), ...(ao.some((v) => isFinite(v)) ? { taoa: ao.map((v) => (isFinite(v) ? v : null)) } : {}) };
 }
 
-const DEV = (v: number, lo: number, hi: number) => (Math.abs(v) < lo ? 0 : Math.abs(v) < hi ? 1 : 2);
+/** How far out: 0 nothing, 1 (x) a little, 2 x a lot, 3 _x_ very much (the three LSO marks, as the DCS LSO). */
+const DEV = (v: number, [a, b]: [number, number], c: number) => { const m = Math.abs(v); return m < a ? 0 : m < b ? 1 : m < c ? 2 : 3; };
 
 export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
   const out: Pass[] = [];
   const angled = num(P, "angled");
   const [w1, w4] = range(P, "wires");
-  const [gsLo, gsHi] = range(P, "gsTol"), [luLo, luHi] = range(P, "luTol");
+  const T = tols(P);
   const glide = num(P, "glide");
   const t0 = Math.max(o.t0, c.t0), t1 = Math.min(o.t1, c.t1);
   // In the groove: 0.1–1.2 nm behind the ramp, near the centreline, low, closing.
@@ -518,7 +567,8 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
   for (let t = t0; t <= t1; t += 0.5) {
     const f = frame(o, c, t, angled);
     // Flying (not taxiing on the deck): faster than the ship by 70 kt and above the deck.
-    const groove = !!f && f.y < 50 && f.y > -1.3 * NM && Math.abs(f.x) < 250 && f.z < 700 && (f.y > -40 || f.z > 15) && (() => { const v = velAt(o, t, 1), sv = velAt(c, t, 4); return Math.hypot(v.vx - sv.vx, v.vy - sv.vy) > 36; })();
+    // Near the glideslope too (Tommy 19/12): the overhead before the break, at 700 ft over the ship, is not a wave-off.
+    const groove = !!f && f.y < 50 && f.y > -1.3 * NM && Math.abs(f.x) < 250 && f.d < Math.min(700, 2.5 * Math.tan((glide * Math.PI) / 180) * Math.max(0, (w1 + w4) / 2 - f.y) * FT + 150) && (f.y > -40 || f.d > 15) && (() => { const v = velAt(o, t, 1), sv = velAt(c, t, 4); return Math.hypot(v.vx - sv.vx, v.vy - sv.vy) > 36; })();
     if (groove && inG === null) inG = t;
     if ((!groove || t + 0.5 > t1) && inG !== null) {
       const start = inG; inG = null;
@@ -528,16 +578,23 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       for (let u = t - 2; u <= Math.min(t1, t + 12); u += 0.25) {
         const f2 = frame(o, c, u, angled);
         if (!f2) continue;
-        if (onDeck === null && f2.z < 5 && f2.y > 0 && f2.y < 260) {
+        if (onDeck === null && f2.d < 5 && f2.y > 0 && f2.y < 260) {
           // Refine to 1/50 s: at 60 m/s a quarter of a second is a whole wire.
           onDeck = u;
-          for (let w = u - 0.25; w < u; w += 0.02) { const f3 = frame(o, c, w, angled); if (f3 && f3.z < 5 && f3.y > 0) { onDeck = w; break; } }
+          for (let w = u - 0.25; w < u; w += 0.02) { const f3 = frame(o, c, w, angled); if (f3 && f3.d < 5 && f3.y > 0) { onDeck = w; break; } }
         }
         if (onDeck !== null && u - onDeck < 6) { const v = velAt(o, u, 1), sv = velAt(c, u, 4); if (Math.hypot(v.vx - sv.vx, v.vy - sv.vy) < 15) stopped = true; }
       }
       // Left the server right after touching down on the deck (the file ends there): a trap, as DKS counts it.
-      if (onDeck !== null && !stopped && o.t1 - onDeck < 6 && (o.removed || o.t1 >= t1 - 1)) { const fe = frame(o, c, o.t1, angled); if (fe && fe.z < 5 && fe.y > 0 && fe.y < 200) stopped = true; }
+      if (onDeck !== null && !stopped && o.t1 - onDeck < 6 && (o.removed || o.t1 >= t1 - 1)) { const fe = frame(o, c, o.t1, angled); if (fe && fe.d < 5 && fe.y > 0 && fe.y < 200) stopped = true; }
       const result: Pass["result"] = stopped ? "trap" : onDeck !== null ? "bolter" : "wo";
+      // A wave-off comes down the glideslope close to the ramp: a run that never gets within ½ nm of it, low, is a pass
+      // over the ship (the overhead before the break, Tommy 19/12), not a pass.
+      if (result === "wo") {
+        let low = false;
+        for (let u = start; u <= t && !low; u += 0.5) { const f2 = frame(o, c, u, angled); if (f2 && f2.y > -0.5 * NM && f2.y < 0 && f2.d < 2 * Math.tan((glide * Math.PI) / 180) * ((w1 + w4) / 2 - f2.y) * FT + 100) low = true; }
+        if (!low) continue;
+      }
       const pts: Pass["pts"] = {};
       const prof: [number, number, number][] = [];
       const ptime: number[] = [];
@@ -552,9 +609,10 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
         if (!pt) return undefined;
         const [y, z, x] = pt;
         const run = touchY - y;
-        const gs = deg(Math.atan2(z / FT, run)) - glide;
+        const zd = z - DECK_FT;
+        const gs = deg(Math.atan2(zd / FT, run)) - glide;
         const lu = deg(Math.atan2(x, run));
-        const h = z - Math.tan((glide * Math.PI) / 180) * run * FT;
+        const h = zd - Math.tan((glide * Math.PI) / 180) * run * FT;
         return { gs: r1(gs, 2), lu: r1(lu, 2), h: Math.round(h), s: r1(x, 1) };
       };
       for (const [k, d] of [["X", 0.75 * NM], ["IM", 0.5 * NM], ["IC", 0.25 * NM], ["AR", 60]] as const) { const v = at(d); if (v) pts[k] = v; }
@@ -571,7 +629,7 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
         if (vs.length && pts[k]) pts[k]!.aoa = r1(vs[Math.floor(vs.length / 2)]);
       }
       // On-speed window of this aircraft (Standard e parametri › velivoli): F/A-18C 7.4–8.8°, F-14 9.4–11.3°…
-      const onSpeed = windows(o.name || o.type, P).aoa ?? (range(P, "aoa")[0] === range(P, "aoa")[1] ? [num(P, "aoa") - 0.7, num(P, "aoa") + 0.7] as [number, number] : range(P, "aoa"));
+      const onSpeed = onSpeedOf(o.name || o.type, P);
       let wire: number | undefined, tdY: number | undefined;
       if (onDeck !== null && stopped) {
         const f2 = frame(o, c, onDeck, angled);
@@ -579,24 +637,21 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       }
       // Grade: deviations at the ramp or in close are worse; cut for the dangerous ones.
       // At the ramp a metre is a big angle: there the deviation is judged in feet and metres.
-      const dv = (k: "X" | "IM" | "IC" | "AR") => { const v = pts[k]; if (!v) return 0; return Math.max(k === "AR" ? Math.max(DEV(v.h ?? 0, 5, 10), DEV(v.s ?? 0, 3, 6)) : Math.max(DEV(v.gs, gsLo, gsHi), DEV(v.lu, luLo, luHi)), aoaDev(v.aoa, onSpeed)); };
-      const worst = Math.max(dv("X"), dv("IM"), dv("IC"), dv("AR"));
-      const ar = pts.AR;
-      let grade: Grade;
-      if (result === "wo") grade = "WO";
-      else if (result === "bolter") grade = worst >= 2 ? "B---" : "B";
-      else if (ar && ((ar.h ?? 0) < -12 || Math.abs(ar.s ?? 0) > 9)) grade = "C";
-      else grade = worst >= 2 ? "---" : worst === 1 ? "(OK)" : "OK";
+      const grade = gradeOf(pts, result, P, onSpeed);
       // Pattern before the groove (Case I): break, downwind, abeam, 90, 45.
-      const pattern: Pass["pattern"] = {};
-      const track: [number, number][] = [];
-      const talt: number[] = [];
-      const pidx: Pass["pidx"] = {};
-      let brk: number | null = null;
-      let prevH: number | null = null;
-      for (let u = Math.max(t0, start - 360); u <= (onDeck ?? t); u += 2) {
+      let pattern: Pass["pattern"] = {};
+      let track: [number, number][] = [];
+      let talt: number[] = [], tkt: number[] = [], taoa: number[] = [];
+      let pidx: Pass["pidx"] = {};
+      let brk = null as number | null;
+      let prevH = null as number | null, prevRel = null as number | null;
+      const ktAt = (u: number) => { const ias = o.props.IAS ? propAt(o, "IAS", u) : undefined; return Math.round((ias ?? velAt(o, u, 1).tas) * KT); };
+      const walk = (from: number) => {
+      pattern = {}; track = []; talt = []; tkt = []; taoa = []; pidx = {}; brk = null; prevH = null; prevRel = null;
+      for (let u = Math.max(t0, from); u <= (onDeck ?? t); u += 2) {
         const f2 = frame(o, c, u, angled); if (!f2) continue;
         track.push([Math.round(f2.x), Math.round(f2.y)]); talt.push(Math.round(Math.max(0, f2.z)));
+        tkt.push(ktAt(u)); const al = aoaAt(u); taoa.push(al !== undefined && isFinite(al) ? r1(al) : NaN);
         const v = velAt(o, u, 2), sv = velAt(c, u, 10);
         const h = deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy));
         // The pattern (break, downwind, abeam, 90, 45) is flown on the ship's course (BRC), not on the final course (Tommy 16/12).
@@ -604,15 +659,33 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
         const [sxs, sys] = toShip([f2.x, f2.y], angled);
         const dist = Math.hypot(f2.x, f2.y);
         if (u < start) {
-          if (prevH !== null && brk === null && dist < 4 * NM && f2.z < 1500 && Math.abs(wrap(h - prevH)) / 2 > 6) { brk = u; pattern.break = Math.round(f2.z); pidx.break = track.length - 1; }
+          // The break: a hard turn from the initial, i.e. while still on the ship's course, from abeam the ship to a few miles
+          // past it (not the turn onto the initial, Tommy 19/12).
+          if (prevH !== null && prevRel !== null && brk === null && dist < 4 * NM && f2.z < 1500 && prevRel < 30 && sys > -0.8 * NM && Math.abs(wrap(h - prevH)) / 2 > 6) { brk = u; pattern.break = Math.round(f2.z); pidx.break = track.length - 1; }
           if (brk !== null && rel > 160 && pattern.downwind === undefined && dist > 0.5 * NM) { pattern.downwind = Math.round(f2.z); pidx.downwind = track.length - 1; }
           if (brk !== null && rel > 150 && pattern.abeam === undefined && sys < 0 && sys > -400) { pattern.abeam = r1(Math.abs(sxs) / NM, 2); pidx.abeam = track.length - 1; }
           if (pattern.abeam !== undefined && rel < 100 && rel > 80 && pattern.ninety === undefined) { pattern.ninety = Math.round(f2.z); pidx.ninety = track.length - 1; }
           if (pattern.ninety !== undefined && rel < 53 && rel > 37 && pattern.fortyfive === undefined) { pattern.fortyfive = Math.round(f2.z); pidx.fortyfive = track.length - 1; }
         }
         if (pidx.groove === undefined && u >= start) pidx.groove = track.length - 1;
-        prevH = h;
+        prevH = h; prevRel = rel;
       }
+      };
+      walk(start - 360);
+      // The pattern track starts at the initial (Tommy 19/12): from where the flight comes in on the ship's course, astern and low
+      // (wider than the standard, so a wrong arrival still shows), if a break follows. No break: no pattern, only the groove.
+      if (brk !== null) {
+        const b0: number = brk;
+        let init = b0;
+        for (let u = b0 - 1; u >= Math.max(t0, b0 - 180); u -= 1) {
+          const f2 = frame(o, c, u, angled); if (!f2) break;
+          const v = velAt(o, u, 2), sv = velAt(c, u, 10);
+          const [, sys] = toShip([f2.x, f2.y], angled);
+          if (Math.abs(wrap(deg(Math.atan2(v.vx - sv.vx, v.vy - sv.vy)) - shipHdg(c, u))) > 35 || sys < -6 * NM || sys > 4.5 * NM || f2.z > 2500) break;
+          init = u;
+        }
+        walk(Math.min(init, b0 - 6));
+      } else walk(start);
       // Groove entry (NATOPS): from where the jet stays lined up with the landing area, wings level
       // on final, down to the touchdown. Walk back from the end while it keeps within 6° of the
       // final course and 150 m of the centreline.
@@ -630,7 +703,7 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       const groove = Math.round(end - (gin !== undefined ? gStart : start));
       // Height over the ramp, the moment it crosses it.
       let ramp: number | undefined;
-      for (let u = Math.max(start, end - 8); u <= end + 1; u += 0.05) { const f2 = frame(o, c, u, angled); if (f2 && f2.y >= 0) { ramp = Math.round(Math.max(0, f2.z)); break; } }
+      for (let u = Math.max(start, end - 8); u <= end + 1; u += 0.05) { const f2 = frame(o, c, u, angled); if (f2 && f2.y >= 0) { ramp = Math.round(Math.max(0, f2.d)); break; } }
       const sec = epoch(a, start);
       const hourLocal = (new Date(sec).getUTCHours() + new Date(sec).getUTCMinutes() / 60 + (a.refLon + (posAt(c, start)?.x ?? 0) / 111_320) / 15 + 24) % 24;
       const night = hourLocal < 6.5 || hourLocal > 18.5;
@@ -685,7 +758,6 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       // Before the groove: the turn to final and the descent, every second (behind the ramp only).
       const pre: [number, number, number][] = [];
       const aoaS: [number, number][] = [], spdS: [number, number][] = [];
-      const ktAt = (u: number) => { const ias = o.props.IAS ? propAt(o, "IAS", u) : undefined; return Math.round((ias ?? velAt(o, u, 1).tas) * KT); };
       for (let u = Math.max(t0, start - 120); u < start; u += 1) {
         const f2 = frame(o, c, u, angled); if (!f2 || f2.y > 0 || f2.y < -4 * NM) continue;
         pre.push([Math.round(f2.y), Math.round(f2.z), Math.round(f2.x)]);
@@ -694,26 +766,61 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
       }
       prof.forEach(([y], i) => { if (i % 2) return; const al = aoaAt(ptime[i]); if (al !== undefined) aoaS.push([y, r1(al)]); spdS.push([y, ktAt(ptime[i])]); });
       const step = Math.max(1, Math.ceil(prof.length / 60));
+      // The ship at the start of the groove (Tommy 19/12): BRC (true course), speed and the wind over the deck. The wind is
+      // only in the Tacview of whoever recorded (WindSpeed m/s; WindDirection = where it blows TO, true: checked 19/12 against
+      // ground speed minus TAS on Tommy's Tacview, 3.8 m/s towards 138° measured vs 3 m/s towards 121–127° written).
+      const brc = Math.round((shipHdg(c, start) + 360) % 360) % 360, sv = velAt(c, start, 20), shipKt = Math.round(Math.hypot(sv.vx, sv.vy) * KT);
+      let wod: number | undefined, wodX: number | undefined, wFrom: number | undefined, wKt: number | undefined;
+      if (o.props.WindSpeed && o.props.WindDirection) {
+        const ws = propAt(o, "WindSpeed", start), wd = propAt(o, "WindDirection", start);
+        if (ws !== undefined && wd !== undefined) {
+          const wr = (wd * Math.PI) / 180, rx = ws * Math.sin(wr) - sv.vx, ry = ws * Math.cos(wr) - sv.vy;   // air over the deck, m/s (east, north)
+          wFrom = Math.round((wd + 180) % 360); wKt = Math.round(ws * KT);
+          const ax = ((brc - angled) * Math.PI) / 180;   // landing direction
+          wod = Math.round(-(rx * Math.sin(ax) + ry * Math.cos(ax)) * KT);
+          wodX = Math.round((rx * Math.cos(ax) - ry * Math.sin(ax)) * KT);   // > 0 = the air moves to the right: crosswind from the left
+        }
+      }
       out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true, ...(shitHot ? { shitHot } : {}), ...(brkKt !== undefined ? { brkKt, brkG } : {}), ...(initKt !== undefined ? { initKt, initZ } : {}),
-        comment: lsoComment(pts, result, gsLo, gsHi, luLo, luHi, onSpeed), groove, gin, ramp, pts, pattern, ang: angled, ...cut(track, talt, pidx), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
+        comment: lsoComment(pts, result, T, onSpeed), msl: true, brc, shipKt, ...(wod !== undefined ? { wod, wodX, wFrom, wKt } : {}), groove, gin, ramp, pts, pattern, ang: angled, ...cut(track, talt, pidx, tkt, taoa), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
     }
   }
   return out;
 }
 
 /** The LSO's shorthand from the deviations: (LO)X = a little low at the start, _LUL_IC = a lot lined up left in close. */
-/** How far the AoA is out of the on-speed window: 0 in, 1 within 1°, 2 beyond. */
-export const aoaDev = (a: number | undefined, w?: [number, number]) => (a === undefined || !w ? 0 : a < w[0] ? (w[0] - a <= 1 ? 1 : 2) : a > w[1] ? (a - w[1] <= 1 ? 1 : 2) : 0);
-export function lsoComment(pts: Pass["pts"], result: Pass["result"], gsLo: number, gsHi: number, luLo: number, luHi: number, onSpeed?: [number, number]) {
+/** The thresholds of the three LSO marks (Standard e parametri › LSO): glideslope and lineup in degrees, ramp in ft and m,
+ *  AoA in degrees outside the on-speed window of the aircraft. Each [a, b], c: (x) from a, x from b, _x_ from c. */
+export type Tols = { gs: [number, number]; gs3: number; lu: [number, number]; lu3: number; rh: [number, number]; rh3: number; rs: [number, number]; rs3: number; ao: [number, number]; ao3: number };
+export const tols = (P: Params): Tols => ({ gs: range(P, "gsTol"), gs3: num(P, "gsTol3"), lu: range(P, "luTol"), lu3: num(P, "luTol3"), rh: range(P, "rampH"), rh3: num(P, "rampH3"), rs: range(P, "rampS"), rs3: num(P, "rampS3"), ao: range(P, "aoaTol"), ao3: num(P, "aoaTol3") });
+/** How far the AoA is out of the on-speed window: 0 in (or within the first threshold), then 1, 2, 3. */
+export const aoaDev = (a: number | undefined, w?: [number, number], T?: Pick<Tols, "ao" | "ao3">) => {
+  if (a === undefined || !w) return 0;
+  const o = a < w[0] ? w[0] - a : a > w[1] ? a - w[1] : 0;
+  return T ? DEV(o, T.ao, T.ao3) : o === 0 ? 0 : o <= 1 ? 1 : 2;
+};
+/** Glideslope, lineup and AoA levels of one section (at the ramp: height in ft and side in m). */
+export const secDevs = (k: "X" | "IM" | "IC" | "AR", v: PassPoint, T: Tols, onSpeed?: [number, number]): [number, number, number] =>
+  [k === "AR" ? DEV(v.h ?? 0, T.rh, T.rh3) : DEV(v.gs, T.gs, T.gs3), k === "AR" ? DEV(v.s ?? 0, T.rs, T.rs3) : DEV(v.lu, T.lu, T.lu3), aoaDev(v.aoa, onSpeed, T)];
+/** The LSO's shorthand from the deviations: (LO)X a little low at the start, LUL_IC a lot lined up left in close, _F_AR very fast at the ramp. */
+/** Groove time as the LSO writes it (CV Ops, Speed & Angels p.86): under 12 s NESA, 12–14 (NESA), 15–18 nothing,
+ *  19–21 (LIG), from 22 LIG. Case III has no groove time. */
+export function grooveMark(sec?: number, kase?: number) {
+  if (sec === undefined || !isFinite(sec) || kase === 3) return "";
+  const s = Math.round(sec);
+  return s < 12 ? "NESA" : s <= 14 ? "(NESA)" : s <= 18 ? "" : s <= 21 ? "(LIG)" : "LIG";
+}
+
+export function lsoComment(pts: Pass["pts"], result: Pass["result"], T: Tols, onSpeed?: [number, number], groove?: number, kase?: number) {
   const parts: string[] = [];
+  const gm = grooveMark(groove, kase); if (gm) parts.push(gm);
   for (const k of ["X", "IM", "IC", "AR"] as const) {
     const v = pts[k]; if (!v) continue;
-    const g = k === "AR" ? DEV(v.h ?? 0, 5, 10) : DEV(v.gs, gsLo, gsHi), l = k === "AR" ? DEV(v.s ?? 0, 3, 6) : DEV(v.lu, luLo, luHi);
-    const mark = (code: string, lvl: number) => (lvl === 1 ? `(${code})` : `_${code}_`);
+    const [g, l, a] = secDevs(k, v, T, onSpeed);
+    const mark = (code: string, lvl: number) => (lvl === 1 ? `(${code})` : lvl === 2 ? code : `_${code}_`);
     if (g) parts.push(mark(v.gs > 0 ? "HI" : "LO", g) + k);
     if (l) parts.push(mark(v.lu > 0 ? "LUR" : "LUL", l) + k);
-    const a = aoaDev(v.aoa, onSpeed);   // high AoA = slow, low AoA = fast
-    if (a) parts.push(mark(v.aoa! > onSpeed![1] ? "SLO" : "F", a) + k);
+    if (a) parts.push(mark(v.aoa! > onSpeed![1] ? "SLO" : "F", a) + k);   // high AoA = slow, low AoA = fast
   }
   if (result === "bolter") parts.push("BOLTER");
   if (result === "wo") parts.push("WO");
@@ -723,12 +830,15 @@ export function lsoComment(pts: Pass["pts"], result: Pass["result"], gsLo: numbe
 /** Plain-language reading of an LSO comment, in Italian or English. */
 export function lsoTranslate(c: string, lang: "it" | "en") {
   const W = lang === "en"
-    ? { HI: "high", LO: "low", LUL: "lined up left", LUR: "lined up right", X: "at the start", IM: "in the middle", IC: "in close", AR: "at the ramp", a: "a little ", b: "very ", BOLTER: "bolter", WO: "wave-off" }
-    : { HI: "alto", LO: "basso", LUL: "allineato a sinistra", LUR: "allineato a destra", X: "all'inizio", IM: "a metà", IC: "vicino", AR: "alla rampa", a: "un po' ", b: "molto ", BOLTER: "bolter", WO: "riattaccata (wave-off)" };
+    ? { HI: "high", LO: "low", LUL: "lined up left", LUR: "lined up right", F: "fast", SLO: "slow", X: "at the start", IM: "in the middle", IC: "in close", AR: "at the ramp", a: "a little ", m: "", b: "very ", BOLTER: "bolter", WO: "wave-off", NESA: "groove too short", LIG: "long in the groove" }
+    : { HI: "alto", LO: "basso", LUL: "allineato a sinistra", LUR: "allineato a destra", F: "veloce", SLO: "lento", X: "all'inizio", IM: "a metà", IC: "vicino", AR: "alla rampa", a: "un po' ", m: "", b: "molto ", BOLTER: "bolter", WO: "riattaccata (wave-off)", NESA: "groove troppo corto", LIG: "troppo lungo nel groove" };
   return c.split(" ").filter(Boolean).map((p) => {
     if (p === "BOLTER" || p === "WO") return W[p];
-    const m = /^([(_])(HI|LO|LUL|LUR)[)_](X|IM|IC|AR)$/.exec(p);
-    return m ? `${m[1] === "(" ? W.a : W.b}${W[m[2] as "HI"]} ${W[m[3] as "X"]}` : p;
+    const g = /^(\()?(NESA|LIG)\)?$/.exec(p);
+    if (g) return `${g[1] ? W.a : ""}${W[g[2] as "LIG"]}`;
+    // Three marks, as the DCS LSO: (LO)X a little, LOX plain, _LO_X very much.
+    const m = /^(\(|_)?(HI|LO|LUL|LUR|F|SLO)(?:\)|_)?(X|IM|IC|AR)$/.exec(p);
+    return m ? `${m[1] === "(" ? W.a : m[1] === "_" ? W.b : W.m}${W[m[2] as "HI"]} ${W[m[3] as "X"]}` : p;
   }).join(", ");
 }
 
