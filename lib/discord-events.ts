@@ -21,8 +21,9 @@ import { botEmoji, type EmojiMap } from "./discord-emoji.ts";
 const API = "https://discord.com/api/v10";
 const SITE = () => process.env.SITE_URL ?? "https://527th.it";
 const GREY = 0x6b6b6b;
-/** Posts go out at most this many days ahead: a repeated series doesn't flood the channel, the sync posts the rest in time. */
-export const ANNOUNCE_DAYS = 10;
+/** The copies made by "Ripeti" are announced at most this many days ahead (Tommy 19/12: 2 weeks), so a series
+ *  doesn't flood the channel; the sync posts each one in time. Any other event is announced as soon as it's published. */
+export const SERIES_DAYS = 14;
 
 /** Published and past its scheduled publication time (Crea evento > Pubblica > Programmata). */
 export const isLive = (e: { published: boolean; event: SquadEvent }, now = Date.now()) => e.published && !(e.event.op?.publishAt && Date.parse(e.event.op.publishAt) > now);
@@ -173,7 +174,7 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   const st = await readSignups(id);
   const msg = announcement(ev, ev.op ? await withDiscordNames(st) : st, "it", Date.now(), ev.op ? await botEmoji() : {}, ev.op ? await seatGroups() : []);
   const posts = postsOf(meta);
-  const tooEarly = !o.force && Date.parse(ev.date) - Date.now() > ANNOUNCE_DAYS * 864e5;
+  const tooEarly = !o.force && !!meta.series && Date.parse(ev.date) - Date.now() > SERIES_DAYS * 864e5;
   let posted = false, error: string | undefined, removedAll = true;
   // Once posted, each announcement is only ever edited. Deleted by hand on Discord (404): it stays
   // deleted (no new post at the next change); the editor can put it back with "Ripubblica" (force).
@@ -299,8 +300,9 @@ export async function sendReminders(now = Date.now()): Promise<number> {
         }
       } catch { /* bot down: next round */ }
     }
-    // Its turn to be announced (published long in advance, or part of a series).
-    if (e.published && !e.event.cancelled && pendingPost(e.meta, targetsOf(e.event.op?.channels, channels)) && left > 0 && left < ANNOUNCE_DAYS * 1440) {
+    // Its turn to be announced (a copy of a series 2 weeks ahead, a scheduled publication, a post that failed).
+    if (e.published && !e.event.cancelled && !e.meta.imported && !testerOnly(e.event) && !(e.event.op?.dks && !e.event.op.dks.announce)
+      && pendingPost(e.meta, targetsOf(e.event.op?.channels, channels)) && left > 0 && (!e.meta.series || left < SERIES_DAYS * 1440)) {
       await refreshAnnouncement(e.id);
     }
     // Over, debrief on: one DM to the pilots of each flight without a debrief (each can switch it off).

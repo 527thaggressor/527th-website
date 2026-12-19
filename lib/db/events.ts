@@ -15,6 +15,8 @@ export type EventMeta = { channel?: string; message?: string; guildEvent?: strin
   title?: string;
   /** Test event (Tommy 8/12): stays on the site, never counts for statistics, attendance, medals. Kept here so an edit never loses it. */
   test?: boolean;
+  /** A copy made by "Ripeti" in Crea evento: announced on Discord only 2 weeks ahead (Tommy 19/12). */
+  series?: boolean;
   /** Made from an old Tacview in the admin panel ("Importa Tacview"): never announced. */
   imported?: boolean;
   /** "Posto da scegliere" (Tommy 11/12): DM reminders sent, per pilot. */
