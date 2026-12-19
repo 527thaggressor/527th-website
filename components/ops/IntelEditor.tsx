@@ -5,22 +5,25 @@
 // note box moves and keeps its line to the point. Right click: a menu with what fits there.
 // PvP: "Nuovi elementi per" Blu / Rossa / Tutte, and "Vedi come" to check what each side gets.
 import { DropPick } from "@/components/DropPick";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { Coal, OpFlight } from "@/lib/ops";
 import { theatreOf } from "@/lib/dcs-maps";
 import { formatCoord } from "@/lib/coords";
 import {
-  DEFAULT_VIEW, NM, PRESETS, BULL_STEPS, brgDist, nextGroup, nextTarget, visibleEls,
-  type MEl, type MVis, type OpMap, type LL, type Preset, type PointKind, type AssetKind, type LineStyle, type Target, type AreaShape,
+  DEFAULT_VIEW, NM, PRESETS, BULL_STEPS, AIR_ROLES, SHIP_CLS, UNIT_CATS, RING_CATS, brgDist, nextGroup, nextTarget, visibleEls, homesOf, altsOf, isShip, roleOf, clsOf, catOf,
+  type MEl, type MVis, type OpMap, type LL, type Preset, type PointKind, type LineStyle, type Target, type AreaShape, type Own, type Origin, type Hide, type AirRole, type ShipCls, type UnitCat, type Asset,
 } from "@/lib/intel-map";
 import { THREATS, threatOf, nm } from "@/lib/dcs-threats";
+import { UNIT_LABEL } from "@/lib/dcs-units";
+import { fleetCode } from "@/lib/nato";
 import { anchorOf } from "@/lib/map-draw";
-import { importFile } from "@/lib/map-import";
+import { importFile, readMiz, groupEls, realign, tickedByDefault, type MizGroup } from "@/lib/map-import";
+import type { Intel } from "@/lib/debrief";
 import { IntelMap } from "./IntelMap";
 import { useCoordFormat } from "./CoordInput";
 import { useLayers, overlayFor, elColor, apAt } from "./intelLayers";
-import { MAP_TX } from "./EventIntel";
+import { MAP_TX, unitName, UnitInfo } from "./EventIntel";
 
 type Tool = { t: MEl["t"]; sub?: string } | null;
 const TX = {
@@ -42,6 +45,19 @@ const TX = {
     impD: "Disegni di una missione DCS (.miz) o di Google Earth (.kmz, .kml). Restano modificabili.", impOk: "Importati {n} elementi da {f}.", impNone: "Nel file non ci sono disegni.", impErr: "Non riesco a leggere il file.",
     ctx: { target: "Obiettivo qui", point: "Punto qui", hold: "Holding su questo punto", note: "Nota qui", copy: "Copia coordinate" }, empty: "Ancora niente sulla mappa: scegli cosa aggiungere qui sopra.", dragHint: "Trascina i quadratini per spostare; il pallino a metà lato aggiunge un vertice.", restricted: "Vedi solo gli elementi comuni: quelli delle coalizioni restano come sono.",
     delV: "Togli l'ultimo vertice",
+    air: "Velivolo", ship: "Nave", ground: "Unità di terra", farp: "FARP · JTAC · Truppe", farpK: { farp: "FARP", tacp: "JTAC", inf: "Truppe" } as Record<string, string>,
+    roles: { F: "Caccia", FB: "Caccia-bombardiere", A: "Attacco", B: "Bombardiere", SEAD: "SEAD", K: "Tanker", AEW: "AWACS / AEW", J: "Disturbo elettronico (J)", C: "Trasporto", R: "Ricognizione", P: "Pattugliamento marittimo", ASW: "Antisommergibile", T: "Addestramento", V: "VSTOL", CSAR: "CSAR", UAV: "Drone", HEL: "Elicottero", HELA: "Elicottero d'attacco", HELC: "Elicottero da trasporto", HELU: "Elicottero multiruolo", CIVF: "Aereo civile", CIVR: "Elicottero civile" } as Record<AirRole, string>,
+    cls: { CVN: "Portaerei nucleare (CVN)", CV: "Portaerei (CV)", LHA: "Nave d'assalto anfibio (LHA/LHD)", CG: "Incrociatore (CG)", DD: "Cacciatorpediniere (DD)", FF: "Fregata (FF)", FS: "Corvetta (FS)", PB: "Pattugliatore (PB)", PG: "Motocannoniera / lancia missili (PG)", SS: "Sottomarino (SS)", LS: "Nave anfibia (LS)", AOR: "Rifornitrice (AOR)", MER: "Mercantile" } as Record<ShipCls, string>,
+    own: "Fazione", owns: { blue: "Blu", red: "Rossa", neutral: "Neutrale" } as Record<Own, string>, label: "Nome etichetta", role: "Ruolo", acType: "Aereo", shipType: "Nave", chan: "Canale tattico", crs: "Rotta °", spd: "Velocità", icls: "ICLS", link4: "Link 4 / ACLS", brc: "BRC °",
+    orbit: "Orbita", orbitSide: "Lato", orbitCrs: "Rotta dell'orbita °", orbitLeg: "Lunghezza NM", fleet: "Flotta", noFleet: "Nessuna", newFleet: "Nuova flotta", fleetCode: "Codice flotta", showAs: "Mostra come",
+    rings: "Cerchi secondari", approx: "Posizione approssimata", showName: "Mostra il nome del gruppo", group2: "Gruppo DCS",
+    bo: "Opacità bordo", co: "Opacità centro", sz: "Dimensione", hide: "Nascondi", hides: { b: "Bordo", c: "Centro", t: "Testo" } as Record<Hide, string>,
+    addBase: "Aggiungi…", ships: "Navi sulla mappa", airfields: "Aeroporti",
+    undo: "Annulla (Ctrl+Z)", redo: "Ripeti (Ctrl+Y)", copied: "Copiato: Ctrl+V per incollare.",
+    origins: { ed: "Creati nell'editor", miz: "Importati dal .miz", intel: "Intel dei Day precedenti" } as Record<Origin, string>, hidden: "Nascosti ai piloti", show: "Mostra ai piloti", hideSec: "Nascondi ai piloti", delAll: "Elimina tutti", delAllQ: "Eliminare tutti gli elementi di «{s}»?",
+    prevImp: "Importa le Intel dei Day precedenti", prevOk: "Importate {n} Intel.", prevNone: "Non ci sono Intel nuove dei Day precedenti.",
+    mizT: "Importa dal .miz", mizD: "Un segnalino per gruppo. La categoria è calcolata dalle unità e si può cambiare.", drawings: "Disegni del mission editor", unc: "Importa i nemici come «Non confermato»", already: "già importato: aggiorna la posizione",
+    colG: "Gruppo", colC: "Coalizione", colN: "Unità", late: "attivazione ritardata", hid: "nascosto sulla mappa", impN: "Importa {n}", realigned: "{n} posizioni aggiornate.", kinds: { ground: "Terra", ship: "Navi", air: "Supporto" } as Record<string, string>,
   },
   en: {
     use: "Use the Intel map for this mission", useD: "Unticked, the event has no Intel tab. An overview for the briefing, not a planner.", noT: "There's no map for the chosen theatre: pick a DCS one in «When and where».",
@@ -61,14 +77,42 @@ const TX = {
     impD: "Drawings of a DCS mission (.miz) or Google Earth (.kmz, .kml). They stay editable.", impOk: "Imported {n} elements from {f}.", impNone: "The file has no drawings.", impErr: "Can't read the file.",
     ctx: { target: "Target here", point: "Point here", hold: "Holding on this point", note: "Note here", copy: "Copy coordinates" }, empty: "Nothing on the map yet: pick what to add above.", dragHint: "Drag the squares to move; the dot halfway along a side adds a vertex.", restricted: "You see only the shared elements: the coalitions' ones stay as they are.",
     delV: "Remove the last vertex",
+    air: "Aircraft", ship: "Ship", ground: "Ground unit", farp: "FARP · JTAC · Troops", farpK: { farp: "FARP", tacp: "JTAC", inf: "Troops" } as Record<string, string>,
+    roles: { F: "Fighter", FB: "Fighter-bomber", A: "Attack", B: "Bomber", SEAD: "SEAD", K: "Tanker", AEW: "AWACS / AEW", J: "Jammer (J)", C: "Cargo", R: "Reconnaissance", P: "Maritime patrol", ASW: "Anti-submarine", T: "Trainer", V: "VSTOL", CSAR: "CSAR", UAV: "Drone", HEL: "Helicopter", HELA: "Attack helicopter", HELC: "Cargo helicopter", HELU: "Utility helicopter", CIVF: "Civil aircraft", CIVR: "Civil helicopter" } as Record<AirRole, string>,
+    cls: { CVN: "Nuclear carrier (CVN)", CV: "Carrier (CV)", LHA: "Amphibious assault ship (LHA/LHD)", CG: "Cruiser (CG)", DD: "Destroyer (DD)", FF: "Frigate (FF)", FS: "Corvette (FS)", PB: "Patrol boat (PB)", PG: "Gunboat / missile boat (PG)", SS: "Submarine (SS)", LS: "Landing ship (LS)", AOR: "Replenishment ship (AOR)", MER: "Merchant" } as Record<ShipCls, string>,
+    own: "Faction", owns: { blue: "Blue", red: "Red", neutral: "Neutral" } as Record<Own, string>, label: "Label name", role: "Role", acType: "Aircraft", shipType: "Ship", chan: "Tactical channel", crs: "Course °", spd: "Speed", icls: "ICLS", link4: "Link 4 / ACLS", brc: "BRC °",
+    orbit: "Orbit", orbitSide: "Side", orbitCrs: "Orbit course °", orbitLeg: "Length NM", fleet: "Fleet", noFleet: "None", newFleet: "New fleet", fleetCode: "Fleet code", showAs: "Show as",
+    rings: "Secondary rings", approx: "Approximate position", showName: "Show the group name", group2: "DCS group",
+    bo: "Border opacity", co: "Centre opacity", sz: "Size", hide: "Hide", hides: { b: "Border", c: "Centre", t: "Text" } as Record<Hide, string>,
+    addBase: "Add…", ships: "Ships on the map", airfields: "Airfields",
+    undo: "Undo (Ctrl+Z)", redo: "Redo (Ctrl+Y)", copied: "Copied: Ctrl+V to paste.",
+    origins: { ed: "Made in the editor", miz: "Imported from the .miz", intel: "Intel of the earlier days" } as Record<Origin, string>, hidden: "Hidden from the pilots", show: "Show to the pilots", hideSec: "Hide from the pilots", delAll: "Delete all", delAllQ: "Delete all the elements of «{s}»?",
+    prevImp: "Import the Intel of the earlier days", prevOk: "Imported {n} Intel reports.", prevNone: "There's no new Intel from the earlier days.",
+    mizT: "Import from the .miz", mizD: "One marker per group. The category comes from its units and can be changed.", drawings: "Mission editor drawings", unc: "Import the enemies as «Unconfirmed»", already: "already imported: update the position",
+    colG: "Group", colC: "Coalition", colN: "Units", late: "late activation", hid: "hidden on the map", impN: "Import {n}", realigned: "{n} positions updated.", kinds: { ground: "Ground", ship: "Ships", air: "Support" } as Record<string, string>,
   },
 };
+const CARRIER: ShipCls[] = ["CVN", "CV", "LHA"];
+/** An earlier day's Intel → an editable element (Tommy 19/12), linked to its report. */
+function fromIntel(x: Intel & { id: string }, pvp: boolean): MEl | null {
+  if (x.lat == null || x.lon == null) return null;
+  const own: Own = x.side === "a" ? x.coal : x.coal === "blue" ? "red" : "blue";
+  const b = { id: "in" + x.id.slice(-8) + Math.random().toString(36).slice(2, 5), vis: (pvp ? x.coal : "all") as MVis, name: x.what || x.type, color: x.color, own, from: "intel" as const, iref: x.id, approx: x.approx || undefined };
+  const at: LL = [x.lat, x.lon], st = x.state;
+  const cat: Partial<Record<string, UnitCat>> = { SAM: "sam", AAA: "aaa", EWR: "radar", Corazzati: "armor", Truppe: "inf", Artiglieria: "art", Logistica: "log" };
+  if (cat[x.type]) return { ...b, t: "threat", at, unit: "", cat: cat[x.type], state: st, intel: x.id };
+  if (x.type === "Nave") return { ...b, t: "asset", at, kind: "ship", callsign: "", state: st };
+  if (x.type === "Aerei" || x.type === "Elicotteri") return { ...b, t: "asset", at, kind: "air", role: x.type === "Aerei" ? "F" : "HEL", callsign: "", state: st };
+  return { ...b, t: "point", at, kind: "pt" };
+}
 const SWATCHES = ["#ff2a3d", "#f28a1c", "#f3b223", "#7fd36b", "#2bbf9a", "#2ec4d6", "#4d8dff", "#8e3cc8", "#d6246e", "#eceef1"];
 const PRESET_LIST = Object.keys(PRESETS) as Exclude<Preset, "">[];
 const id = () => Math.random().toString(36).slice(2, 10);
 
-export function IntelEditor({ lang, theatre, coals, flights, value, onChange, restricted }: {
+export function IntelEditor({ lang, theatre, coals, flights, value, onChange, restricted, campaign }: {
   lang: Lang; theatre: string; coals: Coal[]; flights: OpFlight[]; value: OpMap | undefined; onChange: (m: OpMap) => void; restricted?: boolean;
+  /** Campaign and day: the Intel of the earlier days can come in as elements. */
+  campaign?: { name: string; day: number };
 }) {
   const L = TX[lang], V = MAP_TX[lang];
   const T = theatreOf(theatre);
@@ -88,13 +132,51 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
   const [group, setGroup] = useState("");
   const [fold, setFold] = useState<Record<string, boolean>>({});
   const drag = useRef<null | { key: string; off?: [number, number]; idx?: number }>(null);
-  const set = (p: Partial<OpMap>) => onChange({ ...map, ...p });
-  const setEls = (els: MEl[]) => onChange({ ...map, els });
-  const upd = (eid: string, p: Partial<MEl>) => setEls(map.els.map((e) => (e.id === eid ? ({ ...e, ...p } as MEl) : e)));
+  const [miz, setMiz] = useState<null | { file: string; groups: MizGroup[]; drawings: MEl[]; tick: Record<string, boolean>; cat: Record<string, UnitCat>; draw: boolean; unc: boolean }>(null);
+  const [note, setNote] = useState("");
+  // Undo / redo (Tommy 19/12): every change goes through commit; typing in a field or dragging counts once.
+  const hist = useRef<{ past: OpMap[]; future: OpMap[]; last: number; key: string }>({ past: [], future: [], last: 0, key: "" });
+  const commit = (m: OpMap, key = "") => {
+    const h = hist.current, now = Date.now();
+    if (!(key && key === h.key && now - h.last < 1200)) { h.past.push(map); if (h.past.length > 100) h.past.shift(); }
+    h.future = []; h.last = now; h.key = key; onChange(m);
+  };
+  const undo = () => { const h = hist.current, p = h.past.pop(); if (!p) return; h.future.push(map); h.key = ""; onChange(p); };
+  const redo = () => { const h = hist.current, n = h.future.pop(); if (!n) return; h.past.push(map); h.key = ""; onChange(n); };
+  const set = (p: Partial<OpMap>) => commit({ ...map, ...p });
+  const setEls = (els: MEl[]) => commit({ ...map, els });
+  const upd = (eid: string, p: Partial<MEl>) => commit({ ...map, els: map.els.map((e) => (e.id === eid ? ({ ...e, ...p } as MEl) : e)) }, `u:${eid}:${Object.keys(p).join()}`);
   const shown = useMemo(() => (seeAs === "all" ? map.els : visibleEls(map.els, seeAs, false)), [map.els, seeAs]);
+  // Copy / paste (Ctrl+C / Ctrl+V) of the selected element, also between events.
+  const copy = () => { const e = map.els.find((x) => x.id === sel); if (!e) return; try { localStorage.setItem("527th-intel-clip", JSON.stringify(e)); } catch {} setNote(L.copied); };
+  const paste = () => {
+    let e: MEl | null = null; try { e = JSON.parse(localStorage.getItem("527th-intel-clip") ?? "null"); } catch {}
+    if (!e || !e.t) return;
+    const c = { ...e, id: id(), from: undefined, miz: undefined, iref: undefined, ...(restricted ? { vis: "all" as MVis } : {}) } as MEl;
+    const dx = 0.02;
+    if ("at" in c) c.at = [c.at[0] - dx, c.at[1] + dx]; else if ("pts" in c) (c as { pts: LL[] }).pts = c.pts.map((q) => [q[0] - dx, q[1] + dx] as LL);
+    if (c.t === "target") c.el = nextTarget(map.els, c.group);
+    setEls([...map.els, c]); setSel(c.id);
+  };
+  const keys = useRef({ undo, redo, copy, paste, on: map.on });
+  keys.current = { undo, redo, copy, paste, on: map.on };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!keys.current.on || !(e.ctrlKey || e.metaKey) || (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable))) return;
+      const c = e.key.toLowerCase();
+      if (c === "z" && !e.shiftKey) { e.preventDefault(); keys.current.undo(); }
+      else if (c === "y" || (c === "z" && e.shiftKey)) { e.preventDefault(); keys.current.redo(); }
+      else if (c === "c") { if (window.getSelection()?.toString()) return; keys.current.copy(); }
+      else if (c === "v") { e.preventDefault(); keys.current.paste(); }
+    };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, []);
   if (!T) return <><Use L={L} on={map.on} set={(on) => set({ on })} /><p className="meta">{L.noT}</p></>;
 
   const groups = [...new Set(map.els.filter((e): e is Target => e.t === "target").map((e) => e.group))];
+  // Faction of new units: ours = the coalition the new elements are for (or the first), theirs = the other one.
+  const ours: Coal = newVis !== "all" ? newVis : coals[0] ?? "blue", theirs: Coal = ours === "blue" ? "red" : "blue";
   const make = (t: MEl["t"], at: LL, sub?: string, hit?: { id?: string; ap?: string }): MEl | null => {
     const b = { id: id(), vis: restricted ? ("all" as MVis) : newVis };
     switch (t) {
@@ -103,8 +185,16 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
       case "hold": return { ...b, t, at, inbound: 90, side: "R", leg: "1 min", name: "HOLD" };
       case "bull": return { ...b, t, at, step: 20, n: 3 };
       case "note": { const link = hit?.id ? hit.id : hit?.ap ? `ap:${hit.ap}` : undefined; return { ...b, t, at, text: L.note, off: [30, -50], link }; }
-      case "asset": return { ...b, t, at, kind: (sub ?? "tanker") as AssetKind, callsign: sub === "awacs" ? "MAGIC" : sub === "carrier" || sub === "ship" ? "CVN-73" : "TEXACO 1-1", hdg: sub === "carrier" || sub === "ship" ? 0 : 90 };
-      case "threat": return { ...b, t, at, unit: "SA-6 SAM Battery", state: "active" };
+      case "asset": {
+        const [k, v] = (sub ?? "air:K").split(":");
+        if (k === "ship") return { ...b, t, at, kind: "ship", cls: v as ShipCls, own: ours, callsign: "", hdg: 0 };
+        const role = v as AirRole;
+        return { ...b, t, at, kind: "air", role, own: ours, callsign: role === "K" ? "TEXACO 1-1" : role === "AEW" ? "MAGIC 1-1" : "", hdg: 90, ...(role === "K" || role === "AEW" ? { orbit: { side: "R" as const, crs: 90, leg: 20 } } : {}) };
+      }
+      case "threat": {
+        const cat = (sub ?? "sam") as UnitCat, mine = cat === "farp" || cat === "tacp" || cat === "inf";
+        return { ...b, t, at, unit: cat === "sam" ? "SA-6 SAM Battery" : "", cat, own: mine ? ours : theirs, state: "active", ...(cat === "farp" ? { name: "FARP" } : cat === "tacp" ? { name: "JTAC" } : {}) };
+      }
       case "area": if (sub === "circle" || sub === "mez" || sub === "atz") { const pre = sub in PRESETS ? (sub as Preset) : ""; return { ...b, t, shape: "circle", pts: [at], r: sub === "atz" ? 5 : sub === "mez" ? 13 : 10, preset: pre, ...(pre ? { color: PRESETS[pre as Exclude<Preset, "">].color } : {}) }; }
         if (sub === "ellipse" || sub === "csar") return { ...b, t, shape: "ellipse", pts: [at], r: 10, ry: 5, rot: 0, preset: sub === "csar" ? "csar" : "", ...(sub === "csar" ? { color: PRESETS.csar.color } : {}) };
         return null;
@@ -165,21 +255,55 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
     if (d.end) drag.current = null;
   };
   const sel0 = map.els.find((e) => e.id === sel) ?? null;
-  const ov = overlayFor(T, lay, map, view, { ap: true, nav: false, types: {} }, shown, sel, true);
+  const ov = overlayFor(T, lay, map, view, { ap: true, nav: false, cats: {}, sub: {} }, shown, sel, true, seeAs === "all" ? ours : seeAs);
   const overlay: typeof ov = (px, s, vbw) => ov(px, s, vbw) + (draft.length ? `<path d="M${draft.map((q) => px(q[0], q[1]).join(" ")).join("L")}" fill="none" stroke="#f3b223" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>` + draft.map((q) => { const [x, y] = px(q[0], q[1]); return `<circle cx="${x}" cy="${y}" r="${4 * s}" fill="#f3b223"/>`; }).join("") : "");
-  const center = map.els.length ? anchorOf(map.els[0]) : map.home && lay ? apAt(T, lay, map.home) : null;
+  const homes = homesOf(map), alts = altsOf(map), h0 = homes.find((b) => !b.startsWith("el:"));
+  const center = map.els.length ? anchorOf(map.els[0]) : h0 && lay ? apAt(T, lay, h0) : null;
   const ac = (on: boolean) => `chip${on ? " on" : ""}`;
   const pick = (t: MEl["t"], sub?: string) => { setTool(tool?.t === t && tool.sub === sub ? null : { t, sub }); setDraft([]); setMenu(""); };
   const hint = tool ? (() => { const sh = shapeOf(tool); return sh === "rect" || sh === "track" ? L.click2 : sh && sh !== "circle" && sh !== "ellipse" ? L.clickMore.replace("{n}", String(draft.length)) : L.clickPlace; })() : "";
   const doImport = async (f: File) => {
+    if (f.name.toLowerCase().endsWith(".miz")) {
+      try {
+        const r = await readMiz(T, f), done = new Set(map.els.flatMap((e) => (e.from === "miz" && e.miz ? [e.miz] : [])));
+        if (!r.groups.length && !r.drawings.length) { setImp(L.impNone); return; }
+        setMiz({ file: f.name, groups: r.groups, drawings: r.drawings, draw: r.drawings.length > 0, unc: false, cat: {}, tick: Object.fromEntries(r.groups.map((g) => [g.key, done.has(g.name) || tickedByDefault(g)])) });
+      } catch { setImp(L.impErr); }
+      return;
+    }
     try { const got = (await importFile(T, f)).map((e) => (restricted ? { ...e, vis: "all" as MVis } : e)); setImp(got.length ? L.impOk.replace("{n}", String(got.length)).replace("{f}", f.name) : L.impNone); if (got.length) setEls([...map.els, ...got]); }
     catch { setImp(L.impErr); }
   };
+  const doMiz = () => {
+    if (!miz) return;
+    const done = new Set(map.els.flatMap((e) => (e.from === "miz" && e.miz ? [e.miz] : [])));
+    const pick = miz.groups.filter((g) => miz.tick[g.key]);
+    const re = realign(map.els, pick.filter((g) => done.has(g.name)));
+    const vis = restricted ? ("all" as MVis) : newVis;
+    const fresh = pick.filter((g) => !done.has(g.name)).flatMap((g) => groupEls(g, { file: miz.file, vis, viewer: ours, unconfirmed: miz.unc, cat: miz.cat[g.key] }));
+    const draw = miz.draw ? miz.drawings.map((e) => (restricted ? { ...e, vis: "all" as MVis } : e)) : [];
+    const fleets = [...new Set(fresh.flatMap((e) => (e.t === "asset" && e.fleet ? [e.fleet] : [])))].map((fid) => ({ id: fid, code: undefined }));
+    commit({ ...map, els: [...re.els, ...fresh, ...draw], fleets: [...(map.fleets ?? []), ...fleets] });
+    setImp([fresh.length + draw.length ? L.impOk.replace("{n}", String(fresh.length + draw.length)).replace("{f}", miz.file) : "", re.n ? L.realigned.replace("{n}", String(re.n)) : ""].filter(Boolean).join(" "));
+    setMiz(null);
+  };
+  const importPrev = async () => {
+    if (!campaign?.name) return;
+    try {
+      const j = await fetch(`/api/zone/intel?campaign=${encodeURIComponent(campaign.name)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)) as { intel?: (Intel & { id: string })[] } | null;
+      const have = new Set(map.els.flatMap((e) => (e.iref ? [e.iref] : [])));
+      const got = (j?.intel ?? []).filter((x) => x.day != null && x.day < campaign.day && !have.has(x.id)).map((x) => fromIntel(x, coals.length > 1)).filter((e): e is MEl => !!e).map((e) => (restricted ? { ...e, vis: "all" as MVis } : e));
+      setImp(got.length ? L.prevOk.replace("{n}", String(got.length)) : L.prevNone);
+      if (got.length) setEls([...map.els, ...got]);
+    } catch { setImp(L.impErr); }
+  };
   const apList = lay?.ap.map((a) => a[0]).sort() ?? [];
-  const title = (e: MEl) => e.t === "target" ? `${e.group}${e.el}${e.name ? ` · ${e.name}` : ""}` : e.t === "threat" ? (e.name || threatOf(e.unit)?.[0] || e.unit) : e.t === "asset" ? e.callsign : e.t === "note" ? e.text.split("\n")[0] : e.t === "airway" ? e.des : e.name || (e.t === "area" && e.preset ? L.pre[e.preset] : e.t === "line" ? L.styles[e.style] : L[e.t as "hold"]);
+  const shipList = map.els.filter((e): e is Asset => e.t === "asset" && isShip(e));
+  const title = (e: MEl) => e.t === "target" ? `${e.group}${e.el}${e.name ? ` · ${e.name}` : ""}` : e.t === "threat" ? unitName(e) : e.t === "asset" ? (e.name || e.callsign || e.type || (isShip(e) ? clsOf(e) : roleOf(e))) : e.t === "note" ? e.text.split("\n")[0] : e.t === "airway" ? e.des : e.name || (e.t === "area" && e.preset ? L.pre[e.preset] : e.t === "line" ? L.styles[e.style] : L[e.t as "hold"]);
 
   return (
     <div className="ieditor" data-guide="wiz-intel/use">
+      {miz && <MizDialog miz={miz} setMiz={setMiz} L={L} V={V} done={new Set(map.els.flatMap((e) => (e.from === "miz" && e.miz ? [e.miz] : [])))} go={doMiz} />}
       <Use L={L} on={map.on} set={(on) => set({ on, view: map.view ?? DEFAULT_VIEW })} />
       {map.on && <>
         {restricted && <p className="meta">🔒 {L.restricted}</p>}
@@ -195,10 +319,15 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
           <button type="button" className={ac(tool?.t === "hold")} onClick={() => pick("hold")}>⬭ {L.hold}</button>
           <button type="button" className={ac(tool?.t === "bull")} onClick={() => pick("bull")}>◎ {L.bull}</button>
           <button type="button" className={ac(tool?.t === "note")} onClick={() => pick("note")}>✎ {L.note}</button>
-          <Drop on={menu === "s"} open={() => setMenu(menu === "s" ? "" : "s")} label={`✈ ${L.asset}`} active={tool?.t === "asset"}>{Object.keys(L.ak).map((k) => <button type="button" key={k} onClick={() => pick("asset", k)}>{L.ak[k]}</button>)}</Drop>
-          <button type="button" className={ac(tool?.t === "threat")} onClick={() => pick("threat")}>◇ {L.threat}</button>
+          <Drop on={menu === "s"} open={() => setMenu(menu === "s" ? "" : "s")} label={`✈ ${L.air}`} active={tool?.t === "asset" && !!tool.sub?.startsWith("air")}>{AIR_ROLES.map((k) => <button type="button" key={k} onClick={() => pick("asset", `air:${k}`)}>{L.roles[k]}</button>)}</Drop>
+          <Drop on={menu === "n"} open={() => setMenu(menu === "n" ? "" : "n")} label={`⛴ ${L.ship}`} active={tool?.t === "asset" && !!tool.sub?.startsWith("ship")}>{SHIP_CLS.map((k) => <button type="button" key={k} onClick={() => pick("asset", `ship:${k}`)}>{L.cls[k]}</button>)}</Drop>
+          <Drop on={menu === "g"} open={() => setMenu(menu === "g" ? "" : "g")} label={`◇ ${L.ground}`} active={tool?.t === "threat" && !["farp", "tacp", "inf"].includes(tool.sub ?? "")}>{UNIT_CATS.filter((k) => k !== "farp" && k !== "tacp").map((k) => <button type="button" key={k} onClick={() => pick("threat", k)}>{V.cat[k]}</button>)}</Drop>
+          <Drop on={menu === "f"} open={() => setMenu(menu === "f" ? "" : "f")} label={`Ⓗ ${L.farp}`} active={tool?.t === "threat" && ["farp", "tacp", "inf"].includes(tool.sub ?? "")}>{(["farp", "tacp", "inf"] as const).map((k) => <button type="button" key={k} onClick={() => pick("threat", k)}>{L.farpK[k]}</button>)}</Drop>
           <button type="button" className={ac(tool?.t === "airway")} onClick={() => pick("airway")}>⇢ {L.airway}</button>
           <DropPick lang={lang} inline className="ie-imp" label={L.imp} accept=".miz,.kmz,.kml" onFiles={(fs) => doImport(fs[0])} />
+          {campaign?.name && campaign.day > 1 && <button type="button" className="chip" onClick={importPrev}>⤓ {L.prevImp}</button>}
+          <span className="seg ie-undo"><button type="button" className="chip" title={L.undo} aria-label={L.undo} disabled={!hist.current.past.length} onClick={undo}>↶</button><button type="button" className="chip" title={L.redo} aria-label={L.redo} disabled={!hist.current.future.length} onClick={redo}>↷</button></span>
+          {note && <span className="meta">{note}</span>}
         </div>
         {(pvp || imp) && <div className="ie-bar" data-guide="wiz-intel/pvp">
           {pvp && <><span className="lbl">{L.newFor}</span><span className="seg">{(["blue", "red", "all"] as MVis[]).map((v) => <button type="button" key={v} className={`${ac(newVis === v)} c-${v}`} onClick={() => setNewVis(v)}>{V.side[v]}</button>)}</span>
@@ -208,7 +337,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
         <p className="meta">{L.impD}</p>
         <div className="evi-grid" data-guide="wiz-intel/edit">
           <div>
-            <IntelMap theatre={T} points={[]} selected={sel} onSelect={(x) => { setSel(x); setCtx(null); }} fmt={fmt} lang={lang} overlay={overlay} noLeg hideState noAp tall measure crosshair={!!tool}
+            <IntelMap theatre={T} points={[]} selected={sel} onSelect={(x) => { setSel(x); setCtx(null); setNote(""); }} fmt={fmt} lang={lang} overlay={overlay} noLeg hideState noAp tall measure crosshair={!!tool} look={view} expand
               start={center ? { lat: center[0], lon: center[1], w: 3000 } : null} onHit={onHit} onDrag={onDrag}
               onContext={(la, lo, x, y, hit) => setCtx({ x, y, at: [la, lo], hit })}
               under={<>
@@ -220,27 +349,47 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
                 </div>}
               </>} />
             {sel0 ? <Edit key={sel0.id} e={sel0} L={L} V={V} pvp={pvp} flights={flights} groups={groups} apList={apList} els={map.els} fmt={fmt} upd={(p) => upd(sel0.id, p)}
+              fleets={map.fleets ?? []} setFleetCode={(fid, code) => set({ fleets: [...(map.fleets ?? []).filter((f) => f.id !== fid), { id: fid, code: code || undefined }] })}
               del={() => { setEls(map.els.filter((x) => x.id !== sel0.id && !(x.t === "note" && x.link === sel0.id))); setSel(null); }}
               dup={() => { const c = { ...sel0, id: id() } as MEl; if ("at" in c) c.at = [c.at[0] - 0.02, c.at[1] + 0.02]; if (c.t === "target") c.el = nextTarget(map.els, c.group); setEls([...map.els, c]); setSel(c.id); }} />
               : <p className="meta">{map.els.length ? L.dragHint : L.empty}</p>}
           </div>
           <aside className="mm-side">
             <div className="ie-bases">
-              <label>{L.home}<select value={map.home ?? ""} onChange={(e) => set({ home: e.target.value || undefined })}><option value="">{L.none}</option>{apList.map((a) => <option key={a} value={a}>{lay?.af[a]?.icao ? `${lay.af[a].icao} · ` : ""}{a}</option>)}</select></label>
-              <label>{L.alt}<select value={map.alt ?? ""} onChange={(e) => set({ alt: e.target.value || undefined })}><option value="">{L.none}</option>{apList.map((a) => <option key={a} value={a}>{lay?.af[a]?.icao ? `${lay.af[a].icao} · ` : ""}{a}</option>)}</select></label>
+              {([["homes", L.home, homes], ["alts", L.alt, alts]] as const).map(([k, lab, list]) => <div key={k} className={`ie-base b-${k}`}><span className="lbl">{lab}</span>
+                {list.map((b) => <span key={b} className="ie-bchip">{b.startsWith("el:") ? `⛴ ${(() => { const x = shipList.find((q) => q.id === b.slice(3)); return x ? title(x) : "—"; })()}` : lay?.af[b]?.icao || b}<button type="button" aria-label={L.del} onClick={() => set({ [k]: list.filter((x) => x !== b), home: undefined, alt: undefined })}>×</button></span>)}
+                <select value="" onChange={(e) => e.target.value && set({ [k]: [...list, e.target.value], home: undefined, alt: undefined })}><option value="">{L.addBase}</option>
+                  {shipList.length > 0 && <optgroup label={L.ships}>{shipList.filter((x) => !list.includes(`el:${x.id}`)).map((x) => <option key={x.id} value={`el:${x.id}`}>⛴ {title(x)}</option>)}</optgroup>}
+                  <optgroup label={L.airfields}>{apList.filter((a) => !list.includes(a)).map((a) => <option key={a} value={a}>{lay?.af[a]?.icao ? `${lay.af[a].icao} · ` : ""}{a}</option>)}</optgroup></select></div>)}
             </div>
             <label className="ie-grp">{L.group} <select value={group} onChange={(e) => setGroup(e.target.value)}><option value="">{groups.length ? groups[groups.length - 1] : nextGroup(map.els)}</option>{groups.map((g) => <option key={g}>{g}</option>)}<option value={nextGroup(map.els)}>{L.newGroup}: {nextGroup(map.els)}</option></select></label>
-            {(["target", "threat", "asset", "bull", "point", "hold", "line", "area", "airway", "note"] as MEl["t"][]).map((t) => {
-              const list = shown.filter((e) => e.t === t); if (!list.length) return null; const open = !fold[t];
-              return <div className="mm-fold" key={t}><p className="mm-ft" onClick={() => setFold({ ...fold, [t]: open })}><span>{open ? "▾" : "▸"}</span>{V.t[t]}<small>{list.length}</small></p>
+            {(["ed", "miz", "intel"] as Origin[]).map((o) => {
+              const inO = shown.filter((e) => (e.from ?? "ed") === o); if (!inO.length) return null;
+              const off = map.off?.includes(o), many = new Set(shown.map((e) => e.from ?? "ed")).size > 1 || o !== "ed";
+              const body = (["target", "threat", "asset", "bull", "point", "hold", "line", "area", "airway", "note"] as MEl["t"][]).map((t) => {
+              const list = inO.filter((e) => e.t === t); if (!list.length) return null; const fk = `${o}:${t}`, open = !fold[fk];
+              return <div className="mm-fold" key={t}><p className="mm-ft" onClick={() => setFold({ ...fold, [fk]: open })}><span>{open ? "▾" : "▸"}</span>{V.t[t]}<small>{list.length}</small></p>
                 {open && <ul>{list.map((e) => <li key={e.id} className={sel === e.id ? "on" : ""} onClick={() => setSel(e.id)}><i className="dot" style={{ background: e.color || elColor(e) }} /><span><b>{title(e)}</b>{pvp && <small>{V.side[e.vis]}{e.src ? ` · 📄 ${e.src}` : ""}</small>}</span>
                   <button type="button" className="x" aria-label={L.del} onClick={(ev) => { ev.stopPropagation(); setEls(map.els.filter((x) => x.id !== e.id)); if (sel === e.id) setSel(null); }}>×</button></li>)}</ul>}</div>;
+              });
+              if (!many) return <div key={o}>{body}</div>;
+              return <div key={o} className={`ie-orig${off ? " off" : ""}`}>
+                <p className="ie-oh"><b>{L.origins[o]}</b><small>{inO.length}</small>{off && <em>{L.hidden}</em>}
+                  <span className="wrow"><button type="button" className="btn s o" onClick={() => set({ off: off ? (map.off ?? []).filter((x) => x !== o) : [...(map.off ?? []), o] })}>{off ? L.show : L.hideSec}</button>
+                    <button type="button" className="btn s o danger" onClick={() => { if (window.confirm(L.delAllQ.replace("{s}", L.origins[o]))) { setEls(map.els.filter((e) => (e.from ?? "ed") !== o)); setSel(null); } }}>{L.delAll}</button></span></p>
+                {body}</div>;
             })}
             <div className="mm-fold" data-guide="wiz-intel/view"><p className="mm-ft" onClick={() => setFold({ ...fold, view: !fold.view })}><span>{fold.view ? "▾" : "▸"}</span>{L.view}</p>
               {fold.view && <div className="ie-view">
                 <p className="meta">{L.viewD}</p>
                 <label className="mm-sl">{V.op} <input type="range" min={20} max={100} value={Math.round(view.op * 100)} onChange={(e) => set({ view: { ...view, op: +e.target.value / 100 } })} /> <b>{Math.round(view.op * 100)}%</b></label>
-                <label className="mm-sl">{V.size} <input type="range" min={60} max={160} value={Math.round(view.size * 100)} onChange={(e) => set({ view: { ...view, size: +e.target.value / 100 } })} /> <b>{Math.round(view.size * 100)}%</b></label>
+                <label className="mm-sl">{V.icons} <input type="range" min={50} max={200} value={Math.round(view.size * 100)} onChange={(e) => set({ view: { ...view, size: +e.target.value / 100 } })} /> <b>{Math.round(view.size * 100)}%</b></label>
+                <p className="mm-ddh">{V.style}</p>
+                <span className="seg">{(["grey", "sand", "green"] as const).map((k) => <button type="button" key={k} className={ac((view.style ?? "grey") === k)} onClick={() => set({ view: { ...view, style: k } })}>{V.styles[k]}</button>)}</span>
+                <label className="mm-sl">{V.dark} <input type="range" min={0} max={100} value={Math.round((view.dark ?? 0) * 100)} onChange={(e) => set({ view: { ...view, dark: +e.target.value / 100 } })} /> <b>{Math.round((view.dark ?? 0) * 100)}%</b></label>
+                <label className="mm-sl" title={V.fleetD}>{V.fleet} <input type="range" min={0} max={300} step={10} value={Math.round((view.fleet ?? 0.5) * 100)} onChange={(e) => set({ view: { ...view, fleet: +e.target.value / 100 } })} /> <b>{(view.fleet ?? 0.5).toFixed(1)}</b></label>
+                <p className="mm-ddh">{V.colors}</p>
+                <span className="seg">{(["own", "std"] as const).map((k) => <button type="button" key={k} className={ac((view.colors ?? "own") === k)} onClick={() => set({ view: { ...view, colors: k } })}>{V.colorsK[k]}</button>)}</span>
                 <p className="mm-ddh">{V.apNames}</p>
                 <span className="seg">{(["icao", "dcs", "none"] as const).map((k) => <button type="button" key={k} className={ac(view.apNames === k)} onClick={() => set({ view: { ...view, apNames: k } })}>{V[k === "none" ? "noName" : k]}</button>)}</span>
                 <label className="mm-sl"><input type="checkbox" checked={view.labels} onChange={(e) => set({ view: { ...view, labels: e.target.checked } })} /> {V.labels}</label>
@@ -261,13 +410,17 @@ function Drop({ on, open, label, active, children }: { on: boolean; open: () => 
 }
 
 /** The fields of the selected element. */
-function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup }: {
+function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup, fleets, setFleetCode }: {
   e: MEl; L: (typeof TX)["it"]; V: (typeof MAP_TX)["it"]; pvp: boolean; flights: OpFlight[]; groups: string[]; apList: string[]; els: MEl[]; fmt: import("@/lib/coords").CoordFormat;
-  upd: (p: Partial<MEl>) => void; del: () => void; dup: () => void;
+  upd: (p: Partial<MEl>) => void; del: () => void; dup: () => void; fleets: { id: string; code?: string }[]; setFleetCode: (id: string, code: string) => void;
 }) {
   const txt = (label: string, v: string | undefined, f: (s: string) => void, w?: number) => <label>{label}<input value={v ?? ""} style={w ? { width: w } : undefined} onChange={(x) => f(x.target.value)} /></label>;
   const numf = (label: string, v: number | undefined, f: (n: number | undefined) => void, step = 1) => <label>{label}<input type="number" step={step} value={v ?? ""} style={{ width: 90 }} onChange={(x) => f(x.target.value === "" ? undefined : +x.target.value)} /></label>;
   const th = e.t === "threat" ? threatOf(e.unit) : null;
+  const seg = <K extends string>(keys: readonly K[], cur: K | undefined, f: (k: K) => void, lab: (k: K) => string) => <span className="seg">{keys.map((k) => <button type="button" key={k} className={`chip${cur === k ? " on" : ""}`} onClick={() => f(k)}>{lab(k)}</button>)}</span>;
+  const unitLike = e.t === "threat" || e.t === "asset";
+  const fleetIds = [...new Set([...fleets.map((f) => f.id), ...els.flatMap((x) => (x.t === "asset" && x.fleet ? [x.fleet] : []))])];
+  const fleetName = (fid: string) => { const f = fleets.find((x) => x.id === fid); return f?.code || fleetCode(els.filter((x): x is Asset => x.t === "asset" && x.fleet === fid).map((x) => clsOf(x) || undefined)); };
   const linked = e.t === "note" && e.link ? (e.link.startsWith("ap:") ? e.link.slice(3) : (() => { const x = els.find((y) => y.id === e.link); return x ? ("name" in x && x.name) || (x.t === "target" ? `${x.group}${x.el}` : x.t === "asset" ? x.callsign : V.t[x.t]) : ""; })()) : "";
   return (
     <div className="ie-edit">
@@ -275,7 +428,8 @@ function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup }
         <span className="wrow"><button type="button" className="btn s o" onClick={dup}>{L.dup}</button><button type="button" className="btn s o danger" onClick={del}>{L.del}</button></span></header>
       <div className="ie-grid">
         {e.t === "target" && <><label>{L.group}<select value={e.group} onChange={(x) => upd({ group: x.target.value })}>{[...new Set([...groups, e.group])].map((g) => <option key={g}>{g}</option>)}</select></label>{txt(L.el, e.el, (v) => upd({ el: v.toUpperCase().slice(0, 4) }), 60)}</>}
-        {e.t !== "note" && e.t !== "bull" && txt(L.name, e.name, (v) => upd({ name: v || undefined }))}
+        {e.t !== "note" && e.t !== "bull" && txt(unitLike ? L.label : L.name, e.name, (v) => upd({ name: v || undefined }))}
+        {unitLike && <label>{L.own}{seg(["blue", "red", "neutral"] as const, e.own ?? (e.t === "threat" ? "red" : "blue"), (k) => upd({ own: k }), (k) => L.owns[k])}</label>}
         {e.t === "bull" && txt(L.name, e.name, (v) => upd({ name: v || undefined }))}
         {e.t === "target" && <label className="wide">{L.desc}<input value={e.desc ?? ""} onChange={(x) => upd({ desc: x.target.value || undefined })} /></label>}
         {e.t === "point" && <><label>{L.kind}<select value={e.kind} onChange={(x) => upd({ kind: x.target.value as PointKind })}>{Object.keys(L.pk).map((k) => <option key={k} value={k}>{L.pk[k]}</option>)}</select></label>{txt(L.alt2, e.alt, (v) => upd({ alt: v || undefined }), 90)}</>}
@@ -296,19 +450,79 @@ function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup }
         {e.t === "note" && <><label className="wide">{L.text}<textarea rows={2} value={e.text} onChange={(x) => upd({ text: x.target.value })} /></label>
           {e.link && <label className="ie-ck"><input type="checkbox" checked onChange={() => upd({ link: undefined })} /> {L.link} <b>{linked}</b><small className="meta">{L.linkD}</small></label>}
           {!e.link && <label>{L.link}<select value="" onChange={(x) => upd({ link: x.target.value || undefined })}><option value="">—</option>{els.filter((x) => x.id !== e.id && x.t !== "note").map((x) => <option key={x.id} value={x.id}>{V.t[x.t]} · {("name" in x && x.name) || (x.t === "target" ? `${x.group}${x.el}` : x.t === "asset" ? x.callsign : x.t === "threat" ? x.unit : "")}</option>)}{apList.map((a) => <option key={a} value={`ap:${a}`}>✈ {a}</option>)}</select></label>}</>}
-        {e.t === "asset" && <><label>{L.kind}<select value={e.kind} onChange={(x) => upd({ kind: x.target.value as AssetKind })}>{Object.keys(L.ak).map((k) => <option key={k} value={k}>{L.ak[k]}</option>)}</select></label>
-          {txt(L.callsign, e.callsign, (v) => upd({ callsign: v }))}{txt(L.atype, e.type, (v) => upd({ type: v || undefined }))}{txt(L.freq, e.freq, (v) => upd({ freq: v || undefined }), 100)}{txt(L.tacan, e.tacan, (v) => upd({ tacan: v || undefined }), 70)}{txt(L.alt2, e.alt, (v) => upd({ alt: v || undefined }), 90)}{numf(L.hdg, e.hdg, (v) => upd({ hdg: v }), 10)}{txt(L.info, e.info, (v) => upd({ info: v || undefined }))}</>}
-        {e.t === "threat" && <><label className="wide">{L.unit}<select value={e.unit} onChange={(x) => upd({ unit: x.target.value })}>{THREATS.map((t) => <option key={t[1]} value={t[1]}>{t[0]} · {t[1]} · {nm(t[2])} NM</option>)}</select></label>
-          <p className="meta">{L.ring}: <b>{th ? `${Math.round(th[2] / 100) / 10} km · ${nm(th[2])} NM` : "—"}</b> {L.fromDcs}{th?.[3] ? ` · ${V.acq} ${nm(th[3])} NM` : ""}</p>
-          {numf(L.manual, e.r, (v) => upd({ r: v }), 0.5)}
-          <label>{L.state}<select value={e.state ?? "active"} onChange={(x) => upd({ state: x.target.value as "active" })}>{Object.keys(L.states).map((k) => <option key={k} value={k}>{L.states[k]}</option>)}</select></label>
-          {!!th?.[3] && <label className="ie-ck"><input type="checkbox" checked={!!e.acq} onChange={(x) => upd({ acq: x.target.checked })} /> {L.acq}</label>}</>}
+        {e.t === "asset" && !isShip(e) && <><label>{L.role}<select value={roleOf(e)} onChange={(x) => upd({ kind: "air", role: x.target.value as AirRole })}>{AIR_ROLES.map((k) => <option key={k} value={k}>{L.roles[k]}</option>)}</select></label>
+          {txt(L.callsign, e.callsign, (v) => upd({ callsign: v }))}{txt(L.acType, e.type, (v) => upd({ type: v || undefined }))}{txt(L.freq, e.freq, (v) => upd({ freq: v || undefined }), 100)}{txt(L.chan, e.chan, (v) => upd({ chan: v || undefined }), 110)}
+          {txt(L.tacan, e.tacan, (v) => upd({ tacan: v || undefined }), 70)}{txt(L.alt2, e.alt, (v) => upd({ alt: v || undefined }), 90)}{numf(L.hdg, e.hdg, (v) => upd({ hdg: v }), 10)}{txt(L.info, e.info, (v) => upd({ info: v || undefined }))}
+          <label className="ie-ck"><input type="checkbox" checked={!!e.orbit} onChange={(x) => upd({ orbit: x.target.checked ? { side: "R", crs: e.hdg ?? 90, leg: 20 } : undefined })} /> {L.orbit}</label>
+          {e.orbit && <><label>{L.orbitSide}{seg(["R", "L"] as const, e.orbit.side, (k) => upd({ orbit: { ...e.orbit!, side: k } }), (k) => (k === "R" ? L.right : L.left))}</label>
+            {numf(L.orbitCrs, e.orbit.crs, (v) => upd({ orbit: { ...e.orbit!, crs: ((v ?? 0) % 360 + 360) % 360 } }), 5)}{numf(L.orbitLeg, e.orbit.leg ?? 20, (v) => upd({ orbit: { ...e.orbit!, leg: v } }), 1)}</>}</>}
+        {e.t === "asset" && isShip(e) && <><label>{L.kind}<select value={clsOf(e) || ""} onChange={(x) => upd({ kind: "ship", cls: (x.target.value || undefined) as ShipCls | undefined })}><option value="">—</option>{SHIP_CLS.map((k) => <option key={k} value={k}>{L.cls[k]}</option>)}</select></label>
+          {txt(L.callsign, e.callsign, (v) => upd({ callsign: v }))}{txt(L.shipType, e.type, (v) => upd({ type: v || undefined }))}{numf(L.crs, e.hdg, (v) => upd({ hdg: v }), 5)}{txt(L.spd, e.spd, (v) => upd({ spd: v || undefined }), 80)}
+          {txt(L.freq, e.freq, (v) => upd({ freq: v || undefined }), 100)}{txt(L.chan, e.chan, (v) => upd({ chan: v || undefined }), 110)}
+          {CARRIER.includes(clsOf(e) as ShipCls) && <>{txt(L.tacan, e.tacan, (v) => upd({ tacan: v || undefined }), 70)}{txt(L.icls, e.icls, (v) => upd({ icls: v || undefined }), 60)}{txt(L.link4, e.link4, (v) => upd({ link4: v || undefined }), 90)}{numf(L.brc, e.brc, (v) => upd({ brc: v }), 5)}</>}
+          {txt(L.info, e.info, (v) => upd({ info: v || undefined }))}
+          <label>{L.fleet}<select value={e.fleet ?? ""} onChange={(x) => upd({ fleet: x.target.value === "+" ? "f" + Math.random().toString(36).slice(2, 8) : x.target.value || undefined })}><option value="">{L.noFleet}</option>{fleetIds.map((f) => <option key={f} value={f}>{fleetName(f)} · {els.filter((x) => x.t === "asset" && x.fleet === f).length}</option>)}<option value="+">{L.newFleet}</option></select></label>
+          {e.fleet && txt(L.fleetCode, fleets.find((f) => f.id === e.fleet)?.code ?? "", (v) => setFleetCode(e.fleet!, v.toUpperCase().slice(0, 6)), 80)}</>}
+        {e.t === "asset" && <label>{L.state}<select value={e.state ?? "active"} onChange={(x) => upd({ state: x.target.value === "active" ? undefined : (x.target.value as "unconfirmed") })}>{Object.keys(L.states).map((k) => <option key={k} value={k}>{L.states[k]}</option>)}</select></label>}
+        {e.t === "threat" && (() => {
+          const cat = catOf(e, (u) => threatOf(u)?.[4] === "aaa"), ring = RING_CATS.includes(cat);
+          const ringTypes = [...new Set((e.units ?? []).map((u) => u.type).filter((t) => threatOf(t)))].sort((a, b) => threatOf(b)![2] - threatOf(a)![2]);
+          return <>
+            <label>{L.showAs}<select value={cat} onChange={(x) => upd({ cat: x.target.value as UnitCat })}>{UNIT_CATS.map((k) => <option key={k} value={k}>{V.cat[k]}</option>)}</select></label>
+            {ring && !(e.units?.length) && <label className="wide">{L.unit}<select value={e.unit} onChange={(x) => upd({ unit: x.target.value })}><option value="">—</option>{THREATS.map((t) => <option key={t[1]} value={t[1]}>{t[0]} · {t[1]} · {nm(t[2])} NM</option>)}</select></label>}
+            {ring && ringTypes.length > 0 && <label className="wide">{L.unit}<select value={e.unit} onChange={(x) => upd({ unit: x.target.value })}>{ringTypes.map((t) => <option key={t} value={t}>{UNIT_LABEL[t] || t} · {nm(threatOf(t)![2])} NM</option>)}</select></label>}
+            {ring && <p className="meta">{L.ring}: <b>{th ? `${Math.round(th[2] / 100) / 10} km · ${nm(th[2])} NM` : "—"}</b> {L.fromDcs}{th?.[3] ? ` · ${V.acq} ${nm(th[3])} NM` : ""}</p>}
+            {ring && numf(L.manual, e.r, (v) => upd({ r: v }), 0.5)}
+            {ring && ringTypes.length > 1 && <div className="wide ie-rings"><span className="lbl">{L.rings}</span>{ringTypes.filter((t) => t !== e.unit).map((t) => <label key={t} className="ie-ck"><input type="checkbox" checked={!!e.rings?.includes(t)} onChange={(x) => upd({ rings: x.target.checked ? [...(e.rings ?? []), t] : (e.rings ?? []).filter((r) => r !== t) })} /> {UNIT_LABEL[t] || t} · {nm(threatOf(t)![2])} NM</label>)}</div>}
+            <label>{L.state}<select value={e.state ?? "active"} onChange={(x) => upd({ state: x.target.value as "active" })}>{Object.keys(L.states).map((k) => <option key={k} value={k}>{L.states[k]}</option>)}</select></label>
+            {ring && !!th?.[3] && <label className="ie-ck"><input type="checkbox" checked={!!e.acq} onChange={(x) => upd({ acq: x.target.checked })} /> {L.acq}</label>}
+            {e.miz && <label className="ie-ck"><input type="checkbox" checked={!!e.showName} onChange={(x) => upd({ showName: x.target.checked || undefined })} /> {L.showName} <b>{e.miz}</b></label>}
+            {!!e.units?.length && <div className="wide"><UnitInfo e={{ ...e, r: undefined, showName: false }} L={V} /></div>}
+          </>;
+        })()}
+        {unitLike && <label className="ie-ck"><input type="checkbox" checked={!!e.approx} onChange={(x) => upd({ approx: x.target.checked || undefined })} /> {L.approx}</label>}
         {pvp && <label>{L.vis}<span className="seg">{(["blue", "red", "all"] as MVis[]).map((v) => <button type="button" key={v} className={`chip c-${v}${e.vis === v ? " on" : ""}`} onClick={() => upd({ vis: v })}>{V.side[v]}</button>)}</span></label>}
         {flights.length > 0 && <label>{L.flight}<select value={e.flight ?? ""} onChange={(x) => upd({ flight: x.target.value || undefined })}><option value="">{L.noFlight}</option>{flights.map((f) => <option key={f.id} value={f.id}>{f.name} {f.number} · {f.aircraft}</option>)}</select></label>}
         <label className="wide">{L.color}<span className="swatches">{SWATCHES.map((c) => <button type="button" key={c} aria-label={c} className={e.color === c ? "on" : ""} style={{ background: c }} onClick={() => upd({ color: c })} />)}<button type="button" className={!e.color ? "on auto" : "auto"} onClick={() => upd({ color: undefined })}>A</button></span></label>
         <label className="mm-sl">{L.w}<input type="range" min={50} max={400} value={Math.round((e.w ?? 1) * 100)} onChange={(x) => upd({ w: +x.target.value / 100 })} /></label>
         <label className="mm-sl">{L.op}<input type="range" min={20} max={100} value={Math.round((e.op ?? 1) * 100)} onChange={(x) => upd({ op: +x.target.value / 100 })} /></label>
+        {e.t !== "note" && <label className="mm-sl">{L.bo}<input type="range" min={0} max={100} value={Math.round((e.bo ?? 1) * 100)} onChange={(x) => upd({ bo: +x.target.value / 100 })} /></label>}
+        {(unitLike || e.t === "area") && <label className="mm-sl">{L.co}<input type="range" min={0} max={100} value={Math.round((e.co ?? (e.t === "area" ? e.fo ?? 0.1 : 0.28)) * 100)} onChange={(x) => upd({ co: +x.target.value / 100 })} /></label>}
+        {unitLike && <label className="mm-sl">{L.sz}<input type="range" min={50} max={200} value={Math.round((e.sz ?? 1) * 100)} onChange={(x) => upd({ sz: +x.target.value / 100 })} /> <b>{Math.round((e.sz ?? 1) * 100)}%</b></label>}
+        {(unitLike || e.t === "area" || e.t === "line") && <div className="wide ie-hide"><span className="lbl">{L.hide}</span>{(["b", "c", "t"] as Hide[]).filter((h) => h !== "c" || e.t !== "line").map((h) => <label key={h} className="ie-ck"><input type="checkbox" checked={!!e.hide?.includes(h)} onChange={(x) => upd({ hide: x.target.checked ? [...(e.hide ?? []), h] : (e.hide ?? []).filter((y) => y !== h) })} /> {L.hides[h]}</label>)}</div>}
       </div>
     </div>
   );
+}
+
+/** The groups of a .miz to import (Tommy 19/12): one row per group, ticked by default air defence, ships,
+ *  tankers and AWACS; late-activation and hidden groups unticked; the category can be changed. */
+function MizDialog({ miz, setMiz, L, V, done, go }: {
+  miz: { file: string; groups: MizGroup[]; drawings: MEl[]; tick: Record<string, boolean>; cat: Record<string, UnitCat>; draw: boolean; unc: boolean };
+  setMiz: (m: typeof miz | null) => void; L: (typeof TX)["it"]; V: (typeof MAP_TX)["it"]; done: Set<string>; go: () => void;
+}) {
+  const n = miz.groups.filter((g) => miz.tick[g.key]).length + (miz.draw ? miz.drawings.length : 0);
+  const kinds = ["ground", "ship", "air"] as const;
+  return <div className="opmodal" role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setMiz(null); }}>
+    <div className="opmodal-box ie-miz">
+      <h3>{L.mizT} · <small>{miz.file}</small></h3>
+      <p className="meta">{L.mizD}</p>
+      {miz.drawings.length > 0 && <label className="ie-ck"><input type="checkbox" checked={miz.draw} onChange={(e) => setMiz({ ...miz, draw: e.target.checked })} /> {L.drawings} <small>({miz.drawings.length})</small></label>}
+      <label className="ie-ck"><input type="checkbox" checked={miz.unc} onChange={(e) => setMiz({ ...miz, unc: e.target.checked })} /> {L.unc}</label>
+      <div className="ie-mizlist">
+        {kinds.map((k) => { const list = miz.groups.filter((g) => g.kind === k); if (!list.length) return null;
+          return <div key={k}><p className="mm-ddh">{L.kinds[k]} <small>{list.length}</small></p>
+            <table><thead><tr><th /><th>{L.colG}</th><th>{L.colC}</th><th>{L.colN}</th><th>{L.showAs}</th></tr></thead><tbody>
+              {list.map((g) => <tr key={g.key} className={miz.tick[g.key] ? "" : "off"}>
+                <td><input type="checkbox" checked={!!miz.tick[g.key]} onChange={(e) => setMiz({ ...miz, tick: { ...miz.tick, [g.key]: e.target.checked } })} /></td>
+                <td><b>{g.name}</b>{(g.late || g.hidden || done.has(g.name)) && <small className="meta"> · {[g.late && L.late, g.hidden && L.hid, done.has(g.name) && L.already].filter(Boolean).join(" · ")}</small>}</td>
+                <td><span className={`vis v-${g.own === "neutral" ? "all" : g.own}`}>{L.owns[g.own]}</span></td>
+                <td>{g.units.reduce((t, u) => t + u.n, 0)}</td>
+                <td>{g.kind === "ground" ? <select value={miz.cat[g.key] ?? g.cat} onChange={(e) => setMiz({ ...miz, cat: { ...miz.cat, [g.key]: e.target.value as UnitCat } })}>{UNIT_CATS.map((c) => <option key={c} value={c}>{V.cat[c]}</option>)}</select>
+                  : g.kind === "ship" ? (g.ships ?? []).map((x) => x.cls).join(", ") : L.roles[g.role ?? "K"]}</td>
+              </tr>)}</tbody></table></div>; })}
+      </div>
+      <div className="wrow"><button type="button" className="btn" disabled={!n} onClick={go}>{L.impN.replace("{n}", String(n))}</button><button type="button" className="btn o" onClick={() => setMiz(null)}>{L.cancel}</button></div>
+    </div>
+  </div>;
 }

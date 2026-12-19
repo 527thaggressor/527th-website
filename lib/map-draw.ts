@@ -3,11 +3,17 @@
 // (circle with ticks, runways oriented to 10°, real layout when zoomed in), line styles DCS +
 // military, ready-made areas, holding with the triangle on the fix, Lido-like fixes, navaids and
 // airways, notes anchored to a point, support assets and threat rings with DCS ranges.
-import { BASE_COLORS, NM, PRESETS, brgDist, deg3, type Area, type LL, type MEl, type MapView } from "./intel-map.ts";
+import { BASE_COLORS, NM, PRESETS, STD_COLORS, affOf, brgDist, catOf, clsOf, deg3, isShip, roleOf, type Area, type Asset, type LL, type MEl, type MapView, type ThreatEl } from "./intel-map.ts";
 import { threatOf } from "./dcs-threats.ts";
+import { UNIT_LABEL } from "./dcs-units.ts";
+import { RING_CATS, airSym, fleetCode, groundSym, orbitPath, plusMark, seaSym, type Aff, type Look } from "./nato.ts";
+import type { Coal } from "./ops.ts";
 
 export type PX = (lat: number, lon: number) => number[];
-export type Ctx = { px: PX; s: number; view: MapView; sel?: string | null; edit?: boolean; coalColor?: (e: MEl) => string };
+/** viewer: the coalition frames are drawn for (friend / hostile); bases: departures and alternates ("el:<id>" = a ship);
+ *  fleetCodes: the editor's codes of the groups of ships. */
+export type Ctx = { px: PX; s: number; view: MapView; sel?: string | null; edit?: boolean; coalColor?: (e: MEl) => string; viewer?: Coal;
+  bases?: { home: string[]; alt: string[] }; fleetCodes?: Record<string, string | undefined> };
 export type AirfieldData = Record<string, { icao: string; rw: number[][] }>;
 /** [type, callsign, name, freq Hz, TACAN channel, lat, lon, course]. */
 export type Navaid = [string, string, string, number, number, number, number, number];
@@ -16,6 +22,15 @@ const RED = "#ff2a3d", NAVC = "#9cc4ff", YEL = "#f3b223";
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 export const txt = (x: number, y: number, t: string, c: string, fs: number, anchor = "middle", w = 700) =>
   `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${fs}" font-weight="${w}" fill="${c}" font-family="Chakra Petch,sans-serif" paint-order="stroke" stroke="#0b0c0e" stroke-width="${fs / 3.5}">${esc(t)}</text>`;
+// Width of a text as the browser draws it (the label boxes were narrower than their text, Tommy 19/12).
+let cv: CanvasRenderingContext2D | null | undefined;
+export function textW(t: string, fs: number, w = 700): number {
+  if (cv === undefined) { try { cv = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null; } catch { cv = null; } }
+  const est = t.length * fs * 0.62;
+  if (!cv) return est;
+  cv.font = `${w} ${fs}px "Chakra Petch", sans-serif`;
+  return Math.max(cv.measureText(t).width, est * 0.8);
+}
 const P = (pts: number[][]) => pts.map((p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join("L");
 let uid = 0;
 
@@ -146,14 +161,16 @@ function area(a: Area, c: Ctx, col: string, w: number) {
   let defs = "", f = "none";
   if (fill === "hatch") { const id = `hz${uid++}`; defs = `<defs><pattern id="${id}" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${s})"><path d="M0 0V9" stroke="${col}" stroke-opacity=".5" stroke-width="2"/></pattern></defs>`; f = `url(#${id})`; }
   else if (fill === "solid") f = col;
-  const isG = d.startsWith("<g"), sty = `fill="${f}" fill-opacity="${fill === "hatch" ? 1 : fo}" stroke="${col}" stroke-width="${2 * w}" ${dash} vector-effect="non-scaling-stroke"`;
+  if (a.hide?.includes("c")) f = "none";
+  const fop = fill === "hatch" ? (a.co ?? 1) : (a.co ?? fo);
+  const isG = d.startsWith("<g"), sty = `fill="${f}" fill-opacity="${fop}" stroke="${a.hide?.includes("b") ? "none" : col}" stroke-opacity="${a.bo ?? 1}" stroke-width="${2 * w}" ${dash} vector-effect="non-scaling-stroke"`;
   let shape = isG ? d.replace(/<g ([^>]*)>(M[^<]*)<\/g>/, `<g $1><path d="$2" ${sty}/></g>`) : `<path d="${d}" ${sty}/>`;
   // ICAO prohibited/restricted/danger zones: a band of short ticks inside the border
   if (a.preset === "zp" || a.preset === "zr" || a.preset === "zd") shape = `<path d="${d}" fill="none" stroke="${col}" stroke-width="7" stroke-opacity=".35" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>` + shape;
   // kill box: diagonals
   if (a.preset === "kill" && a.shape === "rect") { const [q0, q1] = a.pts, c4 = [q0, [q0[0], q1[1]], q1, [q1[0], q0[1]]].map((q) => c.px(q[0], q[1])); shape += `<path d="M${P([c4[0], c4[2]])}M${P([c4[1], c4[3]])}" stroke="${col}" stroke-opacity=".45" stroke-width="1" vector-effect="non-scaling-stroke"/>`; }
   const name = [a.name || pre?.label || "", a.alt].filter(Boolean).join(" · ");
-  return defs + shape + (c.view.labels && name ? txt(lx, ly + 4 * s, name, col, 12 * s) : "");
+  return defs + shape + (c.view.labels && !a.hide?.includes("t") && name ? txt(lx, ly + 4 * s, name, col, 12 * s) : "");
 }
 
 // ---------- point symbols ----------
@@ -166,16 +183,10 @@ const pointSym: Record<string, (c: string) => string> = {
   wp: (c) => `<circle r="5.5" fill="#141518" stroke="${c}" stroke-width="2"/><circle r="1.6" fill="${c}"/>`,
   pt: (c) => `<circle r="4.5" fill="${c}" stroke="#0b0c0e" stroke-width="1.2"/>`,
 };
-function plane(c: string, hdg: number) { return `<g transform="rotate(${hdg})"><path d="M0-11L2-4L11 1L11 3L2 1L1.5 7L4.5 10L4.5 11.5L0 10.5L-4.5 11.5L-4.5 10L-1.5 7L-2 1L-11 3L-11 1L-2-4Z" fill="${c}" stroke="#0b0c0e" stroke-width=".8"/></g>`; }
-function ship(c: string, hdg: number) { return `<g transform="rotate(${hdg})"><path d="M0-15L5-9L5 13L-5 13L-5-9Z" fill="${c}" fill-opacity=".3" stroke="${c}" stroke-width="2"/><path d="M-3 4L3-8" stroke="${c}" stroke-width="1.4"/></g>`; }
 /** A small info box (first line in colour); x,y = top-left in map units. */
 export function infoBox(x: number, y: number, s: number, lines: string[], col: string, extra = "") {
-  const W = Math.max(...lines.map((l) => l.length)) * 6.3 + 16, H = lines.length * 14 + 8;
+  const W = Math.max(...lines.map((l, i) => textW(l, i ? 11 : 12, i ? 500 : 700))) + 18, H = lines.length * 14 + 8;
   return { w: W * s, h: H * s, svg: `<g transform="translate(${x} ${y}) scale(${s})" ${extra}><rect width="${W}" height="${H}" rx="2" fill="#0b0c0e" fill-opacity=".86" stroke="${col}" stroke-width="1.2"/>${lines.map((l, i) => `<text x="8" y="${16 + i * 14}" font-size="${i ? 11 : 12}" font-weight="${i ? 500 : 700}" fill="${i ? "#dfe3e8" : col}" font-family="Chakra Petch,sans-serif">${esc(l)}</text>`).join("")}</g>` };
-}
-function diamond(c: string, st: string, r = 7) {
-  if (st === "destroyed") c = "#80858e";
-  return `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" transform="rotate(45)" fill="${c}" fill-opacity=".3" stroke="${c}" stroke-width="2.2"${st === "unconfirmed" ? ' stroke-dasharray="3 2"' : ""}/>${st === "unconfirmed" ? '<text y="4" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="Chakra Petch">?</text>' : ""}`;
 }
 /** Where an element "is" (for notes linked to it and the selection ring). */
 export function anchorOf(e: MEl): LL {
@@ -190,23 +201,80 @@ export function handles(e: MEl): { key: string; at: LL }[] {
   return [{ key: "at", at: e.at }];
 }
 
+// ---------- units, ships, aircraft (NATO symbols, 19/12) ----------
+const GREY = "#80858e";
+/** Colour of a unit: its own (or the coalition's), or the standard one for its frame when the view asks for it. */
+function colorOf(e: MEl, aff: Aff, c: Ctx): string {
+  if (c.view.colors === "std") return STD_COLORS[aff];
+  return e.color || c.coalColor?.(e) || STD_COLORS[aff];
+}
+const lookOf = (e: MEl, w: number): Look => ({ co: e.co, bo: e.bo, w, hideB: e.hide?.includes("b"), hideC: e.hide?.includes("c"), dash: "approx" in e && !!e.approx });
+const unitLabel = (e: ThreatEl, th?: readonly [string, ...unknown[]] | null) => e.name || (e.unit && UNIT_LABEL[e.unit]) || (th?.[0] as string | undefined) || e.unit || "";
+/** Lines of the info box of an aircraft or ship. */
+export function assetLines(e: Asset): string[] {
+  const sea = isShip(e);
+  return [
+    e.name || [e.callsign, e.type].filter(Boolean).join(" · "),
+    e.name ? [e.callsign, e.type].filter(Boolean).join(" · ") : "",
+    [e.freq, e.chan].filter(Boolean).join(" · "),
+    [e.tacan && `TACAN ${e.tacan}`, e.icls && `ICLS ${e.icls}`, e.link4 && `Link 4 ${e.link4}`].filter(Boolean).join(" · "),
+    sea ? [e.hdg != null && `Rotta ${deg3(e.hdg)}°`, e.spd, e.brc != null && `BRC ${deg3(e.brc)}°`].filter(Boolean).join(" · ")
+      : [e.alt, e.hdg != null && `${deg3(e.hdg)}°`].filter(Boolean).join(" · "),
+    e.info ?? "",
+  ].filter(Boolean);
+}
+/** Ships of the same fleet close together on screen become one marker (Tommy 19/12): they stay merged while the gap
+ *  between two markers is less than k × the diameter (k = view.fleet, 0 = always single ships). */
+export function fleetClusters(els: MEl[], c: Ctx): { ids: string[]; x: number; y: number; at: LL; fleet: string; lead: Asset }[] {
+  const k = c.view.fleet ?? 0.5; if (k <= 0) return [];
+  const by = new Map<string, Asset[]>();
+  for (const e of els) if (e.t === "asset" && isShip(e) && e.fleet) by.set(e.fleet, [...(by.get(e.fleet) ?? []), e]);
+  const out: ReturnType<typeof fleetClusters> = [];
+  for (const [fleet, ships] of by) {
+    if (ships.length < 2) continue;
+    const pos = ships.map((e) => px1(c, e)), D = 28 * c.s * c.view.size * (ships[0].sz ?? 1), lim = (1 + k) * D;
+    const par = ships.map((_, i) => i), f = (i: number): number => (par[i] === i ? i : (par[i] = f(par[i])));
+    for (let i = 0; i < ships.length; i++) for (let j = i + 1; j < ships.length; j++) if (Math.hypot(pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]) < lim) par[f(i)] = f(j);
+    const groups = new Map<number, number[]>();
+    ships.forEach((_, i) => groups.set(f(i), [...(groups.get(f(i)) ?? []), i]));
+    for (const g of groups.values()) {
+      if (g.length < 2) continue;
+      const x = g.reduce((t, i) => t + pos[i][0], 0) / g.length, y = g.reduce((t, i) => t + pos[i][1], 0) / g.length;
+      const at: LL = [g.reduce((t, i) => t + ships[i].at[0], 0) / g.length, g.reduce((t, i) => t + ships[i].at[1], 0) / g.length];
+      const lead = g.map((i) => ships[i]).find((e) => clsOf(e) === "CVN" || clsOf(e) === "CV" || clsOf(e) === "LHA") ?? ships[g[0]];
+      out.push({ ids: g.map((i) => ships[i].id), x, y, at, fleet, lead });
+    }
+  }
+  return out;
+}
+const px1 = (c: Ctx, e: { at: LL }) => c.px(e.at[0], e.at[1]);
+function fleetSym(cl: ReturnType<typeof fleetClusters>[number], els: MEl[], c: Ctx): string {
+  const e = cl.lead, s = c.s * c.view.size, S = s * (e.sz ?? 1), aff = affOf(e, c.viewer ?? "blue"), uc = colorOf(e, aff, c), w = e.w ?? 1;
+  const code = c.fleetCodes?.[cl.fleet] || fleetCode(cl.ids.map((id) => { const x = els.find((q) => q.id === id) as Asset | undefined; return x ? clsOf(x) || undefined : undefined; }));
+  const text = c.view.labels && !e.hide?.includes("t");
+  const role = cl.ids.some((id) => c.bases?.home.includes(`el:${id}`)) ? "home" : cl.ids.some((id) => c.bases?.alt.includes(`el:${id}`)) ? "alt" : "";
+  const lines = [`${code} · ${cl.ids.length} unità`, ...cl.ids.map((id) => { const x = els.find((q) => q.id === id) as Asset | undefined; return x ? x.name || x.callsign || x.type || clsOf(x) : ""; }).filter(Boolean).slice(0, 5)];
+  return `<g data-id="${esc(e.id)}" data-fleet="${esc(cl.fleet)}" opacity="${Math.max(0.15, Math.min(1, c.view.op * (e.op ?? 1)))}" style="cursor:pointer"><g transform="translate(${cl.x} ${cl.y}) scale(${S})">${role ? `<circle r="21" fill="none" stroke="${BASE_COLORS[role]}" stroke-width="2.2"${role === "alt" ? ' stroke-dasharray="4 3"' : ""}/>` : ""}${seaSym("", aff, uc, lookOf(e, w), { crs: e.hdg, code, plus: true })}</g>${text ? infoBox(cl.x + 20 * S, cl.y + 6 * S, s, lines, uc).svg : ""}</g>`;
+}
+
 /** Every element: the coalition/own colour, its opacity × the view's, labels if on. */
 export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) => LL | null): string {
   const { px, view } = c, s = c.s * view.size;
   let out = "";
+  const clusters = fleetClusters(els, c), merged = new Set(clusters.flatMap((g) => g.ids));
   const order: MEl["t"][] = ["area", "bull", "threat", "airway", "line", "hold", "point", "asset", "target", "note"];
   for (const t of order) for (const e of els) {
     if (e.t !== t) continue;
     const col = e.color || c.coalColor?.(e) || "#eceef1", w = e.w ?? 1, on = c.sel === e.id;
-    const op = Math.max(0.15, Math.min(1, view.op * (e.op ?? 1)));
+    const op = Math.max(0.15, Math.min(1, view.op * (e.op ?? 1))), text = view.labels && !e.hide?.includes("t");
     let h = "";
     switch (e.t) {
-      case "target": { const [x, y] = px(e.at[0], e.at[1]); h = targetSym(x, y, s, `${e.group}${e.el}`, col, on); if (view.labels && e.name) h += txt(x, y + 30 * s, e.name, "#fff", 11 * s); break; }
+      case "target": { const [x, y] = px(e.at[0], e.at[1]); h = targetSym(x, y, s, `${e.group}${e.el}`, col, on); if (text && e.name) h += txt(x, y + 30 * s, e.name, "#fff", 11 * s); break; }
       case "point": { const [x, y] = px(e.at[0], e.at[1]);
         h = e.kind === "fix" || e.kind === "fixr" || e.kind === "rnav" ? navSym(e.kind, x, y, s, e.color || NAVC) : `<g transform="translate(${x} ${y}) scale(${s})">${(pointSym[e.kind] ?? pointSym.pt)(col)}</g>`;
-        if (view.labels && e.name) h += txt(x, y + 18 * s, [e.name, e.alt].filter(Boolean).join(" · "), e.kind.startsWith("fix") || e.kind === "rnav" ? (e.color || "#cfe0ff") : col, 10.5 * s);
+        if (text && e.name) h += txt(x, y + 18 * s, [e.name, e.alt].filter(Boolean).join(" · "), e.kind.startsWith("fix") || e.kind === "rnav" ? (e.color || "#cfe0ff") : col, 10.5 * s);
         break; }
-      case "line": h = line(e.pts.map((p) => px(p[0], p[1])), e.style, col, s, w, view.labels ? e.name ?? "" : "", e.arrows ?? 3, vbw); break;
+      case "line": if (e.hide?.includes("b")) break; h = `<g opacity="${e.bo ?? 1}">${line(e.pts.map((p) => px(p[0], p[1])), e.style, col, s, w, text ? e.name ?? "" : "", e.arrows ?? 3, vbw)}</g>`; break;
       case "airway": { const pts = e.pts.map((p) => px(p[0], p[1])), ac = e.color || (e.level === "L" ? "#8fd3a8" : NAVC);
         h = `<path d="M${P(pts)}" fill="none" stroke="${ac}" stroke-opacity=".75" stroke-width="${1.3 * w}" vector-effect="non-scaling-stroke"/>`;
         for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90 || ang < -90) ang += 180;
@@ -217,25 +285,48 @@ export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) =
       case "hold": { const [x, y] = px(e.at[0], e.at[1]), L = (parseFloat(e.leg) || 1) * (/nm/i.test(e.leg) ? NM : 4 * NM), wd = 2.2 * NM, k = e.side === "R" ? 1 : -1, sw = e.side === "R" ? 1 : 0;
         const d = `M${-L} 0H0A${wd / 2} ${wd / 2} 0 0 ${sw} 0 ${k * wd}H${-L}A${wd / 2} ${wd / 2} 0 0 ${sw} ${-L} 0Z`;
         h = `<g transform="translate(${x} ${y}) rotate(${e.inbound - 90})"><path d="${d}" fill="none" stroke="${col}" stroke-width="${1.8 * w}" vector-effect="non-scaling-stroke"/><path transform="translate(${-L / 2} 0) scale(${s})" d="M-5-5L3 0L-5 5" fill="none" stroke="${col}" stroke-width="2"/></g>`
-          + `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-8L7 5H-7Z" fill="#0b0c0e" stroke="${col}" stroke-width="2"/>${view.labels ? txt(0, -14, [e.name || "HOLD", e.alt].filter(Boolean).join(" · "), col, 11) : ""}</g>`;
+          + `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-8L7 5H-7Z" fill="#0b0c0e" stroke="${col}" stroke-width="2"/>${text ? txt(0, -14, [e.name || "HOLD", e.alt].filter(Boolean).join(" · "), col, 11) : ""}</g>`;
         break; }
       case "bull": { const [x, y] = px(e.at[0], e.at[1]);
         for (let k = 1; k <= e.n; k++) { const r = k * e.step * NM; h += `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${col}" stroke-opacity=".4" stroke-width="1" stroke-dasharray="5 5" vector-effect="non-scaling-stroke"/>${txt(x + r * 0.707, y - r * 0.707, String(k * e.step), col, 10 * s, "middle", 600)}`; }
         for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, r = e.n * e.step * NM; h += `<path d="M${x} ${y}L${x + Math.sin(a) * r} ${y - Math.cos(a) * r}" stroke="${col}" stroke-opacity=".22" vector-effect="non-scaling-stroke"/>`; }
         h += `<g transform="translate(${x} ${y}) scale(${s})"><circle r="10" fill="none" stroke="${col}" stroke-width="2"/><circle r="5" fill="none" stroke="${col}" stroke-width="2"/><circle r="1.8" fill="${col}"/>${txt(0, 25, e.name && !/^bullseye$/i.test(e.name) ? `BULLSEYE «${e.name}»` : "BULLSEYE", col, 11)}</g>`;
         break; }
-      case "threat": { const [x, y] = px(e.at[0], e.at[1]), th = threatOf(e.unit), st = e.state ?? "active";
-        const rNm = e.r ?? (th ? th[2] / 1852 : 0), R = rNm * NM, rc = st === "destroyed" ? "#8a8f98" : col;
-        if (R > 0) h += st === "destroyed" ? `<circle cx="${x}" cy="${y}" r="${R}" fill="none" stroke="${rc}" stroke-opacity=".5" stroke-width="1.2" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/>`
-          : `<circle cx="${x}" cy="${y}" r="${R}" fill="${rc}" fill-opacity="${st === "active" ? 0.1 : 0.05}" stroke="${rc}" stroke-opacity="${st === "active" ? 0.9 : 0.6}" stroke-width="${(st === "active" ? 2 : 1.5) * w}" ${st === "unconfirmed" ? 'stroke-dasharray="9 6"' : ""} vector-effect="non-scaling-stroke"/>`;
-        if (e.acq && th && th[3]) h += `<circle cx="${x}" cy="${y}" r="${th[3] / 1852 * NM}" fill="none" stroke="${rc}" stroke-opacity=".45" stroke-width="1" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>`;
-        const lab = e.name || th?.[0] || e.unit;
-        if (view.labels && R > 3 * NM) h += txt(x, y - R - 5 * s, `${lab} · ${Math.round(rNm * 10) / 10} NM`, rc, 11 * s);
-        h += `<g transform="translate(${x} ${y}) scale(${s})">${diamond(col, st)}${txt(0, -14, lab, st === "destroyed" ? "#80858e" : col, 11)}</g>`;
+      case "threat": {
+        const [x, y] = px(e.at[0], e.at[1]), S = s * (e.sz ?? 1), st = e.state ?? "active", gone = st === "destroyed";
+        const types = e.units?.length ? e.units.map((u) => u.type) : e.unit ? [e.unit] : [];
+        const cat = catOf(e, (u) => threatOf(u)?.[4] === "aaa"), aff = affOf(e, c.viewer ?? "blue");
+        const uc = gone ? GREY : colorOf(e, aff, c), lk = lookOf(e, w);
+        const ths = types.map((t) => threatOf(t)).filter((t): t is NonNullable<ReturnType<typeof threatOf>> => !!t);
+        if (RING_CATS.includes(cat)) {
+          const main = ths.reduce((m, t) => (t[2] > m[2] ? t : m), ths[0]);
+          const rNm = e.r ?? (main ? main[2] / 1852 : 0), R = rNm * NM;
+          if (R > 0) h += gone ? `<circle cx="${x}" cy="${y}" r="${R}" fill="none" stroke="${uc}" stroke-opacity=".5" stroke-width="1.2" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/>`
+            : `<circle cx="${x}" cy="${y}" r="${R}" fill="${uc}" fill-opacity="${st === "active" ? 0.1 : 0.05}" stroke="${uc}" stroke-opacity="${st === "active" ? 0.9 : 0.6}" stroke-width="${(st === "active" ? 2 : 1.5) * w}" ${st === "unconfirmed" || e.approx ? 'stroke-dasharray="9 6"' : ""} vector-effect="non-scaling-stroke"/>`;
+          for (const t of e.rings ?? []) { const th = threatOf(t); if (!th || th === main) continue; h += `<circle cx="${x}" cy="${y}" r="${th[2] / 1852 * NM}" fill="none" stroke="${uc}" stroke-opacity=".55" stroke-width="1" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>`; }
+          if (e.acq && main && main[3]) h += `<circle cx="${x}" cy="${y}" r="${main[3] / 1852 * NM}" fill="none" stroke="${uc}" stroke-opacity=".45" stroke-width="1" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>`;
+          if (text && R > 3 * NM) h += txt(x, y - R - 5 * s, `${unitLabel(e, main)} · ${Math.round(rNm * 10) / 10} NM`, uc, 11 * s);
+        }
+        const n = e.units?.reduce((t, u) => t + u.n, 0) ?? 1;
+        h += `<g transform="translate(${x} ${y}) scale(${S})">${groundSym(cat, aff, uc, lk)}${n > 1 ? plusMark(aff === "f" ? 15 : 12, aff === "f" ? 10 : 12) : ""}${st === "unconfirmed" ? txt(aff === "f" ? 19 : 16, -8, "?", uc, 12, "start") : ""}`
+          + `${text ? txt(0, aff === "f" ? -14 : -19, unitLabel(e, ths[0]), uc, 11) + (e.showName && e.miz ? txt(0, aff === "f" ? 24 : 29, e.miz, "#dfe3e8", 9.5, "middle", 500) : "") : ""}</g>`;
         break; }
-      case "asset": { const [x, y] = px(e.at[0], e.at[1]);
-        h = `<g transform="translate(${x} ${y}) scale(${s * 1.2})">${e.kind === "carrier" || e.kind === "ship" ? ship(col, e.hdg ?? 0) : plane(col, e.hdg ?? 90)}</g>`;
-        if (view.labels) { const lines = [[e.callsign, e.type].filter(Boolean).join(" · "), [e.freq, e.tacan && `TACAN ${e.tacan}`].filter(Boolean).join(" · "), [e.alt, e.info].filter(Boolean).join(" · ")].filter(Boolean); h += infoBox(x + 16 * s, y + 8 * s, s, lines, col).svg; }
+      case "asset": {
+        if (merged.has(e.id)) break;
+        const [x, y] = px(e.at[0], e.at[1]), S = s * (e.sz ?? 1), aff = affOf(e, c.viewer ?? "blue"), gone = e.state === "destroyed";
+        const sea = isShip(e), cls = clsOf(e), uc = gone ? GREY : sea && cls === "MER" && c.view.colors === "std" ? GREY : colorOf(e, aff, c), lk = lookOf(e, w);
+        if (!sea && e.orbit) {   // racetrack from the first point of the orbit, on the chosen side
+          const leg = (e.orbit.leg ?? 20) * NM, wd = 8 * NM;
+          h += `<g transform="translate(${x} ${y})">${orbitPath(e.orbit.crs, e.orbit.side, leg, wd).replace('fill="none"', `fill="none" stroke="${uc}" stroke-opacity="${0.75 * (e.bo ?? 1)}" stroke-width="${1.4 * w}" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"`)}</g>`;
+          const a = (e.orbit.crs - 90) * Math.PI / 180, mx = x + Math.cos(a) * leg / 2, my = y + Math.sin(a) * leg / 2;
+          h += `<path transform="translate(${mx} ${my}) rotate(${e.orbit.crs - 90}) scale(${s})" d="M-4-5L3 0L-4 5" fill="none" stroke="${uc}" stroke-width="1.8"/>`;
+        }
+        const role = c.bases?.home.includes(`el:${e.id}`) ? "home" : c.bases?.alt.includes(`el:${e.id}`) ? "alt" : "";
+        h += `<g transform="translate(${x} ${y}) scale(${S})">`
+          + (role ? `<circle r="21" fill="none" stroke="${BASE_COLORS[role]}" stroke-width="2.2"${role === "alt" ? ' stroke-dasharray="4 3"' : ""}/>` : "")
+          + (sea ? seaSym(cls, aff, uc, lk, { crs: e.hdg }) : airSym(roleOf(e), aff, uc, lk))
+          + (e.state === "unconfirmed" ? txt(17, -9, "?", uc, 12, "start") : "") + "</g>";
+        if (text) h += infoBox(x + 20 * S, y + 6 * S, s, assetLines(e), uc).svg;
         break; }
       case "note": {
         const target = e.link && linkAt ? linkAt(e.link) : null, [x, y] = target ? px(target[0], target[1]) : px(e.at[0], e.at[1]);
@@ -256,6 +347,7 @@ export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) =
     const ring = on && !c.edit && e.t !== "target" ? (() => { const [x, y] = px(...anchorOf(e)); return `<circle cx="${x}" cy="${y}" r="${18 * s}" fill="none" stroke="${YEL}" stroke-width="2" vector-effect="non-scaling-stroke"/>`; })() : "";
     out += `<g data-id="${esc(e.id)}" opacity="${op}" style="cursor:pointer">${h}</g>${ring}${hs}`;
   }
+  out += clusters.map((g) => fleetSym(g, els, c)).join("");
   return out;
 }
 
