@@ -9,7 +9,7 @@ const MAX = 5000;   // characters per text: a title, the intro and the last upda
 /** The texts of an event the organiser wrote by hand, by key. */
 export function eventTexts(e: SquadEvent): Record<string, string> {
   const last = e.op ? [...e.op.changes].reverse()[0] : undefined;
-  const out: Record<string, string> = { title: e.title, brief: e.brief ?? "", upd: last?.text ?? "" };
+  const out: Record<string, string> = { title: e.title.replace(/ - Day \d+.*$/, ""), brief: e.brief ?? "", upd: last?.text ?? "" };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.slice(0, MAX)]));
 }
 
