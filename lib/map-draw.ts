@@ -13,7 +13,7 @@ export type PX = (lat: number, lon: number) => number[];
 /** viewer: the coalition frames are drawn for (friend / hostile); bases: departures and alternates ("el:<id>" = a ship);
  *  fleetCodes: the editor's codes of the groups of ships. */
 export type Ctx = { px: PX; s: number; view: MapView; sel?: string | null; edit?: boolean; coalColor?: (e: MEl) => string; viewer?: Coal;
-  bases?: { home: string[]; alt: string[] }; fleetCodes?: Record<string, string | undefined> };
+  bases?: { home: string[]; alt: string[] }; fleetCodes?: Record<string, string | undefined>; fleetNames?: Record<string, string | undefined> };
 export type AirfieldData = Record<string, { icao: string; rw: number[][] }>;
 /** [type, callsign, name, freq Hz, TACAN channel, lat, lon, course]. */
 export type Navaid = [string, string, string, number, number, number, number, number];
@@ -188,6 +188,11 @@ export function infoBox(x: number, y: number, s: number, lines: string[], col: s
   const W = Math.max(...lines.map((l, i) => textW(l, i ? 11 : 12, i ? 500 : 700))) + 18, H = lines.length * 14 + 8;
   return { w: W * s, h: H * s, svg: `<g transform="translate(${x} ${y}) scale(${s})" ${extra}><rect width="${W}" height="${H}" rx="2" fill="#0b0c0e" fill-opacity=".86" stroke="${col}" stroke-width="1.2"/>${lines.map((l, i) => `<text x="8" y="${16 + i * 14}" font-size="${i ? 11 : 12}" font-weight="${i ? 500 : 700}" fill="${i ? "#dfe3e8" : col}" font-family="Chakra Petch,sans-serif">${esc(l)}</text>`).join("")}</g>` };
 }
+/** Box with only the first line, the whole box when the mouse is over the element (or it is selected, or full is asked). */
+function hoverBox(x: number, y: number, s: number, lines: string[], col: string, full: boolean) {
+  if (full || lines.length < 2) return infoBox(x, y, s, lines, col).svg;
+  return `<g class="ib-s">${infoBox(x, y, s, lines.slice(0, 1), col).svg}</g><g class="ib-f">${infoBox(x, y, s, lines, col).svg}</g>`;
+}
 /** Where an element "is" (for notes linked to it and the selection ring). */
 export function anchorOf(e: MEl): LL {
   if ("at" in e) return e.at;
@@ -253,8 +258,9 @@ function fleetSym(cl: ReturnType<typeof fleetClusters>[number], els: MEl[], c: C
   const code = c.fleetCodes?.[cl.fleet] || fleetCode(cl.ids.map((id) => { const x = els.find((q) => q.id === id) as Asset | undefined; return x ? clsOf(x) || undefined : undefined; }));
   const text = c.view.labels && !e.hide?.includes("t");
   const role = cl.ids.some((id) => c.bases?.home.includes(`el:${id}`)) ? "home" : cl.ids.some((id) => c.bases?.alt.includes(`el:${id}`)) ? "alt" : "";
-  const lines = [`${code} · ${cl.ids.length} unità`, ...cl.ids.map((id) => { const x = els.find((q) => q.id === id) as Asset | undefined; return x ? x.name || x.callsign || x.type || clsOf(x) : ""; }).filter(Boolean).slice(0, 5)];
-  return `<g data-id="${esc(e.id)}" data-fleet="${esc(cl.fleet)}" opacity="${Math.max(0.15, Math.min(1, c.view.op * (e.op ?? 1)))}" style="cursor:pointer"><g transform="translate(${cl.x} ${cl.y}) scale(${S})">${role ? `<circle r="21" fill="none" stroke="${BASE_COLORS[role]}" stroke-width="2.2"${role === "alt" ? ' stroke-dasharray="4 3"' : ""}/>` : ""}${seaSym("", aff, uc, lookOf(e, w), { crs: e.hdg, code, plus: true })}</g>${text ? infoBox(cl.x + 20 * S, cl.y + 6 * S, s, lines, uc).svg : ""}</g>`;
+  const units = cl.ids.map((id) => els.find((q) => q.id === id) as Asset | undefined), name = c.fleetNames?.[cl.fleet] || (units[0] && (units[0].name || units[0].callsign)) || "";
+  const lines = [`${code}${name ? ` · ${name}` : ""}`, `${cl.ids.length} unità`, ...cl.ids.map((id) => { const x = els.find((q) => q.id === id) as Asset | undefined; return x ? x.name || x.callsign || x.type || clsOf(x) : ""; }).filter(Boolean).slice(0, 5)];
+  return `<g data-id="${esc(e.id)}" data-fleet="${esc(cl.fleet)}" opacity="${Math.max(0.15, Math.min(1, c.view.op * (e.op ?? 1)))}" style="cursor:pointer"><g transform="translate(${cl.x} ${cl.y}) scale(${S})">${role ? `<circle r="21" fill="none" stroke="${BASE_COLORS[role]}" stroke-width="2.2"${role === "alt" ? ' stroke-dasharray="4 3"' : ""}/>` : ""}${seaSym("", aff, uc, lookOf(e, w), { crs: e.hdg, code, plus: true })}</g>${text ? hoverBox(cl.x + 20 * S, cl.y + 6 * S, s, lines, uc, c.sel === e.id) : ""}</g>`;
 }
 
 /** Every element: the coalition/own colour, its opacity × the view's, labels if on. */
@@ -326,7 +332,7 @@ export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) =
           + (role ? `<circle r="21" fill="none" stroke="${BASE_COLORS[role]}" stroke-width="2.2"${role === "alt" ? ' stroke-dasharray="4 3"' : ""}/>` : "")
           + (sea ? seaSym(cls, aff, uc, lk, { crs: e.hdg }) : airSym(roleOf(e), aff, uc, lk))
           + (e.state === "unconfirmed" ? txt(17, -9, "?", uc, 12, "start") : "") + "</g>";
-        if (text) h += infoBox(x + 20 * S, y + 6 * S, s, assetLines(e), uc).svg;
+        if (text) h += hoverBox(x + 20 * S, y + 6 * S, s, assetLines(e), uc, on || c.view.details !== false);
         break; }
       case "note": {
         const target = e.link && linkAt ? linkAt(e.link) : null, [x, y] = target ? px(target[0], target[1]) : px(e.at[0], e.at[1]);

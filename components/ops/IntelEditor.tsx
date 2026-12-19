@@ -49,7 +49,7 @@ const TX = {
     roles: { F: "Caccia", FB: "Caccia-bombardiere", A: "Attacco", B: "Bombardiere", SEAD: "SEAD", K: "Tanker", AEW: "AWACS / AEW", J: "Disturbo elettronico (J)", C: "Trasporto", R: "Ricognizione", P: "Pattugliamento marittimo", ASW: "Antisommergibile", T: "Addestramento", V: "VSTOL", CSAR: "CSAR", UAV: "Drone", HEL: "Elicottero", HELA: "Elicottero d'attacco", HELC: "Elicottero da trasporto", HELU: "Elicottero multiruolo", CIVF: "Aereo civile", CIVR: "Elicottero civile" } as Record<AirRole, string>,
     cls: { CVN: "Portaerei nucleare (CVN)", CV: "Portaerei (CV)", LHA: "Nave d'assalto anfibio (LHA/LHD)", CG: "Incrociatore (CG)", DD: "Cacciatorpediniere (DD)", FF: "Fregata (FF)", FS: "Corvetta (FS)", PB: "Pattugliatore (PB)", PG: "Motocannoniera / lancia missili (PG)", SS: "Sottomarino (SS)", LS: "Nave anfibia (LS)", AOR: "Rifornitrice (AOR)", MER: "Mercantile" } as Record<ShipCls, string>,
     own: "Fazione", owns: { blue: "Blu", red: "Rossa", neutral: "Neutrale" } as Record<Own, string>, label: "Nome etichetta", role: "Ruolo", acType: "Aereo", shipType: "Nave", chan: "Canale tattico", crs: "Rotta °", spd: "Velocità", icls: "ICLS", link4: "Link 4 / ACLS", brc: "BRC °",
-    orbit: "Orbita", orbitSide: "Lato", orbitCrs: "Rotta dell'orbita °", orbitLeg: "Lunghezza NM", fleet: "Flotta", noFleet: "Nessuna", newFleet: "Nuova flotta", fleetCode: "Codice flotta", showAs: "Mostra come",
+    orbit: "Orbita", orbitSide: "Lato", orbitCrs: "Rotta dell'orbita °", orbitLeg: "Lunghezza NM", fleet: "Flotta", noFleet: "Nessuna", newFleet: "Nuova flotta", fleetCode: "Codice flotta", fleetName: "Nome della flotta", showAs: "Mostra come",
     rings: "Cerchi secondari", approx: "Posizione approssimata", showName: "Mostra il nome del gruppo", group2: "Gruppo DCS",
     bo: "Opacità bordo", co: "Opacità centro", sz: "Dimensione", hide: "Nascondi", hides: { b: "Bordo", c: "Centro", t: "Testo" } as Record<Hide, string>,
     addBase: "Aggiungi…", ships: "Navi sulla mappa", airfields: "Aeroporti",
@@ -81,7 +81,7 @@ const TX = {
     roles: { F: "Fighter", FB: "Fighter-bomber", A: "Attack", B: "Bomber", SEAD: "SEAD", K: "Tanker", AEW: "AWACS / AEW", J: "Jammer (J)", C: "Cargo", R: "Reconnaissance", P: "Maritime patrol", ASW: "Anti-submarine", T: "Trainer", V: "VSTOL", CSAR: "CSAR", UAV: "Drone", HEL: "Helicopter", HELA: "Attack helicopter", HELC: "Cargo helicopter", HELU: "Utility helicopter", CIVF: "Civil aircraft", CIVR: "Civil helicopter" } as Record<AirRole, string>,
     cls: { CVN: "Nuclear carrier (CVN)", CV: "Carrier (CV)", LHA: "Amphibious assault ship (LHA/LHD)", CG: "Cruiser (CG)", DD: "Destroyer (DD)", FF: "Frigate (FF)", FS: "Corvette (FS)", PB: "Patrol boat (PB)", PG: "Gunboat / missile boat (PG)", SS: "Submarine (SS)", LS: "Landing ship (LS)", AOR: "Replenishment ship (AOR)", MER: "Merchant" } as Record<ShipCls, string>,
     own: "Faction", owns: { blue: "Blue", red: "Red", neutral: "Neutral" } as Record<Own, string>, label: "Label name", role: "Role", acType: "Aircraft", shipType: "Ship", chan: "Tactical channel", crs: "Course °", spd: "Speed", icls: "ICLS", link4: "Link 4 / ACLS", brc: "BRC °",
-    orbit: "Orbit", orbitSide: "Side", orbitCrs: "Orbit course °", orbitLeg: "Length NM", fleet: "Fleet", noFleet: "None", newFleet: "New fleet", fleetCode: "Fleet code", showAs: "Show as",
+    orbit: "Orbit", orbitSide: "Side", orbitCrs: "Orbit course °", orbitLeg: "Length NM", fleet: "Fleet", noFleet: "None", newFleet: "New fleet", fleetCode: "Fleet code", fleetName: "Fleet name", showAs: "Show as",
     rings: "Secondary rings", approx: "Approximate position", showName: "Show the group name", group2: "DCS group",
     bo: "Border opacity", co: "Centre opacity", sz: "Size", hide: "Hide", hides: { b: "Border", c: "Centre", t: "Text" } as Record<Hide, string>,
     addBase: "Add…", ships: "Ships on the map", airfields: "Airfields",
@@ -360,7 +360,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
                 </div>}
               </>} />
             {sel0 ? <Edit key={sel0.id} e={sel0} L={L} V={V} pvp={pvp} flights={flights} groups={groups} apList={apList} els={map.els} fmt={fmt} upd={(p) => upd(sel0.id, p)}
-              fleets={map.fleets ?? []} setFleetCode={(fid, code) => set({ fleets: [...(map.fleets ?? []).filter((f) => f.id !== fid), { id: fid, code: code || undefined }] })}
+              fleets={map.fleets ?? []} setFleet={(fid, p) => { const old = (map.fleets ?? []).find((f) => f.id === fid) ?? { id: fid }; const nf = { ...old, ...p }; commit({ ...map, fleets: [...(map.fleets ?? []).filter((f) => f.id !== fid), { id: fid, code: nf.code || undefined, name: nf.name || undefined }] }, `f:${fid}:${Object.keys(p).join()}`); }}
               del={() => { setEls(map.els.filter((x) => x.id !== sel0.id && !(x.t === "note" && x.link === sel0.id))); setSel(null); }}
               dup={() => { const c = { ...sel0, id: id() } as MEl; if ("at" in c) c.at = [c.at[0] - 0.02, c.at[1] + 0.02]; if (c.t === "target") c.el = nextTarget(map.els, c.group); setEls([...map.els, c]); setSel(c.id); }} />
               : <p className="meta">{map.els.length ? L.dragHint : L.empty}</p>}
@@ -406,9 +406,9 @@ function Drop({ on, open, label, active, children }: { on: boolean; open: () => 
 }
 
 /** The fields of the selected element. */
-function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup, fleets, setFleetCode }: {
+function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup, fleets, setFleet }: {
   e: MEl; L: (typeof TX)["it"]; V: (typeof MAP_TX)["it"]; pvp: boolean; flights: OpFlight[]; groups: string[]; apList: string[]; els: MEl[]; fmt: import("@/lib/coords").CoordFormat;
-  upd: (p: Partial<MEl>) => void; del: () => void; dup: () => void; fleets: { id: string; code?: string }[]; setFleetCode: (id: string, code: string) => void;
+  upd: (p: Partial<MEl>) => void; del: () => void; dup: () => void; fleets: { id: string; code?: string; name?: string }[]; setFleet: (id: string, p: { code?: string; name?: string }) => void;
 }) {
   const txt = (label: string, v: string | undefined, f: (s: string) => void, w?: number) => <label>{label}<input value={v ?? ""} style={w ? { width: w } : undefined} onChange={(x) => f(x.target.value)} /></label>;
   const numf = (label: string, v: number | undefined, f: (n: number | undefined) => void, step = 1) => <label>{label}<input type="number" step={step} value={v ?? ""} style={{ width: 90 }} onChange={(x) => f(x.target.value === "" ? undefined : +x.target.value)} /></label>;
@@ -458,7 +458,8 @@ function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup, 
           {CARRIER.includes(clsOf(e) as ShipCls) && <>{txt(L.tacan, e.tacan, (v) => upd({ tacan: v || undefined }), 70)}{txt(L.icls, e.icls, (v) => upd({ icls: v || undefined }), 60)}{txt(L.link4, e.link4, (v) => upd({ link4: v || undefined }), 90)}{numf(L.brc, e.brc, (v) => upd({ brc: v }), 5)}</>}
           {txt(L.info, e.info, (v) => upd({ info: v || undefined }))}
           <label>{L.fleet}<select value={e.fleet ?? ""} onChange={(x) => upd({ fleet: x.target.value === "+" ? "f" + Math.random().toString(36).slice(2, 8) : x.target.value || undefined })}><option value="">{L.noFleet}</option>{fleetIds.map((f) => <option key={f} value={f}>{fleetName(f)} · {els.filter((x) => x.t === "asset" && x.fleet === f).length}</option>)}<option value="+">{L.newFleet}</option></select></label>
-          {e.fleet && txt(L.fleetCode, fleets.find((f) => f.id === e.fleet)?.code ?? "", (v) => setFleetCode(e.fleet!, v.toUpperCase().slice(0, 6)), 80)}</>}
+          {e.fleet && txt(L.fleetCode, fleets.find((f) => f.id === e.fleet)?.code ?? "", (v) => setFleet(e.fleet!, { code: v.toUpperCase().slice(0, 6) }), 80)}
+          {e.fleet && txt(L.fleetName, fleets.find((f) => f.id === e.fleet)?.name ?? "", (v) => setFleet(e.fleet!, { name: v.slice(0, 30) }), 180)}</>}
         {e.t === "asset" && <label>{L.state}<select value={e.state ?? "active"} onChange={(x) => upd({ state: x.target.value === "active" ? undefined : (x.target.value as "unconfirmed") })}>{Object.keys(L.states).map((k) => <option key={k} value={k}>{L.states[k]}</option>)}</select></label>}
         {e.t === "threat" && (() => {
           const cat = catOf(e, (u) => threatOf(u)?.[4] === "aaa"), ring = RING_CATS.includes(cat);
