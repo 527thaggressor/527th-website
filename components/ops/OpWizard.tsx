@@ -197,7 +197,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const setFile = (fid: string, p: Partial<EvFile>) => set({ files: d.files.map((f) => (f.id === fid ? { ...f, ...p } : f)) });
 
   // ——— save ———
-  const body = (draft: Draft, published: boolean, change?: string, eid?: string) => JSON.stringify({ id: eid || undefined, published, draft: { ...draft, image: draft.image }, event: toEventV2(draft), change });
+  const body = (draft: Draft, published: boolean, change?: string, eid?: string, series?: boolean) => JSON.stringify({ id: eid || undefined, published, draft: { ...draft, image: draft.image }, event: toEventV2(draft), change, series: series || undefined });
   const save = async (published: boolean, change?: string) => {
     setSaved("busy"); setConfirm(null);
     try {
@@ -213,7 +213,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
         });
         for (const [k, date] of dates.entries()) {
           const dk: Draft = { ...d, date, campaign: d.kind === "campaign" ? { ...d.campaign, day: d.campaign.day + k + 1 } : d.campaign, fixed: d.fixed.map((f) => ({ ...f, id: newId("f") })) };
-          await fetch("/api/zone/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: body(dk, true) });
+          await fetch("/api/zone/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: body(dk, true, undefined, undefined, true) });
         }
       }
       try { localStorage.removeItem(DRAFT); } catch {}
