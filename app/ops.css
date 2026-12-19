@@ -1157,3 +1157,31 @@ a.mdout{text-decoration:none}
 .opbar{gap:16px}
 .opboard{gap:16px}
 .boxh .opmanage{margin-bottom:0}
+/* Intel map: "Espandi" (19/12) */
+.imap.big{position:fixed;inset:3vh 2vw;z-index:1200;display:flex;flex-direction:column}
+.imap.big .imapbox,.imap.big .imapbox.tall{flex:1;height:auto;min-height:0;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.imap.big .imapleg{display:none}
+.imapveil{position:fixed;inset:0;background:rgba(5,6,8,.78);z-index:-1}
+.imapsmall{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:3}
+@media (max-width:700px){.imap.big{inset:0}.imap.big .imapbox{border-radius:0}}
+/* Intel v7 (19/12): filters, unit detail, bases, sections by origin, .miz groups */
+.mm-dd{max-height:min(70vh,560px);overflow:auto}
+.mm-sub{display:grid;gap:4px;margin:3px 0 2px 22px;font-size:13px;color:var(--grey)}
+.mm-units{margin-top:4px}.mm-uc{margin:2px 0;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:13.5px}.mm-uc span{color:var(--red);width:10px}.mm-uc small{color:var(--mute)}
+.mm-units ul{margin:2px 0 4px 18px;padding:0;list-style:none;font-size:13px;color:var(--grey)}.mm-units li small{color:var(--mute)}
+.ie-base{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.ie-base .lbl{flex-basis:100%;font-size:12.5px;color:var(--mute)}
+.ie-base select{flex:1;min-width:140px}
+.ie-bchip{display:inline-flex;gap:4px;align-items:center;padding:2px 4px 2px 8px;border:1px solid #2bbf9a;color:#2bbf9a;font:600 13px var(--display)}
+.b-alts .ie-bchip{border-color:#a8ebc9;color:#a8ebc9;border-style:dashed}
+.ie-bchip button{background:none;border:0;color:inherit;cursor:pointer;font-size:15px;line-height:1}
+.ie-orig{border:1px solid var(--line);padding:6px 8px;margin:8px 0;background:rgba(255,255,255,.02)}.ie-orig.off{opacity:.6}
+.ie-oh{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 4px}.ie-oh small{color:var(--mute)}.ie-oh em{color:#f3b223;font-style:normal;font-size:12.5px}
+.ie-oh .wrow{flex-basis:100%;display:flex;gap:6px}
+.ie-undo .chip{min-width:34px}.ie-undo .chip:disabled{opacity:.4;cursor:default}
+.ie-rings,.ie-hide{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.ie-rings .lbl,.ie-hide .lbl{font-size:12.5px;color:var(--mute);margin-right:4px}
+.ie-miz{width:min(860px,96vw);max-height:90vh;overflow:auto}.ie-miz h3 small{color:var(--mute);font-weight:500}
+.ie-mizlist table{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:10px}
+.ie-mizlist th{text-align:left;font:600 11.5px var(--display);text-transform:uppercase;color:var(--mute);padding:4px 6px;border-bottom:1px solid var(--line)}
+.ie-mizlist td{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.05)}.ie-mizlist tr.off{opacity:.55}
+.ie-mizlist select{background:var(--bg3);border:1px solid var(--line);color:#fff;font:13px var(--text);padding:3px 6px}
+.ie-mizlist table{table-layout:fixed}.ie-mizlist th:nth-child(1){width:34px}.ie-mizlist th:nth-child(3){width:120px}.ie-mizlist th:nth-child(4){width:70px}.ie-mizlist th:nth-child(5){width:240px}
