@@ -512,7 +512,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
 
       {/* Closed by default (Tommy 19/12): the map loads when the section is opened. */}
       {op.map?.on && me && <details className="foldh boxh opintel-sec" id="intel" data-guide="event/intel" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) setIntelSeen(true); }}>
-        <summary>Intel{guideOk && <GuideButton topic="event" section="intel" lang={lang} label={L.guide} />}
+        <summary>Intel{guideOk && <GuideButton topic="intel-map" lang={lang} label={L.guide} />}
           {intelSeen && <button type="button" className="ghelp" onClick={(e) => { e.preventDefault(); e.stopPropagation(); const d = e.currentTarget.closest("details"); if (d) d.open = true; window.dispatchEvent(new Event("527th-intel-expand")); }}><span className="gq" aria-hidden>⛶</span> {lang === "en" ? "Expand" : "Espandi"}</button>}</summary>
         {intelSeen && <EventIntel ev={ev} lang={lang} />}
       </details>}
