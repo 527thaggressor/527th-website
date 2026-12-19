@@ -61,7 +61,7 @@ export function fromMission(T: Theatre, mission: LuaT, file: string): MEl[] {
       const mx = Number(o.mapX), my = Number(o.mapY); if (!Number.isFinite(mx) || !Number.isFinite(my)) continue;
       const at = (dx = 0, dy = 0): LL => { const [la, lo] = fromDcs(T, mx + dx, my + dy); return [la, lo]; };
       const col = dcsColor(o.colorString), fill = dcsColor(o.fillColorString);
-      const base = { id: nid(), vis, name: typeof o.name === "string" ? o.name.slice(0, 80) : undefined, color: col?.c, w: Math.min(4, Math.max(0.5, Number(o.thickness) / 8 || 1)), src: file };
+      const base = { id: nid(), vis, name: typeof o.name === "string" ? o.name.slice(0, 80) : undefined, color: col?.c, c0: col?.c, w: Math.min(4, Math.max(0.5, Number(o.thickness) / 8 || 1)), src: file };
       const dash = o.style === "dash" || o.style === "dot2" ? "dash" : o.style === "dot" ? "dot" : "solid";
       const fillOf = { fill: (fill && fill.a > 0.02 ? "solid" : "none") as "solid" | "none", fo: fill ? Math.min(0.6, fill.a) : 0 };
       const pts = arr(o.points as LuaV).map((p) => at(Number(p.x) || 0, Number(p.y) || 0));
@@ -100,7 +100,7 @@ export function fromKml(xml: string, file: string): MEl[] {
   for (const pm of Array.from(doc.getElementsByTagName("Placemark"))) {
     const name = pm.getElementsByTagName("name")[0]?.textContent?.trim().slice(0, 80) || undefined;
     const color = styles.get(pm.getElementsByTagName("styleUrl")[0]?.textContent?.trim() ?? "") || kmlColor(pm.getElementsByTagName("color")[0]?.textContent) || undefined;
-    const base = { id: nid(), vis: "all" as MVis, name, color, src: file };
+    const base = { id: nid(), vis: "all" as MVis, name, color, c0: color, src: file };
     const poly = pm.getElementsByTagName("Polygon")[0], ls = pm.getElementsByTagName("LineString")[0], pt = pm.getElementsByTagName("Point")[0];
     if (poly) { const p = coords(poly.getElementsByTagName("coordinates")[0]?.textContent); if (p.length >= 3) out.push({ ...base, t: "area", shape: "poly", pts: p.slice(0, -1).length >= 3 ? p.slice(0, -1) : p, fill: "solid", fo: 0.1 }); }
     else if (ls) { const p = coords(ls.getElementsByTagName("coordinates")[0]?.textContent); if (p.length >= 2) out.push({ ...base, t: "line", pts: p, style: "solid" }); }
