@@ -38,7 +38,11 @@ export function OpEventHead({ e, lang, google, ics }: { e: SquadEvent; lang: Lan
           {dks && <span className="dks-tag">{DX.tag}</span>}
           {op.mods.length > 0 && <span className="modtag" tabIndex={0}>{L.mods} ({op.mods.length})<span className="modpop">{op.mods.map((m) => <span key={m.name}>{m.name}{m.info ? ` · ${m.info}` : ""}</span>)}</span></span>}
         </p>
-        <h1 className="disp page">{e.cancelled && <span className="tag no">{L.cancelled}</span>} <Tr k="title">{e.title}</Tr>{e.test && <span className="ttag" title={lang === "en" ? "Test event: not counted in statistics, attendance or medals" : "Evento di test: non conta per statistiche, presenze e medagliere"}>TEST</span>}</h1>
+        <h1 className="disp page">{e.cancelled && <span className="tag no">{L.cancelled}</span>} {(() => {
+          // "Campagna - Day N": the Day always on its own line, a bit smaller (Tommy 19/12).
+          const m = e.title.match(/^(.+?) - (Day \d+.*)$/);
+          return m ? <><Tr k="title">{m[1]}</Tr><span className="dayl">{m[2]}</span></> : <Tr k="title">{e.title}</Tr>;
+        })()}{e.test && <span className="ttag" title={lang === "en" ? "Test event: not counted in statistics, attendance or medals" : "Evento di test: non conta per statistiche, presenze e medagliere"}>TEST</span>}</h1>
         {lang === "en" && <TranslateBar />}
         <p className="opwhen"><When iso={e.date} lang={lang} /> · {dur}{e.theatre ? ` · ${mapName(e.theatre, lang)}` : ""}{over && !e.cancelled ? <span className="tag done">{L.done}</span> : null}</p>
         {dks && <p className="meta dksmeta">{[dks.server, dks.synced ? DX.synced.replace("{t}", ago(dks.synced)) : ""].filter(Boolean).join(" · ")}{(dks.server || dks.synced) ? " · " : ""}<a className="dks-link" href={dks.link} target="_blank" rel="noopener noreferrer">{DX.openOn}</a>{dks.view && <> · <a className="dks-link" href={dks.view} target="_blank" rel="noopener noreferrer">{DX.kneeboard}</a></>}</p>}

@@ -1,14 +1,17 @@
-// Colours of the base map (Tommy 19/12/2026, preview mappa-chiara-v1): light grey by default, sand or green,
-// with a slider that darkens it up to the original dark map. The sea is a light greyish blue.
+// Colours of the base map (Tommy 19/12/2026, preview mappa-chiara-v1): grey by default, sand or green,
+// with a slider that darkens it up to the original dark map. The sea is blue (19/12).
 import type { MapStyle } from "./intel-map.ts";
 
 type RGB = [number, number, number];
 /** lo / hi: land at sea level and on the mountains; sea; line colour of borders and the grid. */
 type Pal = { lo: RGB; hi: RGB; sea: RGB };
+/** Tommy 19/12 (mappa-colori-v4, mappa-mare-v1): Grigio 1, Sabbia 3, Verde 2; the sea always the same
+ *  turquoise blue, a little less saturated than Blu 4. */
+const SEA: RGB = [44, 118, 160];
 const PAL: Record<MapStyle, Pal> = {
-  grey: { lo: [196, 199, 203], hi: [232, 233, 235], sea: [148, 166, 184] },
-  sand: { lo: [205, 190, 158], hi: [236, 226, 204], sea: [146, 168, 186] },
-  green: { lo: [170, 186, 152], hi: [220, 228, 206], sea: [146, 168, 186] },
+  grey: { lo: [124, 128, 134], hi: [172, 175, 180], sea: SEA },
+  sand: { lo: [156, 118, 66], hi: [198, 162, 108], sea: SEA },
+  green: { lo: [60, 80, 46], hi: [110, 128, 88], sea: SEA },
 };
 /** The original dark map (before 19/12). */
 const DARK: Pal = { lo: [37, 39, 44], hi: [62, 65, 72], sea: [19, 36, 58] };

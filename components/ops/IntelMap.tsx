@@ -115,7 +115,10 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     const s = vb.w / W, pal = palette(P.look), lk = JSON.stringify(P.look ?? {});
     if (S.lk !== lk) { S.lk = lk; if (S.live) { URL.revokeObjectURL(S.live.url); S.live = null; } }
     const rf = reliefFilter(P.look), ch = ["R", "G", "B"].map((c, i) => `<feFunc${c} type="linear" slope="${rf[i].slope.toFixed(3)}" intercept="${rf[i].intercept.toFixed(3)}"/>`).join("");
-    let h = `<defs><filter id="rlf" color-interpolation-filters="sRGB"><feComponentTransfer>${ch}</feComponentTransfer></filter><pattern id="hat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${s})"><path d="M0 0V14" stroke="#000" stroke-opacity=".35" stroke-width="6"/></pattern></defs>`;
+    // relief images: the land through the palette; the sea (blue over red in the dark images) painted with the sea colour
+    let h = `<defs><filter id="rlf" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceGraphic" result="land">${ch}</feComponentTransfer>`
+      + `<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -20 0 20 0 -1.2" result="m"/><feFlood flood-color="${hex(pal.sea)}"/><feComposite in2="m" operator="in" result="sea"/>`
+      + `<feMerge><feMergeNode in="land"/><feMergeNode in="sea"/></feMerge></filter><pattern id="hat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${s})"><path d="M0 0V14" stroke="#000" stroke-opacity=".35" stroke-width="6"/></pattern></defs>`;
     h += `<rect x="${vb.x - 1e4}" y="${vb.y - 1e4}" width="${vb.w + 2e4}" height="${vb.h + 2e4}" fill="${hex(pal.sea)}"/>`;
     if (P.lay.r) {
       const lo = T.relief.lo; h += `<g filter="url(#rlf)"><image href="/maps/${T.id}/rilievo.webp" x="${lo.x / 100}" y="${-lo.y / 100}" width="${lo.w / 100}" height="${lo.h / 100}" preserveAspectRatio="none"/>`;
