@@ -11,7 +11,7 @@ import type { Coal, OpFlight } from "@/lib/ops";
 import { theatreOf } from "@/lib/dcs-maps";
 import { formatCoord } from "@/lib/coords";
 import {
-  DEFAULT_VIEW, NM, PRESETS, BULL_STEPS, AIR_ROLES, SHIP_CLS, UNIT_CATS, RING_CATS, brgDist, nextGroup, nextTarget, visibleEls, homesOf, altsOf, isShip, roleOf, clsOf, catOf,
+  DEFAULT_VIEW, NM, PRESETS, BULL_STEPS, AIR_ROLES, SHIP_CLS, UNIT_CATS, RING_CATS, FCATS, brgDist, nextGroup, nextTarget, visibleEls, homesOf, altsOf, isShip, roleOf, clsOf, catOf, fcatOf,
   type MEl, type MVis, type OpMap, type LL, type Preset, type PointKind, type LineStyle, type Target, type AreaShape, type Own, type Origin, type Hide, type AirRole, type ShipCls, type UnitCat, type Asset,
 } from "@/lib/intel-map";
 import { THREATS, threatOf, nm } from "@/lib/dcs-threats";
@@ -20,10 +20,10 @@ import { fleetCode } from "@/lib/nato";
 import { anchorOf } from "@/lib/map-draw";
 import { importFile, readMiz, groupEls, realign, tickedByDefault, type MizGroup } from "@/lib/map-import";
 import type { Intel } from "@/lib/debrief";
-import { IntelMap } from "./IntelMap";
+import { IntelMap, useBig } from "./IntelMap";
 import { useCoordFormat } from "./CoordInput";
-import { useLayers, overlayFor, elColor, apAt } from "./intelLayers";
-import { MAP_TX, unitName, UnitInfo } from "./EventIntel";
+import { useLayers, overlayFor, elColor, apAt, SHOW_ALL, type Show } from "./intelLayers";
+import { MAP_TX, unitName, UnitInfo, viewMenus, Eye } from "./EventIntel";
 
 type Tool = { t: MEl["t"]; sub?: string } | null;
 const TX = {
@@ -134,6 +134,10 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
   const drag = useRef<null | { key: string; off?: [number, number]; idx?: number }>(null);
   const [miz, setMiz] = useState<null | { file: string; groups: MizGroup[]; drawings: MEl[]; tick: Record<string, boolean>; cat: Record<string, UnitCat>; draw: boolean; unc: boolean }>(null);
   const [note, setNote] = useState("");
+  // Expand (Tommy 19/12): the whole section, tools and list included. Filters of the map: only for the editor's eyes.
+  const [big, setBig] = useBig();
+  const [show, setShow] = useState<Show>(SHOW_ALL);
+  const [vmenu, setVmenu] = useState<"" | "f" | "v">("");
   // Undo / redo (Tommy 19/12): every change goes through commit; typing in a field or dragging counts once.
   const hist = useRef<{ past: OpMap[]; future: OpMap[]; last: number; key: string }>({ past: [], future: [], last: 0, key: "" });
   const commit = (m: OpMap, key = "") => {
@@ -255,7 +259,10 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
     if (d.end) drag.current = null;
   };
   const sel0 = map.els.find((e) => e.id === sel) ?? null;
-  const ov = overlayFor(T, lay, map, view, { ap: true, nav: false, cats: {}, sub: {} }, shown, sel, true, seeAs === "all" ? ours : seeAs);
+  const ov = overlayFor(T, lay, map, view, show, shown, sel, true, seeAs === "all" ? ours : seeAs);
+  const vm = viewMenus({ L: V, view, setView: (v) => set({ view: v }), show, setShow, menu: vmenu, setMenu: setVmenu, fleets: map.els.some((e) => e.t === "asset" && !!e.fleet),
+    cats: FCATS.filter((k) => map.els.some((e) => fcatOf(e) === k)), subs: [...new Set(map.els.flatMap((e) => (e.t === "threat" && fcatOf(e) === "ground" ? [catOf(e)] : [])))],
+    foot: <p className="mm-note">{L.viewD}</p> });
   const overlay: typeof ov = (px, s, vbw) => ov(px, s, vbw) + (draft.length ? `<path d="M${draft.map((q) => px(q[0], q[1]).join(" ")).join("L")}" fill="none" stroke="#f3b223" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>` + draft.map((q) => { const [x, y] = px(q[0], q[1]); return `<circle cx="${x}" cy="${y}" r="${4 * s}" fill="#f3b223"/>`; }).join("") : "");
   const homes = homesOf(map), alts = altsOf(map), h0 = homes.find((b) => !b.startsWith("el:"));
   const center = map.els.length ? anchorOf(map.els[0]) : h0 && lay ? apAt(T, lay, h0) : null;
@@ -305,7 +312,9 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
     <div className="ieditor" data-guide="wiz-intel/use">
       {miz && <MizDialog miz={miz} setMiz={setMiz} L={L} V={V} done={new Set(map.els.flatMap((e) => (e.from === "miz" && e.miz ? [e.miz] : [])))} go={doMiz} />}
       <Use L={L} on={map.on} set={(on) => set({ on, view: map.view ?? DEFAULT_VIEW })} />
-      {map.on && <>
+      {map.on && big && <div className="ibigveil" onClick={() => setBig(false)} />}
+      {map.on && <div className={`ie-body${big ? " ibig" : ""}`}>
+        {big && <div className="ibig-top"><b>Intel</b><button type="button" className="btn s o" onClick={() => setBig(false)}>✕ {V.small}</button></div>}
         {restricted && <p className="meta">🔒 {L.restricted}</p>}
         <div className="ie-bar" data-guide="wiz-intel/tools">
           <span className="lbl">{L.add}</span>
@@ -328,6 +337,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
           {campaign?.name && campaign.day > 1 && <button type="button" className="chip" onClick={importPrev}>⤓ {L.prevImp}</button>}
           <span className="seg ie-undo"><button type="button" className="chip" title={L.undo} aria-label={L.undo} disabled={!hist.current.past.length} onClick={undo}>↶</button><button type="button" className="chip" title={L.redo} aria-label={L.redo} disabled={!hist.current.future.length} onClick={redo}>↷</button></span>
           {note && <span className="meta">{note}</span>}
+          {!big && <button type="button" className="chip ie-big" onClick={() => setBig(true)}>⛶ {V.big}</button>}
         </div>
         {(pvp || imp) && <div className="ie-bar" data-guide="wiz-intel/pvp">
           {pvp && <><span className="lbl">{L.newFor}</span><span className="seg">{(["blue", "red", "all"] as MVis[]).map((v) => <button type="button" key={v} className={`${ac(newVis === v)} c-${v}`} onClick={() => setNewVis(v)}>{V.side[v]}</button>)}</span>
@@ -337,10 +347,11 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
         <p className="meta">{L.impD}</p>
         <div className="evi-grid" data-guide="wiz-intel/edit">
           <div>
-            <IntelMap theatre={T} points={[]} selected={sel} onSelect={(x) => { setSel(x); setCtx(null); setNote(""); }} fmt={fmt} lang={lang} overlay={overlay} noLeg hideState noAp tall measure crosshair={!!tool} look={view} expand
+            <IntelMap theatre={T} points={[]} selected={sel} onSelect={(x) => { setSel(x); setCtx(null); setNote(""); }} fmt={fmt} lang={lang} overlay={overlay} noLeg hideState noAp tall measure crosshair={!!tool} look={view} expand big={big} onBig={setBig} chips={vm.chips}
               start={center ? { lat: center[0], lon: center[1], w: 3000 } : null} onHit={onHit} onDrag={onDrag}
               onContext={(la, lo, x, y, hit) => setCtx({ x, y, at: [la, lo], hit })}
               under={<>
+                {vm.under}
                 {tool && <div className="ie-hint">{hint}{draft.length > 0 && <>{" "}<button type="button" className="btn s" onClick={() => finish(draft)}>{L.done}</button><button type="button" className="btn s o" onClick={() => setDraft(draft.slice(0, -1))}>↶</button></>}<button type="button" className="btn s o" onClick={() => { setTool(null); setDraft([]); }}>{L.cancel}</button></div>}
                 {ctx && <div className="ie-ctx" style={{ left: Math.min(ctx.x, 9999), top: ctx.y }} onMouseLeave={() => setCtx(null)}>
                   <p>{formatCoord({ lat: ctx.at[0], lon: ctx.at[1] }, fmt)}</p>
@@ -369,7 +380,8 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
               const body = (["target", "threat", "asset", "bull", "point", "hold", "line", "area", "airway", "note"] as MEl["t"][]).map((t) => {
               const list = inO.filter((e) => e.t === t); if (!list.length) return null; const fk = `${o}:${t}`, open = !fold[fk];
               return <div className="mm-fold" key={t}><p className="mm-ft" onClick={() => setFold({ ...fold, [fk]: open })}><span>{open ? "▾" : "▸"}</span>{V.t[t]}<small>{list.length}</small></p>
-                {open && <ul>{list.map((e) => <li key={e.id} className={sel === e.id ? "on" : ""} onClick={() => setSel(e.id)}><i className="dot" style={{ background: e.color || elColor(e) }} /><span><b>{title(e)}</b>{pvp && <small>{V.side[e.vis]}{e.src ? ` · 📄 ${e.src}` : ""}</small>}</span>
+                {open && <ul>{list.map((e) => <li key={e.id} className={`${sel === e.id ? "on" : ""}${e.hid ? " off" : ""}`} onClick={() => setSel(e.id)}><i className="dot" style={{ background: e.color || elColor(e) }} /><span><b>{title(e)}</b>{pvp && <small>{V.side[e.vis]}{e.src ? ` · 📄 ${e.src}` : ""}</small>}</span>
+                  <Eye off={!!e.hid} label={e.hid ? L.show : L.hideSec} onClick={() => upd(e.id, { hid: e.hid ? undefined : true })} />
                   <button type="button" className="x" aria-label={L.del} onClick={(ev) => { ev.stopPropagation(); setEls(map.els.filter((x) => x.id !== e.id)); if (sel === e.id) setSel(null); }}>×</button></li>)}</ul>}</div>;
               });
               if (!many) return <div key={o}>{body}</div>;
@@ -379,25 +391,9 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
                     <button type="button" className="btn s o danger" onClick={() => { if (window.confirm(L.delAllQ.replace("{s}", L.origins[o]))) { setEls(map.els.filter((e) => (e.from ?? "ed") !== o)); setSel(null); } }}>{L.delAll}</button></span></p>
                 {body}</div>;
             })}
-            <div className="mm-fold" data-guide="wiz-intel/view"><p className="mm-ft" onClick={() => setFold({ ...fold, view: !fold.view })}><span>{fold.view ? "▾" : "▸"}</span>{L.view}</p>
-              {fold.view && <div className="ie-view">
-                <p className="meta">{L.viewD}</p>
-                <label className="mm-sl">{V.op} <input type="range" min={20} max={100} value={Math.round(view.op * 100)} onChange={(e) => set({ view: { ...view, op: +e.target.value / 100 } })} /> <b>{Math.round(view.op * 100)}%</b></label>
-                <label className="mm-sl">{V.icons} <input type="range" min={50} max={200} value={Math.round(view.size * 100)} onChange={(e) => set({ view: { ...view, size: +e.target.value / 100 } })} /> <b>{Math.round(view.size * 100)}%</b></label>
-                <p className="mm-ddh">{V.style}</p>
-                <span className="seg">{(["grey", "sand", "green"] as const).map((k) => <button type="button" key={k} className={ac((view.style ?? "grey") === k)} onClick={() => set({ view: { ...view, style: k } })}>{V.styles[k]}</button>)}</span>
-                <label className="mm-sl">{V.dark} <input type="range" min={0} max={100} value={Math.round((view.dark ?? 0) * 100)} onChange={(e) => set({ view: { ...view, dark: +e.target.value / 100 } })} /> <b>{Math.round((view.dark ?? 0) * 100)}%</b></label>
-                <label className="mm-sl" title={V.fleetD}>{V.fleet} <input type="range" min={0} max={300} step={10} value={Math.round((view.fleet ?? 0.5) * 100)} onChange={(e) => set({ view: { ...view, fleet: +e.target.value / 100 } })} /> <b>{(view.fleet ?? 0.5).toFixed(1)}</b></label>
-                <p className="mm-ddh">{V.colors}</p>
-                <span className="seg">{(["own", "std"] as const).map((k) => <button type="button" key={k} className={ac((view.colors ?? "own") === k)} onClick={() => set({ view: { ...view, colors: k } })}>{V.colorsK[k]}</button>)}</span>
-                <p className="mm-ddh">{V.apNames}</p>
-                <span className="seg">{(["icao", "dcs", "none"] as const).map((k) => <button type="button" key={k} className={ac(view.apNames === k)} onClick={() => set({ view: { ...view, apNames: k } })}>{V[k === "none" ? "noName" : k]}</button>)}</span>
-                <label className="mm-sl"><input type="checkbox" checked={view.labels} onChange={(e) => set({ view: { ...view, labels: e.target.checked } })} /> {V.labels}</label>
-              </div>}
-            </div>
           </aside>
         </div>
-      </>}
+      </div>}
     </div>
   );
 }

@@ -266,7 +266,7 @@ export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) =
   for (const t of order) for (const e of els) {
     if (e.t !== t) continue;
     const col = e.color || c.coalColor?.(e) || "#eceef1", w = e.w ?? 1, on = c.sel === e.id;
-    const op = Math.max(0.15, Math.min(1, view.op * (e.op ?? 1))), text = view.labels && !e.hide?.includes("t");
+    const op = Math.max(0.15, Math.min(1, view.op * (e.op ?? 1))) * (e.hid && c.edit ? 0.35 : 1), text = view.labels && !e.hide?.includes("t");
     let h = "";
     switch (e.t) {
       case "target": { const [x, y] = px(e.at[0], e.at[1]); h = targetSym(x, y, s, `${e.group}${e.el}`, col, on); if (text && e.name) h += txt(x, y + 30 * s, e.name, "#fff", 11 * s); break; }
@@ -301,11 +301,11 @@ export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) =
         if (RING_CATS.includes(cat)) {
           const main = ths.reduce((m, t) => (t[2] > m[2] ? t : m), ths[0]);
           const rNm = e.r ?? (main ? main[2] / 1852 : 0), R = rNm * NM;
-          if (R > 0) h += gone ? `<circle cx="${x}" cy="${y}" r="${R}" fill="none" stroke="${uc}" stroke-opacity=".5" stroke-width="1.2" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/>`
-            : `<circle cx="${x}" cy="${y}" r="${R}" fill="${uc}" fill-opacity="${st === "active" ? 0.1 : 0.05}" stroke="${uc}" stroke-opacity="${st === "active" ? 0.9 : 0.6}" stroke-width="${(st === "active" ? 2 : 1.5) * w}" ${st === "unconfirmed" || e.approx ? 'stroke-dasharray="9 6"' : ""} vector-effect="non-scaling-stroke"/>`;
-          for (const t of e.rings ?? []) { const th = threatOf(t); if (!th || th === main) continue; h += `<circle cx="${x}" cy="${y}" r="${th[2] / 1852 * NM}" fill="none" stroke="${uc}" stroke-opacity=".55" stroke-width="1" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>`; }
-          if (e.acq && main && main[3]) h += `<circle cx="${x}" cy="${y}" r="${main[3] / 1852 * NM}" fill="none" stroke="${uc}" stroke-opacity=".45" stroke-width="1" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>`;
-          if (text && R > 3 * NM) h += txt(x, y - R - 5 * s, `${unitLabel(e, main)} · ${Math.round(rNm * 10) / 10} NM`, uc, 11 * s);
+          if (R > 0) h += gone ? `<circle pointer-events="none" cx="${x}" cy="${y}" r="${R}" fill="none" stroke="${uc}" stroke-opacity=".5" stroke-width="1.2" stroke-dasharray="2 5" vector-effect="non-scaling-stroke"/>`
+            : `<circle pointer-events="none" cx="${x}" cy="${y}" r="${R}" fill="${uc}" fill-opacity="${st === "active" ? 0.1 : 0.05}" stroke="${uc}" stroke-opacity="${st === "active" ? 0.9 : 0.6}" stroke-width="${(st === "active" ? 2 : 1.5) * w}" ${st === "unconfirmed" || e.approx ? 'stroke-dasharray="9 6"' : ""} vector-effect="non-scaling-stroke"/>`;
+          for (const t of e.rings ?? []) { const th = threatOf(t); if (!th || th === main) continue; h += `<circle pointer-events="none" cx="${x}" cy="${y}" r="${th[2] / 1852 * NM}" fill="none" stroke="${uc}" stroke-opacity=".55" stroke-width="1" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>`; }
+          if (e.acq && main && main[3]) h += `<circle pointer-events="none" cx="${x}" cy="${y}" r="${main[3] / 1852 * NM}" fill="none" stroke="${uc}" stroke-opacity=".45" stroke-width="1" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>`;
+          if (text && R > 3 * NM) h += `<g pointer-events="none">${txt(x, y - R - 5 * s, `${unitLabel(e, main)} · ${Math.round(rNm * 10) / 10} NM`, uc, 11 * s)}</g>`;
         }
         const n = e.units?.reduce((t, u) => t + u.n, 0) ?? 1;
         h += `<g transform="translate(${x} ${y}) scale(${S})">${groundSym(cat, aff, uc, lk)}${n > 1 ? plusMark(aff === "f" ? 15 : 12, aff === "f" ? 10 : 12) : ""}${st === "unconfirmed" ? txt(aff === "f" ? 19 : 16, -8, "?", uc, 12, "start") : ""}`
