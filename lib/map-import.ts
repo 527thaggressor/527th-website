@@ -2,7 +2,9 @@
 // (.miz: the "drawings" of the mission, layers Blue / Red / Neutral / Common / Author) and from
 // Google Earth (.kmz / .kml). Everything imported stays editable and remembers its file.
 import { fromDcs, type Theatre } from "./dcs-maps.ts";
-import type { LL, MEl, MVis } from "./intel-map.ts";
+import type { Asset, LL, MEl, MVis, Own, ThreatEl } from "./intel-map.ts";
+import { GROUND_CAT, SHIP_CLASS, SUPPORT_AIR } from "./dcs-units.ts";
+import type { AirRole, ShipCls, UnitCat } from "./nato.ts";
 
 // ---------- a small Lua table reader (the .miz "mission" file is one Lua assignment) ----------
 type LuaV = string | number | boolean | null | LuaT;
@@ -132,4 +134,104 @@ export async function importFile(T: Theatre, f: File): Promise<MEl[]> {
   const z = await unzip(await f.arrayBuffer(), (n) => (low.endsWith(".miz") ? n === "mission" : n.toLowerCase().endsWith(".kml")));
   if (low.endsWith(".miz")) { const m = z.get("mission"); return m ? fromMission(T, parseLua(m), f.name) : []; }
   return [...z.values()].flatMap((x) => fromKml(x, f.name));
+}
+
+// ---------- groups of a mission (Tommy 19/12/2026) ----------
+// One marker per group, never every unit: ground groups at the median position of their units with the
+// category of what they hold (SAM > AAA > radar > missiles > artillery > armour > infantry > logistics);
+// ships one each, joined in a fleet by their group (they merge into one marker when close on screen);
+// tankers and AWACS on the first point of their orbit. Statics and the other aircraft stay out.
+
+export type MizUnit = { type: string; name: string; at: LL; hdg?: number };
+export type MizGroup = {
+  key: string; name: string; own: Own; kind: "ground" | "ship" | "air"; cat?: UnitCat; role?: AirRole;
+  at: LL; hdg?: number; units: { type: string; n: number }[]; ships?: (MizUnit & { cls: ShipCls })[];
+  late: boolean; hidden: boolean; orbit?: { crs: number; leg: number };
+};
+const RANK: Record<UnitCat, number> = { sam: 0, aaa: 1, radar: 2, ssm: 3, mlrs: 4, spa: 4, art: 4, mortar: 4, armor: 5, mech: 5, recon: 5, inf: 6, tacp: 6, sof: 6, sf: 6, seal: 6, log: 7, farp: 8 };
+/** The category shown for a group: the highest by priority, the most numerous among equals. */
+export function groupCat(types: string[]): UnitCat | null {
+  const count = new Map<UnitCat, number>();
+  for (const t of types) { const c = GROUND_CAT[t]; if (c) count.set(c, (count.get(c) ?? 0) + 1); }
+  let best: UnitCat | null = null;
+  for (const [c, n] of count) if (!best || RANK[c] < RANK[best] || (RANK[c] === RANK[best] && n > (count.get(best) ?? 0))) best = c;
+  return best;
+}
+const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const deg = (r: unknown) => (typeof r === "number" && Number.isFinite(r) ? Math.round(((r * 180) / Math.PI + 360) % 360) : undefined);
+/** Course between two DCS points (x north, y east). */
+const crsOf = (a: LuaT, b: LuaT) => Math.round((Math.atan2(Number(b.y) - Number(a.y), Number(b.x) - Number(a.x)) * 180 / Math.PI + 360) % 360);
+const countTypes = (types: string[]) => [...types.reduce((m, t) => m.set(t, (m.get(t) ?? 0) + 1), new Map<string, number>())].map(([type, n]) => ({ type, n }));
+
+export function groupsFromMission(T: Theatre, mission: LuaT): MizGroup[] {
+  const out: MizGroup[] = [];
+  const coals = (mission.coalition ?? {}) as LuaT;
+  for (const [ck, own] of [["blue", "blue"], ["red", "red"], ["neutrals", "neutral"]] as const) {
+    for (const country of arr((coals[ck] as LuaT | undefined)?.country as LuaV)) {
+      for (const cat of ["vehicle", "ship", "plane", "helicopter"] as const) {
+        for (const g of arr((country[cat] as LuaT | undefined)?.group as LuaV)) {
+          const units = arr(g.units as LuaV).map((u) => ({ type: String(u.type ?? ""), name: String(u.name ?? ""), at: fromDcs(T, Number(u.x), Number(u.y)) as LL, hdg: deg(u.heading), x: Number(u.x), y: Number(u.y) }))
+            .filter((u) => Number.isFinite(u.x) && Number.isFinite(u.y));
+          if (!units.length) continue;
+          const name = String(g.name ?? `Group ${g.groupId ?? out.length + 1}`).slice(0, 80);
+          const base = { key: `${ck}:${cat}:${name}`, name, own: own as Own, late: g.lateActivation === true, hidden: g.hidden === true || g.hiddenOnMap === true, units: countTypes(units.map((u) => u.type)) };
+          const pts = arr((g.route as LuaT | undefined)?.points as LuaV);
+          if (cat === "vehicle") {
+            const c = groupCat(units.map((u) => u.type)); if (!c) continue;
+            out.push({ ...base, kind: "ground", cat: c, at: fromDcs(T, median(units.map((u) => u.x)), median(units.map((u) => u.y))) as LL });
+          } else if (cat === "ship") {
+            const ships = units.map((u) => ({ type: u.type, name: u.name, at: u.at, hdg: pts.length > 1 ? crsOf(pts[0], pts[1]) : u.hdg, cls: SHIP_CLASS[u.type] ?? "FF" }));
+            out.push({ ...base, kind: "ship", at: ships[0].at, hdg: ships[0].hdg, ships });
+          } else {
+            const role = SUPPORT_AIR[units[0].type]; if (!role) continue;
+            const oi = pts.findIndex((p) => JSON.stringify(p.task ?? {}).includes('"Orbit"'));
+            const p0 = pts[oi >= 0 ? oi : 0], p1 = pts[(oi >= 0 ? oi : 0) + 1];
+            const at = p0 ? (fromDcs(T, Number(p0.x), Number(p0.y)) as LL) : units[0].at;
+            const orbit = p0 && p1 && oi >= 0 ? { crs: crsOf(p0, p1), leg: Math.max(2, Math.min(80, Math.round(Math.hypot(Number(p1.x) - Number(p0.x), Number(p1.y) - Number(p0.y)) / NMm))) } : undefined;
+            out.push({ ...base, kind: "air", role, at, hdg: p0 && p1 ? crsOf(p0, p1) : units[0].hdg, orbit });
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+/** Ticked by default (Tommy 19/12): air defence, ships, tankers and AWACS, unless late activation or hidden on the map. */
+export const tickedByDefault = (g: MizGroup) => !g.late && !g.hidden && (g.kind !== "ground" || g.cat === "sam" || g.cat === "aaa");
+
+/** A group → the elements of the map: label = the DCS type, the group name kept but hidden; enemies can come
+ *  in as "Non confermato" with the dashed (approximate) style. */
+export function groupEls(g: MizGroup, o: { file: string; vis: MVis; viewer: Own; unconfirmed: boolean; cat?: UnitCat }): MEl[] {
+  const unc = o.unconfirmed && g.own !== o.viewer;
+  const base = { vis: o.vis, own: g.own, src: o.file, from: "miz" as const, miz: g.name, ...(unc ? { state: "unconfirmed" as const, approx: true } : {}) };
+  if (g.kind === "ground") {
+    const cat = o.cat ?? g.cat ?? "log", main = g.units.slice().sort((a, b) => b.n - a.n)[0]?.type ?? "";
+    const sam = g.units.find((u) => GROUND_CAT[u.type] === "sam" || GROUND_CAT[u.type] === "aaa")?.type;
+    return [{ ...base, id: nid(), t: "threat", at: g.at, unit: cat === "sam" || cat === "aaa" ? sam ?? main : main, cat, units: g.units, state: unc ? "unconfirmed" : "active" } as ThreatEl];
+  }
+  if (g.kind === "ship") {
+    const fleet = g.ships!.length > 1 ? "f" + Math.random().toString(36).slice(2, 8) : undefined;
+    return g.ships!.map((s) => ({ ...base, id: nid(), t: "asset", kind: "ship", cls: s.cls, at: s.at, hdg: s.hdg, callsign: "", type: s.type, dcs: s.name, fleet } as Asset));
+  }
+  return [{ ...base, id: nid(), t: "asset", kind: "air", role: g.role, at: g.at, hdg: g.hdg, callsign: "", type: g.units[0]?.type, ...(g.orbit ? { orbit: { side: "R" as const, crs: g.orbit.crs, leg: g.orbit.leg } } : {}) } as Asset];
+}
+/** "Riallinea dal .miz": the positions of what was already imported, matched by group name (ships also by unit name). */
+export function realign(els: MEl[], groups: MizGroup[]): { els: MEl[]; n: number } {
+  let n = 0;
+  const out = els.map((e) => {
+    if (e.from !== "miz" || !e.miz) return e;
+    const g = groups.find((x) => x.name === e.miz); if (!g) return e;
+    if (e.t === "threat" && g.kind === "ground") { n++; return { ...e, at: g.at, units: g.units }; }
+    if (e.t === "asset" && g.kind === "ship") { const s = g.ships!.find((x) => x.name === e.dcs) ?? (g.ships!.length === 1 ? g.ships![0] : null); if (s) { n++; return { ...e, at: s.at, hdg: s.hdg }; } }
+    if (e.t === "asset" && g.kind === "air") { n++; return { ...e, at: g.at, ...(g.orbit && e.orbit ? { orbit: { ...e.orbit, crs: g.orbit.crs, leg: g.orbit.leg } } : {}) }; }
+    return e;
+  });
+  return { els: out, n };
+}
+/** A .miz → its drawings and its groups. */
+export async function readMiz(T: Theatre, f: File): Promise<{ drawings: MEl[]; groups: MizGroup[] }> {
+  const z = await unzip(await f.arrayBuffer(), (n) => n === "mission");
+  const m = z.get("mission"); if (!m) return { drawings: [], groups: [] };
+  const mission = parseLua(m);
+  return { drawings: fromMission(T, mission, f.name), groups: groupsFromMission(T, mission) };
 }

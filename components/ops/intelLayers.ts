@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { fromDcs, type Theatre } from "@/lib/dcs-maps";
 import { airfield, drawEls, navaids, anchorOf, type AirfieldData, type Navaid } from "@/lib/map-draw";
-import type { LL, MEl, MapView, OpMap } from "@/lib/intel-map";
+import { altsOf, catOf, fcatOf, homesOf, type FCat, type LL, type MEl, type MapView, type OpMap, type UnitCat } from "@/lib/intel-map";
 import type { Coal } from "@/lib/ops";
 import type { Overlay } from "./IntelMap";
 
@@ -31,22 +31,28 @@ export const apAt = (T: Theatre, l: Layers, name: string): LL | null => { const 
 
 export const COAL_EL: Record<Coal | "all", string> = { blue: "#4d8dff", red: "#ff2a3d", all: "#eceef1" };
 /** Default colour of an element: targets red, the rest by coalition (both = light grey). */
-export const elColor = (e: MEl) => (e.t === "target" || e.t === "threat" ? "#ff2a3d" : COAL_EL[e.vis]);
+/** Default colour of an element: the colour of its faction when it has one (neutral green), else targets and
+ *  units red and the rest by coalition (both = light grey). */
+export const elColor = (e: MEl) => (e.own ? (e.own === "neutral" ? "#3fbf6a" : COAL_EL[e.own]) : e.t === "target" || e.t === "threat" ? "#ff2a3d" : COAL_EL[e.vis]);
 
-export type Show = { ap: boolean; nav: boolean; types: Partial<Record<MEl["t"], boolean>> };
-export function overlayFor(T: Theatre, l: Layers | null, map: OpMap, view: MapView, show: Show, els: MEl[], sel: string | null, edit: boolean): Overlay {
+/** What the map shows (each user for himself): airfields, navaids, the categories of the elements and the ground sub-categories. */
+export type Show = { ap: boolean; nav: boolean; cats: Partial<Record<FCat, boolean>>; sub: Partial<Record<UnitCat, boolean>> };
+export const SHOW_ALL: Show = { ap: true, nav: false, cats: {}, sub: {} };
+export const shownBy = (show: Show) => (e: MEl) => show.cats[fcatOf(e)] !== false && !(e.t === "threat" && show.sub[catOf(e)] === false);
+export function overlayFor(T: Theatre, l: Layers | null, map: OpMap, view: MapView, show: Show, els: MEl[], sel: string | null, edit: boolean, viewer: Coal = "blue"): Overlay {
+  const homes = homesOf(map), alts = altsOf(map), fleetCodes = Object.fromEntries((map.fleets ?? []).map((f) => [f.id, f.code]));
   return (px, s, vbw) => {
     if (!l) return "";
-    const c = { px, s, view, sel, edit, coalColor: elColor };
+    const c = { px, s, view, sel, edit, coalColor: elColor, viewer, bases: { home: homes, alt: alts }, fleetCodes };
     let h = "";
     if (show.ap) for (const [n, x, y] of l.ap) {
-      const role = n === map.home ? "home" : n === map.alt ? "alt" : "";
+      const role = homes.includes(n) ? "home" : alts.includes(n) ? "alt" : "";
       if (!role && vbw > 9000) continue;
       const info = l.af[n], label = view.apNames === "none" ? "" : view.apNames === "dcs" ? n : info?.icao || n;
       h += airfield(c, n, fromDcs(T, x, y), info, role, vbw > 5000 && !role ? "" : label);
     }
     if (show.nav) h += navaids(c, l.nav, vbw);
-    const shown = els.filter((e) => show.types[e.t] !== false);
+    const shown = els.filter(shownBy(show));
     const byId = new Map(map.els.map((e) => [e.id, e]));
     h += drawEls(shown, c, vbw, (id) => {
       if (id.startsWith("ap:")) return apAt(T, l, id.slice(3));
