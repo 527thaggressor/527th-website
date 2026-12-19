@@ -14,7 +14,7 @@ import { UNIT_LABEL, GROUND_CAT } from "@/lib/dcs-units";
 import type { Coal } from "@/lib/ops";
 import { threatOf, nm } from "@/lib/dcs-threats";
 import type { Intel } from "@/lib/debrief";
-import { IntelMap, type MapPoint } from "./IntelMap";
+import { IntelMap, useBig, type MapPoint } from "./IntelMap";
 import { useCoordFormat } from "./CoordInput";
 import { useLayers, overlayFor, elColor, apAt, SHOW_ALL, type Show } from "./intelLayers";
 import { anchorOf, assetLines } from "@/lib/map-draw";
@@ -29,7 +29,7 @@ export const MAP_TX = {
     prevBy: "Day {d} · da {b}", photos: "{n} foto", others: "Altri elementi", side: { blue: "Blu", red: "Rossa", all: "Tutte" } as Record<string, string>, ring: "raggio", acq: "scoperta",
     classified: "PvP: vedi solo gli elementi della tua coalizione e quelli comuni.", sizeN: { s: "Piccola", m: "Normale", l: "Grande" },
     icons: "Dimensione icone", style: "Mappa", styles: { grey: "Grigio chiaro", sand: "Sabbia", green: "Verde" }, dark: "Scurisci", fleet: "Apertura flotte", fleetD: "Distanza a cui le navi della stessa flotta si separano. A 0 restano sempre separate.",
-    colors: "Colori", colorsK: { own: "Per fazione", std: "Nemico rosso, alleato blu" }, big: "Espandi", units: "Unità", ship: "Nave", fleetOf: "Flotta",
+    colors: "Colori", colorsK: { own: "Per fazione", std: "Nemico rosso, alleato blu" }, big: "Espandi", small: "Riduci", eyeHide: "Nascondi sulla mappa", eyeShow: "Mostra sulla mappa", units: "Unità", ship: "Nave", fleetOf: "Flotta",
     fc: { target: "Obiettivi e punti", ground: "Unità di terra", farp: "FARP, JTAC e truppe", naval: "Unità navali", support: "Supporto", draw: "Disegni", intel: "Intel dei Day precedenti" } as Record<FCat, string>,
     cat: { sam: "SAM", aaa: "AAA", radar: "Radar", armor: "Corazzati", mech: "Fanteria meccanizzata", recon: "Ricognizione", art: "Artiglieria", spa: "Artiglieria semovente", mlrs: "Lanciarazzi multipli", mortar: "Mortai", ssm: "Missili superficie-superficie", inf: "Fanteria", log: "Logistica", tacp: "JTAC", sof: "Forze speciali (SOF)", sf: "Forze speciali (SF)", seal: "SEAL", farp: "FARP" } as Record<UnitCat, string>,
   },
@@ -42,7 +42,7 @@ export const MAP_TX = {
     prevBy: "Day {d} · by {b}", photos: "{n} photos", others: "Other elements", side: { blue: "Blue", red: "Red", all: "Both" } as Record<string, string>, ring: "radius", acq: "detection",
     classified: "PvP: you see only your coalition's elements and the shared ones.", sizeN: { s: "Small", m: "Normal", l: "Large" },
     icons: "Icon size", style: "Map", styles: { grey: "Light grey", sand: "Sand", green: "Green" }, dark: "Darken", fleet: "Fleet spread", fleetD: "Distance at which the ships of a fleet split. At 0 they always stay separate.",
-    colors: "Colours", colorsK: { own: "By faction", std: "Hostile red, friend blue" }, big: "Expand", units: "Units", ship: "Ship", fleetOf: "Fleet",
+    colors: "Colours", colorsK: { own: "By faction", std: "Hostile red, friend blue" }, big: "Expand", small: "Reduce", eyeHide: "Hide on the map", eyeShow: "Show on the map", units: "Units", ship: "Ship", fleetOf: "Fleet",
     fc: { target: "Targets and points", ground: "Ground units", farp: "FARP, JTAC and troops", naval: "Naval units", support: "Support", draw: "Drawings", intel: "Intel of the earlier days" } as Record<FCat, string>,
     cat: { sam: "SAM", aaa: "AAA", radar: "Radar", armor: "Armour", mech: "Mechanised infantry", recon: "Reconnaissance", art: "Artillery", spa: "Self-propelled artillery", mlrs: "Rocket artillery", mortar: "Mortars", ssm: "Surface-to-surface missiles", inf: "Infantry", log: "Logistics", tacp: "JTAC", sof: "Special forces (SOF)", sf: "Special forces (SF)", seal: "SEAL", farp: "FARP" } as Record<UnitCat, string>,
   },
@@ -66,6 +66,12 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const key = `527th-mapview-${ev.id}`;
   const [own, setOwn] = useState<MapView | null>(null);
   useEffect(() => { try { const v = localStorage.getItem(key); if (v) setOwn(JSON.parse(v)); } catch {} }, [key]);
+  // Elements each pilot hides for himself with the eye of the list (Tommy 19/12), kept in this browser.
+  const hkey = `527th-maphide-${ev.id}`;
+  const [mineOff, setMineOff] = useState<string[]>([]);
+  useEffect(() => { try { const v = localStorage.getItem(hkey); if (v) setMineOff(JSON.parse(v)); } catch {} }, [hkey]);
+  const flip = (eid: string) => { const n = mineOff.includes(eid) ? mineOff.filter((x) => x !== eid) : [...mineOff, eid]; setMineOff(n); try { localStorage.setItem(hkey, JSON.stringify(n)); } catch {} };
+  const [big, setBig] = useBig();
   const setView = (v: MapView | null) => { setOwn(v); try { if (v) localStorage.setItem(key, JSON.stringify(v)); else localStorage.removeItem(key); } catch {} };
   useEffect(() => {
     fetch(`/api/zone/intel-map?event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setGot(j)).catch(() => {});
@@ -80,10 +86,10 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const taken = new Set(map?.els.flatMap((e) => (e.iref ? [e.iref] : [])) ?? []);
   const prevFree = prev.filter((x) => !taken.has(x.id));
   const viewer: Coal = (got?.coal === "red" || got?.coal === "blue" ? got.coal : ev.op?.coals[0]) ?? "blue";
-  const points: MapPoint[] = showPrev && show.cats.intel !== false ? prevFree.map((x) => ({ id: `intel:${x.id}`, lat: x.lat!, lon: x.lon!, label: x.what || x.type, color: intelColor(x), approx: x.approx, state: x.state })) : [];
+  const points: MapPoint[] = showPrev && show.cats.intel !== false ? prevFree.filter((x) => !mineOff.includes(`intel:${x.id}`)).map((x) => ({ id: `intel:${x.id}`, lat: x.lat!, lon: x.lon!, label: x.what || x.type, color: intelColor(x), approx: x.approx, state: x.state })) : [];
   if (!T) return <p className="meta">{L.none}</p>;
   if (!map) return <p className="meta">{got ? L.none : L.loading}</p>;
-  const overlay = overlayFor(T, lay, map, view, show, els, sel, false, viewer);
+  const overlay = overlayFor(T, lay, map, view, show, els.filter((e) => !mineOff.includes(e.id)), sel, false, viewer);
   const ac = (on: boolean) => `chip${on ? " on" : ""}`;
   const homes = homesOf(map), alts = altsOf(map);
   const first = homes[0] && !homes[0].startsWith("el:") && lay ? apAt(T, lay, homes[0]) : null;
@@ -94,38 +100,17 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const baseName = (b: string) => { if (b.startsWith("el:")) { const x = map.els.find((q) => q.id === b.slice(3)); return x ? title(x) : "—"; } return lay?.af[b]?.icao || b; };
   const cats = FCATS.filter((k) => map.els.some((e) => fcatOf(e) === k) || (k === "intel" && prevFree.length > 0));
   const subs = [...new Set(map.els.flatMap((e) => (e.t === "threat" && fcatOf(e) === "ground" ? [catOf(e)] : [])))];
-  const sizeLab = view.size < 0.9 ? L.sizeN.s : view.size > 1.15 ? L.sizeN.l : L.sizeN.m;
   return (
-    <div className="evintel">
+    <>{big && <div className="ibigveil" onClick={() => setBig(false)} />}
+    <div className={`evintel${big ? " ibig" : ""}`}>
+      {big && <div className="ibig-top"><b>{L.intel}</b><button type="button" className="btn s o" onClick={() => setBig(false)}>✕ {L.small}</button></div>}
       {map.els.some((e) => e.vis !== "all") || (ev.op && ev.op.coals.length > 1 && !got?.all) ? <p className="meta">🔒 {L.classified}</p> : null}
       <div className="evi-grid">
         <div className="evi-map">
           <IntelMap theatre={T} points={points} selected={sel} onSelect={setSel} fmt={fmt} lang={lang} overlay={overlay} start={center ? { lat: center[0], lon: center[1], w: 2600 } : null} noLeg hideState noAp measure tall look={view} expand
-            chips={<>
-              <button type="button" className={ac(view.labels)} onClick={() => setView({ ...view, labels: !view.labels })}>Aa {L.labels}</button>
-              {got?.flight && <button type="button" className={ac(mine)} onClick={() => setMine(!mine)}>{L.mine}</button>}
-              <button type="button" className={ac(menu === "f")} onClick={() => setMenu(menu === "f" ? "" : "f")}>{L.filters} ▾</button>
-              <button type="button" className={ac(menu === "v")} onClick={() => setMenu(menu === "v" ? "" : "v")}>{L.vis} ▾</button>
-            </>}
-            under={menu === "f" ? <div className="mm-dd">
-              {cats.map((k) => <div key={k}><label><input type="checkbox" checked={show.cats[k] !== false} onChange={(e) => setShow({ ...show, cats: { ...show.cats, [k]: e.target.checked } })} /> {L.fc[k]}</label>
-                {k === "ground" && subs.length > 1 && show.cats.ground !== false && <div className="mm-sub">{subs.map((u) => <label key={u}><input type="checkbox" checked={show.sub[u] !== false} onChange={(e) => setShow({ ...show, sub: { ...show.sub, [u]: e.target.checked } })} /> {L.cat[u]}</label>)}</div>}</div>)}
-              <label><input type="checkbox" checked={show.ap} onChange={(e) => setShow({ ...show, ap: e.target.checked })} /> {L.ap}</label>
-              <label><input type="checkbox" checked={show.nav} onChange={(e) => setShow({ ...show, nav: e.target.checked })} /> {L.nav}</label>
-            </div> : menu === "v" ? <div className="mm-dd wide">
-              <label className="mm-sl">{L.op} <input type="range" min={20} max={100} value={Math.round(view.op * 100)} onChange={(e) => setView({ ...view, op: +e.target.value / 100 })} /> <b>{Math.round(view.op * 100)}%</b></label>
-              <label className="mm-sl">{L.icons} <input type="range" min={50} max={200} value={Math.round(view.size * 100)} onChange={(e) => setView({ ...view, size: +e.target.value / 100 })} /> <b>{sizeLab}</b></label>
-              <p className="mm-ddh">{L.style}</p>
-              <span className="seg">{(["grey", "sand", "green"] as const).map((k) => <button type="button" key={k} className={ac((view.style ?? "grey") === k)} onClick={() => setView({ ...view, style: k })}>{L.styles[k]}</button>)}</span>
-              <label className="mm-sl">{L.dark} <input type="range" min={0} max={100} value={Math.round((view.dark ?? 0) * 100)} onChange={(e) => setView({ ...view, dark: +e.target.value / 100 })} /> <b>{Math.round((view.dark ?? 0) * 100)}%</b></label>
-              {map.els.some((e) => e.t === "asset" && e.fleet) && <label className="mm-sl" title={L.fleetD}>{L.fleet} <input type="range" min={0} max={300} step={10} value={Math.round((view.fleet ?? 0.5) * 100)} onChange={(e) => setView({ ...view, fleet: +e.target.value / 100 })} /> <b>{(view.fleet ?? 0.5).toFixed(1)}</b></label>}
-              <p className="mm-ddh">{L.colors}</p>
-              <span className="seg">{(["own", "std"] as const).map((k) => <button type="button" key={k} className={ac((view.colors ?? "own") === k)} onClick={() => setView({ ...view, colors: k })}>{L.colorsK[k]}</button>)}</span>
-              <p className="mm-ddh">{L.apNames}</p>
-              <span className="seg">{(["icao", "dcs", "none"] as const).map((k) => <button type="button" key={k} className={ac(view.apNames === k)} onClick={() => setView({ ...view, apNames: k })}>{L[k === "none" ? "noName" : k]}</button>)}</span>
-              <p className="mm-note">{own ? L.own : L.def}</p>
-              {own && <button type="button" className="btn s o" onClick={() => setView(null)}>{L.reset}</button>}
-            </div> : null} />
+            big={big} onBig={setBig} {...viewMenus({ L, view, setView, show, setShow, cats, subs, menu, setMenu, fleets: map.els.some((e) => e.t === "asset" && !!e.fleet),
+              lead: got?.flight ? <button type="button" className={ac(mine)} onClick={() => setMine(!mine)}>{L.mine}</button> : null,
+              foot: <><p className="mm-note">{own ? L.own : L.def}</p>{own && <button type="button" className="btn s o" onClick={() => setView(null)}>{L.reset}</button>}</> })} />
           {(s || p) && <div className="mm-card">
             {s && <><header><b>{title(s)}</b><span className={`vis v-${s.vis}`}>{L.side[s.vis]}</span></header>
               {"at" in s && <p className="coord">{formatCoord({ lat: s.at[0], lon: s.at[1] }, fmt)}{be && s.id !== be.id ? ` · ${L.be} ${beText(be.at, s.at)}` : ""}</p>}
@@ -146,16 +131,58 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
             const groups = t === "target" ? [...new Set((list as Target[]).map((x) => x.group))] : [""];
             return <div className="mm-fold" key={t}><p className="mm-ft" onClick={() => setFold({ ...fold, [t]: open })}><span>{open ? "▾" : "▸"}</span>{L.t[t]}<small>{list.length}</small></p>
               {open && groups.map((g) => <div key={g} className={g ? "mm-fold" : undefined}>{g && <p className="mm-gt">{g}</p>}
-                <ul>{list.filter((e) => !g || (e as Target).group === g).map((e) => <li key={e.id} className={sel === e.id ? "on" : ""} onClick={() => setSel(e.id)}>
-                  <i className="dot" style={{ background: e.color || elColor(e) }} /><span><b>{title(e)}</b>{e.flight && <small>{flightName(e.flight)}</small>}</span></li>)}</ul></div>)}
+                <ul>{list.filter((e) => !g || (e as Target).group === g).map((e) => { const off = mineOff.includes(e.id); return <li key={e.id} className={`${sel === e.id ? "on" : ""}${off ? " off" : ""}`} onClick={() => setSel(e.id)}>
+                  <i className="dot" style={{ background: e.color || elColor(e) }} /><span><b>{title(e)}</b>{e.flight && <small>{flightName(e.flight)}</small>}</span><Eye off={off} label={off ? L.eyeShow : L.eyeHide} onClick={() => flip(e.id)} /></li>; })}</ul></div>)}
             </div>;
           })}
           {prevFree.length > 0 && showPrev && show.cats.intel !== false && <div className="mm-fold"><p className="mm-ft" onClick={() => setFold({ ...fold, prev: !fold.prev })}><span>{fold.prev ? "▸" : "▾"}</span>{L.prev}<small>{prevFree.length}</small></p>
-            {!fold.prev && <ul>{prevFree.map((x) => <li key={x.id} className={sel === `intel:${x.id}` ? "on" : ""} onClick={() => setSel(`intel:${x.id}`)}><i className="dot" style={{ background: intelColor(x) }} /><span><b>{x.what || x.type}</b><small>◆ {L.prevBy.replace("{d}", String(x.day)).replace("{b}", x.byName)}{x.photos?.length ? ` · ${L.photos.replace("{n}", String(x.photos.length))}` : ""}</small></span></li>)}</ul>}</div>}
+            {!fold.prev && <ul>{prevFree.map((x) => { const off = mineOff.includes(`intel:${x.id}`); return <li key={x.id} className={`${sel === `intel:${x.id}` ? "on" : ""}${off ? " off" : ""}`} onClick={() => setSel(`intel:${x.id}`)}><i className="dot" style={{ background: intelColor(x) }} /><span><b>{x.what || x.type}</b><small>◆ {L.prevBy.replace("{d}", String(x.day)).replace("{b}", x.byName)}{x.photos?.length ? ` · ${L.photos.replace("{n}", String(x.photos.length))}` : ""}</small></span><Eye off={off} label={off ? L.eyeShow : L.eyeHide} onClick={() => flip(`intel:${x.id}`)} /></li>; })}</ul>}</div>}
         </aside>
       </div>
-    </div>
+    </div></>
   );
+}
+
+/** The chips "Etichette", "Filtri ▾", "Visualizzazione ▾" over the map and their menus: the same for the pilots and
+ *  for the editor (Tommy 19/12), whose display settings are everyone's default. */
+export function viewMenus({ L, view, setView, show, setShow, cats, subs, menu, setMenu, fleets, lead, foot }: {
+  L: (typeof MAP_TX)["it"]; view: MapView; setView: (v: MapView) => void; show: Show; setShow: (s: Show) => void; cats: FCat[]; subs: UnitCat[];
+  menu: "" | "f" | "v"; setMenu: (m: "" | "f" | "v") => void; fleets: boolean; lead?: React.ReactNode; foot?: React.ReactNode;
+}) {
+  const ac = (on: boolean) => `chip${on ? " on" : ""}`;
+  const sizeLab = view.size < 0.9 ? L.sizeN.s : view.size > 1.15 ? L.sizeN.l : L.sizeN.m;
+  const chips = <>
+    <button type="button" className={ac(view.labels)} onClick={() => setView({ ...view, labels: !view.labels })}>Aa {L.labels}</button>
+    {lead}
+    <button type="button" className={ac(menu === "f")} onClick={() => setMenu(menu === "f" ? "" : "f")}>{L.filters} ▾</button>
+    <button type="button" className={ac(menu === "v")} onClick={() => setMenu(menu === "v" ? "" : "v")} data-guide="wiz-intel/view">{L.vis} ▾</button>
+  </>;
+  const under = menu === "f" ? <div className="mm-dd">
+    {cats.map((k) => <div key={k}><label><input type="checkbox" checked={show.cats[k] !== false} onChange={(e) => setShow({ ...show, cats: { ...show.cats, [k]: e.target.checked } })} /> {L.fc[k]}</label>
+      {k === "ground" && subs.length > 1 && show.cats.ground !== false && <div className="mm-sub">{subs.map((u) => <label key={u}><input type="checkbox" checked={show.sub[u] !== false} onChange={(e) => setShow({ ...show, sub: { ...show.sub, [u]: e.target.checked } })} /> {L.cat[u]}</label>)}</div>}</div>)}
+    <label><input type="checkbox" checked={show.ap} onChange={(e) => setShow({ ...show, ap: e.target.checked })} /> {L.ap}</label>
+    <label><input type="checkbox" checked={show.nav} onChange={(e) => setShow({ ...show, nav: e.target.checked })} /> {L.nav}</label>
+  </div> : menu === "v" ? <div className="mm-dd wide">
+    <label className="mm-sl">{L.op} <input type="range" min={20} max={100} value={Math.round(view.op * 100)} onChange={(e) => setView({ ...view, op: +e.target.value / 100 })} /> <b>{Math.round(view.op * 100)}%</b></label>
+    <label className="mm-sl">{L.icons} <input type="range" min={50} max={200} value={Math.round(view.size * 100)} onChange={(e) => setView({ ...view, size: +e.target.value / 100 })} /> <b>{sizeLab}</b></label>
+    <p className="mm-ddh">{L.style}</p>
+    <span className="seg">{(["grey", "sand", "green"] as const).map((k) => <button type="button" key={k} className={ac((view.style ?? "grey") === k)} onClick={() => setView({ ...view, style: k })}>{L.styles[k]}</button>)}</span>
+    <label className="mm-sl">{L.dark} <input type="range" min={0} max={100} value={Math.round((view.dark ?? 0) * 100)} onChange={(e) => setView({ ...view, dark: +e.target.value / 100 })} /> <b>{Math.round((view.dark ?? 0) * 100)}%</b></label>
+    {fleets && <label className="mm-sl" title={L.fleetD}>{L.fleet} <input type="range" min={0} max={300} step={10} value={Math.round((view.fleet ?? 0.5) * 100)} onChange={(e) => setView({ ...view, fleet: +e.target.value / 100 })} /> <b>{(view.fleet ?? 0.5).toFixed(1)}</b></label>}
+    <p className="mm-ddh">{L.colors}</p>
+    <span className="seg">{(["own", "std"] as const).map((k) => <button type="button" key={k} className={ac((view.colors ?? "own") === k)} onClick={() => setView({ ...view, colors: k })}>{L.colorsK[k]}</button>)}</span>
+    <p className="mm-ddh">{L.apNames}</p>
+    <span className="seg">{(["icao", "dcs", "none"] as const).map((k) => <button type="button" key={k} className={ac(view.apNames === k)} onClick={() => setView({ ...view, apNames: k })}>{L[k === "none" ? "noName" : k]}</button>)}</span>
+    {foot}
+  </div> : null;
+  return { chips, under };
+}
+
+/** Eye beside an element of a list (Tommy 19/12): open = shown, crossed out = hidden. */
+export function Eye({ off, label, onClick }: { off: boolean; label: string; onClick: () => void }) {
+  return <button type="button" className={`mm-eye${off ? " off" : ""}`} aria-label={label} title={label} aria-pressed={off} onClick={(ev) => { ev.stopPropagation(); onClick(); }}>
+    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z" /><circle cx="12" cy="12" r="2.8" />{off && <path d="M4 20L20 4" />}</svg></button>;
 }
 
 /** Name of a ground unit: the label, else the DCS name of its type. */
