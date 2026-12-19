@@ -383,3 +383,4 @@
 .mygr .swrap h3.tgh{display:flex;align-items:center;justify-content:space-between;gap:10px}.mygr h3.tgh .schips{margin:0}
 .mygr details.swrap.foldh>summary{font-size:18px}.mygr details.swrap.foldh[open]>summary{margin-bottom:6px}
 .gtdc{grid-template-columns:repeat(4,1fr);margin:10px 0}
+.pgrp{margin:10px 0}
