@@ -253,20 +253,24 @@ export function fleetClusters(els: MEl[], c: Ctx): { ids: string[]; x: number; y
   return out;
 }
 const px1 = (c: Ctx, e: { at: LL }) => c.px(e.at[0], e.at[1]);
-function fleetSym(cl: ReturnType<typeof fleetClusters>[number], els: MEl[], c: Ctx): string {
+/** Ring of a ship chosen as departure (solid) or alternate (dashed). */
+const baseRing = (x: number, y: number, S: number, role: "home" | "alt") => `<circle cx="${x}" cy="${y}" r="${21 * S}" fill="none" stroke="${BASE_COLORS[role]}" stroke-width="${2.2 * S}"${role === "alt" ? ` stroke-dasharray="${4 * S} ${3 * S}"` : ""} pointer-events="none"/>`;
+function fleetSym(cl: ReturnType<typeof fleetClusters>[number], els: MEl[], c: Ctx, under: string[]): string {
   const e = cl.lead, s = c.s * c.view.size, S = s * (e.sz ?? 1), aff = affOf(e, c.viewer ?? "blue"), uc = colorOf(e, aff, c), w = e.w ?? 1;
   const code = c.fleetCodes?.[cl.fleet] || fleetCode(cl.ids.map((id) => { const x = els.find((q) => q.id === id) as Asset | undefined; return x ? clsOf(x) || undefined : undefined; }));
   const text = c.view.labels && !e.hide?.includes("t");
   const role = cl.ids.some((id) => c.bases?.home.includes(`el:${id}`)) ? "home" : cl.ids.some((id) => c.bases?.alt.includes(`el:${id}`)) ? "alt" : "";
   const units = cl.ids.map((id) => els.find((q) => q.id === id) as Asset | undefined), name = c.fleetNames?.[cl.fleet] || (units[0] && (units[0].name || units[0].callsign)) || "";
+  if (role) under.push(baseRing(cl.x, cl.y, S, role));
   const lines = [`${code}${name ? ` · ${name}` : ""}`, `${cl.ids.length} unità`, ...cl.ids.map((id) => { const x = els.find((q) => q.id === id) as Asset | undefined; return x ? x.name || x.callsign || x.type || clsOf(x) : ""; }).filter(Boolean).slice(0, 5)];
-  return `<g data-id="${esc(e.id)}" data-fleet="${esc(cl.fleet)}" opacity="${Math.max(0.15, Math.min(1, c.view.op * (e.op ?? 1)))}" style="cursor:pointer"><g transform="translate(${cl.x} ${cl.y}) scale(${S})">${role ? `<circle r="21" fill="none" stroke="${BASE_COLORS[role]}" stroke-width="2.2"${role === "alt" ? ' stroke-dasharray="4 3"' : ""}/>` : ""}${seaSym("", aff, uc, lookOf(e, w), { crs: e.hdg, code, plus: true })}</g>${text ? hoverBox(cl.x + 20 * S, cl.y + 6 * S, s, lines, uc, c.sel === e.id) : ""}</g>`;
+  return `<g data-id="${esc(e.id)}" data-fleet="${esc(cl.fleet)}" opacity="${Math.max(0.15, Math.min(1, c.view.op * (e.op ?? 1)))}" style="cursor:pointer"><g transform="translate(${cl.x} ${cl.y}) scale(${S})">${seaSym("", aff, uc, lookOf(e, w), { crs: e.hdg, code, plus: true })}</g>${text ? hoverBox(cl.x + 20 * S, cl.y + 6 * S, s, lines, uc, c.sel === e.id) : ""}</g>`;
 }
 
 /** Every element: the coalition/own colour, its opacity × the view's, labels if on. */
 export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) => LL | null): string {
   const { px, view } = c, s = c.s * view.size;
   let out = "";
+  const under: string[] = [];   // base / alternate rings of ships: under everything, so they never cover a label (Tommy 19/12)
   const clusters = fleetClusters(els, c), merged = new Set(clusters.flatMap((g) => g.ids));
   const order: MEl["t"][] = ["area", "bull", "threat", "airway", "line", "hold", "point", "asset", "target", "note"];
   for (const t of order) for (const e of els) {
@@ -330,8 +334,8 @@ export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) =
           h += `<path transform="translate(${mx} ${my}) rotate(${e.orbit.crs - 90}) scale(${s})" d="M-4-5L3 0L-4 5" fill="none" stroke="${uc}" stroke-width="1.8"/>`;
         }
         const role = c.bases?.home.includes(`el:${e.id}`) ? "home" : c.bases?.alt.includes(`el:${e.id}`) ? "alt" : "";
+        if (role) under.push(baseRing(x, y, S, role));
         h += `<g transform="translate(${x} ${y}) scale(${S})">`
-          + (role ? `<circle r="21" fill="none" stroke="${BASE_COLORS[role]}" stroke-width="2.2"${role === "alt" ? ' stroke-dasharray="4 3"' : ""}/>` : "")
           + (sea ? seaSym(cls, aff, uc, lk, { crs: e.hdg }) : airSym(roleOf(e), aff, uc, lk))
           + (e.state === "unconfirmed" ? txt(17, -9, "?", uc, 12, "start") : "") + "</g>";
         if (text) h += hoverBox(x + 20 * S, y + 6 * S, s, assetLines(e), uc, on || c.view.details !== false);
@@ -355,8 +359,8 @@ export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) =
     const ring = on && !c.edit && e.t !== "target" ? (() => { const [x, y] = px(...anchorOf(e)); return `<circle cx="${x}" cy="${y}" r="${18 * s}" fill="none" stroke="${YEL}" stroke-width="2" vector-effect="non-scaling-stroke"/>`; })() : "";
     out += `<g data-id="${esc(e.id)}" opacity="${op}" style="cursor:pointer">${h}</g>${ring}${hs}`;
   }
-  out += clusters.map((g) => fleetSym(g, els, c)).join("");
-  return out;
+  out += clusters.map((g) => fleetSym(g, els, c, under)).join("");
+  return under.join("") + out;
 }
 
 // ---------- measure (temporary, for everybody) ----------
