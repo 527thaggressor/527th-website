@@ -63,6 +63,9 @@ export type RunwayLanding = {
   fclp?: boolean;
   /** Helicopters (Tommy 11/12): hover, slide and attitude at the contact (lib/heli.ts). */
   hl?: HeliLanding;
+  /** Wind on the final, 10 s before the contact (Tommy 19/12): true bearing it comes from and its speed (kt). Only in the
+   *  Tacview of whoever recorded, and only for new imports. */
+  wFrom?: number; wKt?: number;
 };
 
 // ---------------------------------------------------------------------------
@@ -222,6 +225,9 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
   const gRec = !!o.props.VerticalGForce, gTd = Math.max(...[-0.4, -0.2, 0, 0.2, 0.4].map((dt) => gAt(o, t + dt, 0.5)).filter((x) => isFinite(x)), 1);
   const out: RunwayLanding = { at: c.epoch(t), fpm, g: Math.round(gTd * 100) / 100, gEst: !gRec, carrier, aoa: aoa === null ? null : r1(aoa), aoaRec: aRec !== undefined || undefined, pitch: pitch === null ? null : r1(pitch), drift: drift === null ? null : r1(drift),
     kt: Math.round(v.gs * KT), bounce, night: sunElevation(lat, lon, c.epoch(t)) < -6, axis: Math.round(axis * 10) / 10, path, ga: ga.length ? ga : undefined };
+  // WindSpeed m/s; WindDirection = where it blows TO (true), as checked for the carrier (lib/tacstats.ts).
+  const ws = propAt(o, "WindSpeed", t - 10), wd = propAt(o, "WindDirection", t - 10);
+  if (ws !== undefined && wd !== undefined && isFinite(ws) && isFinite(wd)) { out.wFrom = Math.round((wd + 180) % 360) % 360; out.wKt = Math.round(ws * KT); }
   if (c.helo) out.hl = readHeli(g, ti, (i) => H(i) - ground, c.P);
   if (u !== undefined && isFinite(u) && vv !== undefined && isFinite(vv)) { out.u = Math.round(u); out.v = Math.round(vv); }
   if (isFinite(lat) && isFinite(lon)) out.ll = [Math.round(lat * 1e4) / 1e4, Math.round(lon * 1e4) / 1e4];
