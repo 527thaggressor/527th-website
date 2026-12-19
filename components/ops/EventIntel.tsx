@@ -28,7 +28,7 @@ export const MAP_TX = {
     ap: "Aeroporti", nav: "Radioaiuti", prev: "Intel dei giorni precedenti", home: "Partenza", alt: "Alternato", be: "BE", flight: "Volo", noFlight: "Non sei in un volo.",
     prevBy: "Day {d} · da {b}", photos: "{n} foto", others: "Altri elementi", side: { blue: "Blu", red: "Rossa", all: "Tutte" } as Record<string, string>, ring: "raggio", acq: "scoperta",
     classified: "PvP: vedi solo gli elementi della tua coalizione e quelli comuni.", sizeN: { s: "Piccola", m: "Normale", l: "Grande" },
-    icons: "Dimensione icone", style: "Mappa", styles: { grey: "Grigio", sand: "Sabbia", green: "Verde" }, dark: "Scurisci", fleet: "Apertura flotte", fleetD: "Distanza a cui le navi della stessa flotta si separano. A 0 restano sempre separate.",
+    icons: "Dimensione icone", iconsH: "Icone", style: "Mappa", styles: { grey: "Grigio", sand: "Sabbia", green: "Verde" }, dark: "Scurisci", fleet: "Apertura flotte", fleetD: "Distanza a cui le navi della stessa flotta si separano. A 0 restano sempre separate.",
     colors: "Colori", colorsK: { own: "Per fazione", std: "Nemico rosso, alleato blu" }, big: "Espandi", small: "Riduci", eyeHide: "Nascondi sulla mappa", eyeShow: "Mostra sulla mappa", units: "Unità", ship: "Nave", fleetOf: "Flotta",
     fc: { target: "Obiettivi e punti", ground: "Unità di terra", farp: "FARP, JTAC e truppe", naval: "Unità navali", support: "Supporto", draw: "Disegni", intel: "Intel dei Day precedenti" } as Record<FCat, string>,
     cat: { sam: "SAM", aaa: "AAA", radar: "Radar", armor: "Corazzati", mech: "Fanteria meccanizzata", recon: "Ricognizione", art: "Artiglieria", spa: "Artiglieria semovente", mlrs: "Lanciarazzi multipli", mortar: "Mortai", ssm: "Missili superficie-superficie", inf: "Fanteria", log: "Logistica", tacp: "JTAC", sof: "Forze speciali (SOF)", sf: "Forze speciali (SF)", seal: "SEAL", farp: "FARP" } as Record<UnitCat, string>,
@@ -41,7 +41,7 @@ export const MAP_TX = {
     ap: "Airfields", nav: "Navaids", prev: "Intel of the earlier days", home: "Departure", alt: "Alternate", be: "BE", flight: "Flight", noFlight: "You're not in a flight.",
     prevBy: "Day {d} · by {b}", photos: "{n} photos", others: "Other elements", side: { blue: "Blue", red: "Red", all: "Both" } as Record<string, string>, ring: "radius", acq: "detection",
     classified: "PvP: you see only your coalition's elements and the shared ones.", sizeN: { s: "Small", m: "Normal", l: "Large" },
-    icons: "Icon size", style: "Map", styles: { grey: "Grey", sand: "Sand", green: "Green" }, dark: "Darken", fleet: "Fleet spread", fleetD: "Distance at which the ships of a fleet split. At 0 they always stay separate.",
+    icons: "Icon size", iconsH: "Icons", style: "Map", styles: { grey: "Grey", sand: "Sand", green: "Green" }, dark: "Darken", fleet: "Fleet spread", fleetD: "Distance at which the ships of a fleet split. At 0 they always stay separate.",
     colors: "Colours", colorsK: { own: "By faction", std: "Hostile red, friend blue" }, big: "Expand", small: "Reduce", eyeHide: "Hide on the map", eyeShow: "Show on the map", units: "Units", ship: "Ship", fleetOf: "Fleet",
     fc: { target: "Targets and points", ground: "Ground units", farp: "FARP, JTAC and troops", naval: "Naval units", support: "Support", draw: "Drawings", intel: "Intel of the earlier days" } as Record<FCat, string>,
     cat: { sam: "SAM", aaa: "AAA", radar: "Radar", armor: "Armour", mech: "Mechanised infantry", recon: "Reconnaissance", art: "Artillery", spa: "Self-propelled artillery", mlrs: "Rocket artillery", mortar: "Mortars", ssm: "Surface-to-surface missiles", inf: "Infantry", log: "Logistics", tacp: "JTAC", sof: "Special forces (SOF)", sf: "Special forces (SF)", seal: "SEAL", farp: "FARP" } as Record<UnitCat, string>,
@@ -163,8 +163,9 @@ export function viewMenus({ L, view, setView, show, setShow, cats, subs, menu, s
     <label><input type="checkbox" checked={show.ap} onChange={(e) => setShow({ ...show, ap: e.target.checked })} /> {L.ap}</label>
     <label><input type="checkbox" checked={show.nav} onChange={(e) => setShow({ ...show, nav: e.target.checked })} /> {L.nav}</label>
   </div> : menu === "v" ? <div className="mm-dd wide">
+    <p className="mm-ddh">{L.iconsH}</p>
     <label className="mm-sl">{L.op} <input type="range" min={20} max={100} value={Math.round(view.op * 100)} onChange={(e) => setView({ ...view, op: +e.target.value / 100 })} /> <b>{Math.round(view.op * 100)}%</b></label>
-    <label className="mm-sl">{L.icons} <input type="range" min={50} max={200} value={Math.round(view.size * 100)} onChange={(e) => setView({ ...view, size: +e.target.value / 100 })} /> <b>{sizeLab}</b></label>
+    <label className="mm-sl">{L.size} <input type="range" min={50} max={200} value={Math.round(view.size * 100)} onChange={(e) => setView({ ...view, size: +e.target.value / 100 })} /> <b>{sizeLab}</b></label>
     <p className="mm-ddh">{L.style}</p>
     <span className="seg">{(["grey", "sand", "green"] as const).map((k) => <button type="button" key={k} className={ac((view.style ?? "grey") === k)} onClick={() => setView({ ...view, style: k })}>{L.styles[k]}</button>)}</span>
     <label className="mm-sl">{L.dark} <input type="range" min={0} max={100} value={Math.round((view.dark ?? 0) * 100)} onChange={(e) => setView({ ...view, dark: +e.target.value / 100 })} /> <b>{Math.round((view.dark ?? 0) * 100)}%</b></label>
