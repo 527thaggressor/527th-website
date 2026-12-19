@@ -37,7 +37,7 @@ const TX = {
     styles: { solid: "Continua", dash: "Tratteggiata", dot: "Puntini", dashdot: "Tratto-punto", route: "Rotta (frecce)", flot: "FLOT", feba: "FEBA", fscl: "FSCL", pl: "Phase line", bnd: "Confine di settore", corr: "Corridoio", corrd: "Corridoio tratteggiato", geo: "Confine geografico" } as Record<string, string>,
     newFor: "Nuovi elementi per", seeAs: "Vedi come", all: "Tutto", done: "Fine", cancel: "Annulla", clickPlace: "Clicca sulla mappa dove va", clickMore: "Clicca i punti ({n}) · Fine per chiudere · Esc per annullare", click2: "Clicca i due estremi",
     home: "Partenza", alt: "Alternato", none: "—", view: "Visualizzazione per tutti", viewD: "È il default dei piloti: ognuno può cambiarla solo per sé.",
-    name: "Nome", color: "Colore", vis: "Visibile a", flight: "Volo", noFlight: "Nessun volo", w: "Spessore", op: "Opacità", del: "Elimina", dup: "Duplica", src: "Importato da", group: "Gruppo", el: "Elemento", desc: "Descrizione", newGroup: "Nuovo gruppo",
+    name: "Nome", color: "Colore", c0: "Colore originale del file importato", vis: "Visibile a", flight: "Volo", noFlight: "Nessun volo", w: "Spessore", op: "Opacità", del: "Elimina", dup: "Duplica", src: "Importato da", group: "Gruppo", el: "Elemento", desc: "Descrizione", newGroup: "Nuovo gruppo",
     kind: "Tipo", alt2: "Quota", style: "Stile", arrows: "Frecce", shape: "Forma", preset: "Area pronta", border: "Bordo", fill: "Riempimento", fills: { solid: "Pieno", hatch: "Righe", none: "Nessuno" } as Record<string, string>, dashes: { solid: "Continuo", dash: "Tratteggiato", dot: "Puntini" } as Record<string, string>,
     r: "Raggio NM", ry: "Raggio corto NM", rot: "Rotazione °", inbound: "Rotta di avvicinamento °", side: "Verso", right: "Destra", left: "Sinistra", leg: "Tratto", step: "Anelli ogni (NM)", n: "Quanti anelli",
     text: "Testo", link: "Collega a", linkD: "Si sposta con l'elemento. Senza spunta resta una nota libera sul suo punto.", unit: "Unità DCS", ring: "Ingaggio", acq: "Mostra anche la scoperta", fromDcs: "da DCS", manual: "Correggi a mano (NM)", state: "Stato",
@@ -49,7 +49,7 @@ const TX = {
     roles: { F: "Caccia", FB: "Caccia-bombardiere", A: "Attacco", B: "Bombardiere", SEAD: "SEAD", K: "Tanker", AEW: "AWACS / AEW", J: "Disturbo elettronico (J)", C: "Trasporto", R: "Ricognizione", P: "Pattugliamento marittimo", ASW: "Antisommergibile", T: "Addestramento", V: "VSTOL", CSAR: "CSAR", UAV: "Drone", HEL: "Elicottero", HELA: "Elicottero d'attacco", HELC: "Elicottero da trasporto", HELU: "Elicottero multiruolo", CIVF: "Aereo civile", CIVR: "Elicottero civile" } as Record<AirRole, string>,
     cls: { CVN: "Portaerei nucleare (CVN)", CV: "Portaerei (CV)", LHA: "Nave d'assalto anfibio (LHA/LHD)", CG: "Incrociatore (CG)", DD: "Cacciatorpediniere (DD)", FF: "Fregata (FF)", FS: "Corvetta (FS)", PB: "Pattugliatore (PB)", PG: "Motocannoniera / lancia missili (PG)", SS: "Sottomarino (SS)", LS: "Nave anfibia (LS)", AOR: "Rifornitrice (AOR)", MER: "Mercantile" } as Record<ShipCls, string>,
     own: "Fazione", owns: { blue: "Blu", red: "Rossa", neutral: "Neutrale" } as Record<Own, string>, label: "Nome etichetta", role: "Ruolo", acType: "Aereo", shipType: "Nave", chan: "Canale tattico", crs: "Rotta °", spd: "Velocità", icls: "ICLS", link4: "Link 4 / ACLS", brc: "BRC °",
-    orbit: "Orbita", orbitSide: "Lato", orbitCrs: "Rotta dell'orbita °", orbitLeg: "Lunghezza NM", fleet: "Flotta", noFleet: "Nessuna", newFleet: "Nuova flotta", fleetCode: "Codice flotta", showAs: "Mostra come",
+    orbit: "Orbita", orbitSide: "Lato", orbitCrs: "Rotta dell'orbita °", orbitLeg: "Lunghezza NM", fleet: "Flotta", noFleet: "Nessuna", newFleet: "Nuova flotta", fleetCode: "Codice flotta", fleetName: "Nome della flotta", showAs: "Mostra come",
     rings: "Cerchi secondari", approx: "Posizione approssimata", showName: "Mostra il nome del gruppo", group2: "Gruppo DCS",
     bo: "Opacità bordo", co: "Opacità centro", sz: "Dimensione", hide: "Nascondi", hides: { b: "Bordo", c: "Centro", t: "Testo" } as Record<Hide, string>,
     addBase: "Aggiungi…", ships: "Navi sulla mappa", airfields: "Aeroporti",
@@ -69,7 +69,7 @@ const TX = {
     styles: { solid: "Solid", dash: "Dashed", dot: "Dotted", dashdot: "Dash-dot", route: "Route (arrows)", flot: "FLOT", feba: "FEBA", fscl: "FSCL", pl: "Phase line", bnd: "Sector boundary", corr: "Corridor", corrd: "Dashed corridor", geo: "Geographic border" } as Record<string, string>,
     newFor: "New elements for", seeAs: "See as", all: "All", done: "Done", cancel: "Cancel", clickPlace: "Click on the map where it goes", clickMore: "Click the points ({n}) · Done to finish · Esc to cancel", click2: "Click the two ends",
     home: "Departure", alt: "Alternate", none: "—", view: "Display for everyone", viewD: "The pilots' default: each one can change it only for himself.",
-    name: "Name", color: "Colour", vis: "Visible to", flight: "Flight", noFlight: "No flight", w: "Thickness", op: "Opacity", del: "Delete", dup: "Duplicate", src: "Imported from", group: "Group", el: "Element", desc: "Description", newGroup: "New group",
+    name: "Name", color: "Colour", c0: "Original colour of the imported file", vis: "Visible to", flight: "Flight", noFlight: "No flight", w: "Thickness", op: "Opacity", del: "Delete", dup: "Duplicate", src: "Imported from", group: "Group", el: "Element", desc: "Description", newGroup: "New group",
     kind: "Type", alt2: "Altitude", style: "Style", arrows: "Arrows", shape: "Shape", preset: "Ready-made area", border: "Border", fill: "Fill", fills: { solid: "Solid", hatch: "Hatched", none: "None" } as Record<string, string>, dashes: { solid: "Solid", dash: "Dashed", dot: "Dotted" } as Record<string, string>,
     r: "Radius NM", ry: "Short radius NM", rot: "Rotation °", inbound: "Inbound course °", side: "Turns", right: "Right", left: "Left", leg: "Leg", step: "Rings every (NM)", n: "How many rings",
     text: "Text", link: "Linked to", linkD: "It moves with the element. Unticked, it stays a free note on its point.", unit: "DCS unit", ring: "Engagement", acq: "Show detection too", fromDcs: "from DCS", manual: "Set by hand (NM)", state: "State",
@@ -81,7 +81,7 @@ const TX = {
     roles: { F: "Fighter", FB: "Fighter-bomber", A: "Attack", B: "Bomber", SEAD: "SEAD", K: "Tanker", AEW: "AWACS / AEW", J: "Jammer (J)", C: "Cargo", R: "Reconnaissance", P: "Maritime patrol", ASW: "Anti-submarine", T: "Trainer", V: "VSTOL", CSAR: "CSAR", UAV: "Drone", HEL: "Helicopter", HELA: "Attack helicopter", HELC: "Cargo helicopter", HELU: "Utility helicopter", CIVF: "Civil aircraft", CIVR: "Civil helicopter" } as Record<AirRole, string>,
     cls: { CVN: "Nuclear carrier (CVN)", CV: "Carrier (CV)", LHA: "Amphibious assault ship (LHA/LHD)", CG: "Cruiser (CG)", DD: "Destroyer (DD)", FF: "Frigate (FF)", FS: "Corvette (FS)", PB: "Patrol boat (PB)", PG: "Gunboat / missile boat (PG)", SS: "Submarine (SS)", LS: "Landing ship (LS)", AOR: "Replenishment ship (AOR)", MER: "Merchant" } as Record<ShipCls, string>,
     own: "Faction", owns: { blue: "Blue", red: "Red", neutral: "Neutral" } as Record<Own, string>, label: "Label name", role: "Role", acType: "Aircraft", shipType: "Ship", chan: "Tactical channel", crs: "Course °", spd: "Speed", icls: "ICLS", link4: "Link 4 / ACLS", brc: "BRC °",
-    orbit: "Orbit", orbitSide: "Side", orbitCrs: "Orbit course °", orbitLeg: "Length NM", fleet: "Fleet", noFleet: "None", newFleet: "New fleet", fleetCode: "Fleet code", showAs: "Show as",
+    orbit: "Orbit", orbitSide: "Side", orbitCrs: "Orbit course °", orbitLeg: "Length NM", fleet: "Fleet", noFleet: "None", newFleet: "New fleet", fleetCode: "Fleet code", fleetName: "Fleet name", showAs: "Show as",
     rings: "Secondary rings", approx: "Approximate position", showName: "Show the group name", group2: "DCS group",
     bo: "Border opacity", co: "Centre opacity", sz: "Size", hide: "Hide", hides: { b: "Border", c: "Centre", t: "Text" } as Record<Hide, string>,
     addBase: "Add…", ships: "Ships on the map", airfields: "Airfields",
@@ -149,7 +149,8 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
   const redo = () => { const h = hist.current, n = h.future.pop(); if (!n) return; h.past.push(map); h.key = ""; onChange(n); };
   const set = (p: Partial<OpMap>) => commit({ ...map, ...p });
   const setEls = (els: MEl[]) => commit({ ...map, els });
-  const upd = (eid: string, p: Partial<MEl>) => commit({ ...map, els: map.els.map((e) => (e.id === eid ? ({ ...e, ...p } as MEl) : e)) }, `u:${eid}:${Object.keys(p).join()}`);
+  // drawings imported before c0 existed: their colour is kept as the original at the first change (Tommy 19/12)
+  const upd = (eid: string, p: Partial<MEl>) => commit({ ...map, els: map.els.map((e) => (e.id === eid ? ({ ...e, ...("color" in p && e.src && !e.c0 && e.color ? { c0: e.color } : {}), ...p } as MEl) : e)) }, `u:${eid}:${Object.keys(p).join()}`);
   const shown = useMemo(() => (seeAs === "all" ? map.els : visibleEls(map.els, seeAs, false)), [map.els, seeAs]);
   // Copy / paste (Ctrl+C / Ctrl+V) of the selected element, also between events.
   const copy = () => { const e = map.els.find((x) => x.id === sel); if (!e) return; try { localStorage.setItem("527th-intel-clip", JSON.stringify(e)); } catch {} setNote(L.copied); };
@@ -360,7 +361,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
                 </div>}
               </>} />
             {sel0 ? <Edit key={sel0.id} e={sel0} L={L} V={V} pvp={pvp} flights={flights} groups={groups} apList={apList} els={map.els} fmt={fmt} upd={(p) => upd(sel0.id, p)}
-              fleets={map.fleets ?? []} setFleetCode={(fid, code) => set({ fleets: [...(map.fleets ?? []).filter((f) => f.id !== fid), { id: fid, code: code || undefined }] })}
+              fleets={map.fleets ?? []} setFleet={(fid, p) => { const old = (map.fleets ?? []).find((f) => f.id === fid) ?? { id: fid }; const nf = { ...old, ...p }; commit({ ...map, fleets: [...(map.fleets ?? []).filter((f) => f.id !== fid), { id: fid, code: nf.code || undefined, name: nf.name || undefined }] }, `f:${fid}:${Object.keys(p).join()}`); }}
               del={() => { setEls(map.els.filter((x) => x.id !== sel0.id && !(x.t === "note" && x.link === sel0.id))); setSel(null); }}
               dup={() => { const c = { ...sel0, id: id() } as MEl; if ("at" in c) c.at = [c.at[0] - 0.02, c.at[1] + 0.02]; if (c.t === "target") c.el = nextTarget(map.els, c.group); setEls([...map.els, c]); setSel(c.id); }} />
               : <p className="meta">{map.els.length ? L.dragHint : L.empty}</p>}
@@ -406,9 +407,9 @@ function Drop({ on, open, label, active, children }: { on: boolean; open: () => 
 }
 
 /** The fields of the selected element. */
-function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup, fleets, setFleetCode }: {
+function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup, fleets, setFleet }: {
   e: MEl; L: (typeof TX)["it"]; V: (typeof MAP_TX)["it"]; pvp: boolean; flights: OpFlight[]; groups: string[]; apList: string[]; els: MEl[]; fmt: import("@/lib/coords").CoordFormat;
-  upd: (p: Partial<MEl>) => void; del: () => void; dup: () => void; fleets: { id: string; code?: string }[]; setFleetCode: (id: string, code: string) => void;
+  upd: (p: Partial<MEl>) => void; del: () => void; dup: () => void; fleets: { id: string; code?: string; name?: string }[]; setFleet: (id: string, p: { code?: string; name?: string }) => void;
 }) {
   const txt = (label: string, v: string | undefined, f: (s: string) => void, w?: number) => <label>{label}<input value={v ?? ""} style={w ? { width: w } : undefined} onChange={(x) => f(x.target.value)} /></label>;
   const numf = (label: string, v: number | undefined, f: (n: number | undefined) => void, step = 1) => <label>{label}<input type="number" step={step} value={v ?? ""} style={{ width: 90 }} onChange={(x) => f(x.target.value === "" ? undefined : +x.target.value)} /></label>;
@@ -433,7 +434,10 @@ function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup, 
           {(e.style === "route" || e.style === "corr" || e.style === "corrd") && <label>{L.arrows}<select value={e.arrows ?? 3} onChange={(x) => upd({ arrows: +x.target.value })}>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></label>}
           {e.pts.length > 2 && <button type="button" className="btn s o" onClick={() => upd({ pts: e.pts.slice(0, -1) })}>{L.delV}</button>}</>}
         {e.t === "airway" && <>{txt(L.des, e.des, (v) => upd({ des: v.toUpperCase() }), 90)}<label>{L.level}<select value={e.level} onChange={(x) => upd({ level: x.target.value as "H" | "L" })}><option value="H">{L.high}</option><option value="L">{L.low}</option></select></label>{txt(L.mea, e.mea, (v) => upd({ mea: v || undefined }), 90)}</>}
-        {e.t === "area" && <><label>{L.preset}<select value={e.preset ?? ""} onChange={(x) => { const p = x.target.value as Preset; upd({ preset: p, ...(p ? { color: PRESETS[p as Exclude<Preset, "">].color, dash: undefined, fill: undefined, fo: undefined } : {}) }); }}><option value="">—</option>{PRESET_LIST.map((k) => <option key={k} value={k}>{L.pre[k]}</option>)}</select></label>
+        {e.t === "area" && <><label>{L.preset}<select value={e.preset ?? ""} onChange={(x) => { const p = x.target.value as Preset;
+            // the style before the first ready-made area is kept, and comes back with "—" (Tommy 19/12)
+            const pv = e.preset ? e.pv : { color: e.color, dash: e.dash, fill: e.fill, fo: e.fo };
+            upd(p ? { preset: p, pv, color: PRESETS[p as Exclude<Preset, "">].color, dash: undefined, fill: undefined, fo: undefined } : { preset: "", pv: undefined, ...(e.pv ?? {}) }); }}><option value="">—</option>{PRESET_LIST.map((k) => <option key={k} value={k}>{L.pre[k]}</option>)}</select></label>
           <label>{L.border}<select value={e.dash ?? (e.preset ? PRESETS[e.preset as Exclude<Preset, "">].dash : "solid")} onChange={(x) => upd({ dash: x.target.value as "solid" })}>{Object.keys(L.dashes).map((k) => <option key={k} value={k}>{L.dashes[k]}</option>)}</select></label>
           <label>{L.fill}<select value={e.fill ?? (e.preset ? PRESETS[e.preset as Exclude<Preset, "">].fill : "solid")} onChange={(x) => upd({ fill: x.target.value as "solid" })}>{Object.keys(L.fills).map((k) => <option key={k} value={k}>{L.fills[k]}</option>)}</select></label>
           {(e.shape === "circle" || e.shape === "ellipse" || e.shape === "track") && numf(e.shape === "track" ? L.r + " (½)" : L.r, e.r, (v) => upd({ r: v }), 0.5)}
@@ -458,7 +462,8 @@ function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup, 
           {CARRIER.includes(clsOf(e) as ShipCls) && <>{txt(L.tacan, e.tacan, (v) => upd({ tacan: v || undefined }), 70)}{txt(L.icls, e.icls, (v) => upd({ icls: v || undefined }), 60)}{txt(L.link4, e.link4, (v) => upd({ link4: v || undefined }), 90)}{numf(L.brc, e.brc, (v) => upd({ brc: v }), 5)}</>}
           {txt(L.info, e.info, (v) => upd({ info: v || undefined }))}
           <label>{L.fleet}<select value={e.fleet ?? ""} onChange={(x) => upd({ fleet: x.target.value === "+" ? "f" + Math.random().toString(36).slice(2, 8) : x.target.value || undefined })}><option value="">{L.noFleet}</option>{fleetIds.map((f) => <option key={f} value={f}>{fleetName(f)} · {els.filter((x) => x.t === "asset" && x.fleet === f).length}</option>)}<option value="+">{L.newFleet}</option></select></label>
-          {e.fleet && txt(L.fleetCode, fleets.find((f) => f.id === e.fleet)?.code ?? "", (v) => setFleetCode(e.fleet!, v.toUpperCase().slice(0, 6)), 80)}</>}
+          {e.fleet && txt(L.fleetCode, fleets.find((f) => f.id === e.fleet)?.code ?? "", (v) => setFleet(e.fleet!, { code: v.toUpperCase().slice(0, 6) }), 80)}
+          {e.fleet && txt(L.fleetName, fleets.find((f) => f.id === e.fleet)?.name ?? "", (v) => setFleet(e.fleet!, { name: v.slice(0, 30) }), 180)}</>}
         {e.t === "asset" && <label>{L.state}<select value={e.state ?? "active"} onChange={(x) => upd({ state: x.target.value === "active" ? undefined : (x.target.value as "unconfirmed") })}>{Object.keys(L.states).map((k) => <option key={k} value={k}>{L.states[k]}</option>)}</select></label>}
         {e.t === "threat" && (() => {
           const cat = catOf(e, (u) => threatOf(u)?.[4] === "aaa"), ring = RING_CATS.includes(cat);
@@ -479,7 +484,7 @@ function Edit({ e, L, V, pvp, flights, groups, apList, els, fmt, upd, del, dup, 
         {unitLike && <label className="ie-ck"><input type="checkbox" checked={!!e.approx} onChange={(x) => upd({ approx: x.target.checked || undefined })} /> {L.approx}</label>}
         {pvp && <label>{L.vis}<span className="seg">{(["blue", "red", "all"] as MVis[]).map((v) => <button type="button" key={v} className={`chip c-${v}${e.vis === v ? " on" : ""}`} onClick={() => upd({ vis: v })}>{V.side[v]}</button>)}</span></label>}
         {flights.length > 0 && <label>{L.flight}<select value={e.flight ?? ""} onChange={(x) => upd({ flight: x.target.value || undefined })}><option value="">{L.noFlight}</option>{flights.map((f) => <option key={f.id} value={f.id}>{f.name} {f.number} · {f.aircraft}</option>)}</select></label>}
-        <label className="wide">{L.color}<span className="swatches">{SWATCHES.map((c) => <button type="button" key={c} aria-label={c} className={e.color === c ? "on" : ""} style={{ background: c }} onClick={() => upd({ color: c })} />)}<button type="button" className={!e.color ? "on auto" : "auto"} onClick={() => upd({ color: undefined })}>A</button></span></label>
+        <label className="wide">{L.color}<span className="swatches">{(() => { const c0 = e.c0 ?? (e.src ? e.color : undefined); return c0 && !SWATCHES.includes(c0) ? [...SWATCHES, c0] : SWATCHES; })().map((c) => <button type="button" key={c} aria-label={c} title={c === (e.c0 ?? (e.src ? e.color : "")) ? L.c0 : undefined} className={e.color === c ? "on" : ""} style={{ background: c }} onClick={() => upd({ color: c })} />)}<button type="button" className={!e.color ? "on auto" : "auto"} onClick={() => upd({ color: undefined })}>A</button></span></label>
         <label className="mm-sl">{L.w}<input type="range" min={50} max={400} value={Math.round((e.w ?? 1) * 100)} onChange={(x) => upd({ w: +x.target.value / 100 })} /></label>
         <label className="mm-sl">{L.op}<input type="range" min={20} max={100} value={Math.round((e.op ?? 1) * 100)} onChange={(x) => upd({ op: +x.target.value / 100 })} /></label>
         {e.t !== "note" && <label className="mm-sl">{L.bo}<input type="range" min={0} max={100} value={Math.round((e.bo ?? 1) * 100)} onChange={(x) => upd({ bo: +x.target.value / 100 })} /></label>}

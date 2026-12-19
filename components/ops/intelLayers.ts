@@ -40,10 +40,10 @@ export type Show = { ap: boolean; nav: boolean; cats: Partial<Record<FCat, boole
 export const SHOW_ALL: Show = { ap: true, nav: false, cats: {}, sub: {} };
 export const shownBy = (show: Show) => (e: MEl) => show.cats[fcatOf(e)] !== false && !(e.t === "threat" && show.sub[catOf(e)] === false);
 export function overlayFor(T: Theatre, l: Layers | null, map: OpMap, view: MapView, show: Show, els: MEl[], sel: string | null, edit: boolean, viewer: Coal = "blue"): Overlay {
-  const homes = homesOf(map), alts = altsOf(map), fleetCodes = Object.fromEntries((map.fleets ?? []).map((f) => [f.id, f.code]));
+  const homes = homesOf(map), alts = altsOf(map), fleetCodes = Object.fromEntries((map.fleets ?? []).map((f) => [f.id, f.code])), fleetNames = Object.fromEntries((map.fleets ?? []).map((f) => [f.id, f.name]));
   return (px, s, vbw) => {
     if (!l) return "";
-    const c = { px, s, view, sel, edit, coalColor: elColor, viewer, bases: { home: homes, alt: alts }, fleetCodes };
+    const c = { px, s, view, sel, edit, coalColor: elColor, viewer, bases: { home: homes, alt: alts }, fleetCodes, fleetNames };
     let h = "";
     if (show.ap) for (const [n, x, y] of l.ap) {
       const role = homes.includes(n) ? "home" : alts.includes(n) ? "alt" : "";

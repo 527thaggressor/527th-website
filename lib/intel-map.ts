@@ -27,6 +27,8 @@ export type ThreatState = "active" | "unconfirmed" | "destroyed";
 
 type Base = {
   id: string; vis: MVis; name?: string; color?: string;
+  /** Colour the element had in the imported file: always offered among the colours (Tommy 19/12). */
+  c0?: string;
   /** Line thickness 1-4 and opacity 0.2-1 of this element (Tommy 11:12). */
   w?: number; op?: number;
   /** Flight it belongs to ("Solo il mio volo"). */
@@ -43,7 +45,7 @@ type Base = {
 export type Target = Base & { t: "target"; at: LL; group: string; el: string; desc?: string; intel?: string };
 export type MPoint = Base & { t: "point"; at: LL; kind: PointKind; alt?: string };
 export type MLine = Base & { t: "line"; pts: LL[]; style: LineStyle; arrows?: number };
-export type Area = Base & { t: "area"; shape: AreaShape; pts: LL[]; r?: number; ry?: number; rot?: number; preset?: Preset; dash?: "solid" | "dash" | "dot"; fill?: "solid" | "hatch" | "none"; fo?: number; alt?: string };
+export type Area = Base & { t: "area"; shape: AreaShape; pts: LL[]; r?: number; ry?: number; rot?: number; preset?: Preset; /** Style before a ready-made area was chosen, restored with "—" (Tommy 19/12). */ pv?: { color?: string; dash?: "solid" | "dash" | "dot"; fill?: "solid" | "hatch" | "none"; fo?: number }; dash?: "solid" | "dash" | "dot"; fill?: "solid" | "hatch" | "none"; fo?: number; alt?: string };
 export type Hold = Base & { t: "hold"; at: LL; inbound: number; side: "R" | "L"; leg: string; alt?: string };
 export type Bull = Base & { t: "bull"; at: LL; step: number; n: number };
 export type Note = Base & { t: "note"; at: LL; text: string; off?: [number, number]; link?: string };
@@ -66,9 +68,11 @@ export type ElType = MEl["t"];
  *  19/12: map style (light grey, sand, green) and how much darker; when fleets open into ships (0 = always
  *  single ships); colours: each element's own or the standard ones (hostile red, friend blue). */
 export type MapStyle = "grey" | "sand" | "green";
-export type MapView = { op: number; size: number; apNames: "icao" | "dcs" | "none"; labels: boolean; style?: MapStyle; dark?: number; fleet?: number; colors?: "own" | "std" };
+export type MapView = { op: number; size: number; apNames: "icao" | "dcs" | "none"; labels: boolean; style?: MapStyle; dark?: number; fleet?: number; colors?: "own" | "std";
+  /** 19/12: the boxes of support assets and fleets show all their details (off: only the name; the rest when the mouse is over it). */
+  details?: boolean };
 /** homes / alts (19/12): several departures and alternates, airfields by name or ships as "el:<id>". */
-export type OpMap = { on: boolean; els: MEl[]; home?: string; alt?: string; homes?: string[]; alts?: string[]; view?: MapView; fleets?: { id: string; code?: string }[];
+export type OpMap = { on: boolean; els: MEl[]; home?: string; alt?: string; homes?: string[]; alts?: string[]; view?: MapView; fleets?: { id: string; code?: string; name?: string }[];
   /** Sections of the editor's list hidden from the pilots (Tommy 19/12): imported from the .miz, earlier days' Intel. */
   off?: Origin[] };
 
@@ -202,14 +206,20 @@ export function cleanMap(v: unknown): OpMap | undefined {
   const vw = (m.view ?? {}) as Record<string, unknown>;
   const view = cleanView(vw);
   const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.flatMap((x) => (str(x, 80) ? [str(x, 80)!] : [])))].slice(0, 20) : undefined);
-  const fleets = Array.isArray(m.fleets) ? (m.fleets as unknown[]).flatMap((f) => { const x = f as Record<string, unknown>; const id = str(x?.id, 24); return id ? [{ id, code: str(x.code, 8) }] : []; }).slice(0, 40) : undefined;
+  const fleets = Array.isArray(m.fleets) ? (m.fleets as unknown[]).flatMap((f) => { const x = f as Record<string, unknown>; const id = str(x?.id, 24); return id ? [{ id, code: str(x.code, 8), name: str(x.name, 30) }] : []; }).slice(0, 40) : undefined;
   const off = Array.isArray(m.off) ? [...new Set((m.off as unknown[]).filter((x): x is Origin => x === "ed" || x === "miz" || x === "intel"))] : undefined;
   return { on: m.on === true, els, off, homes: list(m.homes) ?? (str(m.home) ? [str(m.home)!] : []), alts: list(m.alts) ?? (str(m.alt) ? [str(m.alt)!] : []), view, fleets };
 }
 /** A display setting from the wizard or from a pilot's browser. */
 export function cleanView(vw: Record<string, unknown>): MapView {
   return { op: num(vw.op, 0.2, 1) ?? DEFAULT_VIEW.op, size: num(vw.size, 0.5, 2) ?? DEFAULT_VIEW.size, apNames: vw.apNames === "dcs" || vw.apNames === "none" ? vw.apNames : "icao", labels: vw.labels !== false,
-    style: vw.style === "sand" || vw.style === "green" ? vw.style : "grey", dark: num(vw.dark, 0, 1) ?? 0, fleet: num(vw.fleet, 0, 3) ?? DEFAULT_VIEW.fleet, colors: vw.colors === "std" ? "std" : "own" };
+    style: vw.style === "sand" || vw.style === "green" ? vw.style : "grey", dark: num(vw.dark, 0, 1) ?? 0, fleet: num(vw.fleet, 0, 3) ?? DEFAULT_VIEW.fleet, colors: vw.colors === "std" ? "std" : "own", details: vw.details !== false };
+}
+function cleanPv(v: unknown): Area["pv"] {
+  if (!v || typeof v !== "object") return undefined;
+  const p = v as Record<string, unknown>;
+  return { color: typeof p.color === "string" && COLOR.test(p.color) ? p.color : undefined, dash: p.dash === "solid" || p.dash === "dash" || p.dash === "dot" ? p.dash : undefined,
+    fill: p.fill === "solid" || p.fill === "hatch" || p.fill === "none" ? p.fill : undefined, fo: num(p.fo, 0, 0.6) };
 }
 function cleanEl(v: unknown): MEl | null {
   if (!v || typeof v !== "object") return null;
@@ -218,6 +228,7 @@ function cleanEl(v: unknown): MEl | null {
   const base = {
     id: str(e.id, 24) || Math.random().toString(36).slice(2, 10), vis: (e.vis === "blue" || e.vis === "red" ? e.vis : "all") as MVis,
     name: str(e.name), color: typeof e.color === "string" && COLOR.test(e.color) ? e.color : undefined,
+    c0: typeof e.c0 === "string" && COLOR.test(e.c0) ? e.c0 : undefined,
     w: num(e.w, 0.5, 4), op: num(e.op, 0.2, 1), flight: str(e.flight, 24), src: str(e.src, 120),
     own: (e.own === "blue" || e.own === "red" || e.own === "neutral" ? e.own : undefined) as Own | undefined,
     bo: num(e.bo, 0, 1), co: num(e.co, 0, 1), sz: num(e.sz, 0.5, 2),
@@ -236,7 +247,7 @@ function cleanEl(v: unknown): MEl | null {
       const need = shape === "poly" ? 3 : shape === "rect" || shape === "track" ? 2 : 1;
       if (pts.length < need) return null;
       return { ...base, t, shape, pts, r: num(e.r, 0.05, 500), ry: num(e.ry, 0.05, 500), rot: num(e.rot, -360, 360), preset: (typeof e.preset === "string" && e.preset in PRESETS ? e.preset : "") as Preset,
-        dash: e.dash === "dash" || e.dash === "dot" ? e.dash : "solid", fill: e.fill === "hatch" || e.fill === "none" ? e.fill : "solid", fo: num(e.fo, 0, 0.6), alt: str(e.alt, 30) };
+        dash: e.dash === "dash" || e.dash === "dot" ? e.dash : "solid", fill: e.fill === "hatch" || e.fill === "none" ? e.fill : "solid", fo: num(e.fo, 0, 0.6), alt: str(e.alt, 30), pv: cleanPv(e.pv) };
     }
     case "hold": return at ? { ...base, t, at, inbound: num(e.inbound, 0, 360) ?? 0, side: e.side === "L" ? "L" : "R", leg: str(e.leg, 12) || "1 min", alt: str(e.alt, 20) } : null;
     case "bull": return at ? { ...base, t, at, step: BULL_STEPS.includes(e.step as number) ? (e.step as number) : 20, n: Math.round(num(e.n, 1, 10) ?? 3) } : null;
