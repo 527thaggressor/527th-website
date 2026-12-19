@@ -253,7 +253,7 @@ export function PitchView({ land, ideal, lang }: { land: RunwayLanding; ideal?: 
  *  the whole runway above with the zoomed part boxed, the approach and the contact. */
 /** The runway's paint seen from above (ICAO marks of its class): asphalt, edges, threshold stripes,
  *  number, centreline, aiming point and touchdown zone pairs. X and Y may be zoomed: sizes come from
- *  their differences. Shared by the landing's detail and "Dove tocchi". */
+ *  their differences. Shared by the landing's detail and "Punti di contatto". */
 export function RunwayMarks({ len, wid, aim, name, end, Z1, X, Y, fs, opp, dashTo = end }: { len: number; wid: number; aim: number; name: string; end: number; Z1: number; X: (a: number) => number; Y: (c: number) => number; fs: number; /** The opposite end, drawn mirrored over the same asphalt. */ opp?: boolean; dashTo?: number }) {
   const m = marksOf(len), half = wid / 2;
   const R = (a0: number, l: number, c0: number, w: number, f = "#eee") => { const xa = X(a0), xb = X(a0 + l), ya = Y(c0), yb = Y(c0 + w); return <rect key={`${a0}|${c0}`} x={q(Math.min(xa, xb))} y={q(Math.min(ya, yb))} width={q(Math.abs(xb - xa))} height={Math.max(1, q(Math.abs(yb - ya)))} fill={f} />; };

@@ -92,7 +92,8 @@ function Faults({ bars, title, of, tips, lang }: { bars: Bar[]; title: string; o
 }
 
 function Section({ title, sub, kpi, topT, top, barsT, bars, hT, height, hcap, faults, lang }: { title: string; sub: string; kpi: [string, string, string][]; topT: string; top: React.ReactNode; barsT: string; bars: Bar[]; hT: string; height: React.ReactNode; hcap: string; faults: React.ReactNode; lang: L }) {
-  return <div className="swrap pad ctr"><h3>{title}</h3><p className="cap" style={{ marginTop: 0 }}>{sub}</p>
+  // Collapsible (Tommy 19/12): the global section style .foldh, closed at first.
+  return <details className="swrap pad ctr foldh"><summary>{title}</summary><p className="cap">{sub}</p>
     <div className="skp">{kpi.map(([b, s, m]) => <div key={s}><b>{b}</b><span>{s}</span><small>{m}</small></div>)}</div>
     <div className="ctg">
       <div><h4>{topT}</h4>{top}</div>
@@ -100,7 +101,7 @@ function Section({ title, sub, kpi, topT, top, barsT, bars, hT, height, hcap, fa
     </div>
     <h4>{hT}</h4>{height}<p className="cap">{hcap}</p>
     {faults}
-  </div>;
+  </details>;
 }
 
 const kpiPct = (bars: Bar[]) => `${pct(bars.reduce((a, b) => a + inW(b, b.my), 0), bars.reduce((a, b) => a + b.my.length, 0))}%`;
