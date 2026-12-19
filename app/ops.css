@@ -1199,3 +1199,5 @@ a.mdout{text-decoration:none}
 .mm-side li.off b,.mm-side li.off .dot{opacity:.4}
 .mm-eye{flex:none;background:none;border:0;color:var(--mute);cursor:pointer;padding:0 2px;display:inline-flex;align-items:center}
 .mm-eye:hover{color:#fff}.mm-eye.off{color:var(--yel)}
+/* the selected button of a group keeps its whole border (it was covered by the next one) */
+.seg .chip.on{position:relative;z-index:1}
