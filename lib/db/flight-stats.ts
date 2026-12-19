@@ -64,7 +64,7 @@ async function tasksOf(event: string, op: NonNullable<import("../data.ts").Squad
   const { readOpState } = await import("./op.ts");
   const st = await readOpState(event).catch(() => ({ rows: [], flights: [] }) as unknown as Awaited<ReturnType<typeof readOpState>>);
   const debs = await items<Debrief>(event, ["debrief"]);
-  const flightTask = (key: string) => debs.find((d) => d.ref === key)?.data.task || op.fixed.find((f) => f.id === key)?.task || st.flights.find((f) => f.key === key)?.task || "";
+  const flightTask = (key: string) => debs.find((d) => d.ref === key)?.data.task || op.fixed.find((f) => f.id === key)?.task || st.flights.find((f) => f.key === key)?.task || tm?.made?.[key]?.task || "";
   return (id: string) => {
     const key = st.rows.find((r) => r.id === id && r.flight && !r.flight.startsWith("s:"))?.flight ?? tm?.flights?.[id];
     return key ? flightTask(key) : "";

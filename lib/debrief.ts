@@ -24,7 +24,10 @@ export type Post = { tacview?: EvFile; files: EvFile[]; links: { url: string; la
 // flew without signing up → the flight they were in (Tommy, 7/12/2026).
 export type TacMap = { pilots: { name: string; aircraft: string; coal?: string; doubt?: boolean }[]; map: Record<string, string>; manual?: string[]; flights?: Record<string, string>;
   /** Multicrew (Tommy 11/12): Tacview pilot → Discord ids of the other seats (RIO, CPG, WSO…), by hand or from the hook script. */
-  crew?: Record<string, string[]> };
+  crew?: Record<string, string[]>;
+  /** Flights made after the mission for members who flew without signing up (Tommy 19/12): key "m:N"; aircraft and task count in the statistics. */
+  made?: Record<string, MadeFlight> };
+export type MadeFlight = { name: string; number: number; aircraft: string; task: string };
 /** Everyone a TacMap says was in the air: pilots and crew. */
 export const tacIds = (tm: TacMap) => [...new Set([...Object.values(tm.map), ...Object.values(tm.crew ?? {}).flat()].filter((v) => v && v !== AI))];
 export const AI = "__ai";
