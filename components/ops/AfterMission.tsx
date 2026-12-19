@@ -246,8 +246,9 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   // without one, everyone signed up in a flight. The author is left out in the form.
   const bzPeople = tm ? [...presentIds].map((id) => ({ id, name: nameOf(id) })).sort((a, b) => a.name.localeCompare(b.name)) : people.map((r) => ({ id: r.id, name: r.name }));
   return (
-    <section className="after" id="debrief">
-      <h2 className="disp sub">{L.title}{(d.editor || st.rows.some((r) => r.id === me.id) || mayJoin(ev, me.level)) && <GuideButton topic="after" lang={lang} label={lang === "en" ? "Guide" : "Guida"} />}</h2>
+    // Open by default and the only section framed in red: it is what matters once the mission is over (Tommy 19/12).
+    <details className="foldh boxh after" id="debrief" open>
+      <summary>{L.title}{(d.editor || st.rows.some((r) => r.id === me.id) || mayJoin(ev, me.level)) && <GuideButton topic="after" lang={lang} label={lang === "en" ? "Guide" : "Guida"} />}</summary>
       {mine.map((k) => { const f = flights.find((x) => x.key === k)?.f; return f && (
         <button type="button" key={k} className="debcall" data-guide="after/debrief" onClick={() => setForm(k)}><b>⚠ {L.must.replace("{f}", flightName(f))}</b><span>{L.mustD}</span></button>
       ); })}
@@ -437,7 +438,7 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           {/\.pdf$/i.test(view.name) ? <iframe src={fileUrl(view, true)} title={view.name} /> : <img src={fileUrl(view, true)} alt={view.name} />}
         </div>
       </div>}
-    </section>
+    </details>
   );
 }
 
