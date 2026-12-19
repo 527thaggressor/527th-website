@@ -44,7 +44,15 @@ export async function GET(req: NextRequest) {
           if (m && !ownsAircraft(q.aircraft, m)) q.missing.push(r.name);
         }
       }
-      return NextResponse.json({ ...state, reqs, see, allies, collab, me: { id: s.id, name: s.name, level: s.level, modules: mods, roles, edit } }, { headers: NO_STORE });
+      // "Assegna target" (Tommy 19/12): the targets of the flights this user sees (in PvP only his coalition's).
+      let tgts: import("@/lib/db/targets").Tgt[] = [];
+      if (stored?.event.op?.map?.on) {
+        const t = await import("@/lib/db/targets"), mine = state.rows.find((r) => r.id === s.id)?.coal;
+        const all = op!.coals.length < 2 || edit || !!v?.all || (await import("@/lib/ops")).isOver(stored.event.date, op!.hours);
+        const fl = t.tgtFlights(stored.event, state).filter((f) => all || f.coal === mine);
+        tgts = (await t.readTargets(stored.event, state)).filter((x) => fl.some((f) => f.key === x.flight));
+      }
+      return NextResponse.json({ ...state, reqs, see, allies, collab, tgts, me: { id: s.id, name: s.name, level: s.level, modules: mods, roles, edit } }, { headers: NO_STORE });
     } catch { return NextResponse.json({ error: "source" }, { status: 502 }); }
   }
   try { return NextResponse.json(await (await import("@/lib/db/signups")).readSignups(event), { headers: NO_STORE }); }
