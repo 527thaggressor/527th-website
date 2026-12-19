@@ -210,7 +210,8 @@ export async function POST(req: NextRequest) {
     // With a Stats DCS already loaded the new Tacview is merged with it (Tommy 14/12).
     const dx = await import("@/lib/db/dcs");
     if (await dx.dcsItem(ev.id)) await dx.remerge(ev.id, { tac: { ...st, dcs: undefined, review: undefined }, by: s.name });
-    else await fs.saveStats(ev.id, st);
+    // Overwrite (Tommy 19/12): the hand edits stay, as with the Stats DCS (LSO grades, landing grades, FCLP, moments).
+    else { const { carryEdits } = await import("@/lib/dcs-merge"); await fs.saveStats(ev.id, carryEdits(cur?.data, st)); }
     if (cur) await log("stats-replace", "statistiche ricaricate da un nuovo Tacview");
     return done();
   }

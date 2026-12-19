@@ -3,7 +3,8 @@
 // Board included, to present the site. Generated, never saved: with testing off they
 // are simply not there. Same numbers every time (seeded), so pages don't change on reload.
 import type { MissionStats, Sortie, Moment, Launch, Pass, Grade, PassPoint } from "./tacstats.ts";
-import { lsoComment } from "./tacstats.ts";
+import { lsoComment, tols } from "./tacstats.ts";
+import { withDefaults } from "./stats-params.ts";
 import type { MissionInput, LogPilot } from "./flight-log.ts";
 import type { RunwayLanding, ApproachPt } from "./landing.ts";
 import { stdOf } from "./landing-std.ts";
@@ -261,7 +262,7 @@ function demoPass(r: () => number, id: string, pilot: string, ac: string, at: nu
   }
   pidx.groove = track.length;
   for (const [y, z, x] of prof) add(x, y, z);
-  const comment = [lsoComment(pts, result, 0.35, 0.7, 0.45, 0.9)].filter(Boolean).join(" ");
+  const comment = [lsoComment(pts, result, tols(withDefaults()))].filter(Boolean).join(" ");
   return { id, at, pilot, ac, ship: "CVN_71", case: night ? 3 : 1, night, result, grade, wire: result === "trap" ? (grade === "_OK_" || grade === "OK" ? 3 : 1 + Math.floor(r() * 4)) : undefined,
     auto: r() < 0.7, comment, groove: Math.round(14 + r() * 7 + (grade === "---" ? 4 : 0)), gin, ramp,
     pts, pattern: night ? {} : { break: Math.round(P.brk), downwind: Math.round(P.dw), abeam: Math.round(P.ab * 100) / 100, ninety: Math.round(P.n), fortyfive: Math.round(P.f) },

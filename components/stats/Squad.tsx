@@ -116,7 +116,7 @@ export function SquadYear({ log, lang, params }: { log: FlightLog; lang: L; para
 const sortPasses = (P: LogPass[]) => [...P].sort((a, b) => ord(b) - ord(a));
 
 export function useDebrief(log: FlightLog) {
-  const [open, setOpen] = useState<{ pass: Pass; params: Params } | null>(null);
+  const [open, setOpen] = useState<{ pass: Pass; params: Params; mission?: string } | null>(null);
   const [msg, setMsg] = useState("");
   const show = async (x: LogPass) => {
     setMsg("");
@@ -124,7 +124,7 @@ export function useDebrief(log: FlightLog) {
     const r = await fetch(`/api/zone/stats?event=${encodeURIComponent(ev)}&pass=${encodeURIComponent(x.id)}`).catch(() => null);
     const j = r?.ok ? await r.json() : null;
     const pass = j?.pass ?? j?.stats?.passes?.find((y: Pass) => y.id === x.id);
-    if (pass) setOpen({ pass, params: j.params ?? {} }); else setMsg("login");
+    if (pass) setOpen({ pass, params: j.params ?? {}, mission: log.events[x.e]?.title }); else setMsg("login");
   };
   return { open, setOpen, show, msg };
 }
@@ -164,7 +164,7 @@ export function GreenieBoard({ log, lang, params, only, last }: { log: FlightLog
       </tbody></table></div> : <p className="meta">{L.none}</p>}
       {!only && <p className="meta tlrule">Top Hook: {topRuleText(thr, lang, log)} · {lang === "en" ? `min. ${thr.min} traps` : `minimo ${thr.min} appontaggi`}</p>}
       {d.msg === "login" && <p className="meta">{L.login}</p>}
-      {d.open && <PassDebrief pass={d.open.pass} params={d.open.params} lang={lang} onClose={() => d.setOpen(null)} />}
+      {d.open && <PassDebrief pass={d.open.pass} params={d.open.params} mission={d.open.mission} lang={lang} onClose={() => d.setOpen(null)} />}
     </div>
   );
 }

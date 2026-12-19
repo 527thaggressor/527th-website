@@ -72,7 +72,7 @@ export function readCircuit(land: RunwayLanding, P?: Params, rw: OnRunway | unde
   const add = (k: keyof CircuitStd, v: number) => { const w = S[k]; if (!w) return; const out = v < w[0] ? w[0] - v : v > w[1] ? v - w[1] : 0; items.push({ k, v, win: w, unit: CIRCUIT_ITEMS.find((x) => x.k === k)!.unit, level: out === 0 ? 0 : out <= TOL[k] ? 1 : 2 }); };
   if (brk && init) {
     add("init", Math.round(init.h)); add("spd", Math.round(init.kt)); add("bspd", Math.round(brk.kt));
-    add("brk", Math.round((Math.max(0, brk.a) / rw.len) * 100) / 100);
+    if (!(land.cpos && land.cpos > 1)) add("brk", Math.round((Math.max(0, brk.a) / rw.len) * 100) / 100);
   }
   add("dw", Math.round(dw.h)); add("abeam", Math.round((dw.c / NM) * 100) / 100);
   if (S.perch) add("perch", Math.round(perch.ang));
