@@ -288,7 +288,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
           <button type="button" className={chip(lay.b)} onClick={() => setLay({ ...lay, b: !lay.b })}>{L.bd}</button>
           <button type="button" className={chip(lay.g)} onClick={() => setLay({ ...lay, g: !lay.g })}>{L.grid}</button>
           {chips}
-          {measure && <span className="seg imeas"><button type="button" className={chip(!!ms.mode)} onClick={() => setMs((q) => ({ ...q, mode: q.mode ? "" : "ab", a: null, b: null }))} title={L.meas}>📏 {L.meas}</button>
+          {measure && <span className="seg imeas" data-guide="intel-map/measure"><button type="button" className={chip(!!ms.mode)} onClick={() => setMs((q) => ({ ...q, mode: q.mode ? "" : "ab", a: null, b: null }))} title={L.meas}>📏 {L.meas}</button>
             {ms.mode && <>{(["ab", "drag", "fixed"] as const).map((k) => <button type="button" key={k} className={chip(ms.mode === k)} onClick={() => setMs((q) => ({ ...q, mode: k, a: null, b: null, done: false }))}>{L.mm[k]}</button>)}
               {ms.mode === "fixed" && <label className="imr"><input type="number" min={1} max={300} value={ms.r} onChange={(e) => setMs((q) => ({ ...q, r: Math.max(1, Math.min(300, +e.target.value || 1)) }))} aria-label={L.radius} /> NM</label>}</>}</span>}
           {!onPick && !hideState && (["active", "unconfirmed", "destroyed"] as const).map((k) => <button type="button" key={k} className={chip(!hide[k])} onClick={() => setHide({ ...hide, [k]: !hide[k] })}>{{ active: "◆", unconfirmed: "?", destroyed: "✕" }[k]} {L.st[k]}</button>)}
