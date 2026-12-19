@@ -140,7 +140,7 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const subs = [...new Set(map.els.flatMap((e) => (e.t === "threat" && fcatOf(e) === "ground" ? [catOf(e)] : [])))];
   return (
     <>{big && <div className="ibigveil" onClick={() => setBig(false)} />}
-    <div className={`evintel${big ? " ibig" : ""}`}>
+    <div className={`evintel${big ? " ibig" : ""}`} data-guide="event/legend">
       {big && <div className="ibig-top"><b>{L.intel}</b><button type="button" className="btn s o" onClick={() => setBig(false)}>✕ {L.small}</button></div>}
       {map.els.some((e) => e.vis !== "all") || (ev.op && ev.op.coals.length > 1 && !got?.all) ? <p className="meta">🔒 {L.classified}</p> : null}
       <div className="evi-grid">
