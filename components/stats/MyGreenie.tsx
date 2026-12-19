@@ -5,7 +5,7 @@ import Qhelp from "@/components/Qhelp";
 // wires and grades, qualifications and milestones, recurring faults with the LSO's
 // advice (what to fix), the three grids glideslope / speed / lineup and the NATOPS-style sheet.
 import { useMemo, useState } from "react";
-import { gpa, ord, GRADE_POINTS, type FlightLog, type LogPass } from "@/lib/flight-log";
+import { gpa, ord, passPoints, type FlightLog, type LogPass } from "@/lib/flight-log";
 import { CARRIER_AC, GRADE_STYLE } from "@/lib/greenie";
 import { withDefaults, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
@@ -117,7 +117,7 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
           <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={L.trend}>
             {[1, 2, 3, 4, 5].map((v) => <g key={v}><line x1={36} x2={W - 10} y1={ty(v)} y2={ty(v)} stroke="#33353b" /><text x={8} y={ty(v) + 4} fill="#8b8d94" fontSize="12">{v}</text></g>)}
             {sq !== null && <><line x1={36} x2={W - 10} y1={ty(sq)} y2={ty(sq)} stroke="#cacaca" strokeDasharray="5 4" /><text x={W - 12} y={ty(sq) - 5} fill="#cacaca" fontSize="11" textAnchor="end">{lang === "en" ? "squadron" : "squadriglia"} {fmt(sq, lang)}</text></>}
-            {mine.map((x, i) => <rect key={x.id} x={tx(i) - 4} y={ty(Math.max(1, GRADE_POINTS[x.grade] ?? 1)) - 4} width={8} height={8} fill={GRADE_STYLE[x.grade].bg} />)}
+            {mine.map((x, i) => <rect key={x.id} x={tx(i) - 4} y={ty(Math.max(1, passPoints(x) ?? 1)) - 4} width={8} height={8} fill={GRADE_STYLE[x.grade].bg} />)}
             <polyline fill="none" stroke="#ec1b30" strokeWidth={2.2} points={trend.map((v, i) => `${tx(i)},${ty(Math.max(1, v))}`).join(" ")} />
             {mine.length > 0 && <><text x={36} y={H - 6} fill="#8b8d94" fontSize="11">{dateOf(mine[0])}</text><text x={W - 10} y={H - 6} fill="#8b8d94" fontSize="11" textAnchor="end">{dateOf(mine[mine.length - 1])}</text></>}
           </svg>
@@ -159,11 +159,11 @@ export function MyGreenie({ log, me, lang, params }: { log: FlightLog; me: strin
       <div className="swrap pad"><h3>{L.sheet}</h3><p className="cap" style={{ marginTop: 0 }}>{L.sheetD}</p>
         <table className="stbl natops"><thead><tr><th>{L.date}</th><th>{L.grade}</th>{SECS.map((s) => <th key={s}>{s}</th>)}<th className="r">{L.wire}</th></tr></thead>
           <tbody>{[...mine].reverse().map((x) => { const c = calls(x.comment); return (
-            <tr key={x.id} onClick={() => d.show(x)} style={{ cursor: "pointer" }}><td>{dateOf(x)}</td><td><span className="nbar" style={{ background: GRADE_STYLE[x.grade].bg, color: GRADE_STYLE[x.grade].fg, width: `${Math.max(18, ((GRADE_POINTS[x.grade] ?? 1) / 5) * 110)}px` }}>{GRADE_POINTS[x.grade] !== undefined ? String(GRADE_POINTS[x.grade]).replace(".", lang === "en" ? "." : ",") : "–"}</span></td>
+            <tr key={x.id} onClick={() => d.show(x)} style={{ cursor: "pointer" }}><td>{dateOf(x)}</td><td><span className="nbar" style={{ background: GRADE_STYLE[x.grade].bg, color: GRADE_STYLE[x.grade].fg, width: `${Math.max(18, ((passPoints(x) ?? 1) / 5) * 110)}px` }}>{passPoints(x) !== undefined ? String(passPoints(x)).replace(".", lang === "en" ? "." : ",") : "–"}</span></td>
               {SECS.map((s) => <td key={s}><LsoCalls lang={lang} sec={s} text={c.filter((y) => y.sec === s).map((y) => (y.lvl === 1 ? `(${y.code})` : y.code)).join(" ")} /></td>)}<td className="r">{x.wire ?? (x.result === "bolter" ? "B" : x.result === "wo" ? "WO" : "—")}</td></tr>); })}</tbody></table>
       </div>
       {d.msg === "login" && <p className="meta">{lang === "en" ? "Sign in to see the full debrief." : "Accedi per vedere il debrief completo."}</p>}
-      {d.open && <PassDebrief pass={d.open.pass} params={d.open.params} lang={lang} onClose={() => d.setOpen(null)} />}
+      {d.open && <PassDebrief pass={d.open.pass} params={d.open.params} mission={d.open.mission} lang={lang} onClose={() => d.setOpen(null)} />}
     </div>
   );
 }

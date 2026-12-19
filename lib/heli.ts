@@ -35,6 +35,14 @@ export type HeliLanding = {
   site?: "field" | "ship";
 };
 
+/** The helicopter's track over a moving deck (Tommy 19/12): x/y relative to the ship, same samples (so the same indices),
+ *  heights unchanged. Hover, slide, drift and approach speeds are then read relative to the ship, not over the sea. */
+export function relTo(o: Obj, ship: Obj): Obj {
+  const x = o.x.slice(), y = o.y.slice();
+  for (let i = 0; i < o.t.length; i++) { const q = posAt(ship, Math.min(ship.t1, Math.max(ship.t0, o.t[i]))); if (q) { x[i] -= q.x; y[i] -= q.y; } }
+  return { ...o, x, y };
+}
+
 /** Reads the hover, the slide and the attitude at a helicopter's contact (sample ti). hag = height above the ground (m) of a sample. */
 export function readHeli(o: Obj, ti: number, hag: (i: number) => number, P: Params): HeliLanding {
   const t = o.t[ti];
