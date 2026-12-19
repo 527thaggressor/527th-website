@@ -27,7 +27,7 @@ export type LogLoss = { e: number; p: number; at: number; by?: string; byId?: st
 /** Friendly fire (Tommy 8/12): kept apart, never a kill. victim = the Tacview name of a friendly human, when it was one. */
 export type LogFF = { e: number; p: number; at: number; target: string; victim?: string; victimId?: string; weapon?: string };
 export type LogShots = { e: number; p: number; weapon: string; aa: boolean; n: number; hits: number };
-export type LogPass = { e: number; p: number; id: string; at: number; ac: string; grade: Grade; wire?: number; night: boolean; case: 1 | 3; shitHot?: boolean; auto: boolean; result: "trap" | "bolter" | "wo"; comment?: string;
+export type LogPass = { e: number; p: number; id: string; at: number; ac: string; grade: Grade; wire?: number; night: boolean; case: 1 | 3; shitHot?: boolean; auto: boolean; result: "trap" | "bolter" | "wo"; comment?: string; /** The ship (Tommy 19/12: Navi e velivoli). */ sh?: string;
   pat?: Pass["pattern"]; groove?: number; ramp?: number;
   /** For the trends (Tommy 12/12): initial and break, the Case I pattern from the break to the groove
    *  (m along the final course, m out to the left, ft; pk = where each checkpoint is in it) and the
@@ -133,7 +133,7 @@ export function buildLog(missions: MissionInput[], members: LogPilot[], params?:
       const x = regrade(mslPass(x0), P);   // heights AMSL and today's grading rules, also for passes imported before 19/12
       const id = who(x.pilot); if (!id) continue;
       const p = pilot(id); if (p < 0) continue;
-      log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined, pat: x.pattern && Object.keys(x.pattern).length ? x.pattern : undefined, groove: x.groove, ramp: x.ramp,
+      log.passes.push({ e, p, id: x.id, at: x.at, ac: acName(x.ac), sh: x.ship || undefined, grade: x.grade, wire: x.wire, night: x.night, case: x.case, shitHot: x.shitHot, auto: x.auto, result: x.result, comment: x.comment || undefined, pat: x.pattern && Object.keys(x.pattern).length ? x.pattern : undefined, groove: x.groove, ramp: x.ramp,
         brkKt: x.brkKt, initKt: x.initKt, initZ: x.initZ, ...passTrend(x, x.ang ?? num(P, "angled")) });
     }
   }

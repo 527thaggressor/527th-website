@@ -64,6 +64,8 @@ export type Pass = {
   /** The ship at the groove: BRC (true course, deg), speed (kt), wind over the deck along the landing area and across it (kt, > 0 = from the left); wind only in the Tacview of the recorder. */
   brc?: number; shipKt?: number; wod?: number; wodX?: number;
   /** The true wind at the groove: where it comes from (true, deg) and its speed (kt). */ wFrom?: number; wKt?: number;
+  /** At the contact with the deck (Tommy 19/12, for information, not graded): descent rate relative to the deck (ft/min),
+   *  G, pitch (deg) and speed over the deck (kt). Only for new imports. */ tdc?: { fpm: number; g: number; pitch?: number; kt: number };
   pts: Partial<Record<"X" | "IM" | "IC" | "AR", PassPoint>>;
   pattern: Partial<Record<"break" | "downwind" | "abeam" | "ninety" | "fortyfive", number>>;
   /** Track around the ship (m, ramp at 0,0, final course up) and glideslope profile (m from the ramp, ft, lineup m). */
@@ -781,8 +783,14 @@ export function carrierPasses(a: Acmi, o: Obj, c: Obj, P: Params): Pass[] {
           wodX = Math.round((rx * Math.cos(ax) - ry * Math.sin(ax)) * KT);   // > 0 = the air moves to the right: crosswind from the left
         }
       }
+      let tdc: Pass["tdc"];
+      if (onDeck !== null) {
+        const v = velAt(o, onDeck - 0.3, 0.6), sv = velAt(c, onDeck - 0.3, 2), k = idxAt(o, onDeck), pit = o.pitch?.[k];
+        const g = Math.max(...[-0.4, -0.2, 0, 0.2, 0.4].map((dt) => gAt(o, onDeck! + dt, 0.5)).filter((x) => isFinite(x)), 1);
+        tdc = { fpm: Math.round(-(v.vz - sv.vz) * 196.85), g: Math.round(g * 100) / 100, ...(pit !== undefined && isFinite(pit) ? { pitch: r1(pit) } : {}), kt: Math.round(Math.hypot(v.vx - sv.vx, v.vy - sv.vy) * KT) };
+      }
       out.push({ id: `p:${Math.round(sec / 1000)}:${o.pilot}`.slice(0, 120), at: epoch(a, onDeck ?? t), pilot: o.pilot, ac: o.name || o.type, ship: c.name || "CVN", case: kase, night, result, grade, wire, tdY, auto: true, ...(shitHot ? { shitHot } : {}), ...(brkKt !== undefined ? { brkKt, brkG } : {}), ...(initKt !== undefined ? { initKt, initZ } : {}),
-        comment: lsoComment(pts, result, T, onSpeed), msl: true, brc, shipKt, ...(wod !== undefined ? { wod, wodX, wFrom, wKt } : {}), groove, gin, ramp, pts, pattern, ang: angled, ...cut(track, talt, pidx, tkt, taoa), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
+        comment: lsoComment(pts, result, T, onSpeed), msl: true, brc, shipKt, ...(tdc ? { tdc } : {}), ...(wod !== undefined ? { wod, wodX, wFrom, wKt } : {}), groove, gin, ramp, pts, pattern, ang: angled, ...cut(track, talt, pidx, tkt, taoa), prof: prof.filter((_, i) => i % step === 0), far: kase === 3 ? far : far.filter((_, i) => i % 2 === 0), pre, ...(aoaS.length ? { aoaS, ...(o.props.AOA ? {} : { aoaEst: true }) } : {}), ...(spdS.length ? { spdS } : {}) });
     }
   }
   return out;

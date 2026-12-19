@@ -7,12 +7,12 @@ import type { Grade } from "@/lib/tacstats";
 import { GRADE_STYLE, GRADES, gradeLabel } from "@/lib/greenie";
 
 type Sq = { grade: Grade; wire?: number; night?: boolean; shitHot?: boolean; auto?: boolean };
-export function GSquare({ p, onClick, sel, title }: { p: Sq | null; onClick?: () => void; sel?: boolean; title?: string }) {
+export function GSquare({ p, onClick, sel, title, big }: { p: Sq | null; onClick?: () => void; sel?: boolean; title?: string; big?: boolean }) {
   if (!p) return <span className="gsq e" aria-hidden />;
   const st = GRADE_STYLE[p.grade];
   const lab = p.grade === "_OK_" ? <u>OK</u> : gradeLabel(p.grade);
   return (
-    <button type="button" className={`gsq${p.night ? " n" : ""}${p.shitHot ? " gsh" : ""}`} style={{ background: st.bg, color: st.fg, outline: sel ? "2px solid #fff" : undefined }} onClick={onClick} title={title} disabled={!onClick}>
+    <button type="button" className={`gsq${big ? " big" : ""}${p.night ? " n" : ""}${p.shitHot ? " gsh" : ""}`} style={{ background: st.bg, color: st.fg, outline: sel ? "2px solid #fff" : undefined }} onClick={onClick} title={title} disabled={!onClick}>
       {lab}{p.wire ? <span className="w">{p.wire}</span> : null}
     </button>
   );
