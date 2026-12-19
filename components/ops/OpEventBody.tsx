@@ -36,7 +36,7 @@ const TX = {
     leaveT: "Lasci il posto?", leaveQ: "C'è qualcuno in riserva su {f}: il posto passa a lui e perderai la priorità.", leaveOk: "Lascia il posto",
     dyn: "Voli dinamici", openFl: "Apri un volo", openD: "Scegli aereo e callsign: gli altri si uniscono ai posti liberi.", aircraft: "Aereo", callsign: "Callsign", number: "N°", size: "Aerei", task: "Ruolo", objective: "Obiettivo (facoltativo)", pos: "Il tuo posto", create: "Apri e prendi il posto {p}", maxReached: "Numero massimo di voli raggiunto.", noLimit: "senza limite",
     err: { reserved: "Posto riservato a un altro gruppo.", taken: "Posto già preso.", held: "Posto tenuto per chi era in riserva.", coal: "Sei già nell'altra coalizione.", full: "Voli al completo.", access: "Questo evento non è aperto al tuo ruolo.", closed: "Iscrizioni chiuse.", dks: "I posti si prendono su DKS.", bad: "Dati non validi.", source: "Non riesco a salvare: riprova." } as Record<string, string>,
-    yourCoal: "La tua coalizione:", objectiveL: "Obiettivo",
+    yourCoal: "La tua coalizione:", objectiveL: "Obiettivo", tgt: { h: "Target", ed: "assegnato dall'editor", cmd: "assegnato dal Commander", by: "scelto da {n}" },
     fe: { btn: "✎ Modifica volo", title: "Modifica {f}", sizeMin: "Minimo {n}: i posti già presi", lock: "Volo con altri piloti: il cambio di aereo o task richiede l'approvazione dell'editor.", why: "Perché (facoltativo)", ask: "Salva e chiedi all'editor", save: "Salva", was: "Cambiato: era {x}", pending: "In attesa dell'editor: {x}", reqT: "Richieste di modifica dei voli", reqBy: "chiesta da {n}", ok: "Approva", no: "Rifiuta", noMod: "{n}: non ha l'{a} tra i moduli.", asked: "Richiesta inviata all'editor.", taken: "Callsign e numero già usati da un altro volo.", size: "Non puoi scendere sotto i posti già presi.", forbidden: "Solo chi ha aperto il volo, l'editor, gli officer e i warrant." },
     kept: "riservato a {g}", notForYou: "Riservato a {g}", jointWith: "Evento congiunto con {g}", guestsFrom: "Aperto a {g}", collabs: "Collaboratori", you: "Tu", full: "Pieno", inRes: "in riserva", openedBy: "aperto da", opened: "aperti", opened1: "aperto", nOf: "{n} di {m} aperti", nOf1: "{n} di {m} aperto", allowed: "Ammessi", anyAc: "Qualsiasi aereo", left: "Ancora {n} voli disponibili.",
     otherSide: "Sei già nella coalizione {c}: qui vedi i posti ma non puoi prenderli.", signedAs: "Sei iscritto come", resOn: "In riserva su", change: "Cambia posto", edit: "Modifica evento", editNote: "solo per chi l'ha creato, i collaboratori, officer e warrant", manage: "Gestisci iscritti", manageD: "Sposta qualcuno in un altro posto (anche nell'altra coalizione) o toglilo dal posto. Riceve un DM.", noSeat: "senza posto", moveTo: "Sposta in…", move: "Sposta", remove: "Togli dal posto", repost: "Ripubblica su Discord", reposted: "Annuncio pubblicato nel canale eventi.", repostErr: "Non riuscito: riprova più tardi.", apollo: "Importa risposte da Apollo", apolloD: "Incolla il link del messaggio dell'evento Apollo (tasto destro sul messaggio › Copia link messaggio). Ci sono / Non ci sono / Forse passano qui per chi è nel Discord e può partecipare; chi ha già risposto sul sito resta com'è.", apolloGo: "Importa", apolloDone: "Importati", apolloAlready: "Già risposto sul sito", apolloDenied: "Non ammessi a questo evento", apolloNone: "Non trovati nel Discord", apolloErr: "Non riesco a leggere quel messaggio: dev'essere un evento del bot Apollo.", seeAll: "Vede tutto", seeAllT: "Vede i briefing e i file di entrambe le coalizioni (lo vedi solo tu come editor)", seeAllAlso: "Vedono tutto anche",
@@ -52,7 +52,7 @@ const TX = {
     leaveT: "Leave the seat?", leaveQ: "Someone is in reserve on {f}: the seat goes to them and you lose your priority.", leaveOk: "Leave the seat",
     dyn: "Dynamic flights", openFl: "Open a flight", openD: "Pick aircraft and callsign: the others join the open seats.", aircraft: "Aircraft", callsign: "Callsign", number: "No.", size: "Aircraft", task: "Role", objective: "Objective (optional)", pos: "Your seat", create: "Open and take seat {p}", maxReached: "Most flights already open.", noLimit: "no limit",
     err: { reserved: "Seat kept for another group.", taken: "Seat already taken.", held: "Seat held for the reserve.", coal: "You're already in the other coalition.", full: "No more flights.", access: "This event isn't open to your role.", closed: "Sign-ups closed.", dks: "Seats are taken on DKS.", bad: "Invalid data.", source: "Couldn't save: try again." } as Record<string, string>,
-    yourCoal: "Your coalition:", objectiveL: "Objective",
+    yourCoal: "Your coalition:", objectiveL: "Objective", tgt: { h: "Targets", ed: "assigned by the editor", cmd: "assigned by the Commander", by: "chosen by {n}" },
     fe: { btn: "✎ Edit flight", title: "Edit {f}", sizeMin: "At least {n}: the seats already taken", lock: "Flight with other pilots: a change of aircraft or task needs the editor's approval.", why: "Why (optional)", ask: "Save and ask the editor", save: "Save", was: "Changed: was {x}", pending: "Waiting for the editor: {x}", reqT: "Flight change requests", reqBy: "asked by {n}", ok: "Approve", no: "Reject", noMod: "{n}: hasn't got the {a} among their modules.", asked: "Request sent to the editor.", taken: "Callsign and number already used by another flight.", size: "You can't go below the seats already taken.", forbidden: "Only who opened the flight, the editor, officers and warrants." },
     kept: "kept for {g}", notForYou: "Kept for {g}", jointWith: "Joint event with {g}", guestsFrom: "Open to {g}", collabs: "Collaborators", you: "You", full: "Full", inRes: "in reserve", openedBy: "opened by", opened: "open", opened1: "open", nOf: "{n} of {m} open", nOf1: "{n} of {m} open", allowed: "Allowed", anyAc: "Any aircraft", left: "{n} more flights available.",
     otherSide: "You're already in the {c} coalition: you can see these seats but not take them.", signedAs: "You're signed up as", resOn: "In reserve on", change: "Change seat", edit: "Edit event", editNote: "only for its creator, collaborators, officers and warrants", manage: "Manage sign-ups", manageD: "Move someone to another seat (also to the other coalition) or take them off their seat. They get a DM.", noSeat: "no seat", moveTo: "Move to…", move: "Move", remove: "Remove from seat", repost: "Repost on Discord", reposted: "Announcement posted in the events channel.", repostErr: "Failed: try again later.", apollo: "Import answers from Apollo", apolloD: "Paste the link of the Apollo event message (right click on the message › Copy Message Link). Attending / Not attending / Maybe come here for who is in the Discord and may join; who already answered on the site stays as is.", apolloGo: "Import", apolloDone: "Imported", apolloAlready: "Already answered on the site", apolloDenied: "Not allowed in this event", apolloNone: "Not found in the Discord", apolloErr: "Can't read that message: it must be an Apollo bot event.", seeAll: "Sees all", seeAllT: "Sees both coalitions' briefings and files (only you as the editor see this)", seeAllAlso: "Also seeing all",
@@ -61,7 +61,7 @@ const TX = {
 };
 type Me = { id: string; name: string; level: string; modules: string[]; roles?: string[]; edit?: boolean };
 type FlightReqView = { id: string; flight: string; by: string; at: string; aircraft: string; task: string; from: { aircraft: string; task: string }; why?: string; byName: string; label: string; missing?: string[] };
-type State = OpState & { reqs?: FlightReqView[]; me?: Me; allies?: { role: string; name: string; short: string; color?: string }[]; collab?: { id: string; name: string }[]; see?: { all: boolean; editor: boolean; list?: SeeAll; lab?: boolean } };
+type State = OpState & { tgts?: import("@/lib/db/targets").Tgt[]; reqs?: FlightReqView[]; me?: Me; allies?: { role: string; name: string; short: string; color?: string }[]; collab?: { id: string; name: string }[]; see?: { all: boolean; editor: boolean; list?: SeeAll; lab?: boolean } };
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 const ext = (n: string) => (n.split(".").pop() ?? "").toLowerCase();
 const viewable = (n: string) => ["png", "jpg", "jpeg", "webp", "gif", "pdf"].includes(ext(n));
@@ -148,7 +148,10 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
     };
     const t = setInterval(tick, 30_000);
     document.addEventListener("visibilitychange", tick);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
+    // A target assigned on the Intel map shows up at once in the flight (Tommy 19/12).
+    const onTgt = () => loadOp();
+    window.addEventListener("527th-tgt", onTgt);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); window.removeEventListener("527th-tgt", onTgt); };
   }, [me, ev.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = st.rows.find((r) => r.id === me?.id);
   const myCoal = (mine?.coal as Coal | null) ?? null;
@@ -293,6 +296,11 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
   const packOf = (f: { pack?: string; coal: Coal }) => (f.pack && packs.some((k) => k.id === f.pack && k.coal === f.coal) ? f.pack : undefined);
   const mcOf = (k: Pack) => allFlights.find((f) => f.key === k.mc);
   const yel = (code: string) => { const i = code.indexOf("X"); return i < 0 ? <b>{code}</b> : <b>{code.slice(0, i)}<span className="ylw">{code.slice(i)}</span></b>; };
+  // "Assegna target" (Tommy 19/12): the targets of the flight, closed by default, with who chose them.
+  const tgtList = (key: string) => {
+    const list = (st.tgts ?? []).filter((x) => x.flight === key); if (!list.length) return null;
+    return <details className="ftgt"><summary>{L.tgt.h} · {list.length}</summary><ul>{list.map((x) => <li key={x.id}><b>{x.name}</b><small> · {x.kind === "ed" ? L.tgt.ed : x.kind === "cmd" ? L.tgt.cmd : L.tgt.by.replace("{n}", x.byName)}</small></li>)}</ul></details>;
+  };
   const flightCard = (f: Fl) => {
     const full = Array.from({ length: f.size }).every((_, i) => who(f.key, i));
     const mineHere = mine?.flight === f.key;
@@ -306,6 +314,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
         <h4><span>{flightName(f)}{isMc && <span className="mctag on">MC</span>}{keptTag(f.key)}</span><span className={`kindtag ${f.opened ? "dy" : "fx"}`}>{f.opened ? E.dynamic : E.fixed}</span></h4>
         <p className="ac">{f.aircraft} · <span title={taskText(f.task, lang)}>{f.task}</span>{f.task2 ? <> / <span title={taskText(f.task2, lang)}>{f.task2}</span></> : null}{by ? <span className="by"> · {L.openedBy} {byName(by)}</span> : ""}</p>
         {f.objective && <p className="obj">{L.objectiveL}: {f.objective}</p>}
+        {tgtList(f.key)}
         {(m1[f.key] || sq) && <p className="iff">Mode 1: <b>{m1[f.key] ?? "—"}</b>{sq && <> · Squawk: {yel(sq)}</>}</p>}
         {Array.from({ length: f.size }, (_, i) => seatRow(f.key, i, f.coal, `${f.number}-${i + 1}`, `${flightName(f)}-${i + 1}`))}
         {reserveLine(f.key, f.coal, full)}

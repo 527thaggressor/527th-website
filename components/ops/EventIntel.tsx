@@ -14,6 +14,7 @@ import { UNIT_LABEL, GROUND_CAT } from "@/lib/dcs-units";
 import type { Coal } from "@/lib/ops";
 import { threatOf, nm } from "@/lib/dcs-threats";
 import type { Intel } from "@/lib/debrief";
+import type { Tgt } from "@/lib/db/targets";
 import { IntelMap, useBig, type MapPoint } from "./IntelMap";
 import { useCoordFormat } from "./CoordInput";
 import { useLayers, overlayFor, elColor, apAt, SHOW_ALL, type Show } from "./intelLayers";
@@ -29,6 +30,7 @@ export const MAP_TX = {
     prevBy: "Day {d} · da {b}", photos: "{n} foto", others: "Altri elementi", side: { blue: "Blu", red: "Rossa", all: "Tutte" } as Record<string, string>, ring: "raggio", acq: "scoperta",
     classified: "PvP: vedi solo gli elementi della tua coalizione e quelli comuni.", sizeN: { s: "Piccola", m: "Normale", l: "Grande" },
     icons: "Dimensione icone", iconsH: "Icone", details: "Dettagli delle unità", detailsD: "Frequenze, TACAN, quota e rotta di supporto e navi. Senza spunta resta il nome; i dettagli compaiono passando sopra al segnalino.", style: "Mappa", styles: { grey: "Grigio", sand: "Sabbia", green: "Verde" }, dark: "Scurisci", fleet: "Apertura flotte", fleetD: "Distanza a cui le navi della stessa flotta si separano. A 0 restano sempre separate.",
+    tg: { btn: "Assegna target", of: "Target di", to: "Assegna a un volo", cancel: "Annulla", ok: "Assegna", title: "Assegna target", ask: "Vuoi assegnare {x} come target al tuo volo {f}?", yes: "Sì, assegna", off: "Togli dal mio volo", dyn: "dinamico", err: "Operazione non riuscita. Riprova." },
     colors: "Colori", colorsK: { own: "Per fazione", std: "Nemico rosso, alleato blu" }, big: "Espandi", small: "Riduci", eyeHide: "Nascondi sulla mappa", eyeShow: "Mostra sulla mappa", units: "Unità", ship: "Nave", fleetOf: "Flotta",
     fc: { target: "Obiettivi e punti", ground: "Unità di terra", farp: "FARP, JTAC e truppe", naval: "Unità navali", support: "Supporto", draw: "Disegni", intel: "Intel dei Day precedenti" } as Record<FCat, string>,
     cat: { sam: "SAM", aaa: "AAA", radar: "Radar", armor: "Corazzati", mech: "Fanteria meccanizzata", recon: "Ricognizione", art: "Artiglieria", spa: "Artiglieria semovente", mlrs: "Lanciarazzi multipli", mortar: "Mortai", ssm: "Missili superficie-superficie", inf: "Fanteria", log: "Logistica", tacp: "JTAC", sof: "Forze speciali (SOF)", sf: "Forze speciali (SF)", seal: "SEAL", farp: "FARP" } as Record<UnitCat, string>,
@@ -42,6 +44,7 @@ export const MAP_TX = {
     prevBy: "Day {d} · by {b}", photos: "{n} photos", others: "Other elements", side: { blue: "Blue", red: "Red", all: "Both" } as Record<string, string>, ring: "radius", acq: "detection",
     classified: "PvP: you see only your coalition's elements and the shared ones.", sizeN: { s: "Small", m: "Normal", l: "Large" },
     icons: "Icon size", iconsH: "Icons", details: "Unit details", detailsD: "Frequencies, TACAN, altitude and course of support and ships. Unticked, only the name stays; the details show when the mouse is over the marker.", style: "Map", styles: { grey: "Grey", sand: "Sand", green: "Green" }, dark: "Darken", fleet: "Fleet spread", fleetD: "Distance at which the ships of a fleet split. At 0 they always stay separate.",
+    tg: { btn: "Assign target", of: "Target of", to: "Assign to a flight", cancel: "Cancel", ok: "Assign", title: "Assign target", ask: "Assign {x} as a target to your flight {f}?", yes: "Yes, assign", off: "Remove from my flight", dyn: "dynamic", err: "It didn't work. Try again." },
     colors: "Colours", colorsK: { own: "By faction", std: "Hostile red, friend blue" }, big: "Expand", small: "Reduce", eyeHide: "Hide on the map", eyeShow: "Show on the map", units: "Units", ship: "Ship", fleetOf: "Fleet",
     fc: { target: "Targets and points", ground: "Ground units", farp: "FARP, JTAC and troops", naval: "Naval units", support: "Support", draw: "Drawings", intel: "Intel of the earlier days" } as Record<FCat, string>,
     cat: { sam: "SAM", aaa: "AAA", radar: "Radar", armor: "Armour", mech: "Mechanised infantry", recon: "Reconnaissance", art: "Artillery", spa: "Self-propelled artillery", mlrs: "Rocket artillery", mortar: "Mortars", ssm: "Surface-to-surface missiles", inf: "Infantry", log: "Logistics", tacp: "JTAC", sof: "Special forces (SOF)", sf: "Special forces (SF)", seal: "SEAL", farp: "FARP" } as Record<UnitCat, string>,
@@ -49,7 +52,8 @@ export const MAP_TX = {
 };
 const ORDER: MEl["t"][] = ["target", "threat", "asset", "bull", "point", "hold", "line", "area", "airway", "note"];
 
-type Got = { map?: OpMap; coal: string | null; flight: string | null; all: boolean };
+type TgtFlight = { key: string; label: string; coal: string; aircraft: string; task: string; dyn: boolean };
+type Got = { map?: OpMap; coal: string | null; flight: string | null; all: boolean; tgts?: Tgt[]; flights?: TgtFlight[]; tgtMay?: { flights: string[]; kind: "ed" | "cmd" | "pilot" | null; mine: string | null } };
 export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const L = MAP_TX[lang];
   const T = theatreOf(ev.theatre);
@@ -63,6 +67,10 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [show, setShow] = useState<Show>(SHOW_ALL);
   const [showPrev, setShowPrev] = useState(true);
   const [fold, setFold] = useState<Record<string, boolean>>({});
+  // "Assegna target" (Tommy 19/12): the flights ticked by the editor/Commander, the pilot's confirmation.
+  const [pick, setPick] = useState<string[] | null>(null);
+  const [ask, setAsk] = useState(false);
+  const [tgErr, setTgErr] = useState("");
   const key = `527th-mapview-${ev.id}`;
   const [own, setOwn] = useState<MapView | null>(null);
   useEffect(() => { try { const v = localStorage.getItem(key); if (v) setOwn(JSON.parse(v)); } catch {} }, [key]);
@@ -87,6 +95,15 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const prevFree = prev.filter((x) => !taken.has(x.id));
   const viewer: Coal = (got?.coal === "red" || got?.coal === "blue" ? got.coal : ev.op?.coals[0]) ?? "blue";
   const points: MapPoint[] = showPrev && show.cats.intel !== false ? prevFree.filter((x) => !mineOff.includes(`intel:${x.id}`)).map((x) => ({ id: `intel:${x.id}`, lat: x.lat!, lon: x.lon!, label: x.what || x.type, color: intelColor(x), approx: x.approx, state: x.state })) : [];
+  useEffect(() => { setPick(null); setAsk(false); setTgErr(""); }, [sel]);
+  const sendTgt = async (body: Record<string, unknown>) => {
+    setTgErr("");
+    const r = await fetch("/api/zone/intel-map", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: ev.id, ...body }) }).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => null) : null;
+    if (!j) { setTgErr(L.tg.err); return; }
+    setGot((g) => (g ? { ...g, tgts: j.tgts, flights: j.flights, tgtMay: j.tgtMay } : g)); setPick(null); setAsk(false);
+    window.dispatchEvent(new Event("527th-tgt"));
+  };
   if (!T) return <p className="meta">{L.none}</p>;
   if (!map) return <p className="meta">{got ? L.none : L.loading}</p>;
   const overlay = overlayFor(T, lay, map, view, show, els.filter((e) => !mineOff.includes(e.id)), sel, false, viewer);
@@ -98,6 +115,27 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const flightName = (id?: string) => { const f = ev.op?.fixed.find((x) => x.id === id); return f ? `${f.name} ${f.number}` : ""; };
   const title = (e: MEl) => e.t === "target" ? `${e.group}${e.el}${e.name ? ` · ${e.name}` : ""}` : e.t === "threat" ? unitName(e) : e.t === "asset" ? (e.name || e.callsign || e.type || e.cls || "") : e.t === "note" ? e.text.split("\n")[0] : e.t === "bull" ? (e.name && !/^bullseye$/i.test(e.name) ? `Bullseye «${e.name}»` : "Bullseye") : e.t === "airway" ? e.des : e.name || (e.t === "line" ? L.ln[e.style] : e.t === "hold" ? `Holding${e.alt ? ` · ${e.alt}` : ""}` : L.t[e.t]);
   const baseName = (b: string) => { if (b.startsWith("el:")) { const x = map.els.find((q) => q.id === b.slice(3)); return x ? title(x) : "—"; } return lay?.af[b]?.icao || b; };
+  // The button and the flights an element is the target of; the editor/Commander ticks flights, a pilot confirms for his own.
+  const tgtBox = (e: MEl) => {
+    const may = got?.tgtMay, mineTg = (got?.tgts ?? []).filter((x) => x.el === e.id), fl = got?.flights ?? [];
+    const lab = (k: string) => fl.find((f) => f.key === k)?.label ?? "";
+    const mine = may?.mine ? mineTg.find((x) => x.flight === may.mine) : undefined;
+    const staff = may?.kind === "ed" || may?.kind === "cmd";
+    return <div className="tg-box">
+      {mineTg.length > 0 && <p className="meta">{L.tg.of}: <b>{mineTg.map((x) => lab(x.flight)).filter(Boolean).join(", ")}</b></p>}
+      {staff && may!.flights.length > 0 && <div className="tg-row"><button type="button" className="btn s" onClick={() => setPick(pick ? null : mineTg.map((x) => x.flight))}>⌖ {L.tg.btn}</button>
+        {pick && <div className="tg-dd"><p className="mm-ddh">{L.tg.to}</p>
+          {fl.filter((f) => may!.flights.includes(f.key)).map((f) => <label key={f.key}><input type="checkbox" checked={pick.includes(f.key)} onChange={(x) => setPick(x.target.checked ? [...pick, f.key] : pick.filter((k) => k !== f.key))} /> <b>{f.label}</b><small>{[f.aircraft, f.task, f.dyn ? L.tg.dyn : ""].filter(Boolean).join(" · ")}</small></label>)}
+          <div className="tg-act"><button type="button" className="btn s o" onClick={() => setPick(null)}>{L.tg.cancel}</button><button type="button" className="btn s" onClick={() => sendTgt({ el: e.id, name: title(e), flights: pick })}>{L.tg.ok}</button></div></div>}</div>}
+      {!staff && may?.kind === "pilot" && may.mine && (mine
+        ? mine.kind === "pilot" && <div className="tg-row"><button type="button" className="btn s o" onClick={() => sendTgt({ el: e.id, name: title(e), on: false })}>{L.tg.off}</button></div>
+        : <div className="tg-row"><button type="button" className="btn s" onClick={() => setAsk(true)}>⌖ {L.tg.btn}</button></div>)}
+      {tgErr && <p className="meta err">{tgErr}</p>}
+      {ask && may?.mine && <div className="opmodal" style={{ zIndex: 1300 }} role="dialog" aria-modal onClick={(x) => x.target === x.currentTarget && setAsk(false)}>
+        <div className="opmodal-box"><h3>{L.tg.title}</h3><p>{fillAsk(L.tg.ask, title(e), lab(may.mine))}</p>
+          <div className="tg-act"><button type="button" className="btn s o" onClick={() => setAsk(false)}>{L.tg.cancel}</button><button type="button" className="btn s" onClick={() => sendTgt({ el: e.id, name: title(e), on: true })}>{L.tg.yes}</button></div></div></div>}
+    </div>;
+  };
   const cats = FCATS.filter((k) => map.els.some((e) => fcatOf(e) === k) || (k === "intel" && prevFree.length > 0));
   const subs = [...new Set(map.els.flatMap((e) => (e.t === "threat" && fcatOf(e) === "ground" ? [catOf(e)] : [])))];
   return (
@@ -119,7 +157,8 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
               {s.t === "asset" && <p className="meta">{assetLines(s).slice(1).join(" · ")}</p>}
               {s.t === "note" && <p>{s.text}</p>}
               {s.flight && <p className="meta">{L.flight}: {flightName(s.flight)}</p>}
-              {s.src && <p className="meta">📄 {s.src}</p>}</>}
+              {s.src && <p className="meta">📄 {s.src}</p>}
+              {(s.t === "target" || s.t === "threat" || s.t === "asset") && tgtBox(s)}</>}
             {p && <><header><b>{p.what || p.type}</b></header><p className="coord">{formatCoord({ lat: p.lat!, lon: p.lon! }, fmt)}</p><p className="meta">{L.prevBy.replace("{d}", String(p.day)).replace("{b}", p.byName)}{p.photos?.length ? ` · ${L.photos.replace("{n}", String(p.photos.length))}` : ""}</p>{p.desc && <p>{p.desc}</p>}</>}
           </div>}
         </div>
@@ -178,6 +217,12 @@ export function viewMenus({ L, view, setView, show, setShow, cats, subs, menu, s
     {foot}
   </div> : null;
   return { chips, under };
+}
+
+/** The question of the confirmation with the element and the flight in bold. */
+function fillAsk(t: string, x: string, f: string) {
+  const parts = t.split(/(\{x\}|\{f\})/);
+  return parts.map((p, i) => (p === "{x}" ? <b key={i}>{x}</b> : p === "{f}" ? <b key={i}>{f}</b> : p));
 }
 
 /** Eye beside an element of a list (Tommy 19/12): open = shown, crossed out = hidden. */
