@@ -11,19 +11,39 @@
 
 import { AIRBASE_DATA } from "./airbases-data.ts";
 import { RUNWAY_DATA } from "./runways-data.ts";
-import { RUNWAY_AIM } from "./runways-aim.ts";
+import { RUNWAY_AIM, RUNWAY_NEW } from "./runways-aim.ts";
+import { RUNWAY_DCS } from "./runways-dcs.ts";
 import { aimCentre } from "./runway-marks.ts";
 
 export type Runway = { map: string; ab: string; name: string; thr: { x: number; z: number }; hdg: number; len: number; wid: number; lat?: number; lon?: number; aim?: number; tdz?: number };
 
 export const runwayKey = (r: Pick<Runway, "map" | "ab" | "name">) => `${r.map}|${r.ab}|${r.name}`;
 
-export const RUNWAYS: Runway[] = RUNWAY_DATA.map(([map, ab, name, x, z, hdg, len, wid, lat, lon]) => {
+/** The table's runway on DCS's own axis (Tommy 19/12, Runway Export): the real runway projected into DCS can be some
+ *  metres off the one DCS draws (Incirlik 23: ~9 m), and the centreline must be DCS's. The DCS runway that runs within
+ *  4° of the course and 60 m of the threshold: the threshold slides onto its line (same distance along it), the course
+ *  becomes its course. Without an export for that map the table stays as it is. */
+function onDcsAxis(map: string, x: number, z: number, hdg: number): { x: number; z: number; hdg: number } {
+  for (const [m, , ax, az, bx, bz] of RUNWAY_DCS) {
+    if (m !== map) continue;
+    let c = (Math.atan2(bz - az, bx - ax) * 180) / Math.PI;
+    const d = (((hdg - c) % 360) + 540) % 360 - 180;
+    if (Math.abs(d) > 176) c += 180; else if (Math.abs(d) > 4) continue;
+    const h = (c * Math.PI) / 180, ux = Math.cos(h), uz = Math.sin(h);
+    const along = (x - ax) * ux + (z - az) * uz, cross = (z - az) * ux - (x - ax) * uz;
+    if (Math.abs(cross) > 60) continue;
+    return { x: ax + along * ux, z: az + along * uz, hdg: Math.round((((c % 360) + 360) % 360) * 100) / 100 };
+  }
+  return { x, z, hdg };
+}
+
+export const RUNWAYS: Runway[] = RUNWAY_DATA.map(([map, ab, name, x0, z0, hdg0, len, wid, lat, lon]) => {
+  const { x, z, hdg } = onDcsAxis(map, x0, z0, hdg0);
   const r: Runway = { map, ab, name, thr: { x, z }, hdg, len, wid, lat, lon };
   const m = RUNWAY_AIM[runwayKey(r)];
   if (m) Object.assign(r, m);
   return r;
-});
+}).concat(RUNWAY_NEW);
 
 /** Centre of the aiming point from the threshold: measured (r.aim = start of its stripes) or the
  *  one of the runway's length class (runway-marks.ts, Tommy 9/12: on the 150 m steps, 450 m on long runways). */

@@ -31,10 +31,14 @@ export function CircuitView({ land, rw, P, editor, event, sortie, onFclp, lang }
   };
   const first = c.brk ?? c.abeam;
   // top-down: along (x) and cross (y), same scale
-  const W = 1140, H = 300, minA = Math.min(...c.pts.map((p) => p.a), -S.roll[1] * NM - 300), maxA = Math.max(rw.len, ...c.pts.map((p) => p.a)) + 300;
-  const maxC = Math.max(S.abeam[1] * NM, ...c.pts.map((p) => Math.abs(p.c))) + 300;
+  // framed on the circuit only, from 5 s before the initial (Tommy 19/12, as on the carrier): what came before is cut off
+  const tv = (c.init ?? first).t - (c.brk ? 5 : 10), vis = c.pts.filter((p) => p.t >= tv);
+  const W = 1140, H = 300, minA = Math.min(...vis.map((p) => p.a), -S.roll[1] * NM - 300), maxA = Math.max(rw.len, ...vis.map((p) => p.a)) + 300;
+  const maxC = Math.max(S.abeam[1] * NM, ...vis.map((p) => Math.abs(p.c))) + 300;
   // Left-hand circuits above the runway, right-hand ones below it (Tommy 16/12/2026): drawn on their real side.
-  const side = (c.dw.c === 0 ? -1 : Math.sign(c.pts.find((p) => Math.abs(p.c) > 800)?.c ?? -1)) < 0 ? 1 : -1;
+  // The side comes from the downwind (abeam point), not from the first point far from the axis: that can be the
+  // approach before the initial, on the other side (Tommy 19/12, right-hand circuit drawn as left-hand).
+  const side = (Math.sign(c.abeam.c) || -1) < 0 ? 1 : -1;
   const sc = Math.min((W - 60) / (maxA - minA), (H - 50) / (maxC + 300));
   const X = (a: number) => q(30 + (a - minA) * sc), Y = (v: number) => q(side > 0 ? H - 40 - (v + 300) * sc : 40 + (300 - v) * sc);   // v: metres to the left of the runway
   const std = (() => { // the standard racetrack, dashed
@@ -59,13 +63,13 @@ export function CircuitView({ land, rw, P, editor, event, sortie, onFclp, lang }
       {editor && <label className="meta" style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", margin: "26px 2px 0" }}><input type="checkbox" checked={c.fam === "navy"} disabled={busy} onChange={(e) => setFclp(e.target.checked)} />{it ? "Training portaerei (FCLP): voto sul field break della Marina" : "Carrier training (FCLP): graded on the Navy field break"}</label>}
       <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "14px 2px 4px" }}>
         <span style={{ width: 40, height: 40, borderRadius: "50%", background: rb, color: rf, display: "grid", placeItems: "center", font: "700 20px var(--display)" }}>{c.grade}</span>
-        <span className="meta">{it ? `Voto del circuito ${c.grade}, a parte da quello dell'atterraggio. Standard ${N.it}: si cambia in Standard e parametri.${c.nobreak ? " Entrato in sottovento senza break: votati solo i punti fatti." : ""}` : `Circuit grade ${c.grade}, apart from the landing's. Standard: ${N.en}, editable in Standards and parameters.${c.nobreak ? " Downwind entered without a break: only the points flown are graded." : ""}`}</span>
+        <span className="meta">{it ? `Voto del circuito ${c.grade}, a parte da quello dell'atterraggio. Standard ${N.it}: si cambia in Standard e parametri.${c.nobreak ? " Entrato in sottovento senza break: votati solo i punti fatti." : ""}${land.cpos && land.cpos > 1 ? ` Numero ${land.cpos} nell'overhead in formazione: il punto della break non è votato.` : ""}` : `Circuit grade ${c.grade}, apart from the landing's. Standard: ${N.en}, editable in Standards and parameters.${c.nobreak ? " Downwind entered without a break: only the points flown are graded." : ""}${land.cpos && land.cpos > 1 ? ` Number ${land.cpos} in a formation overhead: the break point is not graded.` : ""}`}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%">
         <rect x={0} y={0} width={W} height={H} fill="#22271f" />
         <rect x={X(0)} y={Y(25)} width={rw.len * sc} height={Math.max(4, 50 * sc)} fill="#3b3d44" stroke="#fff" strokeWidth={0.6} />
         <polyline points={std} fill="none" stroke="#6fd897" strokeDasharray="6 5" strokeWidth={1.4} opacity={0.8} />
-        <polyline points={c.pts.map((p) => `${X(p.a)},${Y(-p.c)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2.2} />
+        <polyline points={vis.map((p) => `${X(p.a)},${Y(-p.c)}`).join(" ")} fill="none" stroke="#ec1b30" strokeWidth={2.2} />
         {marks.map(([p, n]) => <g key={n}><circle cx={X(p.a)} cy={Y(-p.c)} r={4} fill="#fff" /><text x={X(p.a) + 7} y={Y(-p.c) - 7} fill="#fff" fontSize={11.5}>{n} · {Math.round(p.h)} ft · {Math.round(p.kt)} kt</text></g>)}
         <text x={W - 10} y={H - 10} fill="#9a9ea6" fontSize={10.5} textAnchor="end">{it ? "tratteggio verde = circuito standard · rosso = il tuo" : "green dashes = standard circuit · red = yours"}</text>
       </svg>

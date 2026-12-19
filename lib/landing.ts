@@ -24,7 +24,8 @@ import { num, range, type Params } from "./stats-params.ts";
 import { runwayFor, aimDist, onAxis, type Runway } from "./runways.ts";
 import { stdOf } from "./landing-std.ts";
 import { rwClass } from "./runway-marks.ts";
-import { readHeli, heliApproach, slideLevel, type HeliLanding } from "./heli.ts";
+import { readCircuit } from "./circuit.ts";
+import { readHeli, heliApproach, slideLevel, relTo, type HeliLanding } from "./heli.ts";
 export { LANDING_STD, stdOf, type LandingStd } from "./landing-std.ts";
 
 const FT = 3.28084, KT = 1.943844, NM = 1852;
@@ -50,10 +51,14 @@ export type RunwayLanding = {
   axis?: number; u?: number; v?: number; /** Where (lat, lon): picks the map's runways. */ ll?: [number, number];
   rw?: OnRunway;
   path?: ApproachPt[];
+  /** Landed in formation (Tommy 19/12): with whom, and the centre of its own half of the runway (m, > 0 = right). */
+  form?: { with: string; c: number };
   /** Go-arounds before this landing (times, epoch ms). */
   ga?: number[];
   /** Grade given by hand (editor and admins): replaces the automatic one. */
   over?: { pts: number; by: string; at: string };
+  /** Overhead in formation (Tommy 19/12): place in the break order (1 = the lead); the wingmen's break point isn't graded. */
+  cpos?: number;
   /** Carrier practice (FCLP), ticked by hand: the circuit is graded on the Navy field break (Tommy 9/12). */
   fclp?: boolean;
   /** Helicopters (Tommy 11/12): hover, slide and attitude at the contact (lib/heli.ts). */
@@ -75,7 +80,39 @@ export function sunElevation(lat: number, lon: number, ms: number) {
 }
 
 type Ctx = { epoch: (t: number) => number; latLon: (x: number, y: number) => [number, number]; P: Params; /** A helicopter: contact after the hover, not where the descent stops. */ helo?: boolean;
-  /** Read nothing after this time: the next take-off of the same aircraft (helicopter hops). */ until?: number };
+  /** Read nothing after this time: the next take-off of the same aircraft (helicopter hops). */ until?: number;
+  /** A helicopter landing on a ship (Tommy 19/12): movements and speeds relative to its deck. */ ship?: Obj;
+  /** Ground elevation (m) at a point, from where the aircraft of the file taxied (see groundMap). */ groundZ?: (x: number, y: number) => number | undefined };
+
+/** Ground elevation from the file itself (Tommy 19/12, Broken Spear at Incirlik): without AGL the contact is read on the
+ *  altitude, and on a sloping runway the rollout ends metres lower than the touchdown (BlueRaven: 60 m at the contact,
+ *  56 m at the stop), so the contact was found at the end of the rollout. Every aircraft below 40 kt is on the ground:
+ *  their samples (taxiways, line-up, end of the rollouts) give the elevation, the nearest ones weighted by distance. */
+export function groundMap(objs: Iterable<Obj>): (x: number, y: number) => number | undefined {
+  const C = 100, cells = new Map<string, [number, number, number][]>();
+  for (const o of objs) {
+    if (o.kind !== "plane") continue;
+    for (let i = 1; i < o.t.length; i += 2) {
+      const dt = o.t[i] - o.t[i - 1]; if (dt <= 0) continue;
+      if (Math.hypot(o.x[i] - o.x[i - 1], o.y[i] - o.y[i - 1]) / dt > 20) continue;   // 40 kt
+      const k = `${Math.floor(o.x[i] / C)},${Math.floor(o.y[i] / C)}`;
+      const a = cells.get(k) ?? []; if (a.length < 40) a.push([o.x[i], o.y[i], o.z[i]]); cells.set(k, a);
+    }
+  }
+  return (x, y) => {
+    const cx = Math.floor(x / C), cy = Math.floor(y / C);
+    for (let r = 1; r <= 15; r++) {
+      const near: [number, number][] = [];
+      for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (const [px, py, pz] of cells.get(`${cx + i},${cy + j}`) ?? []) near.push([Math.hypot(px - x, py - y), pz]);
+      if (near.length >= 6 || (r === 15 && near.length)) {
+        near.sort((a, b) => a[0] - b[0]);
+        let w = 0, z = 0; for (const [d, pz] of near.slice(0, 24)) { const k = 1 / Math.max(20, d) ** 2; w += k; z += k * pz; }
+        return z / w;
+      }
+    }
+    return undefined;
+  };
+}
 
 /** The landing that ends at about tl (the "Landed" time or the stop): undefined if no contact is found. */
 export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): RunwayLanding | undefined {
@@ -86,7 +123,7 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (agl[m][0] <= t) lo = m; else hi = m; } const f = (t - agl[lo][0]) / (agl[hi][0] - agl[lo][0] || 1); return agl[lo][1] + (agl[hi][1] - agl[lo][1]) * f; };
   const useAgl = !!agl && agl.filter(([t]) => t >= o.t[i0] && t <= o.t[i1]).length > 10;
   // Height of the wheels: AGL if the file has it, else the altitude.
-  const H = (i: number) => (useAgl ? aglAt(o.t[i]) : o.z[i]);
+  const H = (i: number) => (useAgl ? aglAt(o.t[i]) : o.z[i] - (c.groundZ?.(o.x[i], o.y[i]) ?? 0));
   // Its value on the ground: the median while rolling (the last 25 s, at taxi speed or rolling out).
   // A helicopter: the low fifth of the last 25 s before to 60 s after (a hover is longer than its rollout).
   const rolling: number[] = [];
@@ -105,6 +142,8 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
   // A helicopter (Tommy 11/12): one grade, on the final landing. The last stretch on the ground;
   // a touch before it counts only as a bounce of the same landing (back down within hHop seconds,
   // a few metres away): a touch on the runway, then a hover taxi to the apron, is graded on the apron.
+  // Horizontal motion of a helicopter on a ship: relative to the deck (same samples, same indices).
+  const g = c.helo && c.ship ? relTo(o, c.ship) : o;
   if (c.helo) {
     const runs: [number, number][] = [];
     for (let i = i0; i <= i1; i++) if (H(i) <= ground + 0.3) { const r = runs[runs.length - 1]; if (r && r[1] === i - 1) r[1] = i; else runs.push([i, i]); }
@@ -112,7 +151,7 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
     while (k > 0 && o.t[runs[k][1]] - o.t[runs[k][0]] < 3 && runs[k][1] < i1) k--;
     if (k >= 0) {
       let st = runs[k][0];
-      while (k > 0 && o.t[st] - o.t[runs[k - 1][1]] <= num(c.P, "hHop") && Math.hypot(o.x[st] - o.x[runs[k - 1][1]], o.y[st] - o.y[runs[k - 1][1]]) < 5) { k--; st = runs[k][0]; }
+      while (k > 0 && o.t[st] - o.t[runs[k - 1][1]] <= num(c.P, "hHop") && Math.hypot(g.x[st] - g.x[runs[k - 1][1]], g.y[st] - g.y[runs[k - 1][1]]) < 5) { k--; st = runs[k][0]; }
       ti = st;
     }
   }
@@ -155,9 +194,9 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
   const elev = o.z[ti] - (useAgl ? H(ti) : 0);
   const path: ApproachPt[] = [];
   for (let tt = Math.max(o.t0, t - 300); tt <= t; tt += 2) {
-    const p = posAt(o, tt); if (!p) continue;
-    const dx = p.x - o.x[ti], dy = p.y - o.y[ti];
-    const w = velAt(o, tt, 2);
+    const p = posAt(g, tt); if (!p) continue;
+    const dx = p.x - g.x[ti], dy = p.y - g.y[ti];
+    const w = velAt(g, tt, 2);
     const pi = idxAt(o, tt), pp = o.pitch && pi >= 0 && isFinite(o.pitch[pi]) ? o.pitch[pi] : NaN;
     const ar = propAt(o, "AOA", tt);
     const a = ar !== undefined ? ar : isFinite(pp) ? pp - deg(Math.atan2(w.vz, w.gs)) : null;
@@ -183,7 +222,7 @@ export function readLanding(o: Obj, tl: number, c: Ctx, carrier: boolean): Runwa
   const gRec = !!o.props.VerticalGForce, gTd = Math.max(...[-0.4, -0.2, 0, 0.2, 0.4].map((dt) => gAt(o, t + dt, 0.5)).filter((x) => isFinite(x)), 1);
   const out: RunwayLanding = { at: c.epoch(t), fpm, g: Math.round(gTd * 100) / 100, gEst: !gRec, carrier, aoa: aoa === null ? null : r1(aoa), aoaRec: aRec !== undefined || undefined, pitch: pitch === null ? null : r1(pitch), drift: drift === null ? null : r1(drift),
     kt: Math.round(v.gs * KT), bounce, night: sunElevation(lat, lon, c.epoch(t)) < -6, axis: Math.round(axis * 10) / 10, path, ga: ga.length ? ga : undefined };
-  if (c.helo) out.hl = readHeli(o, ti, (i) => H(i) - ground, c.P);
+  if (c.helo) out.hl = readHeli(g, ti, (i) => H(i) - ground, c.P);
   if (u !== undefined && isFinite(u) && vv !== undefined && isFinite(vv)) { out.u = Math.round(u); out.v = Math.round(vv); }
   if (isFinite(lat) && isFinite(lon)) out.ll = [Math.round(lat * 1e4) / 1e4, Math.round(lon * 1e4) / 1e4];
   const rw = locate(out);
@@ -279,6 +318,48 @@ export function approachRef(l: RunwayLanding) {
   return { gpi: 0, loc: 3000, offset: 0, thr: undefined as number | undefined };
 }
 
+/** Formation landings (Tommy 19/12): two aircraft on the same runway, contacts within ldFormS seconds (6) and ldFormM metres (300)
+ *  along it (Broken Spear: Spin and BlueRaven 4 s and 1 m apart; the interval landings are 15 s and 1.3 km apart or more).
+ *  Each gets the other's name and the centre of its own half: the one further left takes the left half. Copies, the stored
+ *  sorties are not changed, so the Tacview already loaded are read the same way. */
+/** Greatest distance (m) between two aircraft landing on the same runway in the last minute before the first contact
+ *  (Tommy 19/12: what makes a formation is flying close, not only touching down close in time). From the stored
+ *  paths: one point every 2 s back from the contact, along and across the runway. Infinity without the paths. */
+function apart(a: RunwayLanding, ra: OnRunway, b: RunwayLanding, rb: OnRunway): number {
+  const pa = a.path ?? [], pb = b.path ?? []; if (!pa.length || !pb.length) return Infinity;
+  const at = (l: RunwayLanding, p: ApproachPt[], r: OnRunway, ms: number) => { const k = p.length - 1 - Math.round((l.at - ms) / 2000); const q = p[k]; return k >= 0 && k < p.length ? [r.along + q[0], r.cross + q[1]] : undefined; };
+  const t1 = Math.min(a.at, b.at); let mx = 0, n = 0;
+  for (let ms = t1 - 60_000; ms <= t1; ms += 2000) { const A = at(a, pa, ra, ms), B = at(b, pb, rb, ms); if (!A || !B) continue; mx = Math.max(mx, Math.hypot(A[0] - B[0], A[1] - B[1])); n++; }
+  return n >= 10 ? mx : Infinity;
+}
+
+export function markFormations<T extends { pilot: string; land?: RunwayLanding }>(ss: T[], P: Params): T[] {
+  const on = ss.map((s) => (s.land && !s.land.carrier && !s.land.hl ? runwayOf(s.land) : undefined));
+  const out = ss.map((s, i) => {
+    const r = on[i]; if (!r || !s.land) return s;
+    let best = -1, bd = Infinity;
+    ss.forEach((x, j) => { const q = on[j]; if (j === i || !q || !x.land || q.ab !== r.ab || q.name !== r.name || x.pilot === s.pilot) return;
+      const dt = Math.abs(x.land.at - s.land!.at) / 1000;
+      if (dt <= num(P, "ldFormS") && dt < bd && apart(s.land!, r, x.land, q) <= num(P, "ldFormM")) { bd = dt; best = j; } });
+    if (best < 0) return s;
+    const q = on[best]!, half = r.wid / 2;
+    return { ...s, land: { ...s.land, form: { with: ss[best].pilot, c: (r.cross <= q.cross ? -1 : 1) * half / 2 } } };
+  });
+  // Overhead in formation (Tommy 19/12): breaks on the same runway, each within ldCuFormS seconds of the one before,
+  // are one formation; the lead breaks first, the wingmen later by design, so only the lead's break point is graded.
+  const brk = out.map((s, i) => { const r = on[i], l = s.land; if (!r || !l) return undefined;
+    const c = readCircuit(l, P, r); return c?.brk ? { i, rw: `${r.ab}|${r.name}`, t: l.at - (c.td.t - c.brk.t) * 1000 } : undefined; })
+    .filter((x): x is { i: number; rw: string; t: number } => !!x).sort((a, b) => a.t - b.t);
+  const gap = num(P, "ldCuFormS") * 1000;
+  for (const rw of new Set(brk.map((b) => b.rw))) {
+    let grp: typeof brk = [];
+    const flush = () => { if (grp.length > 1) grp.forEach((b, k) => { out[b.i] = { ...out[b.i], land: { ...out[b.i].land!, cpos: k + 1 } }; }); grp = []; };
+    for (const b of brk.filter((x) => x.rw === rw)) { if (grp.length && b.t - grp[grp.length - 1].t > gap) flush(); grp.push(b); }
+    flush();
+  }
+  return out;
+}
+
 export function gradeLanding(l: RunwayLanding, ac: string, P: Params, end?: string): LandingGrade {
   const W = windows(ac, P);
   const slight = num(P, "ldSlight"), far = num(P, "ldFar");
@@ -308,7 +389,9 @@ export function gradeLanding(l: RunwayLanding, ac: string, P: Params, end?: stri
     if (zone === "off" || Math.abs(r.cross) > half) { off = true; zone = "off"; }
     long = zone === "L";
     add("point", zone === "ok" ? 0 : zone === "short1" || zone === "long1" ? 1 : 2, r.along);
-    const [a, b] = range(P, "ldCl"); const pc = (Math.abs(r.cross) / half) * 100;
+    // In formation (Tommy 19/12) there is no line to follow: bands ×ldFormX, from the centre of its own half.
+    const fx = l.form ? num(P, "ldFormX") : 1;
+    const [a0, b0] = range(P, "ldCl"), a = a0 * fx, b = b0 * fx; const pc = (Math.abs(r.cross - (l.form?.c ?? 0)) / half) * 100;
     add("cl", pc <= a ? 0 : pc <= b ? 1 : 2, r.cross);
   }
   // Stability in the last mile: the largest deviation in dots, on the final only, and only
@@ -319,7 +402,8 @@ export function gradeLanding(l: RunwayLanding, ac: string, P: Params, end?: stri
     for (const p of finalLeg(l.path)) { const d = ref.gpi - p[0]; if (d > NM || d < 150) continue; const x = dotsAt(p, ref); gs = Math.max(gs, Math.abs(x.gs)); loc = Math.max(loc, Math.abs(x.loc)); n++; }
     if (n >= 3) { const [a, b] = range(P, "ldDots"); add("gs", gs <= a ? 0 : gs <= b ? 1 : 2, r1(gs)); add("loc", loc <= a ? 0 : loc <= b ? 1 : 2, r1(loc)); }
   }
-  const big = !!l.bounce;
+  // re-checked against the current limits: a bounce stored under older ones (1 s) may no longer count (Tommy 19/12: 1,5 s)
+  const big = !!l.bounce && (l.bounce.h > num(P, "ldBounceM") || l.bounce.s > num(P, "ldBounceS"));
   if (big) items.push({ k: "bounce", level: 2, minus: num(P, "ldBounce"), v: l.bounce!.h });
   let pts = Math.max(1, Math.round(5 - items.reduce((a, x) => a + x.minus, 0)));
   if (off) pts = 1;
@@ -348,7 +432,8 @@ function gradeHeli(l: RunwayLanding, h: HeliLanding, rate: [number, number], P: 
   const ap = l.path?.length ? heliApproach(l.path, P) : undefined;
   if (ap?.dev !== undefined) add("ang", lv(ap.dev, range(P, "hAng")), ap.dev);
   if (ap && ap.pts.length >= 4) { const [a, b] = range(P, "hAcc"); add("acc", ap.acc <= a ? 0 : ap.acc <= b ? 1 : 2, ap.acc); }
-  const big = !!l.bounce;
+  // re-checked against the current limits: a bounce stored under older ones (1 s) may no longer count (Tommy 19/12: 1,5 s)
+  const big = !!l.bounce && (l.bounce.h > num(P, "ldBounceM") || l.bounce.s > num(P, "ldBounceS"));
   if (big) items.push({ k: "bounce", level: 2, minus: num(P, "ldBounce"), v: l.bounce!.h });
   let pts = Math.max(1, Math.round(5 - items.reduce((a, x) => a + x.minus, 0)));
   if (crash) pts = 0;

@@ -307,11 +307,14 @@ export function RunwayView({ land, rw, P, lang }: { land: RunwayLanding; rw: OnR
       {tdz <= Z1 && <text x={X(tdz)} y={Y(half) + 18} fill="#fff" fontSize={10.5} textAnchor="middle">{W0.tdzE} · {tdz} m</text>}
       {pts.length > 1 && <polyline points={pts.join(" ")} fill="none" stroke={C.red} strokeWidth={2} />}
       <circle cx={tdX} cy={tdY} r={5} fill="none" stroke="#fff" strokeWidth={1.8} /><circle cx={tdX} cy={tdY} r={1.6} fill="#fff" />
-      <text x={Math.min(W - 20, Math.max(20, tdX))} y={Y(half) + 36} fill="#fff" fontSize={11.5} textAnchor={tdX > W - 360 ? "end" : tdX < 360 ? "start" : "middle"}>{W0.contact} · {rw.along.toLocaleString(loc)} m {W0.fromThr} ({d >= 0 ? "+" : "−"}{Math.abs(d)} m {W0.fromAim}) · {W0[zone]} · {Math.round(Math.abs(rw.cross) * FT)} ft {rw.cross < 0 ? W0.left : W0.right}</text>
+      <text x={Math.min(W - 20, Math.max(20, tdX))} y={Y(half) + 36} fill="#fff" fontSize={11.5} textAnchor={tdX > W - 360 ? "end" : tdX < 360 ? "start" : "middle"}>{W0.contact} · {rw.along.toLocaleString(loc)} m {W0.fromThr} ({d >= 0 ? "+" : "−"}{Math.abs(d)} m {W0.fromAim}) · {W0[zone]} · {Math.round(Math.abs(rw.cross) * FT)} ft {rw.cross < 0 ? W0.left : W0.right}{land.form && <tspan fill={FORM_C} fontWeight={700}> · {lang === "en" ? "Formation landing with" : "In formazione con"} {land.form.with}</tspan>}</text>
       {[0, 150, 300, 450, 600, 750, 900, 1050, 1200, 1500, 2000, 2500, 3000].filter((a) => a <= Z1).map((a) => <text key={a} x={X(a)} y={H - 6} fill={C.mute} fontSize={10} textAnchor="middle">{a} m</text>)}
     </svg>
   );
 }
+
+/** Formation landing (Tommy 19/12). */
+const FORM_C = "#5ec8ff";
 
 /** The opposite end's number: heading + 180°, L and R swapped (31L → 13R). */
 export function oppName(n: string) {
