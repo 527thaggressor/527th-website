@@ -316,6 +316,8 @@ export function drawEls(els: MEl[], c: Ctx, vbw: number, linkAt?: (id: string) =
         const n = e.units?.reduce((t, u) => t + u.n, 0) ?? 1;
         h += `<g transform="translate(${x} ${y}) scale(${S})">${groundSym(cat, aff, uc, lk)}${n > 1 ? plusMark(aff === "f" ? 15 : 12, aff === "f" ? 10 : 12) : ""}${st === "unconfirmed" ? txt(aff === "f" ? 19 : 16, -8, "?", uc, 12, "start") : ""}`
           + `${text ? txt(0, aff === "f" ? -14 : -19, unitLabel(e, ths[0]), uc, 11) + (e.showName && e.miz ? txt(0, aff === "f" ? 24 : 29, e.miz, "#dfe3e8", 9.5, "middle", 500) : "") : ""}</g>`;
+        // a group: its units in a box when the mouse is over it or it is selected, like the fleets (Tommy 19/12)
+        if (text && n > 1 && e.units) { const box = infoBox(x + 20 * S, y + 6 * S, s, [`${unitLabel(e, ths[0])} · ${n} unità`, ...e.units.slice(0, 6).map((u) => `${UNIT_LABEL[u.type] || u.type} × ${u.n}`)], uc).svg; h += on ? box : `<g class="ib-f">${box}</g>`; }
         break; }
       case "asset": {
         if (merged.has(e.id)) break;
