@@ -640,7 +640,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     <datalist id="op-members">{members.map((m) => <option key={m.id} value={m.name}>{m.modex}</option>)}</datalist>
     {!!sa.users?.length && <ul className="opfiles">{sa.users.map((u) => <li key={u} className="opfile"><span className="nm">👁 {members.find((m) => m.id === u)?.name ?? u}</span><button type="button" className="x" aria-label={w.remove} onClick={() => setSa({ users: sa.users!.filter((x) => x !== u) })}>×</button></li>)}</ul>}
   </div>;
-  const stepIntel = <IntelEditor lang={lang} theatre={d.theatre} coals={d.coals} flights={d.fixed} value={d.map} onChange={(map) => set({ map })} restricted={restricted} />;
+  const stepIntel = <IntelEditor lang={lang} theatre={d.theatre} coals={d.coals} flights={d.fixed} value={d.map} onChange={(map) => set({ map })} restricted={restricted} campaign={d.kind === "campaign" && d.campaign.name ? d.campaign : undefined} />;
 
   const briefBox = <>
     <div className="gsec" data-guide="wiz-files/brief">

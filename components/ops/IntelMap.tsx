@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { measure as drawMeasure } from "@/lib/map-draw";
 import type { LL } from "@/lib/intel-map";
+import { hex, palette, reliefFilter, type MapLook } from "@/lib/map-style";
 import type { Lang } from "@/lib/i18n";
 import { formatCoord, toMgrs, type CoordFormat } from "@/lib/coords";
 import { fromDcs, insideMap, toDcs, type Theatre } from "@/lib/dcs-maps";
@@ -16,8 +17,8 @@ type Geo = { land: string; bd: string; ap: [string, number, number][] };
 type VB = { x: number; y: number; w: number; h: number };
 
 const TX = {
-  it: { simple: "Semplice", relief: "Rilievo", ap: "Aeroporti", bd: "Confini", grid: "Griglia", st: { active: "Confermati", unconfirmed: "Non confermati", destroyed: "Distrutti" }, edge: "LIMITE MAPPA DCS", move: "Muovi il mouse sulla mappa", out: "fuori mappa", pick: "Clicca sulla mappa dove si trova, più o meno", home: "Tutta la mappa", zin: "Zoom avanti", zout: "Zoom indietro", lCoord: "Posizione da coordinate", lApprox: "Posizione approssimata", lUnc: "Non confermato", lDes: "Distrutto", lEdge: "Limite mappa DCS", help: "Rotellina o + / − per lo zoom, trascina per spostarti", map: "Mappa Intel", meas: "Misura", radius: "Raggio", mm: { ab: "A→B", drag: "Trascina", fixed: "Fisso" }, mh: { ab: "Clicca il primo punto e il secondo · Esc per togliere", drag: "Tieni premuto sul centro e trascina · Esc per togliere", fixed: "Scrivi il raggio e clicca il centro · Esc per togliere" } },
-  en: { simple: "Plain", relief: "Relief", ap: "Airfields", bd: "Borders", grid: "Grid", st: { active: "Confirmed", unconfirmed: "Unconfirmed", destroyed: "Destroyed" }, edge: "DCS MAP EDGE", move: "Move the mouse over the map", out: "off the map", pick: "Click on the map where it roughly is", home: "Whole map", zin: "Zoom in", zout: "Zoom out", lCoord: "Position from coordinates", lApprox: "Approximate position", lUnc: "Unconfirmed", lDes: "Destroyed", lEdge: "DCS map edge", help: "Wheel or + / − to zoom, drag to move", map: "Intel map", meas: "Measure", radius: "Radius", mm: { ab: "A→B", drag: "Drag", fixed: "Fixed" }, mh: { ab: "Click the first point and the second · Esc to clear", drag: "Hold on the centre and drag · Esc to clear", fixed: "Type the radius and click the centre · Esc to clear" } },
+  it: { simple: "Semplice", relief: "Rilievo", ap: "Aeroporti", bd: "Confini", grid: "Griglia", st: { active: "Confermati", unconfirmed: "Non confermati", destroyed: "Distrutti" }, edge: "LIMITE MAPPA DCS", move: "Muovi il mouse sulla mappa", out: "fuori mappa", pick: "Clicca sulla mappa dove si trova, più o meno", home: "Tutta la mappa", zin: "Zoom avanti", zout: "Zoom indietro", lCoord: "Posizione da coordinate", lApprox: "Posizione approssimata", lUnc: "Non confermato", lDes: "Distrutto", lEdge: "Limite mappa DCS", help: "Rotellina o + / − per lo zoom, trascina per spostarti", map: "Mappa Intel", big: "Espandi", small: "Riduci", meas: "Misura", radius: "Raggio", mm: { ab: "A→B", drag: "Trascina", fixed: "Fisso" }, mh: { ab: "Clicca il primo punto e il secondo · Esc per togliere", drag: "Tieni premuto sul centro e trascina · Esc per togliere", fixed: "Scrivi il raggio e clicca il centro · Esc per togliere" } },
+  en: { simple: "Plain", relief: "Relief", ap: "Airfields", bd: "Borders", grid: "Grid", st: { active: "Confirmed", unconfirmed: "Unconfirmed", destroyed: "Destroyed" }, edge: "DCS MAP EDGE", move: "Move the mouse over the map", out: "off the map", pick: "Click on the map where it roughly is", home: "Whole map", zin: "Zoom in", zout: "Zoom out", lCoord: "Position from coordinates", lApprox: "Approximate position", lUnc: "Unconfirmed", lDes: "Destroyed", lEdge: "DCS map edge", help: "Wheel or + / − to zoom, drag to move", map: "Intel map", big: "Expand", small: "Reduce", meas: "Measure", radius: "Radius", mm: { ab: "A→B", drag: "Drag", fixed: "Fixed" }, mh: { ab: "Click the first point and the second · Esc to clear", drag: "Hold on the centre and drag · Esc to clear", fixed: "Type the radius and click the centre · Esc to clear" } },
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const pad = (v: number, n: number) => String(v).padStart(n, "0");
@@ -37,7 +38,7 @@ export function Diamond({ color, approx, state, size = 16 }: { color: string; ap
 export type Overlay = (px: (lat: number, lon: number) => number[], s: number, vbw: number) => string;
 type Meas = { mode: "" | "ab" | "drag" | "fixed"; a: LL | null; b: LL | null; r: number; done?: boolean };
 
-export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit }: {
+export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit, look, expand }: {
   theatre: Theatre; points: MapPoint[]; selected?: string | null; onSelect?: (id: string | null) => void;
   onPick?: (lat: number, lon: number) => void; pickAt?: [number, number] | null; fmt: CoordFormat; lang: Lang;
   /** Event Intel (8/12): extra layers, first view, more chips, things over the map, no legend / state chips / built-in airfields. */
@@ -52,6 +53,10 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   crosshair?: boolean;
   /** The measuring tool (Tommy 8/12: point to point, radius by dragging, fixed radius). */
   measure?: boolean; tall?: boolean;
+  /** Colours of the base map (19/12: light grey, sand, green, darker with a slider). */
+  look?: MapLook;
+  /** The "Espandi" button (19/12): the map almost full screen, closed with "Riduci" or Esc; full screen on a phone. */
+  expand?: boolean;
 }) {
   const L = TX[lang];
   const svg = useRef<SVGSVGElement>(null), ro = useRef<HTMLDivElement>(null);
@@ -62,9 +67,17 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   const home = (): VB => ({ x: FULL.x - FULL.w * 0.03, y: FULL.y - FULL.h * 0.09, w: FULL.w * 1.06, h: FULL.h * 1.17 });
   const first = (): VB => { if (!start) return home(); const d = toDcs(T, start.lat, start.lon); return { x: d.y / 100 - start.w / 2, y: -d.x / 100 - start.w * 0.3, w: start.w, h: start.w * 0.6 }; };
   const [ms, setMs] = useState<Meas>({ mode: "", a: null, b: null, r: 20 });
-  const st = useRef({ vb: first(), live: null as null | { url: string; v: VB }, seq: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, tiles: new Map<string, Promise<Float32Array | null>>(), land: "", bd: "" });
-  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit });
-  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit };
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    if (!expand) return;
+    const open = () => setBig(true), key = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); };
+    window.addEventListener("527th-intel-expand", open); window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("527th-intel-expand", open); window.removeEventListener("keydown", key); };
+  }, [expand]);
+  useEffect(() => { if (!big) return; const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, [big]);
+  const st = useRef({ vb: first(), live: null as null | { url: string; v: VB }, seq: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, tiles: new Map<string, Promise<Float32Array | null>>(), land: "", bd: "", lk: "" });
+  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look });
+  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look };
 
   useEffect(() => { fetch(`/maps/${T.id}/geo.json`).then((r) => r.json()).then(setGeo).catch(() => {}); }, [T.id]);
   useEffect(() => {
@@ -84,19 +97,22 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     const asp = W / H;
     if (vb.w / vb.h > asp) { const nh = vb.w / asp; vb = { ...vb, y: vb.y - (nh - vb.h) / 2, h: nh }; } else { const nw = vb.h * asp; vb = { ...vb, x: vb.x - (nw - vb.w) / 2, w: nw }; }
     S.vb = vb; el.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-    const s = vb.w / W;
-    let h = `<defs><pattern id="hat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${s})"><path d="M0 0V14" stroke="#000" stroke-opacity=".35" stroke-width="6"/></pattern></defs>`;
-    h += `<rect x="${vb.x - 1e4}" y="${vb.y - 1e4}" width="${vb.w + 2e4}" height="${vb.h + 2e4}" fill="#13243a"/>`;
+    const s = vb.w / W, pal = palette(P.look), lk = JSON.stringify(P.look ?? {});
+    if (S.lk !== lk) { S.lk = lk; if (S.live) { URL.revokeObjectURL(S.live.url); S.live = null; } }
+    const rf = reliefFilter(P.look), ch = ["R", "G", "B"].map((c, i) => `<feFunc${c} type="linear" slope="${rf[i].slope.toFixed(3)}" intercept="${rf[i].intercept.toFixed(3)}"/>`).join("");
+    let h = `<defs><filter id="rlf" color-interpolation-filters="sRGB"><feComponentTransfer>${ch}</feComponentTransfer></filter><pattern id="hat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${s})"><path d="M0 0V14" stroke="#000" stroke-opacity=".35" stroke-width="6"/></pattern></defs>`;
+    h += `<rect x="${vb.x - 1e4}" y="${vb.y - 1e4}" width="${vb.w + 2e4}" height="${vb.h + 2e4}" fill="${hex(pal.sea)}"/>`;
     if (P.lay.r) {
-      const lo = T.relief.lo; h += `<image href="/maps/${T.id}/rilievo.webp" x="${lo.x / 100}" y="${-lo.y / 100}" width="${lo.w / 100}" height="${lo.h / 100}" preserveAspectRatio="none"/>`;
+      const lo = T.relief.lo; h += `<g filter="url(#rlf)"><image href="/maps/${T.id}/rilievo.webp" x="${lo.x / 100}" y="${-lo.y / 100}" width="${lo.w / 100}" height="${lo.h / 100}" preserveAspectRatio="none"/>`;
       const hi = T.relief.hi; if (hi && s <= 4) { const u = hi.ch * hi.res / 100, X0 = hi.x0 / 100, Y0 = -hi.y1 / 100;
         for (const [r, c, w, hh] of hi.tiles) { const x = X0 + c * u, y = Y0 + r * u, Wt = w * hi.res / 100, Ht = hh * hi.res / 100;
           if (x > vb.x + vb.w || x + Wt < vb.x || y > vb.y + vb.h || y + Ht < vb.y) continue;
           h += `<image href="/maps/${T.id}/ril/r${r}c${c}.webp" x="${x}" y="${y}" width="${Wt}" height="${Ht}" preserveAspectRatio="none"/>`; } }
+      h += "</g>";
       if (S.live) h += `<image href="${S.live.url}" x="${S.live.v.x}" y="${S.live.v.y}" width="${S.live.v.w}" height="${S.live.v.h}" preserveAspectRatio="none"/>`;
-    } else h += `<path d="${S.land}" fill="#25272c" stroke="#454952" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
-    if (P.lay.b) h += `<path d="${S.bd}" fill="none" stroke="#868b95" stroke-width="1.2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
-    if (P.lay.g) h += grid(vb, s);
+    } else h += `<path d="${S.land}" fill="${hex(pal.lo)}" stroke="${pal.light ? "#8d939c" : "#454952"}" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    if (P.lay.b) h += `<path d="${S.bd}" fill="none" stroke="${pal.light ? "#5f646d" : "#868b95"}" stroke-width="1.2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
+    if (P.lay.g) h += grid(vb, s, pal.light);
     const out = `M${vb.x - 1e4} ${vb.y - 1e4}h${vb.w + 2e4}v${vb.h + 2e4}h${-(vb.w + 2e4)}Z M${FULL.x} ${FULL.y}v${FULL.h}h${FULL.w}v${-FULL.h}Z`;
     h += `<path d="${out}" fill="#07080a" fill-opacity=".72" fill-rule="evenodd"/><path d="${out}" fill="url(#hat)" fill-rule="evenodd"/>`;
     h += `<rect x="${FULL.x}" y="${FULL.y}" width="${FULL.w}" height="${FULL.h}" fill="none" stroke="#f3b223" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
@@ -115,16 +131,17 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     el.innerHTML = h;
     scheduleLive();
   }
-  function grid(vb: VB, s: number) {
+  function grid(vb: VB, s: number, light = false) {
+    const gl = light ? 'stroke="#000" stroke-opacity=".1"' : 'stroke="#fff" stroke-opacity=".07"', gt = light ? "#4b5059" : "#7f8590";
     const stp = vb.w > 3000 ? 1 : vb.w > 900 ? 0.5 : vb.w > 300 ? 1 / 6 : vb.w > 60 ? 1 / 12 : 1 / 60;
     const lab = (v0: number, isLat: boolean) => { const v = Math.abs(v0); let d = Math.floor(v + 1e-9), m = Math.round((v - d) * 60); if (m === 60) { d++; m = 0; } return `${isLat ? (v0 < 0 ? "S" : "N") : (v0 < 0 ? "W" : "E")}${pad(d, isLat ? 2 : 3)}°${m ? pad(m, 2) + "'" : ""}`; };
     const [la0, lo0] = ll(vb.x, vb.y + vb.h), [la1, lo1] = ll(vb.x + vb.w, vb.y);
     const A0 = Math.max(T.dem.lat[0], Math.min(la0, la1) - 1), A1 = Math.min(T.dem.lat[1], Math.max(la0, la1) + 1), O0 = Math.max(T.dem.lon[0], Math.min(lo0, lo1) - 1), O1 = Math.min(T.dem.lon[1], Math.max(lo0, lo1) + 1);
     const ds = Math.max(stp / 4, 0.02); let g = "";
     for (let lo = Math.ceil(O0 / stp) * stp; lo <= O1; lo += stp) { let d = ""; for (let la = A0; la <= A1 + 1e-9; la += ds) { const [x, y] = px(la, lo); d += (d ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1); }
-      const [tx] = px(ll(vb.x, vb.y + vb.h)[0], lo); g += `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".07" vector-effect="non-scaling-stroke"/><text x="${tx + 3 * s}" y="${vb.y + vb.h - 24 * s}" font-size="${10 * s}" fill="#7f8590" font-family="Chakra Petch,sans-serif">${lab(lo, false)}</text>`; }
+      const [tx] = px(ll(vb.x, vb.y + vb.h)[0], lo); g += `<path d="${d}" fill="none" ${gl} vector-effect="non-scaling-stroke"/><text x="${tx + 3 * s}" y="${vb.y + vb.h - 24 * s}" font-size="${10 * s}" fill="${gt}" font-family="Chakra Petch,sans-serif">${lab(lo, false)}</text>`; }
     for (let la = Math.ceil(A0 / stp) * stp; la <= A1; la += stp) { let d = ""; for (let lo = O0; lo <= O1 + 1e-9; lo += ds) { const [x, y] = px(la, lo); d += (d ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1); }
-      const [, ty] = px(la, ll(vb.x, vb.y)[1]); g += `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".07" vector-effect="non-scaling-stroke"/><text x="${vb.x + 6 * s}" y="${ty - 3 * s}" font-size="${10 * s}" fill="#7f8590" font-family="Chakra Petch,sans-serif">${lab(la, true)}</text>`; }
+      const [, ty] = px(la, ll(vb.x, vb.y)[1]); g += `<path d="${d}" fill="none" ${gl} vector-effect="non-scaling-stroke"/><text x="${vb.x + 6 * s}" y="${ty - 3 * s}" font-size="${10 * s}" fill="${gt}" font-family="Chakra Petch,sans-serif">${lab(la, true)}</text>`; }
     return g;
   }
 
@@ -162,12 +179,13 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
         const ix = Math.floor(fx), iy = Math.floor(fy); fx -= ix; fy -= iy;
         E[y * W + x] = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy; } }
     const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d")!, img = g.createImageData(W, H), d = img.data;
+    const pal = palette(props.current.look), [l0r, l0g, l0b] = pal.lo, [h0r, h0g, h0b] = pal.hi, [sr, sg, sb] = pal.sea;
     const alt = 40 * R, az = 315 * R, sa = Math.sin(alt), ca = Math.cos(alt), ex = Math.max(1.1, Math.min(2.4, mpp / 45)), L4 = Math.log1p(4000);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, e = E[i], o = i * 4; d[o + 3] = 255;
-      if (e <= 0.5) { const t = Math.min(1, -e / 120); d[o] = 19 - 5 * t; d[o + 1] = 36 - 9 * t; d[o + 2] = 58 - 13 * t; continue; }
+      if (e <= 0.5) { const t = 1 - 0.12 * Math.min(1, -e / 120); d[o] = sr * t; d[o + 1] = sg * t; d[o + 2] = sb * t; continue; }
       const gx = (E[y * W + Math.min(W - 1, x + 1)] - E[y * W + Math.max(0, x - 1)]) / (2 * mpp), gy = (E[Math.max(0, y - 1) * W + x] - E[Math.min(H - 1, y + 1) * W + x]) / (2 * mpp);
       const sl = Math.atan(ex * Math.hypot(gx, gy)), as = Math.atan2(-gx, gy), hs = Math.max(0, Math.min(1, sa * Math.cos(sl) + ca * Math.sin(sl) * Math.cos(az - as)));
-      const hh = Math.min(1, Math.log1p(e) / L4), f = 1 + (hs - sa) * 1.5; d[o] = (37 + 25 * hh) * f; d[o + 1] = (39 + 26 * hh) * f; d[o + 2] = (44 + 28 * hh) * f; }
+      const hh = Math.min(1, Math.log1p(e) / L4), f = 1 + (hs - sa) * (pal.light ? 0.6 : 1.5); d[o] = (l0r + (h0r - l0r) * hh) * f; d[o + 1] = (l0g + (h0g - l0g) * hh) * f; d[o + 2] = (l0b + (h0b - l0b) * hh) * f; }
     g.putImageData(img, 0, 0);
     c.toBlob((b) => { if (!b || seq !== S.seq) return; if (S.live) URL.revokeObjectURL(S.live.url); S.live = { url: URL.createObjectURL(b), v }; draw(); clearTimeout(S.timer); }, "image/jpeg", 0.9);
   }
@@ -242,7 +260,8 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
 
   const chip = (on: boolean) => `chip${on ? " on" : ""}`;
   return (
-    <div className="imap">
+    <div className={`imap${big ? " big" : ""}`}>
+      {big && <div className="imapveil" onClick={() => setBig(false)} />}
       <div className={`imapbox${onPick || crosshair || ms.mode ? " pick" : ""}${tall ? " tall" : ""}`}>
         <svg ref={svg} role="img" aria-label={L.map} />
         <div className="imaplay">
@@ -260,7 +279,9 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
           <button type="button" aria-label={L.zin} onClick={() => zoom(0.6)}>+</button>
           <button type="button" aria-label={L.zout} onClick={() => zoom(1.6)}>−</button>
           <button type="button" aria-label={L.home} title={L.home} onClick={() => { st.current.vb = home(); draw(); }}>⌂</button>
+          {expand && <button type="button" aria-label={big ? L.small : L.big} title={big ? L.small : L.big} onClick={() => setBig(!big)}>{big ? "✕" : "⛶"}</button>}
         </div>
+        {big && <button type="button" className="btn s o imapsmall" onClick={() => setBig(false)}>{L.small}</button>}
         {under}{onPick && <div className="imappick">{L.pick}</div>}
         {ms.mode && <div className="imappick">{L.mh[ms.mode]}</div>}
         <div className="imapro" ref={ro}>{L.move}</div>
