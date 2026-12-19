@@ -1201,3 +1201,4 @@ a.mdout{text-decoration:none}
 .mm-eye:hover{color:#fff}.mm-eye.off{color:var(--yel)}
 /* the selected button of a group keeps its whole border (it was covered by the next one) */
 .seg .chip.on{position:relative;z-index:1}
+.ophead h1 .dayl{display:block;font-size:.7em;margin-top:2px}
