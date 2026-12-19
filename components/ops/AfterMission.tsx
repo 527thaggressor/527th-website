@@ -5,7 +5,7 @@
 // who flew with the debrief status of each flight, Bravo Zulu.
 import { DropPick } from "@/components/DropPick";
 import { TacDrop } from "@/components/TacDrop";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { peekPendingTacview, clearPendingTacview } from "@/components/stats/pending";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
@@ -59,7 +59,7 @@ const TX = {
     confirm: "Salva e conferma {n} presenze", confirmed: "Presenze confermate: {n}", confirmedD: "da {by} il {at}. Se cambi qualcosa, conferma di nuovo: le +1 di prima vengono tolte e rimesse, mai contate due volte.",
     reconfirm: "Salva e conferma di nuovo ({n})", undo: "Annulla conferma", undoSure: "Togliere le presenze date con questa missione?",
     notMaster: "Le presenze si confermano quando il database del sito è il riferimento (Pannello admin › Presenze e medaglie › Importa dal foglio).",
-    extraT: "Non iscritti ma in volo", putIn: "— nessun volo —", extraTag: "presente · non iscritto", handTag: "presente senza Tacview",
+    extraT: "Non iscritti ma in volo", putIn: "— nessun volo —", evFlights: "Voli dell'evento", madeG: "Creati dopo la missione", newFl: "+ Nuovo volo…", nfAc: "Velivolo", nfTask: "Task pri.", nfCs: "Callsign", nfCsPh: "Facoltativo, es. Viper 1", nfMake: "Crea il volo", nfCancel: "Annulla", fromTac: "dal Tacview", madeTag: "CREATO DOPO", nfNeed: "Scegli velivolo e task.", extraTag: "presente · non iscritto", handTag: "presente senza Tacview",
     saved: "Salvato.", doneN: "Confermate {n} presenze.", forget: "Mostra di nuovo", testAtt: "Evento di test: le presenze non si confermano (non contano per presenze e medaglie).", excelAtt: "Missione precedente al 15/9/2026: le presenze sono già contate nel foglio Excel, quindi qui non si confermano e non valgono per le medaglie. Le statistiche della missione restano visibili.", excelUndo: "Questa missione era stata confermata prima della regola: annulla la conferma per non contare due volte le stesse presenze.",
   },
   en: {
@@ -83,7 +83,7 @@ const TX = {
     confirm: "Save and confirm {n} attendances", confirmed: "Attendance confirmed: {n}", confirmedD: "by {by} on {at}. If you change something, confirm again: the earlier +1s are removed and given again, never counted twice.",
     reconfirm: "Save and confirm again ({n})", undo: "Undo confirmation", undoSure: "Remove the attendance given with this mission?",
     notMaster: "Attendance is confirmed once the site's database is the reference (Admin panel › Attendance and medals › Import from the sheet).",
-    extraT: "Not signed up but flying", putIn: "— no flight —", extraTag: "present · not signed up", handTag: "present without Tacview",
+    extraT: "Not signed up but flying", putIn: "— no flight —", evFlights: "Event flights", madeG: "Made after the mission", newFl: "+ New flight…", nfAc: "Aircraft", nfTask: "Primary task", nfCs: "Callsign", nfCsPh: "Optional, e.g. Viper 1", nfMake: "Create flight", nfCancel: "Cancel", fromTac: "from the Tacview", madeTag: "MADE AFTER", nfNeed: "Pick an aircraft and a task.", extraTag: "present · not signed up", handTag: "present without Tacview",
     saved: "Saved.", doneN: "{n} attendances confirmed.", forget: "Show again", testAtt: "Test event: attendance can't be confirmed (it doesn't count for attendance and medals).", excelAtt: "Mission before 15/9/2026: attendance is already counted in the Excel sheet, so it isn't confirmed here and doesn't count for medals. The mission statistics stay visible.", excelUndo: "This mission was confirmed before the rule: undo the confirmation so the same attendance isn't counted twice.",
   },
 };
@@ -128,6 +128,8 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const [delBusy, setDelBusy] = useState(false);
   const [statsKey, setStatsKey] = useState(0);
   const [dis, setDis] = useState("");
+  // "+ Nuovo volo…" for a member who flew without signing up (Tommy 19/12).
+  const [nf, setNf] = useState<{ id: string; aircraft: string; task: string; cs: string } | null>(null);
   const pendingRan = useRef(false);
   // "Evento da DKS" (Tommy 8/12): the original Tacview DKS keeps for the op, read like an uploaded one.
   const dksRan = useRef(false);
@@ -151,7 +153,9 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   };
   useEffect(() => { if (me && over) load(); }, [me, over]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!over || ev.cancelled || !me || !d || !st) return null;
-  const flights = [...op.fixed.map((f) => ({ key: f.id, f })), ...st.flights.map((f) => ({ key: f.key, f: { ...f, id: f.key, coal: (f.coal ?? "blue") as "blue" | "red" } }))];
+  const evFlights = [...op.fixed.map((f) => ({ key: f.id, f })), ...st.flights.map((f) => ({ key: f.key, f: { ...f, id: f.key, coal: (f.coal ?? "blue") as "blue" | "red" } }))];
+  const made = Object.entries(tm?.made ?? {}).map(([key, m]) => ({ key, f: { ...(evFlights[0]?.f ?? {}), ...m, id: key, coal: "blue" as "blue" | "red", objective: "" } as (typeof evFlights)[number]["f"] }));
+  const flights = [...evFlights, ...made];
   const deb = (key: string) => d.debriefs.find((x) => x.flight === key);
   const mine = op.debrief ? st.rows.filter((r) => r.id === me.id && r.flight && !r.flight.startsWith("s:") && !deb(r.flight)).map((r) => r.flight!) : [];
   // Who counts as there: Tacview names matched to a member + signed up marked present by hand.
@@ -172,6 +176,15 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     if (confirm) load();
   };
   const setFlight = (id: string, k: string) => { if (!tm) return; const fl = { ...(tm.flights ?? {}) }; if (k) fl[id] = k; else delete fl[id]; postTm({ ...tm, flights: fl }); };
+  // Aircraft this member flew, from the Tacview names matched to them.
+  const acOf = (id: string) => [...new Set((tm?.pilots ?? []).filter((p) => tm?.map[p.name] === id).map((p) => p.aircraft).filter(Boolean))];
+  const makeFlight = () => {
+    if (!tm || !nf || !nf.aircraft || !nf.task.trim()) return;
+    const n = Math.max(0, ...Object.keys(tm.made ?? {}).map((k) => Number(k.slice(2)) || 0)) + 1, key = `m:${n}`;
+    const m = nf.cs.trim().match(/^(.*?)\s*(\d{1,2})?$/), name = m?.[1]?.trim() || nameOf(nf.id), number = Number(m?.[2]) || 1;
+    postTm({ ...tm, made: { ...(tm.made ?? {}), [key]: { name, number, aircraft: nf.aircraft, task: nf.task.trim() } }, flights: { ...(tm.flights ?? {}), [nf.id]: key } });
+    setNf(null);
+  };
   const tagOf = (name: string): keyof L["why"] => {
     const v = tm?.map[name]; if (!v) return "none";
     const s = suggest(name, users(), d.tacnames ?? []);
@@ -348,8 +361,18 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
         {conf && <p className="meta">✓ {L.confirmed.replace("{n}", String(conf.count))} {L.confirmedD.replace("{by}", conf.by).replace("{at}", new Date(conf.at).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { dateStyle: "short", timeStyle: "short" }))}</p>}
         {amsg && <p className="meta">{amsg}</p>}
         {extra.length > 0 && <div className="tmextra"><p className="wlab sm">{L.extraT}</p>
-          {extra.map((id) => <label key={id}><span>{nameOf(id)} <small className="meta">{L.notSigned}</small></span>
-            <select value={tm.flights?.[id] ?? ""} onChange={(e) => setFlight(id, e.target.value)}><option value="">{L.putIn}</option>{flights.map(({ key, f }) => <option key={key} value={key}>{flightName(f)} · {f.aircraft}</option>)}</select></label>)}</div>}
+          {extra.map((id) => <Fragment key={id}><label><span>{nameOf(id)} <small className="meta">{L.notSigned}{acOf(id).length ? ` · ${acOf(id).join(", ")}` : ""}</small></span>
+            <select value={nf?.id === id ? "__new" : tm.flights?.[id] ?? ""} onChange={(e) => { if (e.target.value === "__new") { const ac = acOf(id); setNf({ id, aircraft: ac.length === 1 ? ac[0] : "", task: "", cs: "" }); } else { if (nf?.id === id) setNf(null); setFlight(id, e.target.value); } }}>
+              <option value="">{L.putIn}</option>
+              <optgroup label={L.evFlights}>{evFlights.map(({ key, f }) => <option key={key} value={key}>{flightName(f)} · {f.aircraft}</option>)}</optgroup>
+              {made.length > 0 && <optgroup label={L.madeG}>{made.map(({ key, f }) => <option key={key} value={key}>{flightName(f)} · {f.aircraft} · {f.task}</option>)}</optgroup>}
+              <option value="__new">{L.newFl}</option></select></label>
+            {nf?.id === id && (() => { const ac = acOf(id); return <div className="tmnew">
+              <span>{L.nfAc}</span><span>{ac.length > 1 || !ac.length ? <select value={nf.aircraft} onChange={(e) => setNf({ ...nf, aircraft: e.target.value })}><option value="">—</option>{(ac.length ? ac : [...new Set(tm.pilots.map((p) => p.aircraft).filter(Boolean))]).map((a) => <option key={a}>{a}</option>)}</select> : <b>{nf.aircraft}</b>}{ac.length > 0 && <small className="tmsrc">{L.fromTac}</small>}</span>
+              <span>{L.nfTask}</span><span className={`tsel${!nf.task.trim() ? " need" : ""}`}><TaskPicker value={nf.task} onChange={(task) => setNf({ ...nf, task })} lang={lang} /></span>
+              <span>{L.nfCs}</span><input value={nf.cs} placeholder={L.nfCsPh} maxLength={40} onChange={(e) => setNf({ ...nf, cs: e.target.value })} />
+              <span /><span className="wrow"><button type="button" className="btn s" disabled={!nf.aircraft || !nf.task.trim()} title={!nf.aircraft || !nf.task.trim() ? L.nfNeed : undefined} onClick={makeFlight}>{L.nfMake}</button><button type="button" className="btn s o" onClick={() => setNf(null)}>{L.nfCancel}</button></span>
+            </div>; })()}</Fragment>)}</div>}
       </details>}
       {pick && tm && (() => { const r = st.rows.find((x) => x.id === pick); return r && <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setPick(null)}>
         <div className="opmodal-box pickbox">
@@ -366,10 +389,10 @@ export function AfterMission({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
           const x = deb(key);
           return (
             <article key={key} className={`flewcard c-${f.coal}`}>
-              <header><b>{flightName(f)}</b> <span className="meta">{f.aircraft} · {f.task}</span></header>
+              <header><b>{flightName(f)}</b>{key.startsWith("m:") && <span className="madetag">{L.madeTag}</span>} <span className="meta">{f.aircraft} · {f.task}</span></header>
               <ul>{pilots.sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((r) => <li key={r.id} className={present(r.id) ? "" : "abs"}>{!present(r.id) && d.editor && tm ? <button type="button" className="linkish" onClick={() => setPick(r.id)}>{r.name}</button> : r.name} <small>{present(r.id) ? (tm?.manual?.includes(r.id) && !Object.values(tm.map).includes(r.id) ? L.handTag : L.present) : L.absent}</small></li>)}
                 {more.map((id) => <li key={id} className="extra">{nameOf(id)} <small>{L.extraTag}</small></li>)}</ul>
-              {op.debrief && (x
+              {op.debrief && !key.startsWith("m:") && (x
                 ? <button type="button" className="debstate ok" onClick={() => setReadOne(x)}>{L.done} <small>{L.by} {x.byName} · {L.read}</small></button>
                 : <button type="button" className="debstate no" disabled={!pilots.some((p) => p.id === me.id)} onClick={() => setForm(key)}>{L.missing}</button>)}
             </article>

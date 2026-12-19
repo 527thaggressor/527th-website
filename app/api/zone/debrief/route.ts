@@ -209,8 +209,17 @@ export async function POST(req: NextRequest) {
     // Multicrew seats (Tommy 11/12): only on aircraft with a second seat, at most 3 people.
     tm.crew = Object.fromEntries(tm.pilots.filter((p) => seatOf(p.aircraft)).map((p) => [p.name, (Array.isArray(t.crew?.[p.name]) ? t.crew[p.name] : []).slice(0, seatOf(p.aircraft)!.max).map((x: unknown) => clip(x, 32)).filter((x: string) => x && x !== AI_ID)]).filter(([, v]) => (v as string[]).length));
     tm.flights = Object.fromEntries(Object.entries(t.flights ?? {}).slice(0, 100).map(([k, v]) => [clip(k, 32), clip(v, 64)]).filter(([k, v]) => k && v));
+    // Flights made after the mission (Tommy 19/12): kept only while someone is in them.
+    const used = new Set(Object.values(tm.flights ?? {}));
+    tm.made = Object.fromEntries(Object.entries((t.made ?? {}) as Record<string, Record<string, unknown>>).slice(0, 50)
+      .filter(([k, f]) => /^m:\d{1,4}$/.test(k) && used.has(k) && f && clip(f.aircraft, 60) && clip(f.task, 40))
+      .map(([k, f]) => [k, { name: clip(f.name, 40) || "Volo", number: Math.min(99, Math.max(1, Math.round(Number(f.number)) || 1)), aircraft: clip(f.aircraft, 60), task: clip(f.task, 40) }]));
+    if (!Object.keys(tm.made).length) delete tm.made;
+    const prev = (await it.items<TacMap>(ev.id, ["tacmap"]))[0]?.data;
     await it.deleteItems(ev.id, ["tacmap"]);
     await it.addItem(ev.id, "tacmap", s.id, tm);
+    // A flight given or made changes the task in the statistics (rebuilt only then: Supabase egress, 17/12).
+    if (JSON.stringify([prev?.flights ?? {}, prev?.made ?? {}]) !== JSON.stringify([tm.flights, tm.made ?? {}])) (await import("@/lib/db/flight-stats")).touchStats();
     if (b.confirm) return confirmAttendance(tm, b.col === "jatf" ? "jatf" : "squadron");
     if (asAdmin) await log("tacmap", { details: "abbinamento dei nomi del Tacview" });
     return done();
@@ -263,7 +272,7 @@ export async function POST(req: NextRequest) {
     // Names that only look like AI (doubt) are hidden on their own: not written in the database nor in the Registro.
     const doubt = new Set(tm.pilots.filter((p) => p.doubt).map((p) => p.name));
     const ai = Object.entries(tm.map).filter(([t, v]) => v === AI && !doubt.has(t)).map(([t]) => t);
-    const all = [...op.fixed.map((f) => ({ key: f.id, name: flightName(f) })), ...st.flights.map((f) => ({ key: f.key, name: flightName(f) }))];
+    const all = [...op.fixed.map((f) => ({ key: f.id, name: flightName(f) })), ...st.flights.map((f) => ({ key: f.key, name: flightName(f) })), ...Object.entries(tm.made ?? {}).map(([key, f]) => ({ key, name: `${flightName(f)} (creato dopo la missione)` }))];
     const flights = Object.entries(tm.flights ?? {}).map(([id, k]) => `${info(id).name}: non iscritto, nel volo ${all.find((f) => f.key === k)?.name ?? k}`);
     const r = await pm.confirmEvent({ event: ev!.id, title: ev!.event.title, col, present, names, ai, flights }, s!.name);
     await (await import("@/lib/audit")).audit(s!, { section: "presenze", action: "attendance-confirm", target: ev!.event.title, targetId: ev!.id, after: `${present.length} presenti (${col === "jatf" ? "JATF" : "527th"})`, details: present.map((p) => p.name).join(", ") });
