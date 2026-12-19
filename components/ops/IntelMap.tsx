@@ -38,7 +38,19 @@ export function Diamond({ color, approx, state, size = 16 }: { color: string; ap
 export type Overlay = (px: (lat: number, lon: number) => number[], s: number, vbw: number) => string;
 type Meas = { mode: "" | "ab" | "drag" | "fixed"; a: LL | null; b: LL | null; r: number; done?: boolean };
 
-export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit, look, expand }: {
+/** "Espandi" of a whole section (Tommy 19/12): open with the event "527th-intel-expand" or a button, close with Esc; the page stops scrolling. */
+export function useBig(): [boolean, (b: boolean) => void] {
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    const open = () => setBig(true), key = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); };
+    window.addEventListener("527th-intel-expand", open); window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("527th-intel-expand", open); window.removeEventListener("keydown", key); };
+  }, []);
+  useEffect(() => { if (!big) return; const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, [big]);
+  return [big, setBig];
+}
+
+export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit, look, expand, big: bigOut, onBig }: {
   theatre: Theatre; points: MapPoint[]; selected?: string | null; onSelect?: (id: string | null) => void;
   onPick?: (lat: number, lon: number) => void; pickAt?: [number, number] | null; fmt: CoordFormat; lang: Lang;
   /** Event Intel (8/12): extra layers, first view, more chips, things over the map, no legend / state chips / built-in airfields. */
@@ -57,6 +69,8 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   look?: MapLook;
   /** The "Espandi" button (19/12): the map almost full screen, closed with "Riduci" or Esc; full screen on a phone. */
   expand?: boolean;
+  /** The section around the map expands instead of the map alone (event Intel, editor): its state and setter. */
+  big?: boolean; onBig?: (b: boolean) => void;
 }) {
   const L = TX[lang];
   const svg = useRef<SVGSVGElement>(null), ro = useRef<HTMLDivElement>(null);
@@ -67,14 +81,15 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   const home = (): VB => ({ x: FULL.x - FULL.w * 0.03, y: FULL.y - FULL.h * 0.09, w: FULL.w * 1.06, h: FULL.h * 1.17 });
   const first = (): VB => { if (!start) return home(); const d = toDcs(T, start.lat, start.lon); return { x: d.y / 100 - start.w / 2, y: -d.x / 100 - start.w * 0.3, w: start.w, h: start.w * 0.6 }; };
   const [ms, setMs] = useState<Meas>({ mode: "", a: null, b: null, r: 20 });
-  const [big, setBig] = useState(false);
+  const [bigIn, setBigIn] = useState(false);
+  const outer = !!onBig, big = outer ? !!bigOut : bigIn, setBig = (b: boolean) => (outer ? onBig!(b) : setBigIn(b));
   useEffect(() => {
-    if (!expand) return;
-    const open = () => setBig(true), key = (e: KeyboardEvent) => { if (e.key === "Escape") setBig(false); };
+    if (!expand || outer) return;
+    const open = () => setBigIn(true), key = (e: KeyboardEvent) => { if (e.key === "Escape") setBigIn(false); };
     window.addEventListener("527th-intel-expand", open); window.addEventListener("keydown", key);
     return () => { window.removeEventListener("527th-intel-expand", open); window.removeEventListener("keydown", key); };
-  }, [expand]);
-  useEffect(() => { if (!big) return; const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, [big]);
+  }, [expand, outer]);
+  useEffect(() => { if (!bigIn) return; const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, [big]);
   const st = useRef({ vb: first(), live: null as null | { url: string; v: VB }, seq: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, tiles: new Map<string, Promise<Float32Array | null>>(), land: "", bd: "", lk: "" });
   const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look });
   props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look };
@@ -260,8 +275,8 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
 
   const chip = (on: boolean) => `chip${on ? " on" : ""}`;
   return (
-    <div className={`imap${big ? " big" : ""}`}>
-      {big && <div className="imapveil" onClick={() => setBig(false)} />}
+    <div className={`imap${big && !outer ? " big" : ""}`}>
+      {big && !outer && <div className="imapveil" onClick={() => setBig(false)} />}
       <div className={`imapbox${onPick || crosshair || ms.mode ? " pick" : ""}${tall ? " tall" : ""}`}>
         <svg ref={svg} role="img" aria-label={L.map} />
         <div className="imaplay">
@@ -281,7 +296,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
           <button type="button" aria-label={L.home} title={L.home} onClick={() => { st.current.vb = home(); draw(); }}>⌂</button>
           {expand && <button type="button" aria-label={big ? L.small : L.big} title={big ? L.small : L.big} onClick={() => setBig(!big)}>{big ? "✕" : "⛶"}</button>}
         </div>
-        {big && <button type="button" className="btn s o imapsmall" onClick={() => setBig(false)}>{L.small}</button>}
+        {big && !outer && <button type="button" className="btn s o imapsmall" onClick={() => setBig(false)}>{L.small}</button>}
         {under}{onPick && <div className="imappick">{L.pick}</div>}
         {ms.mode && <div className="imappick">{L.mh[ms.mode]}</div>}
         <div className="imapro" ref={ro}>{L.move}</div>

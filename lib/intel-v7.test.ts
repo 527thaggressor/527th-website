@@ -91,3 +91,13 @@ test(".miz groups: one marker per group, category, ships in a fleet, tanker on i
   const r = realign(sam, [moved]);
   assert.equal(r.n, 1); assert.deepEqual((r.els[0] as { at: number[] }).at, [26, 56]);
 });
+
+test("an element hidden with the eye stays in the editor's map but never reaches the pilots", () => {
+  const m = cleanMap({ on: true, els: [
+    { id: "a", vis: "all", t: "point", at: [25, 55], kind: "pt", hid: true },
+    { id: "b", vis: "all", t: "point", at: [25.1, 55], kind: "pt", hid: "yes" },
+  ] })!;
+  assert.equal(m.els.find((e) => e.id === "a")?.hid, true);
+  assert.equal(m.els.find((e) => e.id === "b")?.hid, undefined);
+  assert.deepEqual(mapFor(m, "blue", true)!.els.map((e) => e.id), ["b"]);
+});

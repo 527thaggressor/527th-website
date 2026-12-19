@@ -37,6 +37,8 @@ type Base = {
   own?: Own; bo?: number; co?: number; hide?: Hide[]; sz?: number;
   /** Origin (editor, .miz groups, earlier days' Intel) and what it was imported from: group name of the .miz, Intel id. */
   from?: Origin; miz?: string; iref?: string;
+  /** Hidden from the pilots with the eye of the editor's list (Tommy 19/12): the editor still sees it, faded. */
+  hid?: boolean;
 };
 export type Target = Base & { t: "target"; at: LL; group: string; el: string; desc?: string; intel?: string };
 export type MPoint = Base & { t: "point"; at: LL; kind: PointKind; alt?: string };
@@ -136,7 +138,7 @@ export function visibleEls(els: MEl[], coal: Coal | null, all: boolean): MEl[] {
 }
 /** The map as one viewer receives it. */
 export const mapFor = (m: OpMap | undefined, coal: Coal | null, all: boolean): OpMap | undefined =>
-  m?.on ? { ...m, els: visibleEls(m.els, coal, all).filter((e) => !m.off?.includes(e.from ?? "ed")) } : undefined;
+  m?.on ? { ...m, els: visibleEls(m.els, coal, all).filter((e) => !e.hid && !m.off?.includes(e.from ?? "ed")) } : undefined;
 /** "Solo il mio volo": what belongs to my flight plus what belongs to no flight. */
 export const forFlight = (els: MEl[], flight: string | null) => (flight ? els.filter((e) => !e.flight || e.flight === flight) : els);
 
@@ -221,6 +223,7 @@ function cleanEl(v: unknown): MEl | null {
     bo: num(e.bo, 0, 1), co: num(e.co, 0, 1), sz: num(e.sz, 0.5, 2),
     hide: Array.isArray(e.hide) ? [...new Set((e.hide as unknown[]).filter((h): h is Hide => h === "b" || h === "c" || h === "t"))] : undefined,
     from: (e.from === "miz" || e.from === "intel" ? e.from : undefined) as Origin | undefined, miz: str(e.miz, 80), iref: str(e.iref, 40),
+    hid: e.hid === true ? true : undefined,
   };
   const pts = Array.isArray(e.pts) ? (e.pts as unknown[]).filter(isLL).slice(0, 200) : [];
   const at = isLL(e.at) ? e.at : null;
