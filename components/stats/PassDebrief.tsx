@@ -12,7 +12,7 @@ import type { Grade, Pass } from "@/lib/tacstats";
 import { lsoTranslate, grooveMark, aoaDev, mslPass, regrade, tols, DECK_FT } from "@/lib/tacstats";
 import { windows } from "@/lib/landing";
 import { caseIPattern, toShip } from "@/lib/ship-frame";
-import { GRADE_STYLE, GRADES, gradeLabel } from "@/lib/greenie";
+import { GRADE_STYLE, GRADES, gradeLabel, shortPilot } from "@/lib/greenie";
 import { withDefaults, range, num, win, type Params } from "@/lib/stats-params";
 import { GSquare } from "./Greenie";
 import { LsoCalls } from "./LsoCode";
@@ -25,26 +25,31 @@ const C = { ok: "#6fd897", warn: "#e3b53b", bad: "#ec1b30", grid: "#33353b", mut
 
 /** The wind at the groove (Tommy 19/12): a compass turned so that the BRC points up; the arrow crosses it the way the wind
  *  blows. Beside it the true bearing it comes from, its speed and its head/tail and cross components on the ship's course. */
-function WindRose({ brc, from, kt, en }: { brc: number; from: number; kt: number; en: boolean }) {
-  const R = 32, c = 42, rel = (((from - brc) % 360) + 360) % 360, rad = (d: number) => ((d - brc) * Math.PI) / 180;
+export function WindRose({ brc, from, kt, en, top = "BRC" }: { brc: number; from?: number; kt?: number; en: boolean; top?: string }) {
+  // Tommy 19/12: same size in every case; no wind in the Tacview = a red cross over the compass; under 3 kt = calm, no arrow.
+  const none = from === undefined || kt === undefined, calm = !none && kt! < 3, f = from ?? 0, k = kt ?? 0;
+  const R = 32, c = 42, rel = (((f - brc) % 360) + 360) % 360, rad = (d: number) => ((d - brc) * Math.PI) / 180;
   const at = (d: number, r: number) => [c + r * Math.sin(rad(d)), c - r * Math.cos(rad(d))];
-  const [ax, ay] = at(from, R - 4), [bx, by] = at(from + 180, R - 4), to = rad(from + 180);
-  const head = Math.round(kt * Math.cos((rel * Math.PI) / 180)), cross = Math.round(kt * Math.sin((rel * Math.PI) / 180));
+  const [ax, ay] = at(f, R - 4), [bx, by] = at(f + 180, R - 4), to = rad(f + 180);
+  const head = Math.round(k * Math.cos((rel * Math.PI) / 180)), cross = Math.round(k * Math.sin((rel * Math.PI) / 180));
   const hd = (a: number) => `l${(-6 * Math.sin(to + a)).toFixed(1)},${(6 * Math.cos(to + a)).toFixed(1)}`;
   return <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
     <svg viewBox="0 0 84 84" width={84} height={84} aria-hidden="true">
       <circle cx={c} cy={c} r={R} fill="none" stroke="#4a4c53" />
       {Array.from({ length: 36 }, (_, k) => k * 10).map((d) => { const [x1, y1] = at(d, R), [x2, y2] = at(d, d % 90 ? R - 3 : R - 6); return <line key={d} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#6b6d74" />; })}
       {[["N", 0], ["E", 90], ["S", 180], ["W", 270]].map(([l, d]) => { const [x, y] = at(d as number, R - 12); return <text key={l} x={x} y={y + 3.5} textAnchor="middle" fill="#8b8d94" fontSize="9">{l}</text>; })}
-      <text x={c} y={6} textAnchor="middle" fill="#cacaca" fontSize="8">BRC</text>
+      <text x={c} y={6} textAnchor="middle" fill="#cacaca" fontSize="8">{top}</text>
       <line x1={c} y1={c - R} x2={c} y2={c + R} stroke="#cacaca" strokeOpacity={0.7} strokeDasharray="3 3" />
       <path d={`M${c},${c - 7} l3,10 l-3,-2 l-3,2 z`} fill="#cacaca" />
-      <line x1={ax} y1={ay} x2={bx} y2={by} stroke="#6fd897" strokeWidth={2} />
-      <path d={`M${bx},${by} ${hd(-0.5)} M${bx},${by} ${hd(0.5)}`} stroke="#6fd897" strokeWidth={2} fill="none" />
+      {!none && !calm && <><line x1={ax} y1={ay} x2={bx} y2={by} stroke="#6fd897" strokeWidth={2} />
+        <path d={`M${bx},${by} ${hd(-0.5)} M${bx},${by} ${hd(0.5)}`} stroke="#6fd897" strokeWidth={2} fill="none" /></>}
+      {none && <path d={`M${c - 24},${c - 24} L${c + 24},${c + 24} M${c + 24},${c - 24} L${c - 24},${c + 24}`} stroke="#ec1b30" strokeWidth={3} strokeLinecap="round" />}
     </svg>
-    <span>{String(from).padStart(3, "0")}° · {kt} kt
+    {none ? <span>{en ? "Not available" : "Non disponibile"}</span>
+      : calm ? <span>{en ? "Calm" : "Calmo"}</span>
+      : <span>{String(f).padStart(3, "0")}° · {k} kt
       <br /><span className="meta">{head >= 0 ? (en ? "headwind" : "vento in prua") : (en ? "tailwind" : "vento in coda")} {Math.abs(head)} kt</span>
-      <br /><span className="meta">{en ? "crosswind" : "traverso"} {Math.abs(cross)} kt{cross ? ` ${cross > 0 ? (en ? "from the right" : "da destra") : (en ? "from the left" : "da sinistra")}` : ""}</span></span>
+      <br /><span className="meta">{en ? "crosswind" : "traverso"} {Math.abs(cross)} kt{cross ? ` ${cross > 0 ? (en ? "from the right" : "da destra") : (en ? "from the left" : "da sinistra")}` : ""}</span></span>}
   </span>;
 }
 
@@ -86,7 +91,7 @@ function calls(comment: string | undefined, sec: Sec): [string, number][] {
 }
 const callText = (c: [string, number][], sec: Sec) => c.map(([k, l]) => (l === 1 ? `(${k})` : l === 2 ? k : `_${k}_`) + sec).join(" ");
 
-export function PassDebrief({ pass: passIn, params, mission, lang, canEdit, onClose, onSave }: { pass: Pass; params?: Params; /** The mission it was flown in (Tommy 19/12). */ mission?: string; lang: string; canEdit?: boolean; onClose: () => void; onSave?: (u: Partial<Pass>) => Promise<void> }) {
+export function PassDebrief({ pass: passIn, params, mission, event, who, lang, canEdit, onClose, onSave }: { pass: Pass; params?: Params; /** The mission it was flown in (Tommy 19/12) and its event id: the title links to it. */ mission?: string; event?: string; /** The pilot's 527th name (the title shows only that, Tommy 19/12). */ who?: string; lang: string; canEdit?: boolean; onClose: () => void; onSave?: (u: Partial<Pass>) => Promise<void> }) {
   const en = lang === "en";
   // Heights in ft AMSL, as the altimeter and the Tacview (Tommy 19/12); the glideslope is measured from the deck (DK).
   const P = withDefaults(params);
@@ -97,8 +102,8 @@ export function PassDebrief({ pass: passIn, params, mission, lang, canEdit, onCl
   const glide = num(P, "glide"), [w1, w4] = range(P, "wires"), gsTol = range(P, "gsTol"), luTol = range(P, "luTol"), aw = windows(pass.ac, P).aoa ?? [num(P, "aoa") - 0.7, num(P, "aoa") + 0.7] as [number, number], aoa = Math.round(((aw[0] + aw[1]) / 2) * 10) / 10, [gLo, gHi] = range(P, "groove");
   const touch = (w1 + w4) / 2;
   const L = en
-    ? { title: "Carrier landing", trap: "trap", bolter: "bolter", wo: "wave-off", wire: "wire", pts: "points", grade: "Grade", autoT: "calculated from the Tacview", dcsT: "from the DCS LSO", lsoT: "confirmed by the LSO", by: "by", pattern: "Pattern", flight: "Mission", acShip: "Aircraft · ship", groove: "Groove", confirm: "✓ Confirm grade", edit: "✎ Correct", save: "Save", cancel: "Cancel", close: "Close", comment: "LSO comment", shitHot: "Shit hot break", night: "night", day: "day", legend: "In brackets = a little; plain = a lot; underlined = very much.", top: "Pattern · seen from above", topD: "green = standard Case I pattern (with its tolerance band; the turn from the 180 allows for 25 kt of wind over the deck and gives the standard groove) · white = your flight · ship enlarged ×3", alt: "Height along the pattern", altD: "height (ft) · seconds to touchdown, from 5 s before the break · green boxes = standard height at each point", c3: "Case III · from the marshal to the deck, seen from the side", c3D: "green = standard Case III: marshal, commence at 4,000 ft/min, platform at 5,000 ft, 2,000 ft/min, dirty-up at 10 nm, glideslope from 3 nm · white = your flight", c3top: "Case III · seen from above", stdT: "Standard by section", sec: "Section", std: "Standard", you: "Your flight", call: "LSO call", res: "Section", stdNote: "Standards from the P-1211 / NATOPS, tuned by our LSO in Standard and parameters.", gT: "The groove, point by point", gD: "glideslope, lineup, attitude, ramp and wires", dist: "Distance", gs: "Glideslope · side view", lu: "Lineup · seen from above", aoaT: "Attitude (AoA)", ramp: "Ramp and wires", entry: "groove entry", before: "before the touchdown", ideal: "ideal", noAoa: "This Tacview has no AoA (DCS doesn't always write it).", rampIdeal: "ideal over the ramp", hook: "over the ramp", left: "left", right: "right", noData: "No data at this distance.", circuit: "PATTERN", grooveH: "GROOVE", case3: "CASE III" }
-    : { title: "Appontaggio", trap: "appontato", bolter: "bolter", wo: "wave-off", wire: "cavo", pts: "punti", grade: "Voto", autoT: "calcolato dal Tacview", dcsT: "dall'LSO di DCS", lsoT: "confermato dall'LSO", by: "di", pattern: "Circuito", flight: "Missione", acShip: "Velivolo · nave", groove: "Groove", confirm: "✓ Conferma voto", edit: "✎ Correggi", save: "Salva", cancel: "Annulla", close: "Chiudi", comment: "Commento LSO", shitHot: "Shit hot break", night: "notte", day: "giorno", legend: "Tra parentesi = un po'; senza = molto; sottolineato = moltissimo.", top: "Circuito · vista dall'alto", topD: "verde = circuito standard Case I con la fascia di tolleranza; la virata dal 180 considera 25 kt di vento sul ponte e dà il groove standard · bianco = il tuo volo · nave ingrandita ×3", alt: "Quota lungo il circuito", altD: "quota (ft) · secondi all'appontaggio, da 5 s prima della break · riquadri verdi = quota standard di ogni punto", c3: "Case III · dal marshal all'appontaggio, vista di lato", c3D: "verde = Case III standard: marshal, commence a 4.000 ft/min, platform a 5.000 ft, 2.000 ft/min, dirty-up a 10 nm, glideslope da 3 nm · bianco = il tuo volo", c3top: "Case III · vista dall'alto", stdT: "Standard per sezione", sec: "Sezione", std: "Standard", you: "Il tuo volo", call: "Chiamata LSO", res: "Sezione", stdNote: "Standard dal P-1211 / NATOPS, tarati dal nostro LSO in Standard e parametri.", gT: "Il groove, punto per punto", gD: "glideslope, allineamento, angolo d'attacco, rampa e cavi", dist: "Distanza", gs: "Glideslope · vista di lato", lu: "Allineamento · vista dall'alto", aoaT: "Angolo d'attacco (AoA)", ramp: "Rampa e cavi", entry: "inizio groove", before: "prima dell'appontaggio", ideal: "ideale", noAoa: "Questo Tacview non ha l'AoA (DCS non sempre lo scrive).", rampIdeal: "ideale sopra la rampa", hook: "sopra la rampa", left: "sinistra", right: "destra", noData: "Nessun dato a questa distanza.", circuit: "CIRCUITO", grooveH: "GROOVE", case3: "CASE III" };
+    ? { title: "Carrier landing detail", trap: "trap", bolter: "bolter", wo: "wave-off", wire: "wire", pts: "points", grade: "Grade", autoT: "calculated from the Tacview", dcsT: "from the DCS LSO", lsoT: "confirmed by the LSO", by: "by", pattern: "Pattern", flight: "Mission", acShip: "Aircraft · ship", groove: "Groove", confirm: "✓ Confirm grade", edit: "✎ Correct", save: "Save", cancel: "Cancel", close: "Close", comment: "LSO comment", shitHot: "Shit hot break", night: "night", day: "day", legend: "In brackets = a little; plain = a lot; underlined = very much.", top: "Pattern · seen from above", topD: "green = standard Case I pattern (with its tolerance band; the turn from the 180 allows for 25 kt of wind over the deck and gives the standard groove) · white = your flight · ship enlarged ×3", alt: "Height along the pattern", altD: "height (ft) · seconds to touchdown, from 5 s before the break · green boxes = standard height at each point", c3: "Case III · from the marshal to the deck, seen from the side", c3D: "green = standard Case III: marshal, commence at 4,000 ft/min, platform at 5,000 ft, 2,000 ft/min, dirty-up at 10 nm, glideslope from 3 nm · white = your flight", c3top: "Case III · seen from above", stdT: "Standard by section", sec: "Section", std: "Standard", you: "Your flight", call: "LSO call", res: "Section", stdNote: "Standards from the P-1211 / NATOPS, tuned by our LSO in Standard and parameters.", gT: "The groove, point by point", gD: "glideslope, lineup, attitude, ramp and wires", dist: "Distance", gs: "Glideslope · side view", lu: "Lineup · seen from above", aoaT: "Attitude (AoA)", ramp: "Ramp and wires", entry: "groove entry", before: "before the touchdown", ideal: "ideal", noAoa: "This Tacview has no AoA (DCS doesn't always write it).", rampIdeal: "ideal over the ramp", hook: "over the ramp", left: "left", right: "right", noData: "No data at this distance.", circuit: "PATTERN", grooveH: "GROOVE", case3: "CASE III" }
+    : { title: "Dettaglio dell'appontaggio", trap: "appontato", bolter: "bolter", wo: "wave-off", wire: "cavo", pts: "punti", grade: "Voto", autoT: "calcolato dal Tacview", dcsT: "dall'LSO di DCS", lsoT: "confermato dall'LSO", by: "di", pattern: "Circuito", flight: "Missione", acShip: "Velivolo · nave", groove: "Groove", confirm: "✓ Conferma voto", edit: "✎ Correggi", save: "Salva", cancel: "Annulla", close: "Chiudi", comment: "Commento LSO", shitHot: "Shit hot break", night: "notte", day: "giorno", legend: "Tra parentesi = un po'; senza = molto; sottolineato = moltissimo.", top: "Circuito · vista dall'alto", topD: "verde = circuito standard Case I con la fascia di tolleranza; la virata dal 180 considera 25 kt di vento sul ponte e dà il groove standard · bianco = il tuo volo · nave ingrandita ×3", alt: "Quota lungo il circuito", altD: "quota (ft) · secondi all'appontaggio, da 5 s prima della break · riquadri verdi = quota standard di ogni punto", c3: "Case III · dal marshal all'appontaggio, vista di lato", c3D: "verde = Case III standard: marshal, commence a 4.000 ft/min, platform a 5.000 ft, 2.000 ft/min, dirty-up a 10 nm, glideslope da 3 nm · bianco = il tuo volo", c3top: "Case III · vista dall'alto", stdT: "Standard per sezione", sec: "Sezione", std: "Standard", you: "Il tuo volo", call: "Chiamata LSO", res: "Sezione", stdNote: "Standard dal P-1211 / NATOPS, tarati dal nostro LSO in Standard e parametri.", gT: "Il groove, punto per punto", gD: "glideslope, allineamento, angolo d'attacco, rampa e cavi", dist: "Distanza", gs: "Glideslope · vista di lato", lu: "Allineamento · vista dall'alto", aoaT: "Angolo d'attacco (AoA)", ramp: "Rampa e cavi", entry: "inizio groove", before: "prima dell'appontaggio", ideal: "ideale", noAoa: "Questo Tacview non ha l'AoA (DCS non sempre lo scrive).", rampIdeal: "ideale sopra la rampa", hook: "sopra la rampa", left: "sinistra", right: "destra", noData: "Nessun dato a questa distanza.", circuit: "CIRCUITO", grooveH: "GROOVE", case3: "CASE III" };
   const SN: Record<Sec, string> = en ? { X: "X · start", IM: "IM · middle", IC: "IC · in close", AR: "AR · at the ramp" } : { X: "X · inizio", IM: "IM · a metà", IC: "IC · vicino", AR: "AR · rampa" };
   const st = GRADE_STYLE[pass.grade];
   const res = pass.result === "trap" ? L.trap : pass.result === "bolter" ? L.bolter : L.wo;
@@ -364,8 +369,10 @@ export function PassDebrief({ pass: passIn, params, mission, lang, canEdit, onCl
   return (
     <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="opmodal-box wide pdeb">
-        <p className="meta" style={{ margin: 0 }}>Greenie Board · {pass.pilot}{mission ? ` · ${mission}` : ""}</p>
-        <div className="phead"><GSquare p={pass} /><h2 className="disp" style={{ margin: 0 }}>{L.title} {en ? "of" : "del"} {date}</h2></div>
+        {/* Same header as the landing detail (Tommy 19/12): big grade, title · pilot, source; mission (a link), aircraft, ship, day/night, date. */}
+        <div className="phead"><GSquare big p={pass} />
+          <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}><h2 className="disp dtitle" style={{ margin: 0 }}>{L.title}{pass.pilot ? ` · ${who ?? shortPilot(pass.pilot)}` : ""}<span className={`gsrc${pass.auto ? "" : " lso"}`} style={{ marginLeft: 10, verticalAlign: "middle" }}>{pass.auto ? (pass.src ? L.dcsT : L.autoT) : `${L.lsoT}${pass.by ? ` · ${pass.by}` : ""}`}</span></h2>
+            <div className="meta">{mission ? <>{event ? <a className="mlink" href={`/${lang}/operazioni/${encodeURIComponent(event)}`}>{mission}</a> : mission} · </> : ""}{acName(pass.ac)} · {pass.ship} · {pass.night ? L.night : L.day} · {date}</div></div></div>
         <div className="dgrid">
           <div className="dcard">
             <div className="lso">{pass.grade === "_OK_" ? <u>OK</u> : gradeLabel(pass.grade)} · {GRADE_STYLE[pass.grade][en ? "en" : "it"].toLowerCase()} <small className="meta">· {(() => { const v = passPoints(pass); return v === null ? st.pts : String(v).replace(".", en ? "." : ","); })()} {L.pts}{pass.wire ? ` · ${L.wire} ${pass.wire}` : ` · ${res}`}</small></div>
@@ -543,6 +550,13 @@ export function PassDebrief({ pass: passIn, params, mission, lang, canEdit, onCl
             <text x={rx(0) - 4} y={RH - 6} fill={C.mute} fontSize="11" textAnchor="end">AR</text>
           </svg>
         </div>
+        {/* At the contact with the deck (Tommy 19/12): for information only, not part of the grade; at the bottom, not a primary item. */}
+        {pass.tdc && <div className="skp lkp gtdc">
+          <div><b>{pass.tdc.fpm}</b><span>{en ? "ft/min at the contact" : "ft/min al contatto"}</span><small>{en ? "relative to the deck" : "rispetto al ponte"}</small></div>
+          <div><b>{pass.tdc.g > 1.001 ? dec(pass.tdc.g, 2) : "—"}</b><span>{en ? "G at the contact (estimated)" : "G al contatto (stimati)"}</span></div>
+          <div><b>{pass.tdc.pitch !== undefined ? `${dec(pass.tdc.pitch, 1)}°` : "—"}</b><span>{en ? "pitch" : "assetto"}</span></div>
+          <div><b>{pass.tdc.kt} kt</b><span>{en ? "speed over the deck" : "velocità sul ponte"}</span><small>{en ? "relative to the ship" : "rispetto alla nave"}</small></div>
+        </div>}
         <div className="wrow" style={{ display: "flex", marginTop: 12 }}><button type="button" className="btn s o" onClick={onClose}>{L.close}</button></div>
         </>}
       </div>

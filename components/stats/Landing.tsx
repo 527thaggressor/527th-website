@@ -4,12 +4,14 @@
 // above with its touchdown zone and aiming point, the vertical profile with the glideslope
 // dots, the lateral alignment with ILS/VOR/TACAN dots coming out of the station, drift,
 // pitch and AoA, the approach point by point. Lines only, a white dot on the aircraft.
+import { shortPilot } from "@/lib/greenie";
 import { useMemo, useState } from "react";
 import { StatsNote } from "./StatsNote";
 import { filterLog, landingAvg, ord, topLandings, type FlightLog, type Filter, type LogLanding } from "@/lib/flight-log";
-import { gradeLanding, windows, approachRef, dotsAt, finalLeg, finalAoa, runwayOf, tdzOf, type RunwayLanding, type Item, type ItemKey } from "@/lib/landing";
+import { gradeLanding, zonesOf, windows, approachRef, dotsAt, finalLeg, finalAoa, runwayOf, tdzOf, type RunwayLanding, type Item, type ItemKey } from "@/lib/landing";
 import { ProfileView, LateralView, DriftView, AoaTrace, PitchView, RunwayView } from "./LandingViews";
-import { withDefaults, range, type Params } from "@/lib/stats-params";
+import { withDefaults, range, num, type Params } from "@/lib/stats-params";
+import { WindRose } from "./PassDebrief";
 import { Dropdown } from "./Dropdown";
 import { FilterBar, nf } from "./FlightStats";
 import { Who, withCadets } from "./BoardWho";
@@ -24,7 +26,7 @@ const FT = 3.28084, NM = 1852;
 const rad = (d: number) => (d * Math.PI) / 180;
 /** SVG coordinates to 0.1 px: Math.tan and co. may differ in the last digit between the server and the browser. */
 const q = (n: number) => Math.round(n * 10) / 10;
-export const ROUND_COLOR: Record<number, [string, string]> = { 5: ["#0f6b37", "#fff"], 4: ["#1d8f4a", "#fff"], 3: ["#c99a1c", "#1a1a1a"], 2: ["#7a4b2a", "#fff"], 1: ["#b3202e", "#fff"] };
+export const ROUND_COLOR: Record<number, [string, string]> = { 5: ["#0f6b37", "#fff"], 4: ["#4f9a22", "#fff"], 3: ["#c99a1c", "#1a1a1a"], 2: ["#7a4b2a", "#fff"], 1: ["#b3202e", "#fff"] };
 
 const T = {
   it: {
@@ -225,8 +227,8 @@ export function LandingDetail({ o, lang, onClose }: { o: Open; lang: L; onClose:
     <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="opmodal-box wide pdeb ldeb">
         <div className="phead">{hl ? <LHex big l={{ pts: g.pts, crash: g.crash, night: land.night, star: g.star, big: g.big, sl: slideLevel(hl, P) > 0 ? slideDir(hl.sl) : undefined, site: hl.site }} /> : <LRound big l={{ pts: g.pts, crash: g.crash, night: land.night, star: g.star, long: g.long, big: g.big, cg: readCircuit(land, P, rw)?.grade, fm: land.form }} />}
-          <div style={{ flex: 1, textAlign: "left" }}><h2 className="disp" style={{ margin: 0 }}>{L.title}{o.pilot ? ` · ${o.pilot}` : ""}<span className={`gsrc${g.auto ? "" : " lso"}`}>{g.auto ? L.auto : `${L.byHand} ${land.over?.by ?? ""}`}</span></h2>
-            <div className="meta">{o.mission ? `${o.mission} · ` : ""}{o.ac}{land.form ? ` · ${lang === "en" ? "formation landing with" : "atterraggio in formazione con"} ${land.form.with}` : ""}{hl && !rw && land.place ? ` · ${land.place}` : ""}{hl?.site ? ` · ${L.siteW[hl.site]}` : ""}{hl ? ` · ${hl.kind === "hover" ? L.fromHov : L.noHovK}` : ""}{hl ? "" : rw ? ` · ${rw.ab}, ${lang === "en" ? "runway" : "pista"} ${rw.name}` : land.place ? ` · ${land.place}` : ""} · {land.night ? (lang === "en" ? "night" : "notte") : (lang === "en" ? "day" : "giorno")} · {date}</div></div></div>
+          <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}><h2 className="disp dtitle" style={{ margin: 0 }}>{L.title}{o.pilot ? ` · ${shortPilot(o.pilot)}` : ""}<span className={`gsrc${g.auto ? "" : " lso"}`}>{g.auto ? L.auto : `${L.byHand} ${land.over?.by ?? ""}`}</span></h2>
+            <div className="meta">{o.mission ? <><a className="mlink" href={`/${lang}/operazioni/${encodeURIComponent(o.event)}`}>{o.mission}</a> · </> : ""}{o.ac}{land.form ? ` · ${lang === "en" ? "formation landing with" : "atterraggio in formazione con"} ${land.form.with}` : ""}{hl && !rw && land.place ? ` · ${land.place}` : ""}{hl?.site ? ` · ${L.siteW[hl.site]}` : ""}{hl ? ` · ${hl.kind === "hover" ? L.fromHov : L.noHovK}` : ""}{hl ? "" : rw ? ` · ${rw.ab}, ${lang === "en" ? "runway" : "pista"} ${rw.name}` : land.place ? ` · ${land.place}` : ""} · {land.night ? (lang === "en" ? "night" : "notte") : (lang === "en" ? "day" : "giorno")} · {date}</div></div></div>
         <h3 className="lhead">{g.crash ? L.crashH : g.off ? L.offH : g.star ? L.perfectH : out.map((x) => L.items[x.k]).join(" · ").replace(/^./, (c) => c.toUpperCase()) || L.okH}</h3>
         <p className="meta" style={{ margin: "2px 0 0" }}>{summary}</p>
         {hl ? <HeliTiles land={land} hl={hl} items={g.items} rate={W.rate} P={P} lang={lang} /> : <div className="skp lkp">
@@ -241,6 +243,7 @@ export function LandingDetail({ o, lang, onClose }: { o: Open; lang: L; onClose:
           <div><b className={land.bounce ? "bad" : "ok"}>{land.bounce ? 1 : 0}</b><span>{L.bounces}</span><small>{land.bounce ? `${f1(land.bounce.h, lang)} m · ${f1(land.bounce.s, lang)} s` : L.none2}</small></div>
         </div>}
         {hl ? <><div className="ldd"><HeliApproach land={land} P={P} lang={lang} /><HeliSpeed land={land} P={P} lang={lang} /><HeliHover h={hl} P={P} lang={lang} /><HeliSlide h={hl} P={P} lang={lang} /><HeliAttitude h={hl} pitch={land.pitch} P={P} lang={lang} /></div><p className="meta">{L.noHeli}</p></> : <div className="ldd">
+          <div className="pn full"><span className="t">{lang === "en" ? "Grade summary" : "Riepilogo del voto"}</span><GradeTable land={land} g={g} ac={o.ac} P={P} lang={lang} /></div>
           <div className="pn full"><span className="t">{rw ? L.runwayN.replace("{n}", rw.name) : L.runway}</span>{rw ? <RunwayView land={land} rw={rw} P={P} lang={lang} /> : <p className="meta" style={{ margin: "6px 2px" }}>{L.noRw}</p>}</div>
           <ProfileView land={land} win={W.aoa} lang={lang} />
           <LateralView land={land} lang={lang} />
@@ -280,6 +283,42 @@ function HeliTiles({ land, hl, items, rate, P, lang }: { land: RunwayLanding; hl
       <div><b className={cls(lev(items, "ang"))}>{ap.ang !== undefined ? `${f1(ap.ang, lang)}°` : "—"}</b><span>{L.appT}{ap.kind ? ` ${K.kinds[ap.kind]}` : ""}</span><small>{ap.dev !== undefined ? `${L.keep}${range(P, "hAng")[0]}° · ${L.maxT} ${f1(ap.dev, lang)}°` : "—"}</small></div>
       <div><b className={hv ? cls(hovLv) : ""}>{hv ? `${f1(hv.s, lang)} s` : "—"}</b><span>{L.hovT}</span><small>{hv ? `${f1(Math.min(...hs), lang)}–${f1(Math.max(...hs), lang)} ft · ${L.drift} ${f1(dd, lang)} ft` : L.noneT}</small></div>
       <div><b className={land.bounce ? "bad" : "ok"}>{land.bounce ? 1 : 0}</b><span>{L.bounces}</span><small>{land.bounce ? `${f1(land.bounce.h, lang)} m · ${f1(land.bounce.s, lang)} s` : L.none2}</small></div>
+    </div>
+  );
+}
+
+/** The grade item by item (Tommy 19/12): the standard, the value flown and what it cost; beside it the wind on the final,
+ *  turned so that the runway points up (only in the Tacview of whoever recorded). */
+function GradeTable({ land, g, ac, P, lang }: { land: RunwayLanding; g: ReturnType<typeof gradeLanding>; ac: string; P: Params; lang: L }) {
+  const L = T[lang], en = lang === "en", W = windows(ac, P), rw = runwayOf(land), fa = finalAoa(land, W.aoa);
+  const n = (v: number, d = 1) => f1(v, lang, d);
+  const fx = land.form ? num(P, "ldFormX") : 1;
+  const side = (v: number) => (v < 0 ? L.left : L.right);
+  const std = (x: Item): [string, string] => {
+    const [a, b] = x.k === "g" ? range(P, "ldG") : x.k === "drift" ? range(P, "ldDrift") : x.k === "cl" ? range(P, "ldCl") : range(P, "ldDots"); void b;
+    switch (x.k) {
+      case "rate": return [`${W.rate[0]}–${W.rate[1]} ft/min`, `${Math.abs(land.fpm)} ft/min`];
+      case "g": return [`≤ ${n(a)} G`, `${n(land.g, 2)} G`];
+      case "aoa": return [W.aoa ? `${n(W.aoa[0])}–${n(W.aoa[1])}°` : "—", fa ? `${n(fa.worst)}°` : "—"];
+      case "pitch": return [W.pitch !== undefined ? `≤ ${W.pitch}°` : "—", land.pitch != null ? `${n(land.pitch)}°` : "—"];
+      case "drift": return [`≤ ${a}°`, land.drift != null ? `${n(Math.abs(land.drift))}°${land.drift ? ` ${side(land.drift)}` : ""}` : "—"];
+      case "point": { if (!rw) return ["—", "—"]; const z = zonesOf(rw.len, P); return [`${rw.aim - z.ob}–${rw.aim + z.oa} m`, `${rw.along.toLocaleString(en ? "en-GB" : "it-IT")} m · ${L.zones[g.zone ?? "ok"]}`]; }
+      case "cl": { if (!rw) return ["—", "—"]; const pc = Math.round((Math.abs(rw.cross - (land.form?.c ?? 0)) / (rw.wid / 2)) * 100);
+        return [`≤ ${Math.round(a * fx)}% ${en ? "of the half-width" : "di metà pista"}${land.form ? (en ? " (formation)" : " (formazione)") : ""}`, `${pc}% · ${Math.round(Math.abs(rw.cross) * FT)} ft ${side(rw.cross)}`]; }
+      case "gs": case "loc": return [`≤ ${n(a)} dot`, `${n(x.v ?? 0)} dot`];
+      case "bounce": return [`≤ ${n(num(P, "ldBounceM"))} m · ${n(num(P, "ldBounceS"))} s`, land.bounce ? `${n(land.bounce.h)} m · ${n(land.bounce.s)} s` : "—"];
+      default: return ["—", x.v !== undefined ? n(x.v) : "—"];
+    }
+  };
+  const res = (x: Item) => x.level === 0 ? (en ? "Within standard" : "In standard") : `${x.level === 1 ? (en ? "A little out" : "Un po' fuori") : (en ? "Well out" : "Molto fuori")} · −${n(x.minus)}`;
+  return (
+    <div className="lgt">
+      <table className="stbl"><thead><tr><th>{en ? "Item" : "Voce"}</th><th>Standard</th><th>{en ? "Flown" : "Il tuo valore"}</th><th>{en ? "Result" : "Esito"}</th></tr></thead>
+        <tbody>{g.items.map((x) => { const [a, b] = std(x); return <tr key={x.k}><td>{L.items[x.k].replace(/^./, (c) => c.toUpperCase())}</td><td>{a}</td><td>{b}</td><td className={x.level === 0 ? "ev-ok" : x.level === 1 ? "ev-warn" : "ev-bad"}>{res(x)}</td></tr>; })}
+          <tr className="tot"><td colSpan={3}>{g.auto ? (en ? "Grade: 5 minus the items out of standard" : "Voto: 5 meno le voci fuori standard") : `${L.byHand} ${land.over?.by ?? ""}`}</td><td><b>{g.crash ? "D" : g.pts}</b></td></tr></tbody>
+      </table>
+      <div className="lwind"><span className="meta">{en ? "Wind on the final" : "Vento sul finale"}</span>
+        <WindRose brc={land.axis ?? 0} from={land.wFrom} kt={land.wKt} en={en} top={rw ? `RWY ${rw.name}` : "RWY"} /></div>
     </div>
   );
 }
