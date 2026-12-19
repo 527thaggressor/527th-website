@@ -223,8 +223,10 @@ export function assetLines(e: Asset): string[] {
     e.name ? [e.callsign, e.type].filter(Boolean).join(" · ") : "",
     [e.freq, e.chan].filter(Boolean).join(" · "),
     [e.tacan && `TACAN ${e.tacan}`, e.icls && `ICLS ${e.icls}`, e.link4 && `Link 4 ${e.link4}`].filter(Boolean).join(" · "),
-    sea ? [e.hdg != null && `Rotta ${deg3(e.hdg)}°`, e.spd, e.brc != null && `BRC ${deg3(e.brc)}°`].filter(Boolean).join(" · ")
+    sea ? [e.hdg != null && `${deg3(e.hdg)}°`, e.brc != null && `BRC ${deg3(e.brc)}°`].filter(Boolean).join(" · ")
       : [e.alt, e.hdg != null && `${deg3(e.hdg)}°`].filter(Boolean).join(" · "),
+    // ships: course alone, then the speed in knots on its own line (Tommy 19/12)
+    sea && e.spd ? (/^\d+([.,]\d+)?$/.test(e.spd.trim()) ? `${e.spd.trim()} kt` : e.spd) : "",
     e.info ?? "",
   ].filter(Boolean);
 }
