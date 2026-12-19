@@ -82,6 +82,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
   // "Evento da DKS" (Tommy 8/12): flights, seats and answers come from DKS; every seat button opens the op there.
   const dks = op.dks;
   const [dksMsg, setDksMsg] = useState<"" | "busy" | "ok" | "err">("");
+  const [intelSeen, setIntelSeen] = useState(false);
   const [unlinkAsk, setUnlinkAsk] = useState(false);
   const dksAct = async (act: "sync" | "unlink") => {
     setDksMsg("busy"); setUnlinkAsk(false);
@@ -455,7 +456,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
         {open && (dks ? <span className="wrow">{dksLink(DX.changeSeat, "btn s o")}{dksLink(DX.leave, "btn s o")}</span>
           : <span className="wrow"><a className="btn s o" href="#voli">{L.change}</a>{mine?.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>}</span>)}
       </div>}
-      {canEdit && <details className="foldh optools"><summary>{E.tools} <span className="meta nocap">{E.toolsD}</span></summary>
+      {canEdit && <details className="foldh boxh optools"><summary>{E.tools} <span className="meta nocap">{E.toolsD}</span></summary>
       <p className="opedit" data-guide="event-edit/manage">{guideOk && <GuideButton topic="event-edit" lang={lang} label={L.guide} />}<a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
         {dks && <button type="button" className="btn s o" disabled={dksMsg === "busy"} onClick={() => dksAct("sync")}>{DX.resync}</button>}
         {dks && <button type="button" className="btn s o" disabled={dksMsg === "busy"} onClick={() => setUnlinkAsk(true)}>{DX.unlink}</button>}
@@ -491,7 +492,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
       </details>}
       </div>}
 
-      {files.length > 0 && <details className="foldh opfiles-sec" id="file" data-guide="event/files" open>
+      {files.length > 0 && <details className="foldh boxh opfiles-sec" id="file" data-guide="event/files" open>
         <summary>{L.files} <span className="fold-n">{files.length}</span>{guideOk && <GuideButton topic="event" section="files" lang={lang} label={L.guide} />}</summary>
         {files.some((f) => f.vis === "all") && <><p className="wlab">{L.forAll}</p><div className="ftiles">{files.filter((f) => f.vis === "all").map(tile)}</div></>}
         {pvp && files.some((f) => f.vis !== "all") && <>
@@ -500,13 +501,14 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
         </>}
       </details>}
 
-      {op.map?.on && me && <section className="opintel-sec" id="intel" data-guide="event/intel">
-        <h2 className="disp sub">Intel{guideOk && <GuideButton topic="event" section="intel" lang={lang} label={L.guide} />}</h2>
-        <EventIntel ev={ev} lang={lang} />
-      </section>}
+      {/* Closed by default (Tommy 19/12): the map loads when the section is opened. */}
+      {op.map?.on && me && <details className="foldh boxh opintel-sec" id="intel" data-guide="event/intel" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) setIntelSeen(true); }}>
+        <summary>Intel{guideOk && <GuideButton topic="event" section="intel" lang={lang} label={L.guide} />}</summary>
+        {intelSeen && <EventIntel ev={ev} lang={lang} />}
+      </details>}
 
       <section className="opboard" id="voli">
-        <details className="foldh" open>
+        <details className="foldh boxh" open>
         <summary>{L.flights} {visCoals.length > 0 && <span className="meta nocap">{one(E.freeN.replace("{n}", String(freeSeats)))}{nResAll ? ` · ${nResAll} ${L.inRes}` : ""}</span>}{guideOk && <GuideButton topic="event" section="seats" lang={lang} label={L.guide} />}</summary>
         {dks && <div className="dks-banner"><span className="dks-tag">DKS</span><span>{DX.banner}</span></div>}
         {dks && open && mine?.rsvp === "yes" && !dks.answers?.includes(mine.id) && <p className="meta dks-pend">🎯 {DX.pendingMe} {dksLink(DX.take)}</p>}
@@ -552,7 +554,7 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
         </div> : <div id="voli-posti" className={`sides${pvp && !ownOnly ? "" : " one"}${pvp ? " pvp" : ""}`} data-guide="event/seats">{(ownOnly ? [myCoal ?? side!] : op.coals).map(coalCol)}</div>}
         {ownOnly && !myCoal && side && <p className="meta"><button type="button" className="lnk" onClick={() => setSide(null)}>{E.otherSide}</button></p>}
         </details>
-        <details className="foldh opwho-sec">
+        <details className="foldh boxh opwho-sec" open={!over}>
         <summary>{L.answered} <span className="meta nocap">{E.answeredS.replace("{y}", String(rsvp[0].names.length)).replace("{m}", String(rsvp[1].names.length)).replace("{n}", String(rsvp[2].names.length))}</span></summary>
         <div className="opwho" data-guide="event/answers">
           {rsvp.map((x) => <div key={x.k} className={x.k}><b>{x.label} · {x.names.length}</b>{x.k === "yes" && dks ? (() => {
