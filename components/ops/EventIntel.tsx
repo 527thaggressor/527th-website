@@ -121,7 +121,7 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     const lab = (k: string) => fl.find((f) => f.key === k)?.label ?? "";
     const mine = may?.mine ? mineTg.find((x) => x.flight === may.mine) : undefined;
     const staff = may?.kind === "ed" || may?.kind === "cmd";
-    return <div className="tg-box">
+    return <div className="tg-box" data-guide="intel-map/target">
       {mineTg.length > 0 && <p className="meta">{L.tg.of}: <b>{mineTg.map((x) => lab(x.flight)).filter(Boolean).join(", ")}</b></p>}
       {staff && may!.flights.length > 0 && <div className="tg-row"><button type="button" className="btn s" onClick={() => setPick(pick ? null : mineTg.map((x) => x.flight))}>⌖ {L.tg.btn}</button>
         {pick && <div className="tg-dd"><p className="mm-ddh">{L.tg.to}</p>
@@ -140,16 +140,16 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const subs = [...new Set(map.els.flatMap((e) => (e.t === "threat" && fcatOf(e) === "ground" ? [catOf(e)] : [])))];
   return (
     <>{big && <div className="ibigveil" onClick={() => setBig(false)} />}
-    <div className={`evintel${big ? " ibig" : ""}`} data-guide="event/legend">
+    <div className={`evintel${big ? " ibig" : ""}`} data-guide="intel-map/open">
       {big && <div className="ibig-top"><b>{L.intel}</b><button type="button" className="btn s o" onClick={() => setBig(false)}>✕ {L.small}</button></div>}
-      {map.els.some((e) => e.vis !== "all") || (ev.op && ev.op.coals.length > 1 && !got?.all) ? <p className="meta">🔒 {L.classified}</p> : null}
-      <div className="evi-grid">
-        <div className="evi-map">
+      {map.els.some((e) => e.vis !== "all") || (ev.op && ev.op.coals.length > 1 && !got?.all) ? <p className="meta" data-guide="intel-map/pvp">🔒 {L.classified}</p> : null}
+      <div className="evi-grid" data-guide="intel-map/legend">
+        <div className="evi-map" data-guide="intel-map/move">
           <IntelMap theatre={T} points={points} selected={sel} onSelect={setSel} fmt={fmt} lang={lang} overlay={overlay} start={center ? { lat: center[0], lon: center[1], w: 2600 } : null} noLeg hideState noAp measure tall look={view} expand
             big={big} onBig={setBig} {...viewMenus({ L, view, setView, show, setShow, cats, subs, menu, setMenu, fleets: map.els.some((e) => e.t === "asset" && !!e.fleet),
               lead: got?.flight ? <button type="button" className={ac(mine)} onClick={() => setMine(!mine)}>{L.mine}</button> : null,
               foot: <><p className="mm-note">{own ? L.own : L.def}</p>{own && <button type="button" className="btn s o" onClick={() => setView(null)}>{L.reset}</button>}</> })} />
-          {(s || p) && <div className="mm-card">
+          {(s || p) && <div className="mm-card" data-guide="intel-map/card">
             {s && <><header><b>{title(s)}</b><span className={`vis v-${s.vis}`}>{L.side[s.vis]}</span></header>
               {"at" in s && <p className="coord">{formatCoord({ lat: s.at[0], lon: s.at[1] }, fmt)}{be && s.id !== be.id ? ` · ${L.be} ${beText(be.at, s.at)}` : ""}</p>}
               {s.t === "target" && s.desc && <p>{s.desc}</p>}
@@ -162,7 +162,7 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
             {p && <><header><b>{p.what || p.type}</b></header><p className="coord">{formatCoord({ lat: p.lat!, lon: p.lon! }, fmt)}</p><p className="meta">{L.prevBy.replace("{d}", String(p.day)).replace("{b}", p.byName)}{p.photos?.length ? ` · ${L.photos.replace("{n}", String(p.photos.length))}` : ""}</p>{p.desc && <p>{p.desc}</p>}</>}
           </div>}
         </div>
-        <aside className="mm-side">
+        <aside className="mm-side" data-guide="intel-map/list">
           {(homes.length > 0 || alts.length > 0) && <p className="evi-bases">{homes.length > 0 && <span className="b-home">● {L.home}: <b>{homes.map(baseName).join(", ")}</b></span>}{alts.length > 0 && <span className="b-alt">● {L.alt}: <b>{alts.map(baseName).join(", ")}</b></span>}</p>}
           {ORDER.map((t) => {
             const list = els.filter((e) => e.t === t && show.cats[fcatOf(e)] !== false); if (!list.length) return null;
@@ -174,7 +174,7 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
                   <i className="dot" style={{ background: e.color || elColor(e) }} /><span><b>{title(e)}</b>{e.flight && <small>{flightName(e.flight)}</small>}</span><Eye off={off} label={off ? L.eyeShow : L.eyeHide} onClick={() => flip(e.id)} /></li>; })}</ul></div>)}
             </div>;
           })}
-          {prevFree.length > 0 && showPrev && show.cats.intel !== false && <div className="mm-fold"><p className="mm-ft" onClick={() => setFold({ ...fold, prev: !fold.prev })}><span>{fold.prev ? "▸" : "▾"}</span>{L.prev}<small>{prevFree.length}</small></p>
+          {prevFree.length > 0 && showPrev && show.cats.intel !== false && <div className="mm-fold" data-guide="intel-map/prev"><p className="mm-ft" onClick={() => setFold({ ...fold, prev: !fold.prev })}><span>{fold.prev ? "▸" : "▾"}</span>{L.prev}<small>{prevFree.length}</small></p>
             {!fold.prev && <ul>{prevFree.map((x) => { const off = mineOff.includes(`intel:${x.id}`); return <li key={x.id} className={`${sel === `intel:${x.id}` ? "on" : ""}${off ? " off" : ""}`} onClick={() => setSel(`intel:${x.id}`)}><i className="dot" style={{ background: intelColor(x) }} /><span><b>{x.what || x.type}</b><small>◆ {L.prevBy.replace("{d}", String(x.day)).replace("{b}", x.byName)}{x.photos?.length ? ` · ${L.photos.replace("{n}", String(x.photos.length))}` : ""}</small></span><Eye off={off} label={off ? L.eyeShow : L.eyeHide} onClick={() => flip(`intel:${x.id}`)} /></li>; })}</ul>}</div>}
         </aside>
       </div>
@@ -193,7 +193,7 @@ export function viewMenus({ L, view, setView, show, setShow, cats, subs, menu, s
   const chips = <>
     <button type="button" className={ac(view.labels)} onClick={() => setView({ ...view, labels: !view.labels })}>Aa {L.labels}</button>
     {lead}
-    <button type="button" className={ac(menu === "f")} onClick={() => setMenu(menu === "f" ? "" : "f")}>{L.filters} ▾</button>
+    <button type="button" className={ac(menu === "f")} onClick={() => setMenu(menu === "f" ? "" : "f")} data-guide="intel-map/filters">{L.filters} ▾</button>
     <button type="button" className={ac(menu === "v")} onClick={() => setMenu(menu === "v" ? "" : "v")} data-guide="wiz-intel/view">{L.vis} ▾</button>
   </>;
   const under = menu === "f" ? <div className="mm-dd">
