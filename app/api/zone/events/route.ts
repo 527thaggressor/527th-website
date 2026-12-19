@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
   if (!dbReady()) return NextResponse.json({ error: "not-configured" }, { status: 503 });
   const text = await req.text();
   if (text.length > MAX) return NextResponse.json({ error: "too-big" }, { status: 413 });
-  let b: { id?: unknown; published?: unknown; draft?: unknown; event?: Partial<SquadEvent>; change?: unknown };
+  let b: { id?: unknown; published?: unknown; draft?: unknown; event?: Partial<SquadEvent>; change?: unknown; series?: unknown };
   try { b = JSON.parse(text); } catch { return NextResponse.json({ error: "bad" }, { status: 400 }); }
   const ev = b.event;
   if (!ev || typeof ev.title !== "string" || typeof ev.date !== "string" || isNaN(Date.parse(ev.date)) || !Array.isArray(ev.flights) || typeof b.draft !== "object" || !b.draft)
@@ -115,6 +115,8 @@ export async function POST(req: NextRequest) {
       }
     }
     await m.saveEvent({ id, published: b.published === true, draft: b.draft as Record<string, unknown>, event: ev as SquadEvent }, s.name);
+    // A copy made by "Ripeti": its Discord post waits until 2 weeks before (Tommy 19/12).
+    if (!was && b.series === true) await m.setEventMeta(id, { series: true });
     // Registro (Tommy, 8/12/2026): someone else's event changed with admin powers.
     const owner = was?.event.op?.editor;
     if (was && who.staff && owner && owner !== s.id) await (await import("@/lib/audit")).audit(s, { section: "eventi", action: b.published === true && !was.published ? "event-publish" : "event-edit", target: ev.title, targetId: id,
