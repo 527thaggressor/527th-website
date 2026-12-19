@@ -41,8 +41,8 @@ export function AdminParams({ lang }: { lang: string }) {
       <p className="meta">{L.lead}</p>
       {!staff && <p className="warn">{L.only}</p>}
       {PARAM_GROUPS.map((g) => g.id === "top" ? <TopRules key={g.id} lang={lang} vals={vals} draft={draft} setDraft={setDraft} staff={staff} title={lang === "en" ? g.en : g.it} /> : (
-        <section key={g.id}>
-          <h3 className="disp">{lang === "en" ? g.en : g.it}</h3>
+        <details key={g.id} className="fold pgrp">
+          <summary>{lang === "en" ? g.en : g.it} <span className="fold-n">{PARAMS.filter((p) => p.group === g.id).length}</span></summary>
           <div className="swrap"><table className="stbl sparams">
             <thead><tr><th></th><th className="std">{L.std}</th><th>{L.src}</th><th>{L.use}</th><th>{L.unit}</th><th>{L.tol}</th><th></th></tr></thead>
             <tbody>{PARAMS.filter((p) => p.group === g.id).map((p) => {
@@ -58,7 +58,7 @@ export function AdminParams({ lang }: { lang: string }) {
               </tr>;
             })}</tbody>
           </table></div>
-        </section>
+        </details>
       ))}
       {staff && <p className="sacts"><button type="button" className="btn s" disabled={busy || !Object.keys(draft).length} onClick={() => save(draft)}>{busy ? "…" : L.save}</button> <span className="meta">{msg}</span></p>}
       <h3 className="disp">{L.hist}</h3>
@@ -95,13 +95,13 @@ function TopRules({ lang, vals, draft, setDraft, staff, title }: { lang: string;
     </tr>;
   };
   return (
-    <section>
-      <h3 className="disp">{title}</h3>
+    <details className="fold pgrp">
+      <summary>{title} <span className="fold-n">2</span></summary>
       <div className="swrap"><table className="stbl sparams thtbl">
         <thead><tr><th></th><th className="std">Standard</th><th>{en ? "What the average is taken on" : "Su quali passaggi si calcola la media"}</th><th>{en ? "Minimum in the period" : "Minimo nel periodo"}</th></tr></thead>
         <tbody>{row("th")}{row("tl")}</tbody>
       </table></div>
       <p className="meta">{en ? "Each Top Hook and Top Landing goes, aircraft by aircraft, to the best average on these passes. The boards say what it is taken on." : "Ogni Top Hook e Top Landing va, velivolo per velivolo, alla media migliore su questi passaggi. Nei board c'è scritto su cosa è calcolato."}</p>
-    </section>
+    </details>
   );
 }

@@ -92,7 +92,7 @@
 .opwiz p.meta{margin:0}
 
 /* ——— Pagina evento ——— */
-.opev{display:grid;gap:34px}
+.opev{display:grid;gap:16px}
 .ophead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:start}
 @media(max-width:900px){.ophead{grid-template-columns:1fr}}
 .ophead h1.page{margin:6px 0 8px}
@@ -111,8 +111,9 @@
 .opupd b{color:var(--yel)}
 .ophead .brief{max-width:760px}
 .opcov-a{display:block;background:none;border:0;padding:0;cursor:zoom-in}
-.opcov{display:block;position:relative;max-width:min(560px,48vw);height:330px;overflow:hidden;border:1px solid var(--line);border-radius:3px}
-.opcov img{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;position:relative;margin:auto}
+.opcov{display:block;position:relative;max-width:min(560px,48vw);overflow:hidden;border:1px solid var(--line);border-radius:3px}
+/* The frame takes the picture's own size (max 330 px tall): no dark bands when the column is narrower (Tommy 19/12). */
+.opcov img{display:block;height:auto;max-height:330px;width:auto;max-width:100%;position:relative;margin:auto}
 .opcov.wide{aspect-ratio:16/9;height:auto;width:min(560px,48vw)}
 .opcov.wide::before{content:"";position:absolute;inset:-20px;background:var(--bg) center/cover;background-image:var(--bg);filter:blur(18px) brightness(.55)}
 .opcov.wide img{height:100%;width:100%}
@@ -316,8 +317,6 @@ div.ftile{cursor:default}
 .debbar b{white-space:nowrap;font:600 16px var(--display);letter-spacing:.02em}.debbar span{color:#ff8a95}
 .debbar:hover{background-color:#3a1016}
 @media(prefers-reduced-motion:reduce){.debbar{animation:none}}
-.after{display:grid;gap:14px;border:1px solid var(--line);border-top:3px solid var(--red);border-radius:3px;background:var(--bg2);padding:18px 20px}
-.after .sub{margin:0}
 .debcall{display:grid;gap:4px;text-align:left;background:rgba(236,27,48,.14);border:2px solid var(--red);border-radius:3px;padding:16px 18px;color:#fff;font:inherit;cursor:pointer}
 .debcall b{font:700 20px var(--display);color:#ff6b77}
 .debcall:hover{background:rgba(236,27,48,.24)}
@@ -668,7 +667,6 @@ legend .ghelp,h2 .ghelp,h3 .ghelp{float:right;margin-left:16px;font-size:14px}
 .imapbox.tall{height:min(720px,78vh)}
 .imaplay .imeas .chip{color:var(--yel)}.imaplay .imeas .chip.on{background:rgba(70,52,8,.9);border-color:var(--yel);color:#fff}
 .imaplay .imr{display:inline-flex;gap:4px;align-items:center;background:rgba(10,11,13,.85);border:1px solid var(--yel);padding:0 6px;font-size:12.5px;color:var(--grey)}.imaplay .imr input{width:46px;background:transparent;border:0;color:#fff;font:inherit}
-.opintel-sec{margin:26px 0}
 .evi-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
 @media (max-width:900px){.evi-grid{grid-template-columns:1fr}}
 .mm-side{background:var(--bg2);border:1px solid var(--line);border-radius:3px;padding:10px 12px;max-height:min(720px,78vh);overflow:auto}
@@ -1068,11 +1066,7 @@ a.mdout{text-decoration:none}
 .calmenu>div a{padding:8px 12px;color:var(--ink);text-decoration:none;font-size:14px}.calmenu>div a:hover{background:rgba(236,27,48,.15)}
 .opme.c-blue,.opme.c-red,.opme{background:rgba(46,157,95,.08);border-color:rgba(46,157,95,.6)}
 .opme .mctag,.flc .mctag,.pkx .mctag,.atctab .mctag{height:18px;min-width:26px;font-size:10px;cursor:default;vertical-align:middle;margin-left:6px;padding:0 4px}
-.optools{margin:18px 0 6px}.optools>summary{font-size:20px}
-.optools[open]>summary{margin-bottom:10px}
 .nocap{font:400 13px var(--text);letter-spacing:0;text-transform:none;color:var(--mute)}
-.foldh.opfiles-sec,.opboard>.foldh,.opwho-sec{margin-top:26px}
-.foldh.opfiles-sec[open]>summary,.opboard>.foldh[open]>summary,.opwho-sec[open]>summary{margin-bottom:12px}
 .opboard>.foldh>*+*{margin-top:12px}
 .oprsvp.big button{padding:10px 18px;font-size:15px;background:transparent;color:#fff}
 .oprsvp.big button.yes{border-color:#2e9d5f;color:#7fe0a4}.oprsvp.big button.maybe{border-color:var(--yel);color:#ffd36b}.oprsvp.big button.no{border-color:var(--red);color:#ff7a86}
@@ -1147,3 +1141,19 @@ a.mdout{text-decoration:none}
 .pktab td .csm,.pktab td .csm-btn,.pktab td .tpk,.pktab td>div{width:100%;min-width:0}
 .sqdg select.vv{appearance:none;-webkit-appearance:none;background-image:none;padding:0;min-height:0}
 .sqdg select.vv{padding:0 2px!important;background:var(--bg3)!important;font:600 12.5px var(--display)!important;text-align:center;text-align-last:center}
+
+/* Event page sections (Tommy 19/12): every section opens and closes inside one frame; Post missione e debrief is the only red one. */
+.boxh{border:1px solid var(--line);border-radius:2px}
+.boxh>summary{padding:12px 16px;background:#1b1c20}
+.boxh>summary:hover{background:#202126}
+.boxh>summary .ghelp{margin-left:auto}
+.boxh[open]{padding-bottom:16px}
+.boxh[open]>summary{border-bottom:1px solid var(--line);margin-bottom:0}
+.boxh[open]>:not(summary){margin-left:16px;margin-right:16px}
+.boxh[open]>summary+*{margin-top:16px}
+.boxh[open]>:not(summary)+:not(summary){margin-top:12px}
+.boxh.after{border-color:var(--red)}
+.boxh.after[open]>summary{border-bottom-color:var(--red)}
+.opbar{gap:16px}
+.opboard{gap:16px}
+.boxh .opmanage{margin-bottom:0}
