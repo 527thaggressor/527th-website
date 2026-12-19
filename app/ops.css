@@ -1202,3 +1202,6 @@ a.mdout{text-decoration:none}
 /* the selected button of a group keeps its whole border (it was covered by the next one) */
 .seg .chip.on{position:relative;z-index:1}
 .ophead h1 .dayl{display:block;font-size:.7em;margin-top:2px}
+/* boxes of support and fleets: the name, the whole box when the mouse is over the marker (Tommy 19/12) */
+.imapbox svg .ib-f{display:none}
+.imapbox svg g[data-id]:hover .ib-f{display:inline}.imapbox svg g[data-id]:hover .ib-s{display:none}

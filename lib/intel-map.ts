@@ -66,9 +66,11 @@ export type ElType = MEl["t"];
  *  19/12: map style (light grey, sand, green) and how much darker; when fleets open into ships (0 = always
  *  single ships); colours: each element's own or the standard ones (hostile red, friend blue). */
 export type MapStyle = "grey" | "sand" | "green";
-export type MapView = { op: number; size: number; apNames: "icao" | "dcs" | "none"; labels: boolean; style?: MapStyle; dark?: number; fleet?: number; colors?: "own" | "std" };
+export type MapView = { op: number; size: number; apNames: "icao" | "dcs" | "none"; labels: boolean; style?: MapStyle; dark?: number; fleet?: number; colors?: "own" | "std";
+  /** 19/12: the boxes of support assets and fleets show all their details (off: only the name; the rest when the mouse is over it). */
+  details?: boolean };
 /** homes / alts (19/12): several departures and alternates, airfields by name or ships as "el:<id>". */
-export type OpMap = { on: boolean; els: MEl[]; home?: string; alt?: string; homes?: string[]; alts?: string[]; view?: MapView; fleets?: { id: string; code?: string }[];
+export type OpMap = { on: boolean; els: MEl[]; home?: string; alt?: string; homes?: string[]; alts?: string[]; view?: MapView; fleets?: { id: string; code?: string; name?: string }[];
   /** Sections of the editor's list hidden from the pilots (Tommy 19/12): imported from the .miz, earlier days' Intel. */
   off?: Origin[] };
 
@@ -202,14 +204,14 @@ export function cleanMap(v: unknown): OpMap | undefined {
   const vw = (m.view ?? {}) as Record<string, unknown>;
   const view = cleanView(vw);
   const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.flatMap((x) => (str(x, 80) ? [str(x, 80)!] : [])))].slice(0, 20) : undefined);
-  const fleets = Array.isArray(m.fleets) ? (m.fleets as unknown[]).flatMap((f) => { const x = f as Record<string, unknown>; const id = str(x?.id, 24); return id ? [{ id, code: str(x.code, 8) }] : []; }).slice(0, 40) : undefined;
+  const fleets = Array.isArray(m.fleets) ? (m.fleets as unknown[]).flatMap((f) => { const x = f as Record<string, unknown>; const id = str(x?.id, 24); return id ? [{ id, code: str(x.code, 8), name: str(x.name, 30) }] : []; }).slice(0, 40) : undefined;
   const off = Array.isArray(m.off) ? [...new Set((m.off as unknown[]).filter((x): x is Origin => x === "ed" || x === "miz" || x === "intel"))] : undefined;
   return { on: m.on === true, els, off, homes: list(m.homes) ?? (str(m.home) ? [str(m.home)!] : []), alts: list(m.alts) ?? (str(m.alt) ? [str(m.alt)!] : []), view, fleets };
 }
 /** A display setting from the wizard or from a pilot's browser. */
 export function cleanView(vw: Record<string, unknown>): MapView {
   return { op: num(vw.op, 0.2, 1) ?? DEFAULT_VIEW.op, size: num(vw.size, 0.5, 2) ?? DEFAULT_VIEW.size, apNames: vw.apNames === "dcs" || vw.apNames === "none" ? vw.apNames : "icao", labels: vw.labels !== false,
-    style: vw.style === "sand" || vw.style === "green" ? vw.style : "grey", dark: num(vw.dark, 0, 1) ?? 0, fleet: num(vw.fleet, 0, 3) ?? DEFAULT_VIEW.fleet, colors: vw.colors === "std" ? "std" : "own" };
+    style: vw.style === "sand" || vw.style === "green" ? vw.style : "grey", dark: num(vw.dark, 0, 1) ?? 0, fleet: num(vw.fleet, 0, 3) ?? DEFAULT_VIEW.fleet, colors: vw.colors === "std" ? "std" : "own", details: vw.details !== false };
 }
 function cleanEl(v: unknown): MEl | null {
   if (!v || typeof v !== "object") return null;
