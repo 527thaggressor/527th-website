@@ -172,6 +172,8 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
       const j = await r.json().catch(() => null);
       if (j?.rows) setSt((s) => ({ ...s, ...j }));
       if (!r.ok) setErr(L.err[j?.error] ?? L.err.source);
+      // seat or role changed: the Intel map reloads who may assign targets, without reloading the page (Tommy 20/12)
+      if (r.ok) window.dispatchEvent(new Event("527th-seat"));
       // «Iscrizione confermata» (Tommy 16/12): after taking a seat for oneself.
       if (r.ok && !body.as && (body.act === "take" || body.act === "open")) {
         const m = (j?.rows as typeof st.rows | undefined)?.find((x) => x.id === me.id);
