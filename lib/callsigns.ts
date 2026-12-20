@@ -52,19 +52,11 @@ export const dcsDefaults = (aircraft: string) => (DCS_DEFAULTS.find((d) => d.mat
 export const SQUAD_527 = ["Shark", "Mako", "Bear", "Vader", "Medved", "Akula", "Grizzly", "Razgriz", "Mobius", "Galm", "Strider", "Garuda", "Noble", "Pelican", "Arbiter", "Rogue", "Joker"];
 
 
-/** Callsigns of allied groups: offered only when that group can join the event (its Discord role is among the participants). */
-const ALLIES_ROLE = "978796436630159360";
+/** Callsigns of allied groups: offered only when that group can join the event (its Discord role is among the participants).
+ *  The JATF groups (DR, BK, BSG, 6SV, 104WW, Linci, VF-116, 4SV) were removed on 20/12/2026 (Tommy). */
 export const ALLIED: (CallsignList & { role: string })[] = [
   { key: "FD", label: "[FD] Flying Donkeys", role: "1067424482890891344", names: ["Eretic", "Donkey"] },
   { key: "PHX", label: "10° Stormo Phoenix", role: "1245443080304463935", names: ["Phoenix"] },
-  { key: "DR", label: "[DR]", role: ALLIES_ROLE, names: ["Reaper", "Raven"] },
-  { key: "BK", label: "BK", role: ALLIES_ROLE, names: ["Stormy", "Raptor", "Spirit", "Knight"] },
-  { key: "BSG", label: "BSG / 20th", role: ALLIES_ROLE, names: ["Python"] },
-  { key: "6SV", label: "6SV", role: ALLIES_ROLE, names: ["Freccia", "Arrow", "Basher"] },
-  { key: "104WW", label: "104WW", role: ALLIES_ROLE, names: ["Wyvern", "Dragon"] },
-  { key: "LINCI", label: "LINCI", role: ALLIES_ROLE, names: ["Lynx"] },
-  { key: "VF-116", label: "VF-116", role: ALLIES_ROLE, names: ["Nightmare", "Joker"] },
-  { key: "4SV", label: "4SV", role: ALLIES_ROLE, names: ["Dardo", "Picca", "Falco", "Tigre", "Strale", "Lupo", "Grifo"] },
 ];
 
 /** Callsigns for support roles. */
