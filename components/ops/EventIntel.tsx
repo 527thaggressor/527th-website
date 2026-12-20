@@ -81,8 +81,13 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
   const flip = (eid: string) => { const n = mineOff.includes(eid) ? mineOff.filter((x) => x !== eid) : [...mineOff, eid]; setMineOff(n); try { localStorage.setItem(hkey, JSON.stringify(n)); } catch {} };
   const [big, setBig] = useBig();
   const setView = (v: MapView | null) => { setOwn(v); try { if (v) localStorage.setItem(key, JSON.stringify(v)); else localStorage.removeItem(key); } catch {} };
+  // reloaded when the user takes or leaves a seat or a role, so «Assegna target» appears at once (Tommy 20/12)
   useEffect(() => {
-    fetch(`/api/zone/intel-map?event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setGot(j)).catch(() => {});
+    const load = () => fetch(`/api/zone/intel-map?event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setGot(j)).catch(() => {});
+    load(); window.addEventListener("527th-seat", load);
+    return () => window.removeEventListener("527th-seat", load);
+  }, [ev.id]);
+  useEffect(() => {
     const c = ev.op?.campaign;
     if (c) fetch(`/api/zone/intel?campaign=${encodeURIComponent(c.name)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
       .then((j: { intel?: (Intel & { id: string })[] } | null) => j?.intel && setPrev(j.intel.filter((x) => x.day != null && x.day < c.day && x.lat != null && x.lon != null))).catch(() => {});
