@@ -52,14 +52,14 @@ export type SeatInfo = {
   squawk?: string; mode1?: string;
   lines: string[];            // the ATO line
 };
-type OpenFl = { key: string; name: string; number: number; aircraft: string; task: string; size: number; coal?: string; objective?: string; pack?: string };
+type OpenFl = { key: string; name: string; number: number; aircraft: string; task: string; task2?: string; size: number; coal?: string; objective?: string; pack?: string };
 export const UNIT = "527th Aggressor Sqn";
 /** The seat `slot` of flight `key` (fixed or opened); null for support roles and unknown keys. */
 export function seatInfo(ev: { title: string; date: string; op?: OpData }, opened: OpenFl[], key: string, slot: number): SeatInfo | null {
   const op = ev.op; if (!op) return null;
   const fx = op.fixed.find((f) => f.id === key) as OpFlight | undefined;
   const o = fx ? undefined : opened.find((f) => f.key === key);
-  const f = fx ?? (o && { id: o.key, coal: (o.coal === "red" ? "red" : "blue") as "blue" | "red", aircraft: o.aircraft, name: o.name, number: o.number, size: o.size, task: o.task, objective: o.objective, pack: o.pack });
+  const f = fx ?? (o && { id: o.key, coal: (o.coal === "red" ? "red" : "blue") as "blue" | "red", aircraft: o.aircraft, name: o.name, number: o.number, size: o.size, task: o.task, task2: o.task2, objective: o.objective, pack: o.pack });
   if (!f) return null;
   const packs = op.packs ?? [];
   const pack = f.pack ? packs.find((p) => p.id === f.pack) : undefined;
