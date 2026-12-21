@@ -1,4 +1,5 @@
 "use client";
+import { MyDebriefs } from "./MyDebriefs";
 import { NotamTable } from "@/components/pubs/Notams";
 // Zona Aggressors › I miei voli and the Plancia (Tommy 8/12/2026, layout B): only the events that
 // concern me. Seats are taken on the event page (Flight Ops › Operazioni), never here.
@@ -81,19 +82,21 @@ export function MyFlights({ items, lang }: { items: ListItem[]; lang: string }) 
       </article>
     );
   };
-  return (
+  // I miei voli and I miei debrief in one page (Tommy 21/12/2026): this is the "In programma" tab,
+  // the flown missions with their debrief and the missions as editor are the other two.
+  const upcoming = (
     <div className="myfl">
       <DebriefBar lang={lang} />
       <h2 className="disp">{L.upcoming}</h2>
       {g.mine.length ? g.mine.map((i) => card(i)) : <p className="meta">{L.none}</p>}
       {g.todo.length > 0 && <><h2 className="disp">{L.todo}</h2>{g.todo.map((i) => card(i))}</>}
       {g.ext.length > 0 && <><h2 className="disp">{L.ext}</h2><div className="zcard">{g.ext.slice(0, 4).map((i) => <Row key={i.id} i={i} L={L} lang={lang} act={<a className="btn s o" href={i.href} target="_blank" rel="noreferrer">{i.org ?? L.extSite} ↗</a>} />)}</div></>}
-      {g.past.length > 0 && <><h2 className="disp">{L.past}</h2>{g.past.map((i) => card(i, true))}</>}
     </div>
   );
+  return <MyDebriefs lang={lang} upcoming={upcoming} nNext={g.mine.length} />;
 }
 
-type HFile = { name: string; dir: string; date: string; source: string };
+type HFile = { name: string; dir: string; date: string; source: string; path: string };
 
 export function Plancia({ items, lang, pilots, count, fcount, t }: { items: ListItem[]; lang: string; pilots: ZonePilot[]; count: number; fcount?: Record<string, [number, number]>; t: { profile: string; modules: string; events: string; hangar: string; menuD: Record<string, string> } }) {
   const L = TX[lang === "en" ? "en" : "it"];
@@ -108,6 +111,8 @@ export function Plancia({ items, lang, pilots, count, fcount, t }: { items: List
   const g = split(items, mine.st, now);
   const next = g.mine.find((i) => mine.st[i.id]?.s === "in");
   const fresh = files ? files.filter((f) => now - Date.parse(f.date) < 30 * 86400_000).length : null;
+  // Novità nell'Hangar (Tommy 21/12/2026): the name and Apri open that very file in the Hangar.
+  const hangarHref = (f: HFile) => `/${lang}/zona/hangar?file=${encodeURIComponent(f.path)}`;
   const tile = (k: string, name: string, n: number | null, unit: string) => (
     <Link key={k} className="ztile" href={`/${lang}/zona/${k}`}><b>{name}</b><i>{t.menuD[k]}</i>{n != null && <span className="n">{n}<small>{unit}</small></span>}</Link>
   );
@@ -123,7 +128,7 @@ export function Plancia({ items, lang, pilots, count, fcount, t }: { items: List
         {tile("moduli", t.modules, count, L.tiles.moduli)}
         {tile("eventi", t.events, g.todo.length, L.tiles.eventi)}
         {tile("hangar", t.hangar, fresh || (files ? files.length : null), fresh ? L.tiles.hangar : L.tiles.hangarAll)}
-        {tile("greenie", lang === "en" ? "My Landing Board" : "La mia Landing Board", fcount ? (fcount[me.id]?.[1] ?? 0) : null, lang === "en" ? "traps" : "appontaggi")}
+        {tile("greenie", "Landing Board", fcount ? (fcount[me.id]?.[1] ?? 0) : null, lang === "en" ? "traps" : "appontaggi")}
         {/* Statistiche di volo dai Tacview (Tommy 8/12/2026): sulla pagina pilota. */}
         {p && <Link className="ztile" href={`/${lang}/roster/${p.slug}#statistiche-volo`}><b>{lang === "en" ? "Flight statistics" : "Statistiche di volo"}</b><i>{lang === "en" ? "Sorties, kills, records from the Tacviews" : "Sortite, abbattimenti e record dai Tacview"}</i>{fcount && <span className="n">{fcount[me.id]?.[0] ?? 0}<small>{lang === "en" ? "sorties" : "sortite"}</small></span>}</Link>}
       </div>
@@ -135,7 +140,7 @@ export function Plancia({ items, lang, pilots, count, fcount, t }: { items: List
           {g.todo.length ? g.todo.slice(0, 4).map((i) => <Row key={i.id} i={i} L={L} lang={lang} act={<Link className="btn s o" href={i.href ?? "#"}>{L.open}</Link>} />) : <p className="meta">{L.noneTodo}</p>}</section>
         <section className="zcard"><h3>{L.hangarT}</h3><p className="meta">{L.hangarD}</p>
           {files === null ? <p className="meta">…</p> : files.length ? files.slice(0, 4).map((f) => (
-            <div key={`${f.source}:${f.dir}/${f.name}`} className="zrow"><div><Link className="zrt" href={`/${lang}/zona/hangar`}>{f.name}</Link><span className="meta">{[f.dir, f.date.slice(0, 10)].filter(Boolean).join(" · ")}</span></div></div>
+            <div key={`${f.source}:${f.dir}/${f.name}`} className="zrow"><div><Link className="zrt" href={hangarHref(f)}>{f.name}</Link><span className="meta">{[f.dir, f.date.slice(0, 10)].filter(Boolean).join(" · ")}</span></div><Link className="btn s o" href={hangarHref(f)}>{lang === "en" ? "Open" : "Apri"}</Link></div>
           )) : <p className="meta">{L.hangarNone}</p>}</section>
         {p && <section className="zcard"><h3>{L.medals}</h3><p className="meta">{L.medalsD.replace("{n}", String(p.ribbons.length)).replace("{a}", cap(p.attendance.squadron)).replace("{j}", cap(p.attendance.jatf)).replace("{f}", String(p.attendance.food))}</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}

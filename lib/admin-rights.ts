@@ -8,6 +8,13 @@ import { isSuper } from "./role-policy.ts";
 export const PANEL = ["officer", "warrant"];
 export const SECTIONS = ["statistiche", "membri", "alleati", "file", "gestione", "permessi", "moduli", "presenze", "debrief", "tacview", "parametri", "dati", "media", "gulag", "integrazioni", "sicurezza", "registro", "testing"] as const;
 export type Section = (typeof SECTIONS)[number];
+// The panel's bar (Tommy 21/12/2026, revisione del sito 14-16): 11 sections on one line. The rights
+// above stay as they are: "membri" also holds Permessi, Moduli dei membri and Sicurezza, "dati" the
+// Registro dei Tacview; each part is shown only to who has its right.
+export const NAV = ["statistiche", "membri", "alleati", "presenze", "debrief", "parametri", "dati", "gulag", "integrazioni", "registro", "testing"] as const;
+export type NavSection = (typeof NAV)[number];
+/** Old addresses (#permessi, #tacview…) and where they are now. */
+export const NAV_ALIAS: Record<string, NavSection> = { permessi: "membri", moduli: "membri", sicurezza: "membri", tacview: "dati", file: "statistiche", gestione: "statistiche", media: "statistiche" };
 
 // Sections a warrant sees. "integrazioni" read only (check and report a fault).
 const WARRANT: Section[] = ["statistiche", "membri", "file", "gestione", "permessi", "moduli", "presenze", "debrief", "tacview", "parametri", "media", "gulag", "integrazioni", "registro"];

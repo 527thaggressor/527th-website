@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
-import { toWebp, guessModule, type Webp } from "./webp";
+import { guessModule } from "./webp";
+import { readPic, sendPic, type Pic as Webp } from "./send";
 import { MODULES, MAP_NAMES } from "./MediaAdmin";
 import { useMe } from "../Zone";
 import { HANGAR_FOLDER_URL } from "@/lib/drive-links";
@@ -9,7 +10,7 @@ import { HANGAR_FOLDER_URL } from "@/lib/drive-links";
 // "Scatti della missione" (Tommy, 8/12/2026): members share the good screenshots of a
 // mission from its debrief, up to a week after it ended. Same fields as the admin panel
 // (module, map, caption); mission, day and author come from the debrief. They go to Media
-// at once; officers check them in Pannello admin › Foto e livree › Caricate dai membri.
+// at once; officers check them from «Gestisci» in Media › Caricate dai membri.
 const L = {
   it: { title: "Scatti della missione", sec: "Scatti della missione", tag: "FACOLTATIVA", lead: "Hai fatto qualche screenshot spettacolare? Caricalo qui.", leadD: "Finisce in Media, nel Dal cockpit, con il nome della missione e la data. Così lo vedono tutti, non solo chi era in volo.",
     drop: "Trascina qui gli screenshot o", pick: "sfoglia", dropD: "anche i PNG di DCS così come sono", module: "Modulo", map: "Mappa", none: "Nessuna", caption: "Didascalia", optional: "facoltativa", capPh: "Chi, cosa, dove…", pickModule: "Scegli il modulo",
@@ -49,18 +50,15 @@ export function MissionShots({ ev, lang, aircraft, inForm, num }: { ev: SquadEve
       return { key: `${Date.now()}-${i}`, file: f, module: g ?? "", why: flightMod ? "flight" : g ? "name" : null, map: mapOf, mapAuto: !!mapOf, caption: "", state: "wait" };
     });
     setItems((l) => [...l, ...fresh]);
-    for (const it of fresh) { try { set(it.key, { img: await toWebp(it.file), state: "ready" }); } catch { set(it.key, { state: "fail" }); } }
+    for (const it of fresh) { try { set(it.key, { img: await readPic(it.file), state: "ready" }); } catch { set(it.key, { state: "fail" }); } }
   };
   const ready = items.filter((x) => x.img && x.module && (x.state === "ready" || x.state === "fail"));
   const send = async () => {
     setBusy(true);
     for (const x of ready) {
       set(x.key, { state: "up" });
-      const f = new FormData();
-      f.set("file", x.img!.blob, x.file.name);
-      Object.entries({ source: "debrief", event: ev.id, module: x.module, map: x.map, caption: x.caption, width: String(x.img!.width), height: String(x.img!.height) }).forEach(([k, v]) => f.set(k, v));
-      const r = await fetch("/api/zone/media", { method: "POST", body: f }).catch(() => null);
-      set(x.key, { state: r?.ok ? "done" : "fail" });
+      const ok = await sendPic({ source: "debrief", event: ev.id, module: x.module, map: x.map, caption: x.caption }, x.img!);
+      set(x.key, { state: ok ? "done" : "fail" });
     }
     setBusy(false);
     setItems((l) => l.filter((x) => x.state !== "done"));

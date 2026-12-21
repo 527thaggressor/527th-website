@@ -2,14 +2,14 @@
 // Pannello admin › Standard e parametri (Tommy 8/12/2026): the numbers the site
 // judges with. For each one the standard (correct value + its source), the value
 // in use, unit and tolerance. A changed row turns yellow with "↺ Ripristina".
-// Officers and warrants change them; the history says who changed what.
+// Officers and warrants change them; the Registro says who changed what (21/12/2026: no history of its own).
 import { useEffect, useState } from "react";
-import { PARAMS, PARAM_GROUPS, DEFAULTS, fmtParam, same, paramEn, type Params, type ParamChange } from "@/lib/stats-params";
+import { PARAMS, PARAM_GROUPS, DEFAULTS, fmtParam, same, paramEn, type Params } from "@/lib/stats-params";
 import { TOP_MODES, topRule, topRuleText } from "@/lib/top-rule";
 
 const TX = {
-  it: { lead: "I valori con cui il sito giudica e conta: circuito e appontaggi, atterraggi (voto a punti e finestre per velivolo: ● verde manuale DCS o guida di Chuck, ● giallo forum, ● rosso valore di categoria), rifornimenti, classifiche. Nella colonna Standard c'è il valore corretto con la sua fonte; In uso è quello che il sito usa adesso. Si possono usare anche per altre statistiche in futuro.", std: "Standard", src: "Fonte dello standard", use: "In uso", unit: "Unità", tol: "Tolleranza", reset: "↺ Ripristina", save: "Salva le modifiche", saved: "Salvato.", bad: "Valore non valido", hist: "Storico delle modifiche", none: "Nessuna modifica finora.", only: "Solo officer e warrant possono cambiarli.", err: "Non riesco a caricare i parametri.", changed: "modificato" },
-  en: { lead: "The values the site judges and counts with: pattern and traps, landings (points and windows by aircraft: ● green DCS manual or Chuck's guide, ● yellow forum, ● red category value), refuelling, rankings. The Standard column holds the correct value and its source; In use is what the site uses now. They can serve other statistics later.", std: "Standard", src: "Source of the standard", use: "In use", unit: "Unit", tol: "Tolerance", reset: "↺ Reset", save: "Save changes", saved: "Saved.", bad: "Not a valid value", hist: "Change history", none: "No changes so far.", only: "Only officers and warrants can change them.", err: "Couldn't load the parameters.", changed: "changed" },
+  it: { lead: "I valori con cui il sito giudica e conta: circuito e appontaggi, atterraggi (voto a punti e finestre per velivolo: ● verde manuale DCS o guida di Chuck, ● giallo forum, ● rosso valore di categoria), rifornimenti, classifiche. Nella colonna Standard c'è il valore corretto con la sua fonte; In uso è quello che il sito usa adesso. Si possono usare anche per altre statistiche in futuro.", std: "Standard", src: "Fonte dello standard", use: "In uso", unit: "Unità", tol: "Tolleranza", reset: "↺ Ripristina", save: "Salva le modifiche", saved: "Salvato.", bad: "Valore non valido", hist: "Vedi le modifiche nel Registro", only: "Solo officer e warrant possono cambiarli.", err: "Non riesco a caricare i parametri.", changed: "modificato" },
+  en: { lead: "The values the site judges and counts with: pattern and traps, landings (points and windows by aircraft: ● green DCS manual or Chuck's guide, ● yellow forum, ● red category value), refuelling, rankings. The Standard column holds the correct value and its source; In use is what the site uses now. They can serve other statistics later.", std: "Standard", src: "Source of the standard", use: "In use", unit: "Unit", tol: "Tolerance", reset: "↺ Reset", save: "Save changes", saved: "Saved.", bad: "Not a valid value", hist: "See the changes in the Log", only: "Only officers and warrants can change them.", err: "Couldn't load the parameters.", changed: "changed" },
 };
 
 const DOT = { g: "#3fbf6a", y: "#e3b53b", r: "#e5484d" };
@@ -18,13 +18,12 @@ const DOT_T = { it: { g: "confermato da manuale DCS o guida di Chuck", y: "solo 
 export function AdminParams({ lang }: { lang: string }) {
   const L = TX[lang === "en" ? "en" : "it"];
   const [vals, setVals] = useState<Params | null>(null);
-  const [log, setLog] = useState<ParamChange[]>([]);
   const [staff, setStaff] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState(false);
   const [busy, setBusy] = useState(false);
-  const load = () => fetch("/api/zone/stats?params=1").then((r) => r.ok ? r.json() : Promise.reject()).then((d) => { setVals({ ...DEFAULTS, ...d.values }); setLog(d.log ?? []); setStaff(!!d.staff); setDraft({}); }).catch(() => setErr(true));
+  const load = () => fetch("/api/zone/stats?params=1").then((r) => r.ok ? r.json() : Promise.reject()).then((d) => { setVals({ ...DEFAULTS, ...d.values }); setStaff(!!d.staff); setDraft({}); }).catch(() => setErr(true));
   useEffect(() => { load(); }, []);
   if (err) return <p className="warn">{L.err}</p>;
   if (!vals) return <p className="meta">…</p>;
@@ -35,7 +34,6 @@ export function AdminParams({ lang }: { lang: string }) {
     if (!r.ok) { const d = await r.json().catch(() => ({})); const p = PARAMS.find((x) => x.id === d.id); setMsg(`${L.bad}${p ? `: ${lang === "en" ? p.en : p.it}` : ""}`); return; }
     setMsg(L.saved); load();
   };
-  const name = (id: string) => { const p = PARAMS.find((x) => x.id === id); return p ? (lang === "en" ? p.en : p.it) : id; };
   return (
     <div className="stx">
       <p className="meta">{L.lead}</p>
@@ -61,8 +59,7 @@ export function AdminParams({ lang }: { lang: string }) {
         </details>
       ))}
       {staff && <p className="sacts"><button type="button" className="btn s" disabled={busy || !Object.keys(draft).length} onClick={() => save(draft)}>{busy ? "…" : L.save}</button> <span className="meta">{msg}</span></p>}
-      <h3 className="disp">{L.hist}</h3>
-      {log.length ? <ul className="plog">{log.slice(0, 50).map((c, i) => <li key={i}><span className="meta">{new Date(c.at).toLocaleString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span> · <b>{c.by}</b> · {name(c.id)}: {c.from} → {c.to}</li>)}</ul> : <p className="meta">{L.none}</p>}
+      <p><a className="zlink" href="#registro?sez=parametri">{L.hist} →</a></p>
     </div>
   );
 }

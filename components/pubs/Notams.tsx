@@ -3,10 +3,13 @@
 // - NotamTable: columns NOTAM, Sezione, Data e ora, File, Descrizione, as on Discord. In
 //   Pubblicazioni all of them (withdrawn ones struck through), 5 a page by default with a choice
 //   of 5/10/20/25 kept on this device; in the Ops desk only those in force, and nothing if none.
+// - ⋯ menu (Tommy 21/12/2026, revisione del sito n. 11): who manages Pubblicazioni corrects,
+//   withdraws (TEMPO in force) or announces again a NOTAM right from the table, here and in the Ops desk.
 // - NotamPreview: the Discord message as it will look, while the upload form is filled in.
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { Classified } from "./Classified";
+import { NotamEdit } from "./NotamEdit";
 import { byName, dtg, heading, notamText, titleOf, type Notam } from "@/lib/notam-text";
 
 export type NotamItem = { ref: string; sec: string; at: string; temp: boolean; must: boolean; tag?: "none" | "agg" | "cad"; notes: string; by: string; cancelled: string | null; unread: boolean;
@@ -15,20 +18,24 @@ export type NotamItem = { ref: string; sec: string; at: string; temp: boolean; m
 const NX = {
   it: { title: "NOTAM", no: "NOTAM", sec: "Sezione", when: "Data e ora", file: "File", desc: "Descrizione", open: "Apri", tempo: "TEMPO", must: "LETTURA OBBLIGATORIA", unread: "DA LEGGERE", files: "{n} file", rev: "rev", cancelled: "Annullato da {r}",
     show: "Mostra", of: "{a}–{b} di {n}", none: "Nessun NOTAM.", all: "Tutti i NOTAM in Pubblicazioni", prev: "Pagina precedente", next: "Pagina successiva", newRev: "nuova revisione",
-    fprev: "File precedente", fnext: "File successivo", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi" },
+    fprev: "File precedente", fnext: "File successivo", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi",
+    menu: "Azioni sul NOTAM {r}", edit: "Modifica NOTAM", withdraw: "Ritira", withdrawOff: "Ritira (solo i TEMPO in vigore)", again: "Annuncia di nuovo su Discord", back: "Indietro", wTitle: "Ritirare il NOTAM {r}?",
+    wText: "Su Discord il NOTAM viene barrato e sotto compare il NOTAMC. L'operazione non si può annullare.", wYes: "Sì, ritira il NOTAM", wFail: "Ritiro non riuscito: riprova." },
   en: { title: "NOTAM", no: "NOTAM", sec: "Section", when: "Date and time", file: "File", desc: "Description", open: "Open", tempo: "TEMPO", must: "MANDATORY READING", unread: "TO READ", files: "{n} files", rev: "rev", cancelled: "Withdrawn by {r}",
     show: "Show", of: "{a}–{b} of {n}", none: "No NOTAM.", all: "All the NOTAM in Publications", prev: "Previous page", next: "Next page", newRev: "new revision",
-    fprev: "Previous file", fnext: "Next file", newTab: "New tab", download: "Download", close: "Close" },
+    fprev: "Previous file", fnext: "Next file", newTab: "New tab", download: "Download", close: "Close",
+    menu: "Actions on NOTAM {r}", edit: "Edit NOTAM", withdraw: "Withdraw", withdrawOff: "Withdraw (TEMPO in force only)", again: "Announce again on Discord", back: "Back", wTitle: "Withdraw NOTAM {r}?",
+    wText: "On Discord the NOTAM is struck through and the NOTAMC appears under it. This cannot be undone.", wYes: "Yes, withdraw it", wFail: "Withdrawal failed: try again." },
 };
 const PER = "527th.notam.per";
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
 
-export function useNotams(live: boolean): NotamItem[] | null | "err" {
+export function useNotams(live: boolean, n = 0): NotamItem[] | null | "err" {
   const [d, setD] = useState<NotamItem[] | null | "err">(null);
   useEffect(() => {
     fetch(`/api/zone/pubs?notams=1${live ? "&live=1" : ""}`, { cache: "no-store" })
       .then(async (r) => setD(r.ok ? ((await r.json()) as { notams: NotamItem[] }).notams : "err")).catch(() => setD("err"));
-  }, [live]);
+  }, [live, n]);
   return d;
 }
 
@@ -85,10 +92,33 @@ function NotamViewer({ list, at, L, onClose }: { list: NFile[]; at: number; L: N
   );
 }
 
-export function NotamTable({ lang, live, list: given }: { lang: string; live?: boolean; list?: NotamItem[] }) {
+export function NotamTable({ lang, live, list: given, manage: canManage }: { lang: string; live?: boolean; list?: NotamItem[]; manage?: boolean }) {
   const L = NX[lang === "en" ? "en" : "it"];
-  const fetched = useNotams(!!live);
+  const [n, setN] = useState(0);
+  const fetched = useNotams(!!live, n);
   const list = given ?? fetched;
+  // Who can manage: given by Pubblicazioni, asked to the server in the Ops desk.
+  const [who, setWho] = useState<boolean>(!!canManage);
+  useEffect(() => {
+    if (canManage !== undefined) { setWho(canManage); return; }
+    fetch("/api/zone/pubs?who=1", { cache: "no-store" }).then(async (r) => r.ok && setWho(!!((await r.json()) as { manage?: boolean }).manage)).catch(() => {});
+  }, [canManage]);
+  const [menu, setMenu] = useState<{ ref: string; x: number; y: number } | null>(null);
+  const [act, setAct] = useState<{ kind: "edit" | "withdraw"; ref: string } | null>(null);
+  const [wst, setWst] = useState<"" | "busy" | "err">("");
+  useEffect(() => {
+    if (!menu) return;
+    const off = (e: Event) => { if (!(e.target as HTMLElement).closest?.(".ptmenu,.ntdots")) setMenu(null); };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(null);
+    document.addEventListener("mousedown", off); document.addEventListener("keydown", esc); window.addEventListener("scroll", off, true);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); window.removeEventListener("scroll", off, true); };
+  }, [menu]);
+  const withdraw = async (ref: string) => {
+    setWst("busy");
+    const r = await fetch("/api/zone/pubs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "notam-cancel", ref }) }).catch(() => null);
+    if (!r?.ok) { setWst("err"); return; }
+    setWst(""); setAct(null); setN((k) => k + 1);
+  };
   const [per, setPer] = useState(5);
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -134,7 +164,8 @@ export function NotamTable({ lang, live, list: given }: { lang: string; live?: b
                     ? <button type="button" className="ntmore" aria-expanded={on} onClick={() => flip(x.ref)}>{fill(L.files, { n: x.files.length })} <span className="ar">{on ? "▴" : "▾"}</span></button>
                     : nameOf(x.files[0])}{x.files.some((f) => f.classified) && <Classified />}</td>
                   <td className="d">{desc(x)}{!x.cancelled && x.temp && <span className="ntag y">{L.tempo}</span>}{!x.cancelled && x.must && <span className="ntag">{x.unread ? L.unread : L.must}</span>}</td>
-                  <td className="o">{x.cancelled ? "—" : openRow(x)}</td>
+                  <td className="o">{x.cancelled ? "—" : openRow(x)}{who && !x.cancelled && <button type="button" className={`ntdots${menu?.ref === x.ref ? " on" : ""}`} aria-label={fill(L.menu, { r: x.ref })} aria-expanded={menu?.ref === x.ref}
+                    onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setMenu(menu?.ref === x.ref ? null : { ref: x.ref, x: b.right, y: b.bottom }); }}>⋯</button>}</td>
                 </tr>
                 {many && on && byName(x.files).map((f) => (
                   <tr key={`${x.ref}/${f.id}`} className={`nsub${x.cancelled ? " x" : ""}`}>
@@ -149,6 +180,30 @@ export function NotamTable({ lang, live, list: given }: { lang: string; live?: b
         </table></div>
       )}
       {view && <NotamViewer list={view.list} at={view.at} L={L} onClose={() => setView(null)} />}
+      {menu && (() => { const x = list.find((y) => y.ref === menu.ref); if (!x) return null; const go = (f: () => void) => () => { setMenu(null); f(); };
+        return (
+          <div className="ptmenu ntmenu" role="menu" style={{ position: "fixed", top: menu.y + 4, right: Math.max(8, window.innerWidth - menu.x) }}>
+            <button type="button" role="menuitem" onClick={go(() => setAct({ kind: "edit", ref: x.ref }))}>{L.edit}</button>
+            <a role="menuitem" href={`/${lang}/zona/pubblicazioni?annuncia=${encodeURIComponent(x.ref)}#gestisci`}>{L.again}</a>
+            <hr />
+            <button type="button" role="menuitem" className={x.temp ? "red" : ""} disabled={!x.temp} onClick={go(() => { setWst(""); setAct({ kind: "withdraw", ref: x.ref }); })}>{x.temp ? L.withdraw : L.withdrawOff}</button>
+          </div>
+        ); })()}
+      {act?.kind === "edit" && (
+        <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setAct(null)}>
+          <div className="opmodal-box wide"><NotamEdit lang={lang} nref={act.ref} onClose={() => setAct(null)} onDone={() => setN((k) => k + 1)} /></div>
+        </div>
+      )}
+      {act?.kind === "withdraw" && (
+        <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setAct(null)}>
+          <div className="opmodal-box evwarn">
+            <h3>⚠ {fill(L.wTitle, { r: act.ref })}</h3>
+            <p>{L.wText}</p>
+            {wst === "err" && <p className="warn">{L.wFail}</p>}
+            <p className="wrow"><button type="button" className="btn s o" onClick={() => setAct(null)}>{L.back}</button><button type="button" className="btn s danger" disabled={wst === "busy"} onClick={() => withdraw(act.ref)}>{wst === "busy" ? "…" : L.wYes}</button></p>
+          </div>
+        </div>
+      )}
       {live && <p><Link className="zlink" href={`/${lang}/zona/pubblicazioni`}>{L.all} →</Link></p>}
       {!live && list.length > 5 && (
         <div className="ntpg">

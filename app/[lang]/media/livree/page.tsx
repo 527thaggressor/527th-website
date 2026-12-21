@@ -5,6 +5,7 @@ import { t, isLang, LANGS, type Lang } from "@/lib/i18n";
 import { liveryPacks } from "@/lib/media-view";
 import { LiveryCard } from "@/components/LiveryCard";
 import { LIVERY_GROUPS, LIVERY_MODULE_LIST } from "@/lib/liveries";
+import { MediaManage, LiveryAdd } from "@/components/media/MediaManage";
 
 export function generateStaticParams() { return LANGS.map((lang) => ({ lang })); }
 export const revalidate = 3600;   // liveries dropped in the Drive folder show up on their own (within an hour: Vercel ISR Writes, 18/12/2026)
@@ -33,6 +34,7 @@ export default async function Liveries({ params }: { params: Promise<{ lang: str
       <h1 className="page">{d.liveries}</h1>
       <p className="lead">{d.livPride}</p>
       <p className="meta">{d.livLead}</p>
+      <MediaManage lang={lang} kind="livery">
       <nav className="livnav">{groups.map((g) => (
         <div key={g.label} className="livgrp"><span className="gl">{g.label}</span>
           <div>{g.mods.map((m) => <a key={m} href={`#${anchor(m)}`} className={count(m) ? "" : "none"}>{m}{count(m) ? <b>{count(m)}</b> : null}</a>)}</div>
@@ -42,7 +44,7 @@ export default async function Liveries({ params }: { params: Promise<{ lang: str
         const list = LIVERY_PACKS.filter((x) => x.module === m);
         return (
           <section key={m} id={anchor(m)} className="livset">
-            <h2 className="disp">{m} <small className="meta">{info(m)?.full[lang]}{list.length ? ` · ${list.length} ${d.livCount}` : ""}</small></h2>
+            <h2 className="disp">{m} <small className="meta">{info(m)?.full[lang]}{list.length ? ` · ${list.length} ${d.livCount}` : ""}</small> <LiveryAdd lang={lang} module={m} /></h2>
             <div className="livgrid">
               {list.map((x) => <LiveryCard key={x.name} l={x} close={lang === "en" ? "Close" : "Chiudi"} />)}
               {!list.length && <div className="livcard empty"><span>{d.livSoon}</span></div>}
@@ -50,6 +52,7 @@ export default async function Liveries({ params }: { params: Promise<{ lang: str
           </section>
         );
       })}
+      </MediaManage>
     </div></section>
   );
 }

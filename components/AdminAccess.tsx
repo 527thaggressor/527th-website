@@ -1,12 +1,18 @@
 "use client";
 import { useEffect, useState } from "react";
-import { PermForm } from "./AdminDb";
+import { PermForm, RoleRequests, MemberModules, type RoleReq } from "./AdminDb";
+import { LogoutAll } from "./LogoutAll";
+import { canSection } from "@/lib/admin-rights";
+import { SECTIONS as MOD_SECTIONS } from "@/lib/module-matrix";
 import { groupName } from "@/lib/access-groups";
 import { canActOn } from "@/lib/admin-rights";
 import { AdminLocations } from "./AdminLocations";
 
 // Pannello admin > Membri e accessi (Tommy, 8/12/2026): squadron and guests who use
 // the site, the blocked ones and who was turned away for lack of a role.
+// 21/12/2026 (revisione del sito n. 15): "Membri e permessi", one section with Permessi, Moduli dei
+// membri and Sicurezza. «Modifica» opens the member's card here; the role requests and the modules
+// are tabs; the old Registro tab of Permessi is the Registro, opened on Permessi.
 type T = ReturnType<typeof import("@/lib/zone").zt>;
 type Perm = { level: string | null; blocked: boolean; note: string | null; by: string | null; at: string };
 type Acc = { lastSeen: string | null; first: string | null; days: number; events: number };
@@ -15,11 +21,24 @@ export type GuestRow = Acc & { id: string; name: string; avatar: string | null; 
 export type BlockedRow = Acc & { id: string; name: string; avatar: string | null; level: string | null; note: string | null };
 export type RejectRow = { id: string; name: string; inServer: boolean; tries: number; first: string; last: string; dismissed: boolean };
 export type AccessData = { groupNames?: Record<string, string>; members: SquadRow[]; guests?: GuestRow[]; blocked?: BlockedRow[]; rejects?: RejectRow[]; counts?: { used: number; active: number }; perms: Record<string, Perm>; bot: boolean };
-type Tab = "squad" | "guests" | "blocked" | "refused";
+type Tab = "squad" | "guests" | "blocked" | "refused" | "richieste" | "moduli";
+const MX = {
+  it: { mods: "Moduli", modsOf: "Moduli dei membri", gulag: "Gulag", reg: "Vedi nel Registro" },
+  en: { mods: "Modules", modsOf: "Members' modules", gulag: "Gulag", reg: "See in the Log" },
+};
 
-export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, onChanged, officer = true }: { t: T; data: AccessData; lang: string; officer?: boolean; levelNames: Record<string, string>; qualNames: Record<string, string>; onEdit: (name: string) => void; onChanged: () => void }) {
-  const a = t.adm, c = a.acc;
-  const [tab, setTab] = useState<Tab>("squad");
+export function MembersAccess({ t, data, lang, levelNames, qualNames, onChanged, officer = true, me, level, tab0 = "" }: { t: T; data: AccessData & { supers?: string[] }; lang: string; officer?: boolean; levelNames: Record<string, string>; qualNames: Record<string, string>; onChanged: () => void; me: string; level: string; tab0?: string }) {
+  const a = t.adm, c = a.acc, X = MX[lang === "en" ? "en" : "it"];
+  const [tab, setTab] = useState<Tab>(tab0 === "moduli" ? "moduli" : tab0 === "permessi" ? "richieste" : "squad");
+  const [modWho, setModWho] = useState("");
+  // Role requests (from Permessi): the tab shows how many wait.
+  const [reqs, setReqs] = useState<RoleReq[] | null>(null), [superAdmin, setSuper] = useState(false), [rq, setRq] = useState(0);
+  useEffect(() => {
+    fetch("/api/zone/admin/roles").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => { setReqs(j.requests); setSuper(!!j.superAdmin); }).catch(() => setReqs([]));
+  }, [rq]);
+  const pending = (reqs ?? []).filter((r) => r.state === "pending").length;
+  const supers = data.supers ?? [];
+  useEffect(() => { if (tab0 === "sicurezza") setTimeout(() => document.getElementById("asec")?.scrollIntoView({ block: "start" }), 50); }, [tab0]);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<"last" | "name" | "role">("last");
   const [never, setNever] = useState(false);
@@ -78,12 +97,12 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
       <div><b>{guests.length}</b><span>{c.guests}</span></div>
       <div className={waiting.length ? "warnk" : ""}><b>{waiting.length}</b><span>{c.refused}</span></div>
     </div>}
-    <div className="htabs" role="tablist">{(["squad", "guests", "blocked", "refused"] as const).map((k) => (
+    <div className="htabs" role="tablist">{(["squad", "guests", "blocked", "refused", "richieste", ...(canSection(level, "moduli") ? ["moduli" as const] : [])] as const).map((k) => (
       <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setOpen(null); }}>
-        {c.tabs[k]}{k === "squad" ? <small>{all.length}</small> : k === "guests" ? <small>{guests.length}</small> : k === "blocked" ? <small>{blocked.length}</small> : waiting.length ? <i className="acnt">{waiting.length}</i> : null}
+        {k === "richieste" ? t.db.ptabs.richieste : k === "moduli" ? X.mods : c.tabs[k]}{k === "squad" ? <small>{all.length}</small> : k === "guests" ? <small>{guests.length}</small> : k === "blocked" ? <small>{blocked.length}</small> : k === "refused" ? (waiting.length ? <i className="acnt">{waiting.length}</i> : null) : k === "richieste" ? (pending ? <i className="acnt">{pending}</i> : null) : null}
       </button>
     ))}</div>
-    {tab !== "refused" && <div className="mtools">
+    {(tab === "squad" || tab === "guests" || tab === "blocked") && <div className="mtools">
       <input className="hsearch" type="search" placeholder={a.search} value={q} onChange={(e) => setQ(e.target.value)} />
       <button type="button" className={sort === "role" ? "chip on" : "chip"} aria-pressed={sort === "role"} onClick={() => setSort("role")}>{lang === "en" ? "By role" : "Per ruolo"}</button>
       <button type="button" className={sort === "name" ? "chip on" : "chip"} aria-pressed={sort === "name"} onClick={() => setSort("name")}>{a.seen.byName}</button>
@@ -96,14 +115,23 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
       const rows = bySort(all.filter((m) => match(`${m.name} ${m.modex ?? ""}`) && (!never || !m.lastSeen)));
       return <>{!rows.length && <p className="meta">{a.seen.empty}</p>}
         <ul className="mcards acc">{rows.map((m) => (
-          <li key={m.id}>
+          <li key={m.id} className={open === m.id ? "open" : ""}>
             <Who name={m.name} sub={m.modex} avatar={m.avatar} />
             <RoleCell discord={m.level} site={lvl(m.id, m.level)} name={lvlName} label={c.onSite} />
             <span className="qs">{m.quals.length ? m.quals.map((x) => <em key={x}>{qualNames[x] ?? x}</em>) : <small className="meta">—</small>}</span>
             <small className="meta since">{a.joined} {day(m.joined)}{m.first && <><br />{c.first} {day(m.first)} · {c.days}: <b>{m.days}</b></>}</small>
             <LastSeen at={m.lastSeen} t={a.seen} lang={lang} />
-            {/* Level and access are changed in Permessi (saved in the database). Warrants: only who is below them. */}
-            {canActOn(officer ? "officer" : "warrant", lvl(m.id, m.level)) ? <button type="button" className="btn s o" onClick={() => onEdit(m.name)}>{a.edit}</button> : <small className="meta">{t.db.onlyOfficer}</small>}
+            {/* «Modifica» opens the card here (21/12/2026). Warrants: only who is below them. */}
+            {m.id === me ? <small className="meta">{t.db.self}</small> : supers.includes(m.id) ? <small className="meta">{t.db.isSuper}</small> : canActOn(officer ? "officer" : "warrant", lvl(m.id, m.level))
+              ? <button type="button" className="btn s o" aria-expanded={open === m.id} onClick={() => setOpen(open === m.id ? null : m.id)}>{open === m.id ? `${c.close} ▴` : `${a.edit} ▾`}</button> : <small className="meta">{t.db.onlyOfficer}</small>}
+            {open === m.id && <div className="aedit">
+              <PermForm t={t.db} m={{ id: m.id, name: m.name, modex: m.modex, level: m.level, avatar: m.avatar }} p={perms[m.id]} levelNames={levelNames} officer={officer} onSaved={saved(m.id)} />
+              <small className="meta">
+                {canSection(level, "moduli") && <><button type="button" className="linkish" onClick={() => { setModWho(m.id); setTab("moduli"); setOpen(null); }}>{X.modsOf} →</button> · </>}
+                {canSection(level, "gulag") && <><a href="#gulag">{X.gulag} →</a> · </>}
+                {c.reg}
+              </small>
+            </div>}
           </li>
         ))}</ul></>;
     })()}
@@ -164,7 +192,18 @@ export function MembersAccess({ t, data, lang, levelNames, qualNames, onEdit, on
       </div>}
       {rejects.some((r) => r.dismissed) && <label className="chk"><input type="checkbox" checked={showIgn} onChange={(e) => setShowIgn(e.target.checked)} /> {c.showIgnored}</label>}
     </>}
-    <p className="meta">{a.seen.note} {c.note}</p>
+    {tab === "richieste" && <>
+      {!officer && <p className="meta">{t.db.warrantLead}</p>}
+      <RoleRequests t={t.db} me={me} officer={officer} superAdmin={superAdmin} levelNames={levelNames} list={reqs} onDone={() => { setRq((n) => n + 1); onChanged(); }} />
+      <p><a className="zlink" href="#registro?sez=permessi">{X.reg} →</a></p>
+    </>}
+    {tab === "moduli" && <MemberModules key={modWho} t={t.db} members={data.members} sections={MOD_SECTIONS} lang={lang} owned={t.owned} who0={modWho} />}
+    {(tab === "squad" || tab === "guests" || tab === "blocked" || tab === "refused") && <p className="meta">{a.seen.note} {c.note}</p>}
+    {tab === "squad" && <p className="meta">{t.db.permLead}</p>}
+    {canSection(level, "sicurezza") && <section id="asec" className="asec">
+      <h3 className="disp">{a.secs.sicurezza}</h3>
+      <LogoutAll lang={lang === "en" ? "en" : "it"} />
+    </section>}
   </>;
 }
 

@@ -38,7 +38,7 @@ export function DraftsBox({ lang }: { lang: "it" | "en" }) {
         <li key={e.id}>
           <span><b>{e.title}</b> <small>{L.saved} {when(e.at)}</small></span>
           <span className="wrow">
-            <a className="btn s" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(e.id)}`}>{L.edit}</a>
+            <a className="btn s" href={`/${lang}/operazioni/nuovo?id=${encodeURIComponent(e.id)}`}>{L.edit}</a>
             <button type="button" className="btn s o" onClick={() => { setErr(false); setAsk(e); }}>{L.del}</button>
           </span>
         </li>
