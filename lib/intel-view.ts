@@ -18,3 +18,18 @@ export async function visibleIntel(days: Day[], s: Session) {
   const intel = all.filter((x) => !pvp || ended || seeAll || x.coal === mine);
   return { pvp, ended, intel, hidden: all.length - intel.length };
 }
+
+type Sess = { id: string; name?: string; level: string };
+/** An event's Intel map as this person sees it (the same rules as the event page): in PvP, until the mission is
+ *  over, only the shared elements and those of his coalition; the editor and "Vede tutto" see everything. */
+export async function mapAs(e: import("./db/events.ts").StoredEvent, s: Sess) {
+  const [{ isOver }, { mapFor }, { readSignups }, { viewer }] = await Promise.all([import("./ops.ts"), import("./intel-map.ts"), import("./db/signups.ts"), import("./see-all.ts")]);
+  const op = e.event.op;
+  if (!op?.map?.on) return undefined;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const v = await viewer(op as any, s as any);
+  const all = op.coals.length < 2 || isOver(e.event.date, op.hours) || v.all;
+  const row = all ? undefined : (await readSignups(e.id)).rows.find((r) => r.id === s.id);
+  const coal = row?.coal === "red" || row?.coal === "blue" ? row.coal : op.coals.length < 2 ? op.coals[0] : null;
+  return mapFor(op.map, coal, all);
+}
