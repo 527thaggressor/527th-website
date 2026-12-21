@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
     };
     const out = await Promise.all(shown.slice(0, 300).map(async (x) => ({
       ref: x.ref, sec: x.sec, at: x.at, temp: x.temp, must: x.must, tag: x.tag, notes: x.notes, by: x.by, cancelled: x.cancelled ?? null,
-      files: x.files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, classified: cls(f.id), rev: f.rev ?? "", changes: f.changes ?? "", key: f.key ?? null, sid: f.sid ?? null })),
+      files: x.files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, classified: cls(f.id), rev: f.rev ?? "", changes: f.changes ?? "", key: f.key ?? null, sid: f.sid ?? null, ext: f.ext ?? "" })),
       unread: await unread(x),
     })));
     return NextResponse.json({ notams: out }, { headers: NO_STORE });
@@ -310,7 +310,8 @@ export async function POST(req: NextRequest) {
         if (b.must === true && !book.receipts) await store.setFlag(id, "book", "receipts", true, s.name);
       }
       files.push({ id, name: book?.meta.title || bare(name), kind: (replaced ? "rev" : opensOnSite(name) ? "pub" : "file") as "rev" | "pub" | "file",
-        ...(book?.meta.rev ? { rev: book.meta.rev } : {}), ...(changes ? { changes } : {}), ...(book ? { key: book.key } : {}), ...(sid ? { sid } : {}) });
+        ...(book?.meta.rev ? { rev: book.meta.rev } : {}), ...(changes ? { changes } : {}), ...(book ? { key: book.key } : {}), ...(sid ? { sid } : {}),
+        ...(/\.([a-z0-9]{1,5})$/i.test(name) ? { ext: name.split(".").pop()!.toLowerCase() } : {}) });
     }
     if (!files.length) return bad("files");
     const tag = b.tag === "agg" || b.tag === "cad" ? b.tag : "none";

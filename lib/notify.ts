@@ -185,8 +185,9 @@ export async function notifyFeedback(editor: string, ev: SquadEvent, flight: str
 }
 
 /** "Modifica volo" (Tommy 14/12): who opened a dynamic flight asks the editor to change aircraft or task. Always sent. */
-export async function notifyFlightReq(editor: string, ev: SquadEvent, reqId: string, r: { byName: string; label: string; from: { aircraft: string; task: string }; aircraft: string; task: string; why?: string }) {
-  const chg = (lang: L) => [r.aircraft !== r.from.aircraft ? `${r.from.aircraft} → **${r.aircraft}**` : "", r.task !== r.from.task ? `${r.from.task} → **${r.task}**` : ""].filter(Boolean).join(" · ") || (lang === "en" ? "no change" : "nessun cambio");
+export async function notifyFlightReq(editor: string, ev: SquadEvent, reqId: string, r: { byName: string; label: string; from: { aircraft: string; task: string; task2?: string }; aircraft: string; task: string; task2?: string; why?: string }) {
+  const tk = (x: { task: string; task2?: string }) => [x.task, x.task2].filter(Boolean).join(" / ");
+  const chg = (lang: L) => [r.aircraft !== r.from.aircraft ? `${r.from.aircraft} → **${r.aircraft}**` : "", tk(r) !== tk(r.from) ? `${tk(r.from)} → **${tk(r)}**` : ""].filter(Boolean).join(" · ") || (lang === "en" ? "no change" : "nessun cambio");
   await dmMany([editor], "updated", (lang) => ({
     title: lang === "en" ? `⚠️ Change request · ${r.label}` : `⚠️ Richiesta di modifica · ${r.label}`,
     text: `${lang === "en" ? `${r.byName} asks to change the flight in **${ev.title}**:` : `${r.byName} chiede di cambiare il volo in **${ev.title}**:`}\n${chg(lang)}${r.why ? `\n«${r.why}»` : ""}`,

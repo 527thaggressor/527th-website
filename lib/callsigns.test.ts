@@ -27,6 +27,8 @@ test("callsign menu: DCS, 527th, suggested, all; allies only when they join", as
   assert.equal(new Set(f16.map((n) => n.toLowerCase())).size, f16.length);
   assert.ok(!tabs[3].groups.some((g) => g.label.includes("Flying Donkeys")));
   assert.ok(callsignTabs("F-16C", ["1067424482890891344"])[3].groups.some((g) => g.label.includes("Flying Donkeys")));
+  // JATF groups are not offered, even when the "Alleati" role joins
+  assert.ok(!callsignTabs("F-16C", ["978796436630159360"])[3].groups.some((g) => ["BK", "LINCI", "4SV"].includes(g.key ?? "")));
   assert.ok(searchCallsigns(tabs, "raf").some((g) => g.label === "Royal Air Force"));
   assert.ok(searchCallsigns(tabs, "razg")[0].names.includes("Razgriz"));
   assert.ok(callsignTabs("UH-1H")[2].groups.some((g) => g.names.includes("Scarface")));

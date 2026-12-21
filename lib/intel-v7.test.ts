@@ -101,3 +101,14 @@ test("an element hidden with the eye stays in the editor's map but never reaches
   assert.equal(m.els.find((e) => e.id === "b")?.hid, undefined);
   assert.deepEqual(mapFor(m, "blue", true)!.els.map((e) => e.id), ["b"]);
 });
+
+test("mod units are recognised by name (Tommy 20/12: Shahed)", async () => {
+  const { modGroundCat, modAirRole, groupCat } = await import("./map-import.ts");
+  assert.equal(modAirRole("Shahed-136"), "UAV");
+  assert.equal(modAirRole("MQ-9 Reaper mod"), "UAV");
+  assert.equal(modAirRole("F-16C_50"), undefined);
+  assert.equal(modGroundCat("Shahed_136_Launcher"), "ssm");
+  assert.equal(modGroundCat("Bavar-373 LN"), "sam");
+  assert.equal(modGroundCat("Some_mod_thing"), "log");
+  assert.equal(groupCat(["Shahed_136_Launcher", "KAMAZ Truck"]), "ssm");
+});

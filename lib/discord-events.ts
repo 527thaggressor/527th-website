@@ -169,7 +169,8 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
   // in the channels where the DKS bot already posts the op.
   const dks = ev.op?.dks;
   if (dks && !dks.announce) { if (Object.keys(postsOf(meta)).length) await withdraw(id, meta); return { posted: false }; }
-  const targets = targetsOf(ev.op?.channels, eventChannels(await listChannels())).filter((c) => !dks?.botChannels?.includes(c));
+  const known = eventChannels(await listChannels());
+  const targets = targetsOf(ev.op?.channels, known).filter((c) => !dks?.botChannels?.includes(c));
   if (!targets.length) return { posted: false, error: "not-configured" };
   const st = await readSignups(id);
   const msg = announcement(ev, ev.op ? await withDiscordNames(st) : st, "it", Date.now(), ev.op ? await botEmoji() : {}, ev.op ? await seatGroups() : []);
@@ -182,13 +183,13 @@ export async function refreshAnnouncement(id: string, o: { force?: boolean } = {
     const p = posts[ch] ?? {};
     let ok = false;
     if (p.message) {
-      const r = await bot(`/channels/${ch}/messages/${p.message}`, "PATCH", msg);
+      const r = await bot(`/channels/${ch}/messages/${p.message}`, "PATCH", { ...msg, ...roleTag(ev.op?.tag, ch, known, false) });
       if (r?.ok) ok = true;
       else if (r?.status === 404) posts[ch] = { removed: true };
       else { error = `edit ${r?.status ?? "network"}`; continue; }
     }
     if (!ok && !tooEarly && (o.force || !posts[ch]?.removed)) {
-      const r = await bot(`/channels/${ch}/messages`, "POST", { ...msg, allowed_mentions: { parse: [] } });
+      const r = await bot(`/channels/${ch}/messages`, "POST", { ...msg, ...roleTag(ev.op?.tag, ch, known, true) });
       if (r?.ok) { posts[ch] = { message: ((await r.json()) as { id: string }).id }; ok = true; }
       else error = `post ${r?.status ?? "network"}`;
     }
@@ -254,6 +255,15 @@ async function imageData(ev: SquadEvent): Promise<string | null> {
     const buf = Buffer.from(await r.arrayBuffer());
     return buf.length < 7_000_000 ? `data:${type};base64,${buf.toString("base64")}` : null;
   } catch { return null; }
+}
+
+/** The roles tagged above the announcement (Tommy 19/12/2026). Role ids exist only on the 527th
+ *  server, so other servers' channels get no tag. Only the first post pings: Discord never notifies
+ *  on an edit, so the edits keep the text and ping nobody. */
+export function roleTag(tag: string[] | undefined, ch: string, known: { id: string; guild: string }[], ping: boolean, home = process.env.DISCORD_GUILD_ID) {
+  const guild = known.find((c) => c.id === ch)?.guild;
+  const roles = home && guild === home ? (tag ?? []).filter((r) => /^\d{5,25}$/.test(r)) : [];
+  return { content: roles.map((r) => `<@&${r}>`).join(" "), allowed_mentions: { parse: [] as string[], roles: ping ? roles : [] } };
 }
 
 /** Sync job: DM reminders (3 h and 15 min before) to who said yes, seat nudges, announcements due, debrief DMs, buttons off at the end. */

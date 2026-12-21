@@ -36,3 +36,15 @@ test("not the opener, not staff: refused; seats never below the ones taken; call
   assert.deepEqual(planFlightEdit(op, st(), "tom", false, "o1", { name: "Viper", number: 1 }), { ok: false, error: "taken" });
   assert.deepEqual(planFlightEdit(op, st(), "tom", false, "o1", { aircraft: "A-10C II" }), { ok: false, error: "bad" });
 });
+
+test("secondary task (Tommy 21/12): set alone, asked with others, equal to the primary = none", () => {
+  const a = planFlightEdit(op, st(), "tom", false, "o1", { task2: "SEAD" });
+  assert.ok(a.ok);
+  assert.deepEqual(a.now, { task2: "SEAD" });
+  const b = planFlightEdit(op, st([row("tom", 0), row("ghost", 1)]), "tom", false, "o1", { task2: "SEAD" });
+  assert.ok(b.ok);
+  assert.deepEqual(b.ask, { aircraft: "F/A-18C", task: "CAP", task2: "SEAD" });
+  const c = planFlightEdit(op, st(), "tom", false, "o1", { task2: "CAP" });
+  assert.ok(c.ok);
+  assert.deepEqual(c.now, {});
+});

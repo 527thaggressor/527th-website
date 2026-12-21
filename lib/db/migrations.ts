@@ -565,10 +565,19 @@ export const MIGRATIONS: Record<string, Migration> = {
       await k.schema.dropTable("event_images").ifExists().execute();
     },
   },
+  // Secondary task (Tommy, 21/12/2026): a flight opened by a pilot may have one, like the fixed flights.
+  "2026-12-21-01-flight-task2": {
+    async up(k: Kysely<any>) {
+      await k.schema.alterTable("event_flights").addColumn("task2", "varchar(40)").execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.alterTable("event_flights").dropColumn("task2").execute();
+    },
+  },
   // Supabase egress (Tommy, 21/12/2026): the Intel map elements (up to 400, stored twice: draft and
   // event) leave the events table too. The row keeps the map without "els"; only the wizard, the
   // Intel map and "Assegna target" read them back.
-  "2026-12-21-01-event-maps": {
+  "2026-12-21-02-event-maps": {
     async up(k: Kysely<any>) {
       await k.schema.createTable("event_maps")
         .addColumn("event_id", ID, (c) => c.primaryKey())

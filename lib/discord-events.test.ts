@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
-import { announcement, withSignups } from "./discord-events.ts";
+import { announcement, roleTag, withSignups } from "./discord-events.ts";
 import { validSignature } from "./discord-verify.ts";
 import type { SquadEvent } from "./data.ts";
 
@@ -38,4 +38,16 @@ test("only requests signed with the app's key pass", () => {
   const sig = sign(null, Buffer.from(ts + body), privateKey).toString("hex");
   assert.equal(validSignature(body, sig, ts, hex), true);
   assert.equal(validSignature(body + " ", sig, ts, hex), false);
+});
+
+test("role tags: only in the 527th server, pinging only on the first post", () => {
+  const known = [{ id: "c1", guild: "g527" }, { id: "c2", guild: "gfd" }];
+  const tag = ["978783760608804894", "978788184618061904"];
+  const first = roleTag(tag, "c1", known, true, "g527");
+  assert.equal(first.content, "<@&978783760608804894> <@&978788184618061904>");
+  assert.deepEqual(first.allowed_mentions, { parse: [], roles: tag });
+  assert.deepEqual(roleTag(tag, "c1", known, false, "g527").allowed_mentions.roles, []);
+  assert.equal(roleTag(tag, "c2", known, true, "g527").content, "");
+  assert.equal(roleTag(undefined, "c1", known, true, "g527").content, "");
+  assert.equal(roleTag(["@everyone"], "c1", known, true, "g527").content, "");
 });

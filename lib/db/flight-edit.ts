@@ -4,6 +4,8 @@ import type { SquadEvent } from "../data.ts";
 import type { FlightPatch, FlightReq, FlightEditError } from "../flight-edit.ts";
 
 const label = (f: { name: string; number: number }) => `${f.name} ${f.number}`;
+/** "CAS / SEAD": primary and secondary task, for the DMs. */
+const tasks = (f: { task: string; task2?: string }) => [f.task, f.task2].filter(Boolean).join(" / ");
 
 /** Who in the list hasn't got the aircraft among their modules (for the DM). */
 async function missing(users: string[], aircraft: string, names: Record<string, string>) {
@@ -24,7 +26,7 @@ export async function editFlight(ev: SquadEvent, who: { id: string; name: string
   await updateFlight(ev.id, key, r.now);
   const f = { ...r.flight, ...r.now };
   if (r.ask) {
-    const req: FlightReq = { ...r.ask, from: { aircraft: r.flight.aircraft, task: r.flight.task }, why: typeof why === "string" ? why.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 200) || undefined : undefined, byName: who.name, label: label(f) };
+    const req: FlightReq = { ...r.ask, from: { aircraft: r.flight.aircraft, task: r.flight.task, ...(r.flight.task2 ? { task2: r.flight.task2 } : {}) }, why: typeof why === "string" ? why.replace(/[\x00-\x1f]/g, " ").trim().slice(0, 200) || undefined : undefined, byName: who.name, label: label(f) };
     await it.deleteItems(ev.id, ["flightreq"], undefined, key);
     const { id } = await it.addItem(ev.id, "flightreq", who.id, req, key);
     if (op.editor) { try { await (await import("../notify.ts")).notifyFlightReq(op.editor, ev, id, req); } catch { /* bot down: the request is on the site */ } }
@@ -35,7 +37,7 @@ export async function editFlight(ev: SquadEvent, who: { id: string; name: string
   }
   if (r.told.length) {
     const names = Object.fromEntries(st.rows.map((x) => [x.id, x.name]));
-    try { await (await import("../notify.ts")).notifyFlightChanged(r.told, ev, label(f), { aircraft: r.flight.aircraft, task: r.flight.task }, { aircraft: f.aircraft, task: f.task }, await missing(r.told, f.aircraft, names)); } catch { /* bot down */ }
+    try { await (await import("../notify.ts")).notifyFlightChanged(r.told, ev, label(f), { aircraft: r.flight.aircraft, task: tasks(r.flight) }, { aircraft: f.aircraft, task: tasks(f) }, await missing(r.told, f.aircraft, names)); } catch { /* bot down */ }
   }
   return { ok: true, asked: !!r.ask };
 }
@@ -51,10 +53,10 @@ export async function answerFlightReq(ev: SquadEvent, reqId: string, ok: boolean
   if (!f) return { ok: false, error: "gone" };
   const n = await import("../notify.ts");
   if (ok) {
-    await updateFlight(ev.id, f.key, { aircraft: req.data.aircraft, task: req.data.task });
+    await updateFlight(ev.id, f.key, { aircraft: req.data.aircraft, task: req.data.task, task2: req.data.task2 ?? "" });
     const others = st.rows.filter((r) => r.flight === f.key && r.id !== req.owner && r.id !== by.id).map((r) => r.id);
     const names = Object.fromEntries(st.rows.map((x) => [x.id, x.name]));
-    try { await n.notifyFlightChanged(others, ev, label(f), { aircraft: f.aircraft, task: f.task }, { aircraft: req.data.aircraft, task: req.data.task }, await missing(others, req.data.aircraft, names)); } catch { /* bot down */ }
+    try { await n.notifyFlightChanged(others, ev, label(f), { aircraft: f.aircraft, task: tasks(f) }, { aircraft: req.data.aircraft, task: tasks(req.data) }, await missing(others, req.data.aircraft, names)); } catch { /* bot down */ }
   }
   if (req.owner && req.owner !== by.id) { try { await n.notifyFlightReqDone(req.owner, ev, label(f), ok, by.name); } catch { /* bot down */ } }
   return { ok: true };

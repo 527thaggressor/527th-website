@@ -50,13 +50,15 @@ export function useBig(): [boolean, (b: boolean) => void] {
   return [big, setBig];
 }
 
-export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit, look, expand, big: bigOut, onBig }: {
+export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit, look, expand, big: bigOut, onBig, onHover }: {
   theatre: Theatre; points: MapPoint[]; selected?: string | null; onSelect?: (id: string | null) => void;
   onPick?: (lat: number, lon: number) => void; pickAt?: [number, number] | null; fmt: CoordFormat; lang: Lang;
   /** Event Intel (8/12): extra layers, first view, more chips, things over the map, no legend / state chips / built-in airfields. */
   overlay?: Overlay; start?: { lat: number; lon: number; w: number } | null; chips?: ReactNode; under?: ReactNode; noLeg?: boolean; hideState?: boolean; noAp?: boolean;
   /** Dragging what carries data-h="id|key" (the editor's handles): position and screen offset from the start. */
   onDrag?: (h: string, lat: number, lon: number, d: { dx: number; dy: number; end: boolean; s: number }) => void;
+  /** Mouse position over the map (null when it leaves): the editor pastes there (Tommy 20/12). */
+  onHover?: (at: [number, number] | null) => void;
   /** Right click (editor): position, where on screen, what was under it (data-id / data-ap). */
   onContext?: (lat: number, lon: number, x: number, y: number, hit: { id?: string; ap?: string }) => void;
   /** Click with the element or airfield under it (editor tools). */
@@ -91,8 +93,8 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   }, [expand, outer]);
   useEffect(() => { if (!bigIn) return; const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, [big]);
   const st = useRef({ vb: first(), live: null as null | { url: string; v: VB }, seq: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, tiles: new Map<string, Promise<Float32Array | null>>(), land: "", bd: "", lk: "" });
-  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look });
-  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look };
+  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look, onHover });
+  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look, onHover };
 
   useEffect(() => { fetch(`/maps/${T.id}/geo.json`).then((r) => r.json()).then(setGeo).catch(() => {}); }, [T.id]);
   useEffect(() => {
@@ -226,6 +228,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     };
     const move = (e: PointerEvent) => {
       const [x, y] = toSvg(e), [la, lo] = ll(x, y), P = props.current;
+      P.onHover?.([la, lo]);
       if (ro.current) ro.current.innerHTML = `${esc(formatCoord({ lat: la, lon: lo }, P.fmt === "mgrs" ? "dms" : P.fmt))}<br><span>MGRS</span> ${esc(toMgrs({ lat: la, lon: lo }))}${insideMap(T, la, lo) ? "" : ` <span style="color:#f3b223">· ${L.out}</span>`}`;
       if (!dr) { if (P.ms.mode === "ab" && P.ms.a && !P.ms.done) setMs((q) => ({ ...q, b: [la, lo] })); return; }
       const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
@@ -256,8 +259,10 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     const ctx = (e: MouseEvent) => { const P = props.current; if (!P.onContext) return; e.preventDefault(); const [x, y] = toSvg(e), [la, lo] = ll(x, y), t = e.target as Element, r = el.getBoundingClientRect();
       P.onContext(la, lo, e.clientX - r.left, e.clientY - r.top, { id: t.closest?.("[data-id]")?.getAttribute("data-id") ?? undefined, ap: t.closest?.("[data-ap]")?.getAttribute("data-ap") ?? undefined }); };
     el.addEventListener("contextmenu", ctx);
+    const leave = () => props.current.onHover?.(null);
+    el.addEventListener("pointerleave", leave);
     el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
-    return () => { el.removeEventListener("contextmenu", ctx); window.removeEventListener("keydown", key); obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
+    return () => { el.removeEventListener("contextmenu", ctx); window.removeEventListener("keydown", key); obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointerleave", leave); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo]);
   function zoom(f: number, cx?: number, cy?: number) {

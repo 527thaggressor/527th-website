@@ -148,6 +148,7 @@ export interface EventFlightsTable {
   coal: string | null;
   objective: string | null;
   pack?: string | null;    // package of an opened flight (2026-12-16)
+  task2?: string | null;   // secondary task of an opened flight (2026-12-21)
 }
 
 /** Captions of the site's pictures (public/photos, public/livree), by path. */
