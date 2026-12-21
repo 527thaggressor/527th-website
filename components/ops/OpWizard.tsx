@@ -739,10 +739,16 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   // No choice saved yet: the default channels, ticked. Saved as given only when the editor changes them.
   const chosen = d.channels ? d.channels.filter((c) => allCh.some((x) => x.id === c)) : targetsOf(undefined, allCh);
   const origCh = targetsOf(orig?.op.channels, allCh);
+  // Role tags (Tommy 19/12): the roles invited in step 1; they work only in the 527th server's channels.
+  const tagRoles = roleChips.filter((r) => r[0] !== TESTERS && (d.access.includes(ALL) || d.access.includes(r[0])));
+  const tags = (d.tag ?? []).filter((t) => tagRoles.some((r) => r[0] === t));
+  const tagNames = tagRoles.filter((r) => tags.includes(r[0])).map((r) => (lang === "en" ? r[2] : r[1]));
+  const homeGuild = allCh.find((c) => c.env)?.guild;
   const stepPublish = <>
     {!ok && <p className="warn">{w.missing}</p>}
     <div className="gsec" data-guide="wiz-publish/preview">
     <p className="wlab">{w.preview}</p>
+    {tagNames.length > 0 && <p className="dtag">{tagNames.map((n) => <span key={n}>@{n}</span>)}</p>}
     <DiscordEmbed embed={opEmbed({ ...ev, id: id || "nuovo" }, { rows: [], flights: [] }, site, lang, previewEmoji, allies)} when={`${localTime(ev.date, lang, d.tz)} (${zulu(ev.date)})`} labels={labels} />
     </div>
     {allCh.length > 0 && <div className="gsec" data-guide="wiz-publish/chan">
@@ -757,6 +763,13 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
       {pub && orig && origCh.some((c) => !chosen.includes(c)) && <p className="meta">{w.chanGone}</p>}
       <label className="wopt"><input type="checkbox" checked={!!d.thread} onChange={(e) => set({ thread: e.target.checked })} /> <span><b>🧵 {w.thread}</b><br /><small className="meta">{w.threadD}</small>
         {d.thread && allCh.some((c) => chosen.includes(c.id) && c.threads === false) && <em className="warn"> {w.threadOff}</em>}</span></label>
+    </div>}
+    {allCh.length > 0 && tagRoles.length > 0 && <div className="gsec" data-guide="wiz-publish/tag">
+      <p className="wlab">{w.tag}</p>
+      <p className="meta">{w.tagD}</p>
+      <div className="wrow">{tagRoles.map((r) => <button type="button" key={r[0]} className={tags.includes(r[0]) ? "chip on" : "chip"} onClick={() => set({ tag: tags.includes(r[0]) ? tags.filter((x) => x !== r[0]) : [...tags, r[0]] })}>@{lang === "en" ? r[2] : r[1]}</button>)}</div>
+      {tags.length > 0 && pub && tags.some((t) => !orig?.op.tag?.includes(t)) && <p className="meta">{w.tagLate}</p>}
+      {tags.length > 0 && homeGuild && allCh.some((c) => chosen.includes(c.id) && c.guild !== homeGuild) && <p className="meta">{w.tagOther}</p>}
     </div>}
     <div className="gsec" data-guide="wiz-publish/pub">
     <p className="wlab">{w.publish}</p>

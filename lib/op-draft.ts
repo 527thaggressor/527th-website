@@ -25,6 +25,8 @@ export type Draft = {
   channels?: string[];
   /** Open a discussion thread under the Discord announcement. */
   thread?: boolean;
+  /** Discord roles tagged in the announcement (Tommy 19/12): pinged once, when it is first posted. */
+  tag?: string[];
   /** PvP: who sees both coalitions besides the editor. */
   seeAll?: SeeAll;
   /** Intel map (step "Intel", Tommy 8/12). */
@@ -75,6 +77,7 @@ export function toEventV2(d: Draft): SquadEvent {
     jatfUrl: d.kind === "jatf" && /^https?:\/\//.test(d.jatfUrl ?? "") ? d.jatfUrl : undefined,
     channels: d.channels?.length ? d.channels : undefined,
     thread: d.thread || undefined,
+    tag: d.tag?.length ? d.tag : undefined,
     map: !meeting && d.map?.on ? cleanMap(d.map) : undefined,
     collab: d.collab?.length ? d.collab : undefined,
     joint: !meeting && d.joint ? true : undefined,
@@ -105,7 +108,7 @@ export function fromEvent(e: SquadEvent): Partial<Draft> {
     v: 2, kind: op.kind, title, desc: e.brief ?? "", access: e.access?.length ? e.access : SQUAD_ONLY, campaign: op.campaign ?? { name: "", day: 1 },
     date, time, tz, hours: op.hours ?? null, theatre: e.theatre, missionKind: op.missionKind ?? "PvE", era: op.era ?? "modern", coals: op.coals, inTime: op.inTime ?? "", wx: op.wx ?? [],
     fixed: op.fixed, dynOn: { blue: op.dyn.some((r) => r.coal === "blue"), red: op.dyn.some((r) => r.coal === "red") }, dyn: op.dyn, support: op.support, files: op.files, mods: op.mods,
-    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, seeAll: op.seeAll, collab: op.collab, joint: op.joint, map: op.map, dks: op.dks, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported, jatfUrl: op.jatfUrl,
+    holdMin: op.holdMin, debrief: op.debrief, publish: "now", channels: op.channels, thread: op.thread, tag: op.tag, seeAll: op.seeAll, collab: op.collab, joint: op.joint, map: op.map, dks: op.dks, ...(op.meeting ? { meeting: op.meeting } : {}), imported: op.imported, jatfUrl: op.jatfUrl,
     seatBy: op.seatBy ?? SEAT_BY_DEFAULT,
     packs: op.packs, ownSide: op.ownSide, unlock: op.unlock, coalLock: op.coalLock,
   };
