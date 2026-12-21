@@ -65,6 +65,7 @@ export type OpData = {
   editor?: string;               // Discord id of who made it (ratings, cancel notice)
   channels?: string[];           // Discord channels of the announcement; none = the default ones (Tommy 7/12)
   thread?: boolean;              // open a Discord thread under each announcement (Tommy 7/12)
+  tag?: string[];                // Discord roles tagged in the announcement, 527th server only (Tommy 19/12)
   seeAll?: SeeAll;               // PvP: who sees both coalitions' briefings and files besides the editor (Tommy 7/12)
   /** Intel map of the event (Tommy 8/12): never in the pages, served apart by /api/zone/intel-map for each viewer's coalition. */
   map?: import("./intel-map.ts").OpMap;
