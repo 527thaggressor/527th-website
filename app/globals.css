@@ -563,6 +563,7 @@ dialog.login p{overflow-wrap:break-word}
 /* Discord announcement */
 details.embed{margin-top:14px}details.embed > summary{cursor:pointer;color:var(--grey);font:600 14px var(--display);letter-spacing:.04em;text-transform:uppercase}
 .dembed-wrap{margin-top:10px}
+.dtag{margin:10px 0 -4px;font:14px/1.38 system-ui,"gg sans",sans-serif;display:flex;flex-wrap:wrap;gap:6px}.dtag span{background:rgba(88,101,242,.3);color:#dee0fc;border-radius:3px;padding:0 3px;font-weight:500}
 .dembed{max-width:560px;background:#2b2d31;border-left:4px solid var(--red);border-radius:3px;padding:12px 16px 14px;font:14px/1.38 system-ui,"gg sans",sans-serif;color:#dbdee1}
 .dembed .dt{display:block;color:#00a8fc;font-weight:600;font-size:16px;margin-bottom:6px;text-decoration:none}
 .dembed p{margin:0 0 10px}.dembed a{color:#00a8fc}.dembed em{color:#b5bac1}

@@ -140,7 +140,8 @@ export async function importFile(T: Theatre, f: File): Promise<MEl[]> {
 // One marker per group, never every unit: ground groups at the median position of their units with the
 // category of what they hold (SAM > AAA > radar > missiles > artillery > armour > infantry > logistics);
 // ships one each, joined in a fleet by their group (they merge into one marker when close on screen);
-// tankers and AWACS on the first point of their orbit. Statics and the other aircraft stay out.
+// tankers, AWACS and drones on the first point of their orbit. Statics and the other aircraft stay out.
+// Units of mods that are not in the DCS list are recognised by the type name (modGroundCat / modAirRole).
 
 export type MizUnit = { type: string; name: string; at: LL; hdg?: number };
 export type MizGroup = {
@@ -150,9 +151,29 @@ export type MizGroup = {
 };
 const RANK: Record<UnitCat, number> = { sam: 0, aaa: 1, radar: 2, ssm: 3, mlrs: 4, spa: 4, art: 4, mortar: 4, armor: 5, mech: 5, recon: 5, inf: 6, tacp: 6, sof: 6, sf: 6, seal: 6, log: 7, farp: 8 };
 /** The category shown for a group: the highest by priority, the most numerous among equals. */
+/** Ground types of mods, not in the DCS list (Tommy 20/12: e.g. the Shahed): a guess from the type name. */
+const MOD_GROUND: [RegExp, UnitCat][] = [
+  [/shahed|geran|drone|uav|kamikaze|loitering|cruise|ballistic|scud|iskander|missile|ssm|srbm|tel\b/i, "ssm"],
+  [/sam|sa-?\d|hq-?\d|s-?[1-5]00|patriot|nasams|iris|pantsir|tor\b|buk|kub|hawk|manpad|igla|stinger|bavar|khordad|raad|sayyad/i, "sam"],
+  [/aaa|flak|zu-?23|zsu|gun|vulcan|phalanx|c-ram|oerlikon|skyguard|gepard/i, "aaa"],
+  [/radar|ewr|\bsr\b|\bstr\b|dome/i, "radar"],
+  [/mlrs|rocket|grad|smerch|uragan|himars|fajr|tos-?1/i, "mlrs"],
+  [/howitzer|artillery|sph|\bspa\b|mortar|\bfh\b/i, "spa"],
+  [/tank|mbt|t-\d\d|abrams|leopard|merkava|challenger|zulfiqar/i, "armor"],
+  [/apc|ifv|bmp|btr|bradley|stryker|mrap|armou?red/i, "mech"],
+  [/soldier|infantry|troop|rifle|marine/i, "inf"],
+  [/technical|pickup|jeep|hmmwv|humvee|recon|scout/i, "recon"],
+];
+export const modGroundCat = (t: string): UnitCat => MOD_GROUND.find(([r]) => r.test(t))?.[1] ?? "log";
+/** Aircraft of mods: drones (e.g. Shahed, MQ-9 mods), tankers and AWACS recognised by the type name. */
+export const modAirRole = (t: string): AirRole | undefined =>
+  /shahed|geran|drone|uav|ucav|mq-?\d|rq-?\d|reaper|predator|wing ?loong|bayraktar|tb-?2|akinci|hermes|heron|orion|mohajer|ababil|kamikaze|loitering/i.test(t) ? "UAV"
+    : /tanker|kc-?\d|il-?78|a330 ?mrtt|voyager/i.test(t) ? "K"
+    : /awacs|aew|e-?[237]\b|e-?3[a-z]?\b|a-?50|kj-?\d|wedgetail|erieye|hawkeye/i.test(t) ? "AEW" : undefined;
+
 export function groupCat(types: string[]): UnitCat | null {
   const count = new Map<UnitCat, number>();
-  for (const t of types) { const c = GROUND_CAT[t]; if (c) count.set(c, (count.get(c) ?? 0) + 1); }
+  for (const t of types) { const c = GROUND_CAT[t] ?? (t ? modGroundCat(t) : undefined); if (c) count.set(c, (count.get(c) ?? 0) + 1); }
   let best: UnitCat | null = null;
   for (const [c, n] of count) if (!best || RANK[c] < RANK[best] || (RANK[c] === RANK[best] && n > (count.get(best) ?? 0))) best = c;
   return best;
@@ -183,7 +204,7 @@ export function groupsFromMission(T: Theatre, mission: LuaT): MizGroup[] {
             const ships = units.map((u) => ({ type: u.type, name: u.name, at: u.at, hdg: pts.length > 1 ? crsOf(pts[0], pts[1]) : u.hdg, cls: SHIP_CLASS[u.type] ?? "FF" }));
             out.push({ ...base, kind: "ship", at: ships[0].at, hdg: ships[0].hdg, ships });
           } else {
-            const role = SUPPORT_AIR[units[0].type]; if (!role) continue;
+            const role = SUPPORT_AIR[units[0].type] ?? modAirRole(units[0].type); if (!role) continue;
             const oi = pts.findIndex((p) => JSON.stringify(p.task ?? {}).includes('"Orbit"'));
             const p0 = pts[oi >= 0 ? oi : 0], p1 = pts[(oi >= 0 ? oi : 0) + 1];
             const at = p0 ? (fromDcs(T, Number(p0.x), Number(p0.y)) as LL) : units[0].at;
