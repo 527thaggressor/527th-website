@@ -4,6 +4,7 @@
 import type { SquadEvent } from "../data.ts";
 import type { SignupState } from "./signups.ts";
 import { items, addItem, deleteItem } from "./items.ts";
+import { mapIds } from "./event-maps.ts";
 import { seatsOf, supportKey } from "../op-signup.ts";
 import type { Coal } from "../ops.ts";
 
@@ -24,7 +25,7 @@ export function commanderCoal(ev: SquadEvent, st: SignupState, user: string): Co
 
 /** Every target still valid: the element is still on the map and the flight still exists. */
 export async function readTargets(ev: SquadEvent, st: SignupState): Promise<Tgt[]> {
-  const els = new Set(ev.op?.map?.els.filter((e) => !e.hid).map((e) => e.id) ?? []), fl = new Set(tgtFlights(ev, st).map((f) => f.key));
+  const els = new Set(mapIds(ev.op?.map)), fl = new Set(tgtFlights(ev, st).map((f) => f.key));
   return (await items<Data>(ev.id, ["tgt"])).filter((i) => i.ref && fl.has(i.ref) && els.has(i.data.el))
     .map((i) => ({ id: i.id, flight: i.ref!, el: i.data.el, name: i.data.name, by: i.owner ?? "", byName: i.data.byName, kind: i.data.kind, at: i.at }))
     .sort((a, b) => a.at.localeCompare(b.at));
