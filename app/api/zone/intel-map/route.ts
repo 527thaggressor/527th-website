@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   const [{ getEvent }, { isOver, mayEdit }, { mapFor }, { readSignups }, { viewer }, { mayJoin }, { whoIs }] = await Promise.all([
     import("@/lib/db/events"), import("@/lib/ops"), import("@/lib/intel-map"), import("@/lib/db/signups"), import("@/lib/see-all"), import("@/lib/op-signup"), import("@/lib/allies-store"),
   ]);
-  const e = await getEvent(id);
+  const e = await getEvent(id, { maps: "op" });
   const op = e?.event.op;
   if (!e || !e.published || !op?.map?.on) return NextResponse.json({ error: "not-found" }, { status: 404 });
   const v = await viewer(op, s);
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   const [{ getEvent }, { isOver, mayEdit }, { mapFor }, { readSignups }, { viewer }, t] = await Promise.all([
     import("@/lib/db/events"), import("@/lib/ops"), import("@/lib/intel-map"), import("@/lib/db/signups"), import("@/lib/see-all"), import("@/lib/db/targets"),
   ]);
-  const e = await getEvent(String(b.event ?? "").slice(0, 200));
+  const e = await getEvent(String(b.event ?? "").slice(0, 200), { maps: "op" });
   const op = e?.event.op;
   if (!e || !e.published || !op?.map?.on) return NextResponse.json({ error: "not-found" }, { status: 404 });
   const st = await readSignups(e.id);

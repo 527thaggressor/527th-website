@@ -263,7 +263,9 @@ export async function sendReminders(now = Date.now()): Promise<number> {
   const channels = eventChannels(await listChannels());
   if (!channels.length) return 0;
   let sent = 0;
-  for (const e of await listEvents()) {
+  // Only the events still to come or of the last days (debrief DMs: 3 days; Supabase egress, 21/12/2026).
+  const since = new Date(now - 5 * 864e5).toISOString().slice(0, 10);
+  for (const e of await listEvents({ since })) {
     const start = Date.parse(e.event.date), left = (start - now) / 60_000;
     if (!isLive(e)) continue;
     // DM 3 hours before to who said yes (suggested by Ludo, 7/12); not when published less than 3 h ahead.
