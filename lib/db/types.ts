@@ -228,6 +228,14 @@ export interface EventImagesTable {
   updated_at: string;
 }
 
+/** The elements of an event's Intel map, out of the events table (Supabase egress, 21/12/2026). */
+export interface EventMapsTable {
+  event_id: string;
+  draft: string | null;   // JSON: the wizard draft's map.els
+  op: string | null;      // JSON: the published event's op.map.els
+  updated_at: string;
+}
+
 /** When each signed-in member last opened the site (Pannello admin > Membri, 7/12/2026). */
 export interface LastSeenTable {
   discord_id: string;
@@ -267,6 +275,7 @@ export interface Database {
   tacview_names: TacviewNamesTable;
   last_seen: LastSeenTable;
   event_images: EventImagesTable;
+  event_maps: EventMapsTable;
   visit_days: VisitDaysTable;
   login_rejects: LoginRejectsTable;
   admin_log: AdminLogTable;
@@ -377,5 +386,5 @@ export interface TacviewNamesTable {
   updated_at: string;
 }
 
-export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "media_uploads", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen", "visit_days", "login_rejects", "settings", "pubs", "pub_sections", "pub_reads", "admin_log", "admin_requests", "event_images"] as const;
+export const TABLES = ["pilots", "profiles", "module_checks", "permissions", "events", "event_files", "file_owners", "file_requests", "file_log", "snapshots", "sync_runs", "event_signups", "event_flights", "media_captions", "media_uploads", "member_departures", "role_requests", "member_names", "event_items", "att_log", "pm_log", "tacview_names", "last_seen", "visit_days", "login_rejects", "settings", "pubs", "pub_sections", "pub_reads", "admin_log", "admin_requests", "event_images", "event_maps"] as const;
 export type TableName = (typeof TABLES)[number];
