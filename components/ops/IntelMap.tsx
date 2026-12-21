@@ -17,8 +17,8 @@ type Geo = { land: string; bd: string; ap: [string, number, number][] };
 type VB = { x: number; y: number; w: number; h: number };
 
 const TX = {
-  it: { simple: "Semplice", relief: "Rilievo", ap: "Aeroporti", bd: "Confini", grid: "Griglia", st: { active: "Confermati", unconfirmed: "Non confermati", destroyed: "Distrutti" }, edge: "LIMITE MAPPA DCS", move: "Muovi il mouse sulla mappa", out: "fuori mappa", pick: "Clicca sulla mappa dove si trova, più o meno", home: "Tutta la mappa", zin: "Zoom avanti", zout: "Zoom indietro", lCoord: "Posizione da coordinate", lApprox: "Posizione approssimata", lUnc: "Non confermato", lDes: "Distrutto", lEdge: "Limite mappa DCS", help: "Rotellina o + / − per lo zoom, trascina per spostarti", map: "Mappa Intel", big: "Espandi", small: "Riduci", meas: "Misura", radius: "Raggio", mm: { ab: "A→B", drag: "Trascina", fixed: "Fisso" }, mh: { ab: "Clicca il primo punto e il secondo · Esc per togliere", drag: "Tieni premuto sul centro e trascina · Esc per togliere", fixed: "Scrivi il raggio e clicca il centro · Esc per togliere" } },
-  en: { simple: "Plain", relief: "Relief", ap: "Airfields", bd: "Borders", grid: "Grid", st: { active: "Confirmed", unconfirmed: "Unconfirmed", destroyed: "Destroyed" }, edge: "DCS MAP EDGE", move: "Move the mouse over the map", out: "off the map", pick: "Click on the map where it roughly is", home: "Whole map", zin: "Zoom in", zout: "Zoom out", lCoord: "Position from coordinates", lApprox: "Approximate position", lUnc: "Unconfirmed", lDes: "Destroyed", lEdge: "DCS map edge", help: "Wheel or + / − to zoom, drag to move", map: "Intel map", big: "Expand", small: "Reduce", meas: "Measure", radius: "Radius", mm: { ab: "A→B", drag: "Drag", fixed: "Fixed" }, mh: { ab: "Click the first point and the second · Esc to clear", drag: "Hold on the centre and drag · Esc to clear", fixed: "Type the radius and click the centre · Esc to clear" } },
+  it: { simple: "Semplice", relief: "Rilievo", ap: "Aeroporti", bd: "Confini", grid: "Griglia", st: { active: "Confermati", unconfirmed: "Non confermati", destroyed: "Distrutti" }, edge: "LIMITE MAPPA DCS", move: "Muovi il mouse sulla mappa", moveT: "Tocca la mappa per leggere le coordinate", helpT: "Due dita o + / − per lo zoom, trascina per spostarti", out: "fuori mappa", pick: "Clicca sulla mappa dove si trova, più o meno", home: "Tutta la mappa", zin: "Zoom avanti", zout: "Zoom indietro", lCoord: "Posizione da coordinate", lApprox: "Posizione approssimata", lUnc: "Non confermato", lDes: "Distrutto", lEdge: "Limite mappa DCS", help: "Rotellina o + / − per lo zoom, trascina per spostarti", map: "Mappa Intel", big: "Espandi", small: "Riduci", meas: "Misura", radius: "Raggio", mm: { ab: "A→B", drag: "Trascina", fixed: "Fisso" }, mh: { ab: "Clicca il primo punto e il secondo · Esc per togliere", drag: "Tieni premuto sul centro e trascina · Esc per togliere", fixed: "Scrivi il raggio e clicca il centro · Esc per togliere" } },
+  en: { simple: "Plain", relief: "Relief", ap: "Airfields", bd: "Borders", grid: "Grid", st: { active: "Confirmed", unconfirmed: "Unconfirmed", destroyed: "Destroyed" }, edge: "DCS MAP EDGE", move: "Move the mouse over the map", moveT: "Tap the map to read the coordinates", helpT: "Two fingers or + / − to zoom, drag to move", out: "off the map", pick: "Click on the map where it roughly is", home: "Whole map", zin: "Zoom in", zout: "Zoom out", lCoord: "Position from coordinates", lApprox: "Approximate position", lUnc: "Unconfirmed", lDes: "Destroyed", lEdge: "DCS map edge", help: "Wheel or + / − to zoom, drag to move", map: "Intel map", big: "Expand", small: "Reduce", meas: "Measure", radius: "Radius", mm: { ab: "A→B", drag: "Drag", fixed: "Fixed" }, mh: { ab: "Click the first point and the second · Esc to clear", drag: "Hold on the centre and drag · Esc to clear", fixed: "Type the radius and click the centre · Esc to clear" } },
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const pad = (v: number, n: number) => String(v).padStart(n, "0");
@@ -84,6 +84,9 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   const first = (): VB => { if (!start) return home(); const d = toDcs(T, start.lat, start.lon); return { x: d.y / 100 - start.w / 2, y: -d.x / 100 - start.w * 0.3, w: start.w, h: start.w * 0.6 }; };
   const [ms, setMs] = useState<Meas>({ mode: "", a: null, b: null, r: 20 });
   const [bigIn, setBigIn] = useState(false);
+  // A touch screen (no mouse hovering): the hints speak of fingers (21/12/2026).
+  const [touch, setTouch] = useState(false);
+  useEffect(() => { setTouch(window.matchMedia("(hover: none) and (pointer: coarse)").matches); }, []);
   const outer = !!onBig, big = outer ? !!bigOut : bigIn, setBig = (b: boolean) => (outer ? onBig!(b) : setBigIn(b));
   useEffect(() => {
     if (!expand || outer) return;
@@ -218,7 +221,25 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     const toSvg = (e: { clientX: number; clientY: number }) => { const r = el.getBoundingClientRect(), v = st.current.vb, s = v.w / el.clientWidth; return [v.x + (e.clientX - r.left) * s, v.y + (e.clientY - r.top) * s]; };
     const wheel = (e: WheelEvent) => { e.preventDefault(); const [x, y] = toSvg(e); zoom(e.deltaY > 0 ? 1.25 : 0.8, x, y); };
     let dr: null | { x: number; y: number; vx: number; vy: number; mv: boolean; t: Element; h: string | null; m: boolean } = null;
+    // Touch (21/12/2026, mobile review): two fingers pinch-zoom around their midpoint; a long press
+    // (550 ms without moving) opens the editor's menu, as the right click does with a mouse.
+    const pts = new Map<number, { x: number; y: number }>();
+    let pinch: null | { d: number } = null;
+    let hold: ReturnType<typeof setTimeout> | undefined;
+    const spread = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    const readout = (la: number, lo: number) => { const P = props.current;
+      if (ro.current) ro.current.innerHTML = `${esc(formatCoord({ lat: la, lon: lo }, P.fmt === "mgrs" ? "dms" : P.fmt))}<br><span>MGRS</span> ${esc(toMgrs({ lat: la, lon: lo }))}${insideMap(T, la, lo) ? "" : ` <span style="color:#f3b223">· ${L.out}</span>`}`; };
     const down = (e: PointerEvent) => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (e.pointerType === "touch") { const [x, y] = toSvg(e); readout(...ll(x, y)); }
+      clearTimeout(hold);
+      if (pts.size === 2) { pinch = { d: spread().d }; dr = null; return; }
+      if (pts.size > 2) return;
+      if (e.pointerType === "touch" && props.current.onContext) {
+        const sx = e.clientX, sy = e.clientY, t0 = e.target as Element;
+        hold = setTimeout(() => { if (!dr || dr.mv || pts.size !== 1) return; dr = null; const P = props.current; const [x, y] = toSvg({ clientX: sx, clientY: sy }), [la, lo] = ll(x, y), r = el.getBoundingClientRect();
+          P.onContext?.(la, lo, sx - r.left, sy - r.top, { id: t0.closest?.("[data-id]")?.getAttribute("data-id") ?? undefined, ap: t0.closest?.("[data-ap]")?.getAttribute("data-ap") ?? undefined }); }, 550);
+      }
       if (e.button !== 0) return;   // right click = the editor's menu (contextmenu), not a click
       const t = e.target as Element, P = props.current, h = P.onDrag ? t.closest?.("[data-h]")?.getAttribute("data-h") ?? null : null;
       // measuring by dragging: the centre where the button goes down
@@ -227,9 +248,11 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
       dr = { x: e.clientX, y: e.clientY, vx: st.current.vb.x, vy: st.current.vb.y, mv: false, t, h, m }; el.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
+      if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size === 2) { const q = spread(); if (q.d > 10) { const [x, y] = toSvg({ clientX: q.x, clientY: q.y }); zoom(pinch.d / q.d, x, y); pinch.d = q.d; } return; }
       const [x, y] = toSvg(e), [la, lo] = ll(x, y), P = props.current;
       P.onHover?.([la, lo]);
-      if (ro.current) ro.current.innerHTML = `${esc(formatCoord({ lat: la, lon: lo }, P.fmt === "mgrs" ? "dms" : P.fmt))}<br><span>MGRS</span> ${esc(toMgrs({ lat: la, lon: lo }))}${insideMap(T, la, lo) ? "" : ` <span style="color:#f3b223">· ${L.out}</span>`}`;
+      readout(la, lo);
       if (!dr) { if (P.ms.mode === "ab" && P.ms.a && !P.ms.done) setMs((q) => ({ ...q, b: [la, lo] })); return; }
       const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) dr.mv = true;
@@ -238,6 +261,8 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
       if (dr.mv) { const s = st.current.vb.w / el.clientWidth; st.current.vb = { ...st.current.vb, x: dr.vx - dx * s, y: dr.vy - dy * s }; draw(); }
     };
     const up = (e: PointerEvent) => {
+      pts.delete(e.pointerId); clearTimeout(hold);
+      if (pinch) { if (!pts.size) pinch = null; dr = null; return; }
       const P = props.current;
       if (dr?.h && dr.mv && P.onDrag) { const [x, y] = toSvg(e), [la, lo] = ll(x, y); P.onDrag(dr.h, la, lo, { dx: e.clientX - dr.x, dy: e.clientY - dr.y, end: true, s: st.current.vb.w / el.clientWidth }); dr = null; return; }
       if (dr && !dr.mv && P.ms.mode && !dr.h) {
@@ -261,8 +286,8 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     el.addEventListener("contextmenu", ctx);
     const leave = () => props.current.onHover?.(null);
     el.addEventListener("pointerleave", leave);
-    el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
-    return () => { el.removeEventListener("contextmenu", ctx); window.removeEventListener("keydown", key); obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointerleave", leave); };
+    el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    return () => { el.removeEventListener("pointercancel", up); clearTimeout(hold); el.removeEventListener("contextmenu", ctx); window.removeEventListener("keydown", key); obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointerleave", leave); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo]);
   function zoom(f: number, cx?: number, cy?: number) {
@@ -307,7 +332,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
         {big && !outer && <button type="button" className="btn s o imapsmall" onClick={() => setBig(false)}>{L.small}</button>}
         {under}{onPick && <div className="imappick">{L.pick}</div>}
         {ms.mode && <div className="imappick">{L.mh[ms.mode]}</div>}
-        <div className="imapro" ref={ro}>{L.move}</div>
+        <div className="imapro" ref={ro}>{touch ? L.moveT : L.move}</div>
       </div>
       {!noLeg && <div className="imapleg">
         <span><Diamond color="#e5202e" state="active" />{L.lCoord}</span>
@@ -315,7 +340,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
         <span><Diamond color="#e5202e" state="unconfirmed" />{L.lUnc}</span>
         <span><Diamond color="#e5202e" state="destroyed" />{L.lDes}</span>
         <span><svg width="26" height="10" aria-hidden><path d="M1 5H25" stroke="#f3b223" strokeWidth="2" /></svg>{L.lEdge}</span>
-        <span className="meta">{L.help}</span>
+        <span className="meta">{touch ? L.helpT : L.help}</span>
       </div>}
     </div>
   );

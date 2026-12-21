@@ -1199,6 +1199,7 @@ a.mdout{text-decoration:none}
 .ie-mizlist table{table-layout:fixed}.ie-mizlist th:nth-child(1){width:34px}.ie-mizlist th:nth-child(3){width:120px}.ie-mizlist th:nth-child(4){width:70px}.ie-mizlist th:nth-child(5){width:240px}
 /* Expand of a whole Intel section (Tommy 19/12): the event's map and list, the editor with its tools */
 .ibig{position:fixed;inset:2vh 1.5vw;z-index:1200;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:12px 14px;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.6);display:grid;gap:10px;align-content:start}
+.boxh[open]>.ibig,.ibig{margin:0}
 .ibigveil{position:fixed;inset:0;background:rgba(5,6,8,.78);z-index:1199}
 .ibig-top{display:flex;align-items:center;gap:10px}.ibig-top b{font:600 17px var(--display);text-transform:uppercase;letter-spacing:.06em}.ibig-top .btn{margin-left:auto}
 .ibig .imapbox.tall{height:calc(96vh - 150px);min-height:420px}
@@ -1221,3 +1222,38 @@ a.mdout{text-decoration:none}
 .opmodal-box.evwarn{border-top:3px solid var(--yel)}
 .opmodal-box.evwarn h3{color:var(--yel)}
 .btn.s.o.dz{border-color:#8f0f1c;color:#ff6b78}.btn.s.o.dz:hover{background:#8f0f1c;color:#fff}
+
+/* Intel on phones (21/12/2026, mobile review) */
+@media (max-width:700px){
+  /* the chips stay on one line that scrolls sideways: the map keeps its space and the menus open under them */
+  .imaplay{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;right:50px}
+  .imaplay::-webkit-scrollbar{display:none}
+  .imaplay>*{flex:none}.imaplay .chip{white-space:nowrap}
+  .mm-dd,.mm-dd.wide{left:8px;right:8px;width:auto;max-height:calc(100% - 56px)}
+  .imapbox{height:min(560px,68vh)}
+  .imapro{font-size:12px;padding:4px 8px}
+}
+/* Phone in landscape: the expanded section uses the whole screen, map and list side by side */
+@media (orientation:landscape) and (max-height:520px){
+  .ibig{inset:0;border-radius:0;padding:8px 10px;gap:6px}
+  .ibig .evi-grid{grid-template-columns:minmax(0,1fr) 250px;gap:8px}
+  .ibig .imapbox.tall,.ibig .imapbox{height:calc(100vh - 60px);min-height:0}
+  .ibig .mm-side{max-height:calc(100vh - 60px)}
+  .ie-body.ibig .imapbox.tall,.ie-body.ibig .imapbox{height:calc(100vh - 60px)}
+  .ie-body.ibig .mm-side{max-height:calc(100vh - 60px)}
+  .imap.big{inset:0}.imap.big .imapbox{border-radius:0}
+}
+/* Event page on phones (21/12/2026, mobile review): thinner nesting, support table scrolls with the role pinned */
+@media (max-width:700px){
+  .boxh[open]>:not(summary){margin-left:8px;margin-right:8px}
+  .fold:not(.pf)[open]>:not(summary){margin-left:6px;margin-right:6px}
+  .flc{padding:8px 9px}
+  .suptw{position:relative;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  .suptab{width:max-content;min-width:100%}
+  .suptab td,.suptab th{white-space:nowrap}
+  .suptab td:first-child,.suptab th:first-child{position:sticky;left:0;z-index:1;background:var(--bg);box-shadow:6px 0 6px -6px rgba(0,0,0,.8)}
+  .suptab tr.you td:first-child{background:#173323}
+}
+/* Operations list on phones (21/12/2026, mobile review): lower covers so the list is shorter */
+@media (max-width:640px){ .ocov,.ocard .ocph{height:96px} .ocards{gap:10px} }
+@media (orientation:landscape) and (max-height:520px){ .imaplay{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;right:50px} .imaplay::-webkit-scrollbar{display:none} .imaplay>*{flex:none} .imaplay .chip{white-space:nowrap} }
