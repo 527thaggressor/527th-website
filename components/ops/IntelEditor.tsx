@@ -358,7 +358,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
               under={<>
                 {vm.under}
                 {tool && <div className="ie-hint">{hint}{draft.length > 0 && <>{" "}<button type="button" className="btn s" onClick={() => finish(draft)}>{L.done}</button><button type="button" className="btn s o" onClick={() => setDraft(draft.slice(0, -1))}>↶</button></>}<button type="button" className="btn s o" onClick={() => { setTool(null); setDraft([]); }}>{L.cancel}</button></div>}
-                {ctx && <div className="ie-ctx" style={{ left: Math.min(ctx.x, 9999), top: ctx.y }} onMouseLeave={() => setCtx(null)}>
+                {ctx && <div className="ie-ctx" style={{ left: `min(${ctx.x}px, calc(100% - 214px))`, top: `min(${ctx.y}px, calc(100% - 200px))` }} onMouseLeave={() => setCtx(null)}>
                   <p>{formatCoord({ lat: ctx.at[0], lon: ctx.at[1] }, fmt)}</p>
                   {(["target", "point", "hold", "note"] as const).map((k) => <a key={k} onClick={() => { const e = make(k, ctx.hit.id && k !== "note" ? anchorOf(map.els.find((x) => x.id === ctx.hit.id)!) : ctx.at, undefined, ctx.hit); if (e) { setEls([...map.els, e]); setSel(e.id); } setCtx(null); }}>＋ {L.ctx[k]}</a>)}
                   <hr /><a onClick={() => { navigator.clipboard?.writeText(formatCoord({ lat: ctx.at[0], lon: ctx.at[1] }, fmt)).catch(() => {}); setCtx(null); }}>⧉ {L.ctx.copy}</a>

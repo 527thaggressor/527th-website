@@ -358,7 +358,7 @@
 .pstbl .pac{display:none}
 @media(max-width:700px){
   .pstbl{border-collapse:separate;border-spacing:0}
-  .pstbl td:first-child,.pstbl th:first-child{position:sticky;left:0;z-index:2;background:var(--bg2);width:104px;min-width:104px;max-width:104px;white-space:normal;overflow-wrap:anywhere;box-shadow:-8px 0 0 var(--bg2)}
+  .pstbl td:first-child,.pstbl th:first-child{position:sticky;left:0;z-index:2;background:var(--bg2);width:140px;min-width:140px;max-width:140px;white-space:normal;overflow-wrap:break-word;font-size:13.5px;box-shadow:-8px 0 0 var(--bg2)}
   .pstbl td:first-child::after,.pstbl th:first-child::after{content:"";position:absolute;top:0;bottom:0;right:-8px;width:8px;background:linear-gradient(to right,rgba(0,0,0,.5),transparent);pointer-events:none}
   .pstbl td:first-child .meta,.pstbl td:first-child .crewl,.pstbl .pac{display:block;font-size:12px;color:var(--mute)}
   .pstbl td:nth-child(2),.pstbl th:nth-child(2){display:none}
