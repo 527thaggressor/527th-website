@@ -1,4 +1,3 @@
-import { OpsGuide } from "@/components/guide/OpsGuide";
 import { notFound } from "next/navigation";
 import { LANGS, isLang, type Lang } from "@/lib/i18n";
 import { zt, ZONE_PAGES } from "@/lib/zone";
@@ -16,15 +15,12 @@ import { HangarFiles } from "@/components/HangarFiles";
 import { AdminPanel } from "@/components/AdminPanel";
 import { TopModules } from "@/components/TopModules";
 import { OmmGuide } from "@/components/OmmGuide";
-import { RequestDialog } from "@/components/FileRequests";
-import { EventWizard, SiteEvents } from "@/components/EventWizard";
 import { ZoneShell, type ZonePilot } from "@/components/zone/ZoneShell";
 import { MyFlights, Plancia } from "@/components/zone/MyFlights";
 import { opsItems } from "@/lib/ops-items";
 import { t as dict } from "@/lib/i18n";
 import { NotifyPrefs } from "@/components/ops/NotifyPrefs";
 import { MyGroup } from "@/components/Allies";
-import { MyDebriefs } from "@/components/zone/MyDebriefs";
 import { ZoneGreenie } from "@/components/stats/ZoneGreenie";
 import { withDefaults } from "@/lib/stats-params";
 
@@ -34,7 +30,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ lang: string; page: string }> }) {
   const { lang: l, page } = await params;
   const t = zt(isLang(l) ? l : "it");
-  const title = ({ plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, debrief: t.debriefs, greenie: t.greenie, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group } as Record<string, string>)[page];
+  const title = ({ plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, greenie: t.greenie, hangar: t.hangar, gruppo: t.group } as Record<string, string>)[page];
   return { robots: { index: false }, ...(title ? { title } : {}) };
 }
 
@@ -45,7 +41,7 @@ const PREVIEW = process.env.PREVIEW_EXPORT === "1";
 const sample = (list: { callsign: string; modex?: string | null }[]): MatrixRow[] => list.slice(0, 18).map((p, i) => ({
   name: p.callsign, modex: p.modex ?? "", has: ALL_MODULES.filter((_, j) => ((i + 3) * 7 + j * 13) % 5 < 2),
 }));
-const F = (path: string, size: number, date: string, source: "ftp" | "drive" = "ftp") => ({ path, name: path.split("/").pop()!, dir: path.split("/").slice(0, -1).join("/"), size, date, source });
+const F = (path: string, size: number, date: string, source: "ftp" | "drive" = "drive") => ({ path, name: path.split("/").pop()!, dir: path.split("/").slice(0, -1).join("/"), size, date, source });
 const HANGAR_SAMPLE = process.env.PREVIEW_EXPORT === "1" ? [
   F("Livree/F-16C/527th_Viper_Aggressor.zip", 84e6, "2026-11-12"), F("Livree/F-A-18C/527th_Hornet_Grey.zip", 112e6, "2026-10-03"), F("Livree/AH-64D/527th_Apache.zip", 66e6, "2026-09-21"),
   F("Missioni/Silent Strait 2026/SS26_Giornata09.miz", 7.4e6, "2026-11-28"), F("Missioni/Training/Formazione_Caucaso.miz", 2.1e6, "2026-11-02"),
@@ -74,28 +70,11 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
     for (const x of glog.passes) { const id = glog.pilots[x.p]?.id; if (id && x.result === "trap") fcount[id][1]++; }
   }
   const items = page === "plancia" || page === "eventi" ? (await opsItems(lang)).items.filter((i) => i.end > Date.now() - 60 * 86400_000) : [];
-  const title = { plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, debrief: t.debriefs, greenie: t.greenie, hangar: t.hangar, "nuovo-evento": t.newEv, gruppo: t.group }[page as (typeof ZONE_PAGES)[number]];
-  const lead = { plancia: "", profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, debrief: t.debriefsD, greenie: t.greenieD, hangar: t.hangarD, "nuovo-evento": t.newEvD, gruppo: t.groupD }[page as (typeof ZONE_PAGES)[number]];
-  // Nuovo evento now lives under Flight Ops (Tommy 8/12/2026): no Zona header there.
-  if (page === "nuovo-evento") return (
-    <section className="band zonep">
-      <div className="in">
-        <span className="k">Flight Ops</span>
-        <h1 className="disp page">{title}</h1>
-        <p className="lead">{lead}</p>
-        <div className="opact"><OpsGuide lang={lang} host={false} topic="wiz-current" label={lang === "en" ? "Create event guide" : "Guida a Crea evento"} /></div>
-        <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests>
-          {/* Serata già volata, anche fuori dagli eventi (Tommy 8/12/2026): dal Tacview nasce l'evento passato. */}
-          <p className="zcard" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}><span>{lang === "en" ? "Already flown, maybe on another server? Upload the Tacview: it becomes a past event with name matching, attendance, statistics and debriefs." : "Già volata, magari su un altro server? Carica il Tacview: diventa un evento passato con abbinamento dei nomi, presenze, statistiche e debrief."}</span><a className="btn s o" href={`/${lang}/zona/admin#tacview`}>{lang === "en" ? "Event from a Tacview" : "Evento da Tacview"}</a></p>
-          <SiteEvents t={t.db} lang={lang} />
-          <EventWizard t={t} lang={lang} types={dict(lang).types} site={SITE} />
-        </MembersOnly>
-      </div>
-    </section>
-  );
+  const title = { plancia: t.plancia, profilo: t.profile, moduli: t.modules, admin: t.admin, eventi: t.events, greenie: t.greenie, hangar: t.hangar, gruppo: t.group }[page as (typeof ZONE_PAGES)[number]];
+  const lead = { plancia: "", profilo: t.profileD, moduli: t.modulesD, admin: t.adminD, eventi: t.eventsD, greenie: t.greenieD, hangar: t.hangarD, gruppo: t.groupD }[page as (typeof ZONE_PAGES)[number]];
   return (
     <>
-    <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, greenie: "Landing Board", hangar: t.hangar, pubs: t.pubs, admin: t.admin }} />
+    <ZoneShell lang={lang} page={page} title={title} pilots={zp} quals={dict(lang).quals} t={{ zone: t.zone, plancia: t.plancia, profile: t.profile, modules: t.modules, events: t.events, debriefs: t.debriefs, greenie: "Landing Board", hangar: t.hangar, pubs: t.pubs, admin: t.admin, group: t.group }} />
     <section className="band zonep">
       <div className="in">
         <MembersOnly t={t} next={`/${lang}/zona/${page}`} guests={page === "eventi" || page === "gruppo"}>
@@ -117,11 +96,9 @@ export default async function Zone({ params }: { params: Promise<{ lang: string;
           {page === "admin" && <AdminPanel t={t} lang={lang} levelNames={t.adm.lv} qualNames={dict(lang).quals} />}
           {page === "eventi" && <MyFlights items={items} lang={lang} />}
           {page === "gruppo" && <MyGroup lang={lang} />}
-          {page === "debrief" && <MyDebriefs lang={lang} />}
           {page === "greenie" && (glog ? <ZoneGreenie log={glog} lang={lang} params={withDefaults(gprm)} /> : <p className="meta">{lang === "en" ? "Statistics need the database." : "Le statistiche hanno bisogno del database."}</p>)}
           {page === "hangar" && <OmmGuide t={t.omm} lang={lang} />}
-          {page === "hangar" && <RequestDialog t={t.adm.fm} lang={lang} />}
-          {page === "hangar" && <HangarFiles t={t.hf} lang={lang} preset={HANGAR_SAMPLE} ftpT={t.adm.ftp} />}
+          {page === "hangar" && <HangarFiles t={t.hf} lang={lang} preset={HANGAR_SAMPLE} />}
           {page === "hangar" && HANGAR_SAMPLE && <p className="meta">{t.hfSample}</p>}
         </MembersOnly>
       </div>

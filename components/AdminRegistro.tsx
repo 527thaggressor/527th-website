@@ -37,13 +37,13 @@ const TX = {
 type Period = "all" | "today" | "d7" | "d30" | "custom";
 type Data = { rows: AuditRow[]; more: boolean; people?: { id: string; name: string }[]; requests?: AdminRequest[]; me: string; officer: boolean; superAdmin?: boolean };
 
-export function AdminRegistro({ lang }: { lang: string }) {
+export function AdminRegistro({ lang, section0 = "" }: { lang: string; section0?: string }) {
   const L = TX[lang === "en" ? "en" : "it"];
   const loc = lang === "en" ? "en-GB" : "it-IT";
   const fmt = (d: string) => new Date(d).toLocaleString(loc, { dateStyle: "short", timeStyle: "short" });
   const [by, setBy] = useState(""), [on, setOn] = useState<{ id: string; name: string } | null>(null);
-  const [period, setPeriod] = useState<Period>("d30"), [from, setFrom] = useState(""), [to, setTo] = useState("");
-  const [section, setSection] = useState(""), [action, setAction] = useState(""), [outcome, setOutcome] = useState("");
+  const [period, setPeriod] = useState<Period>(section0 ? "all" : "d30"), [from, setFrom] = useState(""), [to, setTo] = useState("");
+  const [section, setSection] = useState(section0), [action, setAction] = useState(""), [outcome, setOutcome] = useState("");
   const [requests, setRequests] = useState(false), [q, setQ] = useState(""), [qq, setQq] = useState("");
   const [d, setD] = useState<Data | null>(null), [people, setPeople] = useState<{ id: string; name: string }[]>([]), [reqs, setReqs] = useState<AdminRequest[]>([]);
   const [err, setErr] = useState(""), [msg, setMsg] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false);

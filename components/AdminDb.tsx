@@ -16,47 +16,6 @@ const Who = ({ m }: { m: Member }) => (
   <span className="who">{m.avatar ? <img src={m.avatar} alt="" width={36} height={36} /> : <i />}<span><b>{m.name}</b>{m.modex && <small>{m.modex}</small>}</span></span>
 );
 
-/** Pannello admin > Permessi: level by hand, block, note (saved in the database). */
-export function Permissions({ t, members, perms, levelNames, me, officer, supers, q, search }: { t: DbT; members: Member[]; perms: Record<string, Perm>; levelNames: Record<string, string>; me: string; officer: boolean; supers: string[]; q: string; search: React.ReactNode }) {
-  const [reload, setReload] = useState(0);
-  // Three parts (Tommy, 6/12/2026): the members, the requests waiting, the register of everything.
-  const [tab, setTab] = useState<"membri" | "richieste" | "registro">("membri");
-  const [reqs, setReqs] = useState<RoleReq[] | null>(null), [superAdmin, setSuper] = useState(false);
-  useEffect(() => {
-    fetch("/api/zone/admin/roles").then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => { setReqs(j.requests); setSuper(!!j.superAdmin); }).catch(() => setReqs([]));
-  }, [reload]);
-  const waiting = (reqs ?? []).filter((r) => r.state === "pending").length;
-  const [all, setAll] = useState(perms);
-  const rows = members.filter((m) => !q || `${m.name} ${m.modex ?? ""}`.toLowerCase().includes(q.toLowerCase()));
-  return (
-    <>
-      <p className="meta">{t.permLead}</p>
-      {!officer && <p className="meta">{t.warrantLead}</p>}
-      {<div className="htabs" role="tablist">{(["membri", "richieste", "registro"] as const).map((k) => (
-        <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-          {t.ptabs[k]}{k === "richieste" && waiting > 0 && <small>({waiting})</small>}
-        </button>
-      ))}</div>}
-      {tab === "richieste" && <RoleRequests t={t} me={me} officer={officer} superAdmin={superAdmin} levelNames={levelNames} list={reqs} onDone={() => setReload((n) => n + 1)} />}
-      {tab === "registro" && <RoleLog t={t} levelNames={levelNames} list={reqs} />}
-      {tab === "membri" && search}
-      {tab === "membri" && <ul className="mcards perms">{rows.map((m) => {
-        const p = all[m.id];
-        return (
-          <li key={m.id}>
-            <Who m={m} />
-            <RoleCell discord={m.level} site={p?.level ?? m.level} name={(l) => levelNames[l] ?? (l === "guest" ? "Guest" : l === "showcase" ? "Showcase" : l || t.noRole)} label={t.onSite} />
-            <span className="qs">{p?.level && <em>{t.changed}</em>}{p?.blocked && <em className="warn">{t.isBlocked}</em>}</span>
-            {m.id === me ? <small className="meta">{t.self}</small> : supers.includes(m.id) ? <small className="meta">{t.isSuper}</small> : !canActOn(officer ? "officer" : "warrant", p?.level ?? m.level) ? <small className="meta">{t.onlyOfficer}</small> : (
-              <PermForm t={t} m={m} p={p} levelNames={levelNames} officer={officer} onSaved={(np) => { if (np) setAll((x) => ({ ...x, [m.id]: np })); setReload((n) => n + 1); }} />
-            )}
-          </li>
-        );
-      })}</ul>}
-    </>
-  );
-}
-
 /** Level by hand, block and note for one person (Permessi, and Membri e accessi since 8/12/2026). */
 export function PermForm({ t, m, p, levelNames, officer, onSaved }: { t: DbT; m: Member; p: Perm | undefined; levelNames: Record<string, string>; officer: boolean; onSaved: (p: Perm | null) => void }) {
   const [msg, setMsg] = useState("");
@@ -92,7 +51,7 @@ export function PermForm({ t, m, p, levelNames, officer, onSaved }: { t: DbT; m:
   );
 }
 
-type RoleReq = { id: string; targetName: string; from: string | null; to: string | null; blocked: boolean; via: string; by: string; byId: string; at: string; state: string; who: string | null; done: string | null };
+export type RoleReq = { id: string; targetName: string; from: string | null; to: string | null; blocked: boolean; via: string; by: string; byId: string; at: string; state: string; who: string | null; done: string | null };
 
 const when = (d: string | null) => (d ? new Date(d).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "—");
 const lvlName = (t: DbT, levelNames: Record<string, string>, l: string | null) => (l ? levelNames[l] ?? (l === "guest" ? "Guest" : l === "showcase" ? "Showcase" : l) : t.noRole);
@@ -106,7 +65,7 @@ const viaName = (t: DbT, v: string) => (v === "mail" ? t.viaMail : v === "discor
 
 /** Waiting requests: Conferma/Rifiuta for those another officer confirms;
  *  the mail ones are confirmed from the 527 mailbox. */
-function RoleRequests({ t, me, officer, superAdmin, levelNames, list, onDone }: { t: DbT; me: string; officer: boolean; superAdmin: boolean; levelNames: Record<string, string>; list: RoleReq[] | null; onDone: () => void }) {
+export function RoleRequests({ t, me, officer, superAdmin, levelNames, list, onDone }: { t: DbT; me: string; officer: boolean; superAdmin: boolean; levelNames: Record<string, string>; list: RoleReq[] | null; onDone: () => void }) {
   const [msg, setMsg] = useState("");
   if (!list) return <p className="meta">…</p>;
   const decide = async (r: RoleReq, approve: boolean, cancel = false) => {
@@ -134,25 +93,6 @@ function RoleRequests({ t, me, officer, superAdmin, levelNames, list, onDone }: 
       ))}</ul>
       {msg && <small className="meta" aria-live="polite">{msg}</small>}
     </>
-  );
-}
-
-/** The register: every change of level or block, who asked, when, how it ended and who decided. */
-function RoleLog({ t, levelNames, list }: { t: DbT; levelNames: Record<string, string>; list: RoleReq[] | null }) {
-  if (!list) return <p className="meta">…</p>;
-  if (!list.length) return <p className="meta">{t.reqsNone}</p>;
-  return (
-    <table className="rlog">
-      <thead><tr><th>{t.logSent}</th><th>{t.logWhat}</th><th>{t.logVia}</th><th>{t.logState}</th></tr></thead>
-      <tbody>{list.map((r) => (
-        <tr key={r.id}>
-          <td>{when(r.at)}</td>
-          <td>{what(t, levelNames, r)}</td>
-          <td>{viaName(t, r.via)}</td>
-          <td><em className={`st st-${r.state}`}>{t.st[r.state as keyof typeof t.st] ?? r.state}</em>{r.who && <small className="meta">{r.who} · {when(r.done)}</small>}</td>
-        </tr>
-      ))}</tbody>
-    </table>
   );
 }
 
@@ -234,8 +174,8 @@ export function DataManager({ t, levelNames, lang }: { t: DbT; levelNames: Recor
 }
 
 /** Pannello admin > Moduli dei membri: tick for someone else, and the one-time import. */
-export function MemberModules({ t, members, sections, lang, owned, officer }: { t: DbT; members: Member[]; sections: Section[]; lang: string; owned: string; officer: boolean }) {
-  const [who, setWho] = useState("");
+export function MemberModules({ t, members, sections, lang, owned, who0 = "" }: { t: DbT; members: Member[]; sections: Section[]; lang: string; owned: string; officer?: boolean; who0?: string }) {
+  const [who, setWho] = useState(who0);
   const [res, setRes] = useState("");
   const m = members.find((x) => x.id === who);
   const [all, setAll] = useState(false);

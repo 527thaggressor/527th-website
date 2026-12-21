@@ -384,3 +384,5 @@
 .mygr details.swrap.foldh>summary{font-size:18px}.mygr details.swrap.foldh[open]>summary{margin-bottom:6px}
 .gtdc{grid-template-columns:repeat(4,1fr);margin:10px 0}
 .pgrp{margin:10px 0}
+/* Zona › Landing Board (Tommy 21/12/2026): Personale / Squadriglia */
+.seg.lbview{display:inline-flex;margin:0 0 12px}.seg.lbview .chip{border-radius:0}.seg.lbview .chip:first-child{border-radius:2px 0 0 2px}.seg.lbview .chip:last-child{border-radius:0 2px 2px 0;margin-left:-1px}

@@ -24,6 +24,7 @@ import { PK_TX, NATO, ATC_POS, one } from "./pack-text";
 import { squawks, modes1, freeFlightCodes } from "@/lib/squawk";
 export { toEventV2, fromEvent, EMPTY, type Draft };
 import { useMe } from "../Zone";
+import { AdminTacImport } from "../stats/AdminTacImport";
 import { DiscordEmbed, previewEmoji } from "../DiscordEmbed";
 import { SavedBox } from "./SavedBanner";
 import { AircraftOptions } from "../AircraftOptions";
@@ -89,13 +90,13 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
   const [hasQ, setHasQ] = useState(false);
   useEffect(() => { setHasQ(!!new URLSearchParams(location.search).get("id")); }, []);
   // "Evento normale" / "Evento da DKS" (Tommy 8/12): asked first for a new event; an event made from DKS stays one.
-  const [mode, setMode] = useState<null | "normal" | "dks">(null);
+  const [mode, setMode] = useState<null | "normal" | "dks" | "tac">(null);
   type AtoList = { linked: boolean; user?: string | null; stale?: string | null; error?: string; ops: (PlannerOp & { usedBy: { id: string; title: string } | null })[] };
   const [ato, setAto] = useState<AtoList | null>(null);
   const [atoLink, setAtoLink] = useState("");
   const [atoBad, setAtoBad] = useState(false);
   const loadAto = () => fetch("/api/zone/dks/ops", { cache: "no-store" }).then((r) => (r.ok ? r.json() : { linked: false, ops: [], error: "http" })).then(setAto).catch(() => setAto({ linked: false, ops: [], error: "net" }));
-  useEffect(() => { if (mode !== "normal" && !ato) loadAto(); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (mode !== "normal" && mode !== "tac" && !ato) loadAto(); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cWho, setCWho] = useState("");
   const [closed, setClosed] = useState<string[]>([]);       // packages folded in step 3
   const [renaming, setRenaming] = useState("");
@@ -921,8 +922,21 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
             <ul>{DX.fromDksL.map((x) => <li key={x}>{x}</li>)}</ul>
             {ato?.linked ? <span className="dks-ok">● {DX.linkedAs.replace("{u}", ato.user ?? "Joshua Falken")}</span> : ato ? <span className="warn">{DX.notLinked}</span> : null}
             <button type="button" className="btn s" onClick={() => { if (!d.dks) setD({ ...EMPTY, kind: "operation", missionKind: "PvE", access: SQUAD_ROLES }); setMode("dks"); setStep(0); }}>{DX.start3} →</button></div>
+          {/* Evento da Tacview (Tommy 21/12/2026): the third way, ex Pannello admin › Importa Tacview. */}
+          <div className="dks-card"><div className="dks-ico">TAC</div><h3>{DX.fromTac}</h3>
+            <ul>{DX.fromTacL.map((x) => <li key={x}>{x}</li>)}</ul>
+            {staffMe ? <button type="button" className="btn s" onClick={() => setMode("tac")}>{DX.start2} →</button> : <span className="meta">{DX.tacStaff}</span>}</div>
         </div>
         <p className="dks-note">{DX.noteChoice}</p>
+      </fieldset>
+    </form>
+  );
+
+  if (mode === "tac") return (
+    <form className="wizard opwiz" onSubmit={(e) => e.preventDefault()}>
+      <fieldset className="wstep on"><legend>{DX.fromTac}</legend>
+        <p><button type="button" className="btn s o" onClick={() => setMode(null)}>← {DX.back}</button></p>
+        <AdminTacImport lang={lang} />
       </fieldset>
     </form>
   );

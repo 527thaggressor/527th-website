@@ -3,7 +3,7 @@
 // Pubblicazioni on Drive. On top the Word manuals (the JATF Operations Manual first), read
 // paragraph by paragraph; below, every folder as a section that opens, subfolders inside.
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { viewOf } from "@/lib/hangar";
 import type { HangarFile } from "@/lib/ftp";
 import { Classified } from "./Classified";
@@ -12,16 +12,18 @@ export { Classified };
 import { NotamTable } from "./Notams";
 import { FindBar, FindCard, FX, flat, markHits, type FindRes, type Pick, type Scope } from "./ManualFind";
 import type { FindOpts } from "@/lib/pubs-find";
+// Gestisci pubblicazioni opens inside this page (Tommy 21/12/2026); loaded only when asked for.
+const PubManage = lazy(() => import("./PubManage").then((m) => ({ default: m.PubManage })));
 
 export const PX = {
   it: { title: "Pubblicazioni", lead: "Manuali, procedure e documenti della squadriglia.", off: "Le Pubblicazioni hanno bisogno del Drive e del database del sito.", err: "Non riesco a leggere le Pubblicazioni: riprova tra poco.", none: "Ancora niente qui: le pubblicazioni arrivano dalla cartella Hangar › Pubblicazioni del Drive.",
     open: "Apri", rev: "Revisione", released: "Uscita", read: "Hai letto {n} paragrafi su {t}", files: "file", other: "Altri file", front: "Frontespizio",
     doc: "Documento", docT: "Titolo", code: "Codice", uploaded: "Caricato", pdf: "Scarica il PDF completo", revs: "Revisioni", hl: "Evidenzia le modifiche dell'ultima versione",
-    nuovo: "NUOVO", nuovo1: "1 nuovo", nuovi: "{n} nuovi", who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", emptyDir: "Ancora niente qui.", hiddenTag: "NASCOSTA", zipTop: "Scarica cartella", zipSub: "Scarica", zipTip: "La cartella si apre su Google Drive. Premere «Scarica tutto» per ricevere tutti i file in un unico ZIP.", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
+    nuovo: "NUOVO", nuovo1: "1 nuovo", nuovi: "{n} nuovi", who: "Chi l'ha letto", of: "{n} su {t} Aggressor", prev: "←", next: "→", contents: "In questa parte", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi", back: "Pubblicazioni", search: "Cerca in tutte le pubblicazioni… (es. \"case III\", \"tripwire\")", manage: "Gestisci", manageDone: "Fine gestione", manageLead: "Caricare, rinominare e spostare i file, e annunciarli con un NOTAM. «Fine gestione» torna alla consultazione.", noHits: "Niente trovato.", full: "PDF completo", notYet: "non ancora scritta nella rev {r}", chapters: "{c} capitoli · {n} voci", subs: "{n} sottosezioni", sub1: "1 sottosezione", emptyDir: "Ancora niente qui.", hiddenTag: "NASCOSTA", zipTop: "Scarica cartella", zipSub: "Scarica", zipTip: "La cartella si apre su Google Drive. Premere «Scarica tutto» per ricevere tutti i file in un unico ZIP.", gone: "Questa pagina non c'è più: forse è cambiata con una nuova revisione." },
   en: { title: "Publications", lead: "The squadron's manuals, procedures and documents.", off: "Publications need the site's Drive and database.", err: "Couldn't read the Publications: try again shortly.", none: "Nothing here yet: publications come from the Hangar › Pubblicazioni folder on Drive.",
     open: "Open", rev: "Revision", released: "Released", read: "You read {n} of {t} paragraphs", files: "files", other: "Other files", front: "Front matter",
     doc: "Document", docT: "Title", code: "Code", uploaded: "Uploaded", pdf: "Download the full PDF", revs: "Revisions", hl: "Highlight the changes of the latest version",
-    nuovo: "NEW", nuovo1: "1 new", nuovi: "{n} new", who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", emptyDir: "Nothing here yet.", hiddenTag: "HIDDEN", zipTop: "Download folder", zipSub: "Download", zipTip: "The folder opens on Google Drive. Press «Download all» to get every file in a single ZIP.", gone: "This page is gone: maybe it changed with a new revision." },
+    nuovo: "NEW", nuovo1: "1 new", nuovi: "{n} new", who: "Who read it", of: "{n} of {t} Aggressors", prev: "←", next: "→", contents: "In this part", newTab: "New tab", download: "Download", close: "Close", back: "Publications", search: "Search all publications… (e.g. \"case III\", \"tripwire\")", manage: "Manage", manageDone: "Done", manageLead: "Upload, rename and move files, and announce them with a NOTAM. «Done» returns to reading.", noHits: "Nothing found.", full: "Full PDF", notYet: "not written yet in rev {r}", chapters: "{c} chapters · {n} entries", subs: "{n} subsections", sub1: "1 subsection", emptyDir: "Nothing here yet.", hiddenTag: "HIDDEN", zipTop: "Download folder", zipSub: "Download", zipTip: "The folder opens on Google Drive. Press «Download all» to get every file in a single ZIP.", gone: "This page is gone: maybe it changed with a new revision." },
 };
 type Lx = (typeof PX)["it"];
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
@@ -88,6 +90,10 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const base = `/${lang}/zona/pubblicazioni`;
+  // Gestisci (Tommy 21/12/2026): the management opens here, in place of the list (#gestisci), "Fine gestione" goes back.
+  const [managing, setManagingS] = useState(false);
+  useEffect(() => { if (location.hash === "#gestisci") setManagingS(true); }, []);
+  const setManaging = (v: boolean) => { setManagingS(v); history.replaceState(null, "", v ? "#gestisci" : location.pathname + location.search); window.scrollTo({ top: 0 }); };
   // ?apri=<drive id>: the button of a NOTAM opens that file in the viewer.
   useEffect(() => {
     if (!d || typeof d !== "object") return;
@@ -122,8 +128,17 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
       <div><h2 className="disp zh">{title}</h2><p className="lead">{lead}</p></div>
       <div className="pubtools">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L.search} aria-label={L.search} />
-        {d && typeof d === "object" && d.manage && <Link className="btn s" href={`/${lang}/zona/hangar#pubblicazioni`}>{L.manage}</Link>}
+        {d && typeof d === "object" && d.manage && <button type="button" className="btn s" onClick={() => setManaging(true)}>{L.manage}</button>}
       </div>
+    </div>
+  );
+  if (managing && d && typeof d === "object" && d.manage) return (
+    <div className="pubs">
+      <div className="pubhead">
+        <div><h2 className="disp zh">{title}</h2><p className="lead">{L.manageLead}</p></div>
+        <div className="pubtools"><button type="button" className="btn s" onClick={() => setManaging(false)}>✓ {L.manageDone}</button></div>
+      </div>
+      <Suspense fallback={<p className="meta">…</p>}><PubManage lang={lang} /></Suspense>
     </div>
   );
   if (d === null) return <>{head}<p className="meta">…</p></>;
@@ -144,7 +159,7 @@ export function PubsIndex({ lang, title, lead }: { lang: string; title: string; 
           {fileHits.length > 0 && <Files list={fileHits} onView={setView} lang={lang} L={L} />}
         </div>
       ) : <>
-        <NotamTable lang={lang} />
+        <NotamTable lang={lang} manage={d.manage} />
         {!d.books.length && !d.files.length && <p className="meta">{L.none}</p>}
         {d.books.map((b) => <BookCard key={b.key} b={b} base={base} L={L} />)}
         {tops.map((t) => <Folder key={t} path={t} d={d} L={L} lang={lang} onView={setView} mark={mark?.ids} />)}

@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { MEDIA_MODULES } from "@/lib/media-guess";
 import { MAPS } from "@/lib/dcs";
 import { LIVERY_MODULES } from "@/lib/liveries";
-import { toWebp, guessModule, type Webp } from "./webp";
+import { guessModule } from "./webp";
+import { readPic, sendPic, type Pic as Webp } from "./send";
 
-// Pannello admin > Foto e livree (design approved by Tommy, 8/12/2026): three tabs.
+// Foto e livree (design approved by Tommy, 8/12/2026): three tabs. Since 21/12/2026 it opens from
+// «Gestisci» in Media and Livree (components/media/MediaManage.tsx), no longer in the admin panel.
 // Carica: pictures from the computer, with module (required), map, who took it, mission,
 // caption and "featured", saved on the 527's Drive. Sul sito: every picture with its caption
 // and the order of the featured ones. Caricate dai membri: the screenshots members share
@@ -23,10 +25,10 @@ type Item = { key: string; file: File; img?: Webp; err?: string; module: string;
 const L = {
   it: {
     tabs: { up: "Carica", site: "Sul sito", members: "Caricate dai membri" },
-    lead: "Le immagini del sito. Quelle che carichi da qui vanno sul Google Drive del 527 (Hangar › Media) e sono in Media in pochi secondi.",
+    lead: "Le immagini del sito. Quelle che carichi da qui vanno direttamente sul Google Drive del 527 (Hangar › Media) e compaiono nella pagina in pochi secondi.",
     star: "Cosa fa \"In evidenza\"",
     starD: "Le foto in evidenza escono per prime, nell'ordine che dai con le frecce ↑↓: nella home (riquadro Dal cockpit), nella copertina della pagina Media e nell'anteprima che compare quando qualcuno condivide un link del sito su Discord, WhatsApp o sui social. Poi vengono tutte le altre. Per una livrea la spunta sceglie la copertina della livrea (una sola per livrea). Chi visita il sito non vede quali sono in evidenza.",
-    drop: "Trascina qui le immagini", or: "o", choose: "Scegli dal computer", dropD: "PNG, JPG o WebP, anche gli screenshot di DCS così come sono: il sito li converte e li ridimensiona da solo (lato lungo 2560 px).",
+    drop: "Trascina qui le immagini", or: "o", choose: "Scegli dal computer", dropD: "PNG, JPG o WebP, anche gli screenshot di DCS così come sono: vanno sul Drive del 527 a piena risoluzione, senza passare dal sito.",
     photo: "Foto · Dal cockpit", livery: "Livrea",
     module: "Modulo", map: "Mappa", author: "Scattata da", mission: "Missione", optional: "facoltativa", caption: "Didascalia", capPh: "Facoltativa: chi, dove, quando…", liveryName: "Nome livrea", liveryPh: "Es. 527th Desert",
     pickModule: "Scegli il modulo", pickMap: "Nessuna", nobody: "Nessuno", noMission: "Nessuna", required: "Obbligatorio",
@@ -45,7 +47,7 @@ const L = {
     lead: "The site's pictures. The ones you upload here go to the 527's Google Drive (Hangar › Media) and are in Media within seconds.",
     star: "What \"Featured\" does",
     starD: "Featured photos come first, in the order set with the ↑↓ arrows: on the home page (From the cockpit), in the Media page cover and in the preview shown when someone shares a link to the site on Discord, WhatsApp or social media. All the others follow. For a livery the tick picks the livery's cover (one per livery). Visitors can't tell which ones are featured.",
-    drop: "Drop the pictures here", or: "or", choose: "Choose from the computer", dropD: "PNG, JPG or WebP, DCS screenshots as they are: the site converts and resizes them (long side 2560 px).",
+    drop: "Drop the pictures here", or: "or", choose: "Choose from the computer", dropD: "PNG, JPG or WebP, DCS screenshots as they are: they go to the 527 Drive at full resolution, without passing through the site.",
     photo: "Photo · From the cockpit", livery: "Livery",
     module: "Module", map: "Map", author: "Taken by", mission: "Mission", optional: "optional", caption: "Caption", capPh: "Optional: who, where, when…", liveryName: "Livery name", liveryPh: "E.g. 527th Desert",
     pickModule: "Pick the module", pickMap: "None", nobody: "Nobody", noMission: "None", required: "Required",
@@ -66,7 +68,7 @@ const post = (body: object) => fetch("/api/zone/admin/media", { method: "POST", 
 const evName = (e: Ev) => (e.campaign ? `${e.campaign.name} · Day ${e.campaign.day}` : e.title);
 const day = (iso: string | null | undefined, lang: string) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric" }) : "");
 
-export function MediaAdmin({ lang }: { lang: string }) {
+export function MediaAdmin({ lang, kind0 = "photo", module0 }: { lang: string; kind0?: "photo" | "livery"; module0?: string }) {
   const t = lang === "en" ? L.en : L.it;
   const [tab, setTab] = useState<"up" | "site" | "members">("up");
   const [d, setD] = useState<Data | null>(null);
@@ -91,7 +93,7 @@ export function MediaAdmin({ lang }: { lang: string }) {
       <div className="htabs" role="tablist">{(["up", "site", "members"] as const).map((k) => (
         <button type="button" role="tab" key={k} className={tab === k ? "on" : ""} aria-selected={tab === k} onClick={() => setTab(k)}>{t.tabs[k]}{k === "members" && toSee > 0 && <span className="mcnt">{toSee}</span>}</button>
       ))}</div>
-      {tab === "up" && <Uploader t={t} lang={lang} d={d} members={members} evs={evs} onDone={load} />}
+      {tab === "up" && <Uploader t={t} lang={lang} d={d} members={members} evs={evs} onDone={load} kind0={kind0} module0={module0} />}
       {tab === "site" && <OnSite t={t} lang={lang} d={d} members={members} reload={load} setD={setD} />}
       {tab === "members" && <FromMembers t={t} lang={lang} list={mine} members={members} reload={load} />}
     </div>
@@ -102,8 +104,8 @@ function Star({ t }: { t: T }) {
   return <div className="mstar"><b>★ {t.star}</b><p>{t.starD}</p></div>;
 }
 
-function Uploader({ t, lang, d, members, evs, onDone }: { t: T; lang: string; d: Data; members: Member[]; evs: Ev[]; onDone: () => void }) {
-  const [kind, setKind] = useState<"photo" | "livery">("photo");
+function Uploader({ t, lang, d, members, evs, onDone, kind0 = "photo", module0 }: { t: T; lang: string; d: Data; members: Member[]; evs: Ev[]; onDone: () => void; kind0?: "photo" | "livery"; module0?: string }) {
+  const [kind, setKind] = useState<"photo" | "livery">(kind0);
   const [items, setItems] = useState<Item[]>([]);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -120,12 +122,13 @@ function Uploader({ t, lang, d, members, evs, onDone }: { t: T; lang: string; d:
     if (!list) return;
     const files = [...list].filter((f) => f.type.startsWith("image/"));
     const fresh: Item[] = files.map((f, i) => {
-      const g = guessModule(f.name, mods);
+      // «+ Carica livrea» of a module: that module, whatever the file name says.
+      const g = module0 && mods.includes(module0) ? module0 : guessModule(f.name, mods);
       return { key: `${Date.now()}-${i}-${f.name}`, file: f, module: g ?? "", guessed: !!g, map: "", mapAuto: false, author: "", event: "", caption: "", featured: false, livery: "", state: "wait" };
     });
     setItems((l) => [...l, ...fresh]);
     for (const it of fresh) {
-      try { const img = await toWebp(it.file); set(it.key, { img, state: "ready" }); }
+      try { const img = await readPic(it.file); set(it.key, { img, state: "ready" }); }
       catch { set(it.key, { err: t.badImg, state: "fail" }); }
     }
   };
@@ -137,12 +140,9 @@ function Uploader({ t, lang, d, members, evs, onDone }: { t: T; lang: string; d:
     for (const x of items) {
       if (!(x.state === "ready" || (x.state === "fail" && x.img)) || !ok(x)) continue;
       set(x.key, { state: "up" });
-      const f = new FormData();
-      f.set("file", x.img!.blob, x.file.name);
       const m = members.find((y) => y.id === x.author);
-      Object.entries({ kind, module: x.module, map: x.map, event: x.event, authorId: x.author, author: m?.name ?? "", caption: x.caption, livery: x.livery, featured: x.featured ? "1" : "", width: String(x.img!.width), height: String(x.img!.height) }).forEach(([k, v]) => f.set(k, v));
-      const r = await fetch("/api/zone/media", { method: "POST", body: f }).catch(() => null);
-      set(x.key, { state: r?.ok ? "done" : "fail" });
+      const sent = await sendPic({ kind, module: x.module, map: x.map, event: x.event, authorId: x.author, author: m?.name ?? "", caption: x.caption, livery: x.livery, featured: x.featured }, x.img!);
+      set(x.key, { state: sent ? "done" : "fail" });
     }
     setBusy(false);
     onDone();
@@ -179,7 +179,7 @@ function Uploader({ t, lang, d, members, evs, onDone }: { t: T; lang: string; d:
             </div>
             <div className="mqrow">
               {kind === "photo" && <label className="chk"><input type="checkbox" checked={x.featured} onChange={(e) => set(x.key, { featured: e.target.checked })} /> {t.featured} <span className="mhelp" title={t.starD}>?</span></label>}
-              <span className="meta">{x.file.name} · {(x.file.size / 1e6).toFixed(1)} MB{x.img ? (x.img.kept ? ` · ${x.img.width}×${x.img.height} px, ${t.orig}` : ` → WebP ${x.img.width}×${x.img.height} px · ${(x.img.blob.size / 1e6).toFixed(1)} MB`) : ""}</span>
+              <span className="meta">{x.file.name} · {(x.file.size / 1e6).toFixed(1)} MB{x.img ? ` · ${x.img.width}×${x.img.height} px, ${t.orig}` : ""}</span>
               {x.err && <span className="warn">{x.err}</span>}
               <span className="mqst">{x.state === "wait" ? t.converting : x.state === "up" ? t.uploading : x.state === "done" ? t.done : x.state === "fail" && x.img ? t.failed : x.state === "ready" ? t.ready : ""}</span>
               {x.state !== "up" && x.state !== "done" && <button type="button" className="mdel" onClick={() => setItems(items.filter((y) => y.key !== x.key))}>{t.remove}</button>}
@@ -236,10 +236,7 @@ function Card({ t, lang, p, photos, top, members, move, reload, review }: { t: T
     if (!file || !p.up) return;
     setMsg("…");
     try {
-      const img = await toWebp(file);
-      const f = new FormData();
-      f.set("id", p.up.id); f.set("file", img.blob, file.name); f.set("width", String(img.width)); f.set("height", String(img.height));
-      const ok = await fetch("/api/zone/media/replace", { method: "POST", body: f }).then((r) => r.ok).catch(() => false);
+      const ok = await sendPic({ replace: p.up.id }, await readPic(file));
       if (ok) { setMsg(t.replaced); reload(); } else setMsg(t.err);
     } catch { setMsg(t.badImg); }
   };
