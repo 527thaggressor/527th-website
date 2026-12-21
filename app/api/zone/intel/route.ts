@@ -18,7 +18,9 @@ export async function GET(req: NextRequest) {
   const { pvp, ended, intel, hidden } = await visibleIntel(days, s);
   return NextResponse.json({
     name, theatre: days[0].event.theatre, pvp, ended, hidden, staff,
-    days: days.map((d) => ({ id: d.id, day: d.event.op!.campaign!.day, date: d.event.date, title: d.event.title, over: isOver(d.event.date, d.event.op!.hours) })),
+    // map: the Day has its Intel map; ev: what the map of the campaign page needs of the event (21/12).
+    days: days.map((d) => ({ id: d.id, day: d.event.op!.campaign!.day, date: d.event.date, title: d.event.title, over: isOver(d.event.date, d.event.op!.hours), map: !!d.event.op!.map?.on,
+      ev: { id: d.id, title: d.event.title, date: d.event.date, theatre: d.event.theatre, op: { campaign: d.event.op!.campaign, coals: d.event.op!.coals, fixed: d.event.op!.fixed.map((f) => ({ id: f.id, name: f.name, number: f.number })) } } })),
     intel,
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

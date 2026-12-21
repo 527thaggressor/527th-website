@@ -170,7 +170,8 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     const ids = new Map<string, string>();
     const fixed = (e.draft.fixed ?? []).map((f) => { const id = newId("f"); ids.set(f.id, id); return { ...f, id }; });
     // The Intel map comes along too; its links to flights follow the flights' new ids.
-    const map = e.draft.map && { ...e.draft.map, els: e.draft.map.els.map((x) => (x.flight ? { ...x, flight: ids.get(x.flight) } : x)) };
+    // base: the elements as copied, to tell later what the other Day's editor added or removed (Tommy 21/12).
+    const map = e.draft.map && { ...e.draft.map, els: e.draft.map.els.map((x) => (x.flight ? { ...x, flight: ids.get(x.flight) } : x)), base: e.draft.map.els.map((x) => x.id), seen: undefined };
     set({ ...EMPTY, ...e.draft, ...keep, files: [], imported: from, fixed, map });
   };
 
@@ -213,7 +214,9 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
           return day.toISOString().slice(0, 10);
         });
         for (const [k, date] of dates.entries()) {
-          const dk: Draft = { ...d, date, campaign: d.kind === "campaign" ? { ...d.campaign, day: d.campaign.day + k + 1 } : d.campaign, fixed: d.fixed.map((f) => ({ ...f, id: newId("f") })) };
+          // The copies keep the map as it is now (base): after each Day is flown, the next one offers its changes (Tommy 21/12).
+          const dk: Draft = { ...d, date, campaign: d.kind === "campaign" ? { ...d.campaign, day: d.campaign.day + k + 1 } : d.campaign, fixed: d.fixed.map((f) => ({ ...f, id: newId("f") })),
+            map: d.map && { ...d.map, base: d.map.els.map((x) => x.id), seen: undefined } };
           await fetch("/api/zone/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: body(dk, true, undefined, undefined, true) });
         }
       }
@@ -641,7 +644,7 @@ export function OpWizard({ lang, site, labels }: { lang: "it" | "en"; site: stri
     <datalist id="op-members">{members.map((m) => <option key={m.id} value={m.name}>{m.modex}</option>)}</datalist>
     {!!sa.users?.length && <ul className="opfiles">{sa.users.map((u) => <li key={u} className="opfile"><span className="nm">👁 {members.find((m) => m.id === u)?.name ?? u}</span><button type="button" className="x" aria-label={w.remove} onClick={() => setSa({ users: sa.users!.filter((x) => x !== u) })}>×</button></li>)}</ul>}
   </div>;
-  const stepIntel = <IntelEditor lang={lang} theatre={d.theatre} coals={d.coals} flights={d.fixed} value={d.map} onChange={(map) => set({ map })} restricted={restricted} campaign={d.kind === "campaign" && d.campaign.name ? d.campaign : undefined} />;
+  const stepIntel = <IntelEditor lang={lang} theatre={d.theatre} coals={d.coals} flights={d.fixed} value={d.map} onChange={(map) => set({ map })} restricted={restricted} campaign={d.kind === "campaign" && d.campaign.name ? d.campaign : undefined} eventId={id || undefined} />;
 
   const briefBox = <>
     <div className="gsec" data-guide="wiz-files/brief">

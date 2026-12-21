@@ -24,6 +24,8 @@ import { IntelMap, useBig } from "./IntelMap";
 import { useCoordFormat } from "./CoordInput";
 import { useLayers, overlayFor, elColor, apAt, SHOW_ALL, type Show } from "./intelLayers";
 import { MAP_TX, unitName, UnitInfo, viewMenus, Eye } from "./EventIntel";
+import { fromIntel, applyChanges } from "@/lib/intel-sync";
+import { IntelSync } from "./IntelSync";
 
 type Tool = { t: MEl["t"]; sub?: string } | null;
 const TX = {
@@ -93,26 +95,16 @@ const TX = {
   },
 };
 const CARRIER: ShipCls[] = ["CVN", "CV", "LHA"];
-/** An earlier day's Intel → an editable element (Tommy 19/12), linked to its report. */
-function fromIntel(x: Intel & { id: string }, pvp: boolean): MEl | null {
-  if (x.lat == null || x.lon == null) return null;
-  const own: Own = x.side === "a" ? x.coal : x.coal === "blue" ? "red" : "blue";
-  const b = { id: "in" + x.id.slice(-8) + Math.random().toString(36).slice(2, 5), vis: (pvp ? x.coal : "all") as MVis, name: x.what || x.type, color: x.color, own, from: "intel" as const, iref: x.id, approx: x.approx || undefined };
-  const at: LL = [x.lat, x.lon], st = x.state;
-  const cat: Partial<Record<string, UnitCat>> = { SAM: "sam", AAA: "aaa", EWR: "radar", Corazzati: "armor", Truppe: "inf", Artiglieria: "art", Logistica: "log" };
-  if (cat[x.type]) return { ...b, t: "threat", at, unit: "", cat: cat[x.type], state: st, intel: x.id };
-  if (x.type === "Nave") return { ...b, t: "asset", at, kind: "ship", callsign: "", state: st };
-  if (x.type === "Aerei" || x.type === "Elicotteri") return { ...b, t: "asset", at, kind: "air", role: x.type === "Aerei" ? "F" : "HEL", callsign: "", state: st };
-  return { ...b, t: "point", at, kind: "pt" };
-}
 const SWATCHES = ["#ff2a3d", "#f28a1c", "#f3b223", "#7fd36b", "#2bbf9a", "#2ec4d6", "#4d8dff", "#8e3cc8", "#d6246e", "#eceef1"];
 const PRESET_LIST = Object.keys(PRESETS) as Exclude<Preset, "">[];
 const id = () => Math.random().toString(36).slice(2, 10);
 
-export function IntelEditor({ lang, theatre, coals, flights, value, onChange, restricted, campaign }: {
+export function IntelEditor({ lang, theatre, coals, flights, value, onChange, restricted, campaign, eventId }: {
   lang: Lang; theatre: string; coals: Coal[]; flights: OpFlight[]; value: OpMap | undefined; onChange: (m: OpMap) => void; restricted?: boolean;
   /** Campaign and day: the Intel of the earlier days can come in as elements. */
   campaign?: { name: string; day: number };
+  /** The event being edited, if saved already (for «Cambiamenti del Day N»). */
+  eventId?: string;
 }) {
   const L = TX[lang], V = MAP_TX[lang];
   const T = theatreOf(theatre);
@@ -321,6 +313,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
       {map.on && <div className={`ie-body${big ? " ibig" : ""}`}>
         {big && <div className="ibig-top"><b>Intel</b><button type="button" className="btn s o" onClick={() => setBig(false)}>✕ {V.small}</button></div>}
         {restricted && <p className="meta">🔒 {L.restricted}</p>}
+        {campaign?.name && !restricted && <IntelSync lang={lang} campaign={campaign} event={eventId} map={map} onApply={(shown, take, pvp) => commit(applyChanges(map, shown, take, pvp))} />}
         <div className="ie-bar" data-guide="wiz-intel/tools">
           <span className="lbl">{L.add}</span>
           <button type="button" className={ac(tool?.t === "target")} onClick={() => pick("target")}>⌖ {L.target}</button>
