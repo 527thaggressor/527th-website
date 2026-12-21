@@ -74,7 +74,11 @@ export type MapView = { op: number; size: number; apNames: "icao" | "dcs" | "non
 /** homes / alts (19/12): several departures and alternates, airfields by name or ships as "el:<id>". */
 export type OpMap = { on: boolean; els: MEl[]; home?: string; alt?: string; homes?: string[]; alts?: string[]; view?: MapView; fleets?: { id: string; code?: string; name?: string }[];
   /** Sections of the editor's list hidden from the pilots (Tommy 19/12): imported from the .miz, earlier days' Intel. */
-  off?: Origin[] };
+  off?: Origin[];
+  /** Read without its elements (lib/db/event-maps.ts): "els" is empty, the elements stay in event_maps. */
+  stored?: boolean;
+  /** Ids of the visible elements, kept in the events row for "Assegna target". */
+  ids?: string[] };
 
 export const DEFAULT_VIEW: MapView = { op: 0.9, size: 1, apNames: "icao", labels: true, style: "grey", dark: 0, fleet: 0.5, colors: "own" };
 /** Departures and alternates of a map (the older single home / alt included). */

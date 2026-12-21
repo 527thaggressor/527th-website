@@ -565,6 +565,40 @@ export const MIGRATIONS: Record<string, Migration> = {
       await k.schema.dropTable("event_images").ifExists().execute();
     },
   },
+  // Supabase egress (Tommy, 21/12/2026): the Intel map elements (up to 400, stored twice: draft and
+  // event) leave the events table too. The row keeps the map without "els"; only the wizard, the
+  // Intel map and "Assegna target" read them back.
+  "2026-12-21-01-event-maps": {
+    async up(k: Kysely<any>) {
+      await k.schema.createTable("event_maps")
+        .addColumn("event_id", ID, (c) => c.primaryKey())
+        .addColumn("draft", "text")
+        .addColumn("op", "text")
+        .addColumn("updated_at", T, (c) => c.notNull())
+        .execute();
+      const { splitMaps } = await import("./event-maps.ts");
+      const rows: { id: string; data: string; updated_at: string }[] = await k.selectFrom("events").select(["id", "data", "updated_at"]).execute();
+      for (const r of rows) {
+        const d = JSON.parse(r.data) as { draft?: Record<string, unknown>; event?: { op?: Record<string, unknown> } };
+        const s = splitMaps(d.draft, d.event?.op);
+        if (!s) continue;
+        await k.insertInto("event_maps").values({ event_id: r.id, draft: s.draft, op: s.op, updated_at: r.updated_at }).execute();
+        await k.updateTable("events").set({ data: JSON.stringify(d) }).where("id", "=", r.id).execute();
+      }
+    },
+    async down(k: Kysely<any>) {
+      const maps = (await k.selectFrom("event_maps").selectAll().execute()) as { event_id: string; draft: string | null; op: string | null }[];
+      for (const m of maps) {
+        const r = await k.selectFrom("events").select("data").where("id", "=", m.event_id).executeTakeFirst();
+        if (!r) continue;
+        const d = JSON.parse(r.data) as { draft?: { map?: Record<string, unknown> }; event?: { op?: { map?: Record<string, unknown> } } };
+        if (d.draft?.map && m.draft) d.draft.map.els = JSON.parse(m.draft);
+        if (d.event?.op?.map && m.op) d.event.op.map.els = JSON.parse(m.op);
+        await k.updateTable("events").set({ data: JSON.stringify(d) }).where("id", "=", m.event_id).execute();
+      }
+      await k.schema.dropTable("event_maps").ifExists().execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */

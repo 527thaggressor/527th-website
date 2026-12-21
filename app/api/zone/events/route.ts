@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   try {
     if (id) {
-      const e = await m.getEvent(id, { image: true });
+      const e = await m.getEvent(id, { image: true, maps: true });
       if (!e) return NextResponse.json({ error: "not-found" }, { status: 404 });
       if (!who.staff && !mayEdit(e.event.op, s)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
       // PvP: the other sides' briefings and the "Vede tutto" list only for the editor and who sees all (Tommy 7/12).
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   if (id && !(await m.getEvent(id))) id = "";
   id ||= `${slug(ev.title)}-${newId().slice(-5)}`;
   try {
-    const was = await m.getEvent(id);
+    const was = await m.getEvent(id, { maps: true });
     // Not officer/warrant: a collaborator edits only their events; a referent may also start a
     // joint event as a draft, which one of our editors publishes (Tommy 8/12).
     if (!who.staff) {
