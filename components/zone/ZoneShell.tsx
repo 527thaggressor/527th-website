@@ -32,7 +32,7 @@ export const findPilot = (list: ZonePilot[], me: Me | undefined) =>
 
 export const cap = (n: number) => (n >= 50 ? "50+" : String(n));
 
-type Tx = { zone: string; plancia: string; profile: string; modules: string; events: string; debriefs: string; greenie: string; hangar: string; pubs?: string; admin: string };
+type Tx = { zone: string; plancia: string; profile: string; modules: string; events: string; debriefs: string; greenie: string; hangar: string; pubs?: string; admin: string; group?: string };
 const NUM = {
   it: { welcome: "bentornato", att: "presenze", jatf: "missioni JATF", mods: "moduli", ribbons: "nastrini", lv: { officer: "Officer", warrant: "Warrant Officer", aggressor: "Aggressor", cadet: "Cadetto", guest: "Ospite" } as Record<string, string> },
   en: { welcome: "welcome back", att: "attendance", jatf: "JATF missions", mods: "modules", ribbons: "ribbons", lv: { officer: "Officer", warrant: "Warrant Officer", aggressor: "Aggressor", cadet: "Cadet", guest: "Guest" } as Record<string, string> },
@@ -47,7 +47,7 @@ export function ZoneShell({ lang, page, title, pilots, t, quals }: { lang: strin
   const p = findPilot(pilots, me);
   const big = page === "plancia";
   const guest = me.level === "guest";
-  const tabs: [string, string][] = guest ? [["eventi", t.events]] : [["plancia", t.plancia], ["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ["debrief", t.debriefs], ["greenie", t.greenie], ["hangar", t.hangar], ...(t.pubs ? [["pubblicazioni", t.pubs] as [string, string]] : [])];
+  const tabs: [string, string][] = guest ? [["eventi", t.events]] : [["plancia", t.plancia], ["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ["greenie", t.greenie], ["hangar", t.hangar], ...(t.pubs ? [["pubblicazioni", t.pubs] as [string, string]] : [])];
   const modex = p?.modex || me.modex;
   return (
     <div className={`zhero${big ? " big" : ""}`}>
@@ -69,7 +69,9 @@ export function ZoneShell({ lang, page, title, pilots, t, quals }: { lang: strin
         <nav className="ztabs" aria-label={t.zone} ref={(n) => { const a = n?.querySelector<HTMLElement>("[aria-current]"); if (n && a && a.offsetLeft + a.offsetWidth > n.clientWidth) n.scrollLeft = a.offsetLeft - 16; }}>
           {tabs.map(([k, n]) => <Link key={k} href={`/${lang}/zona/${k}`} aria-current={page === k ? "page" : undefined}>{n}</Link>)}
           <span className="sp" />
-          {me.level === "officer" && <Link className="st" href={`/${lang}/zona/admin`} aria-current={page === "admin" ? "page" : undefined}>{t.admin}</Link>}
+          {/* Il mio gruppo for the referents of the allied groups, Pannello admin for officers and warrants (Tommy 21/12/2026) */}
+          {me.ref && t.group && <Link className="st" href={`/${lang}/zona/gruppo`} aria-current={page === "gruppo" ? "page" : undefined}>{t.group}</Link>}
+          {canPanel(me.level) && <Link className="st" href={`/${lang}/zona/admin`} aria-current={page === "admin" ? "page" : undefined}>{t.admin}</Link>}
         </nav>
       </div>
       {/* Pannello admin: its sections go in a second bar right under this one (Tommy 8/12/2026) */}

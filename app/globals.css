@@ -797,7 +797,7 @@ button.livcard{padding:0;font:inherit;text-align:left;cursor:pointer}
 /* the sections of the Pannello admin: a second bar under the Zona tabs, same type and red as "Pannello admin" (Tommy 8/12/2026) */
 .zsub{background:#1a1b1e;border-top:1px solid var(--line);margin:0 calc(-1 * max(5vw,16px));padding:0 max(5vw,16px)}
 .admnav{display:flex;flex-wrap:wrap;gap:2px}
-.admnav button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;padding:10px 16px 8px;color:#ff6b78;font-weight:600;font-size:15px;border-bottom:3px solid transparent;white-space:nowrap}
+.admnav button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;padding:10px 11px 8px;color:#ff6b78;font-weight:600;font-size:14.5px;border-bottom:3px solid transparent;white-space:nowrap}
 .admnav button:hover{color:#fff}
 .admnav button.on{color:#fff;border-bottom-color:var(--red);background:rgba(236,27,48,.10)}
 .admnav button:focus-visible{outline:2px solid var(--red)}
@@ -1321,7 +1321,7 @@ nav.ztabs{flex-wrap:nowrap;margin-left:0;gap:2px;font-weight:600}
 .dksform small{flex:1 1 100%}
 
 /* Evento da DKS (anteprime eventi-dks-v2, Tommy 8/12) */
-.dks-choose{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.dks-choose{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:18px}
 .dks-card{border:1px solid var(--line);background:var(--bg2);border-radius:3px;padding:22px 22px 20px;display:grid;gap:10px;align-content:start}
 .dks-card:hover{border-color:var(--red)}
 .dks-card h3{margin:0;font:600 22px var(--font-display);color:#fff}
@@ -1859,6 +1859,10 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .ptmenu button:hover{background:var(--bg3)}
 .ptmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .ptmenu .red{color:#ff6b78}
+.ptmenu a{display:flex;align-items:center;color:var(--ink);height:32px;padding:0 14px;font:400 14px var(--text);text-decoration:none;white-space:nowrap}.ptmenu a:hover{background:var(--bg3)}
+.ntmenu{z-index:60;min-width:210px}.ptmenu button:disabled{color:var(--mute);cursor:default;background:none}
+.nt .ntdots{display:inline-flex;align-items:center;justify-content:center;width:28px;height:26px;margin-left:10px;border:1px solid #55585f;border-radius:2px;background:none;color:var(--ink);font-size:16px;cursor:pointer;vertical-align:middle}
+.nt .ntdots:hover,.nt .ntdots.on{border-color:#8a8d96}
 .ptmenu .mo{display:none}
 .ptrow{display:grid;grid-template-columns:var(--pcols);gap:10px;align-items:center;padding:5px 12px;border-bottom:1px solid #2c2e33;font-size:15px}
 .ptrow:hover{background:var(--bg2)}
@@ -2026,3 +2030,7 @@ input[type=checkbox]:not(.pswitch):not(.navt):focus-visible{outline:2px solid va
 .pztip{display:none;position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:290px;padding:8px 10px;background:var(--bg);border:1px solid var(--red);border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.6);color:#fff;font:400 13px/1.4 var(--text);white-space:normal;text-align:left;pointer-events:none}
 @media (hover:hover){.pzip:hover .pztip,.pzip:focus-visible .pztip{display:block}}
 @media (max-width:560px){.pzip .pzl{display:none}.pubs summary .pzip{padding:0 8px}}
+
+/* Gestisci in Media and Livree (21/12/2026) */
+.mmanage{display:flex;justify-content:flex-end;margin:0 0 14px}
+.livset h2 .livadd{vertical-align:middle;margin-left:10px;font-size:12.5px}

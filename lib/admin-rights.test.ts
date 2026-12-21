@@ -24,3 +24,12 @@ test("nobody confirms their own request, only officers confirm", () => {
   assert.ok(canConfirm({ id: "1", level: "officer" }, { byId: "1" }));
   delete process.env.SUPER_ADMINS;
 });
+
+test("the panel bar has 11 sections and the old addresses land in the new ones", async () => {
+  const { NAV, NAV_ALIAS } = await import("./admin-rights.ts");
+  assert.equal(NAV.length, 11);
+  assert.equal(NAV_ALIAS.permessi, "membri");
+  assert.equal(NAV_ALIAS.sicurezza, "membri");
+  assert.equal(NAV_ALIAS.tacview, "dati");
+  for (const s of Object.values(NAV_ALIAS)) assert.ok((NAV as readonly string[]).includes(s));
+});

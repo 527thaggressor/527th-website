@@ -58,7 +58,7 @@ export function FlightOpsMenu({ lang, label, items, newEv }: { lang: string; lab
     <div className="navdd">
       <Link href={`/${lang}/operazioni`} className="ndbtn">{label} <span aria-hidden>▾</span></Link>
       <div className="dd dsc">
-        {(staff || !!me?.ref) && <MenuItem href={`/${lang}/zona/nuovo-evento`} name={`+ ${newEv.name}`} desc={newEv.desc} staff />}
+        {(staff || !!me?.ref) && <MenuItem href={`/${lang}/operazioni/nuovo`} name={`+ ${newEv.name}`} desc={newEv.desc} staff />}
         {items.map((i) => <MenuItem key={i.href} {...i} />)}
       </div>
     </div>
@@ -69,7 +69,7 @@ export function FlightOpsMenu({ lang, label, items, newEv }: { lang: string; lab
 export function ZoneMenu({ lang, t }: { lang: string; t: Txt }) {
   const me = useMe();
   const [open, setOpen] = useState<string | null>(null);
-  const items: [string, string][] = [["plancia", t.plancia], ["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ["debrief", t.debriefs], ...(t.greenie ? [["greenie", t.greenie] as [string, string]] : []), ["hangar", t.hangar], ...(t.pubs ? [["pubblicazioni", t.pubs] as [string, string]] : [])];
+  const items: [string, string][] = [["plancia", t.plancia], ["profilo", t.profile], ["moduli", t.modules], ["eventi", t.events], ...(t.greenie ? [["greenie", t.greenie] as [string, string]] : []), ["hangar", t.hangar], ...(t.pubs ? [["pubblicazioni", t.pubs] as [string, string]] : [])];
   // Signed out here? Check once more (another tab may have signed in) before asking.
   const go = (e: React.MouseEvent, href: string) => {
     if (me) return;

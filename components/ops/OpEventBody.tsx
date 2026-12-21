@@ -138,6 +138,8 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
   const [sideAsk, setSideAsk] = useState<Coal | null>(null);
   const [confirmed, setConfirmed] = useState<null | { key: string; slot: number }>(null);
   const [closeAsk, setCloseAsk] = useState(false);
+  // Annulla / Ripristina / Elimina (Tommy 21/12/2026): here in Strumenti dell'editor, always after a warning popup.
+  const [evAsk, setEvAsk] = useState<"" | "cancel" | "restore" | "delete">("");
   const loadOp = () => fetch(`/api/zone/signup?op=1&event=${encodeURIComponent(ev.id)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setSt(j)).catch(() => {});
   useEffect(() => {
     if (!me) return;
@@ -473,11 +475,13 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
           : <span className="wrow"><a className="btn s o" href="#voli">{L.change}</a>{mine?.flight && <button type="button" className="btn s o" disabled={busy} onClick={() => leaveGuard(() => send({ act: "leave" }))}>{L.leave}</button>}</span>)}
       </div>}
       {canEdit && <details className="foldh boxh optools"><summary>{E.tools} <span className="meta nocap">{E.toolsD}</span></summary>
-      <p className="opedit" data-guide="event-edit/manage">{guideOk && <GuideButton topic="event-edit" lang={lang} label={L.guide} />}<a className="btn s o" href={`/${lang}/zona/nuovo-evento?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
+      <p className="opedit" data-guide="event-edit/manage">{guideOk && <GuideButton topic="event-edit" lang={lang} label={L.guide} />}<a className="btn s o" href={`/${lang}/operazioni/nuovo?id=${encodeURIComponent(ev.id)}`}>✎ {L.edit}</a>
         {dks && <button type="button" className="btn s o" disabled={dksMsg === "busy"} onClick={() => dksAct("sync")}>{DX.resync}</button>}
         {dks && <button type="button" className="btn s o" disabled={dksMsg === "busy"} onClick={() => setUnlinkAsk(true)}>{DX.unlink}</button>}
         {canRepost && (!dks || dks.announce) && <button type="button" className="btn s o" disabled={repost === "busy"} onClick={() => { setRepost("busy"); fetch(`/api/events/${encodeURIComponent(ev.id)}/discord`, { method: "POST" }).then((r) => setRepost(r.ok ? "ok" : "err")).catch(() => setRepost("err")); }}>↻ {L.repost}</button>}
         {op.campaign && !op.campaignClosed && <button type="button" className="btn s o" onClick={() => setCloseAsk(true)}>{E.closeCamp}</button>}
+        {staff && <button type="button" className="btn s o" onClick={() => setEvAsk(ev.cancelled ? "restore" : "cancel")}>{ev.cancelled ? E.restoreEv : E.cancelEv}</button>}
+        {staff && <button type="button" className="btn s o dz" onClick={() => setEvAsk("delete")}>{E.delEv}</button>}
         <span className="meta">{dksMsg === "err" ? DX.resyncErr : repost === "ok" ? L.reposted : repost === "err" ? L.repostErr : L.editNote}</span></p>
       {staff && <p className="opedit"><label className="meta" title={lang === "en" ? "Stays on the site but does not count for statistics, attendance, medals or medal announcements" : "Resta sul sito ma non conta per statistiche, presenze, medagliere e annunci medaglie"}><input type="checkbox" checked={isTest} disabled={busy} onChange={(e) => { const v = e.target.checked; setIsTest(v); fetch("/api/zone/stats", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ act: "test", event: ev.id, on: v }) }).then((r) => { if (!r.ok) setIsTest(!v); }).catch(() => setIsTest(!v)); }} /> {lang === "en" ? "Test event (excluded from statistics, attendance and medals)" : "Evento di test (escluso da statistiche, presenze e medagliere)"}</label></p>}
       {canEdit && !over && st.see?.lab && <details className="opmanage fold" data-guide="event-edit/manage"><summary>{L.apollo}</summary><p className="meta">{L.apolloD}</p>
@@ -590,6 +594,25 @@ export function OpEventBody({ ev, lang, initial, openAt = null }: { ev: SquadEve
             <h3>{E.sideT}</h3>
             <p>{E.sideQ.replace("{c}", T.coal[sideAsk].toLowerCase())}</p>
             <div className="wrow"><button type="button" className="btn s o" onClick={() => setSideAsk(null)}>{L.no}</button><button type="button" className="btn s" onClick={() => { setSide(sideAsk); setSideAsk(null); }}>{L.yes}</button></div>
+          </div>
+        </div>
+      )}
+      {evAsk && (
+        <div className="opmodal" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && !busy && setEvAsk("")}>
+          <div className="opmodal-box evwarn">
+            <h3>⚠ {{ cancel: E.cancelT, restore: E.restoreT, delete: E.delT }[evAsk]}</h3>
+            <p>{{ cancel: E.cancelQ, restore: E.restoreQ, delete: E.delQ }[evAsk].replace("{t}", ev.title)}</p>
+            {evAsk !== "restore" && <p className="warn">{evAsk === "cancel" ? E.cancelNote : E.delNote}</p>}
+            <div className="wrow"><button type="button" className="btn s o" disabled={busy} onClick={() => setEvAsk("")}>{lang === "en" ? "Back" : "Indietro"}</button>
+              <button type="button" className={evAsk === "restore" ? "btn s" : "btn s danger"} disabled={busy} onClick={async () => {
+                setBusy(true);
+                const r = evAsk === "delete"
+                  ? await fetch(`/api/zone/events?id=${encodeURIComponent(ev.id)}`, { method: "DELETE" }).catch(() => null)
+                  : await fetch("/api/zone/events", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: ev.id, cancelled: evAsk === "cancel" }) }).catch(() => null);
+                setBusy(false);
+                if (!r?.ok) { setEvAsk(""); setErr(L.err.source); return; }
+                if (evAsk === "delete") location.href = `/${lang}/operazioni`; else location.reload();
+              }}>{{ cancel: E.cancelEv, restore: E.restoreEv, delete: E.delEv }[evAsk]}</button></div>
           </div>
         </div>
       )}

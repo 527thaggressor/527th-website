@@ -1,47 +1,27 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { HangarFile } from "@/lib/ftp";
-import { KINDS, kindOf, viewOf, canUpload, type Kind } from "@/lib/hangar";
+import { KINDS, kindOf, viewOf, type Kind } from "@/lib/hangar";
 import { AskDownload } from "@/components/AskDownload";
-import { useMe } from "./Zone";
-import { FtpBrowser } from "./FtpBrowser";
-import { PubManage } from "./pubs/PubManage";
 import { ShareButton } from "./ShareLink";
 import { driveFileUrl } from "@/lib/drive-links";
 
-type Ftp = ReturnType<typeof import("@/lib/zone").zt>["adm"]["ftp"];
-
 type T = { search: string; empty: string; off: string; err: string; files: string; all: string; kinds: Record<Kind, string>; staff: string; dc: string; dcSending: string; dcOk: string; dcLink: string; dcClosed: string; dcErr: string;
   srcDrive: string; srcFtp: string; root: string; up: string; folders: string; srcOff: string; srcErr: string; found: string; newTab: string; download: string; close: string; open: string; pubs: string; manageT: string; upload: string; newDir: string };
-type Src = "drive" | "ftp" | "pubs";
-type SrcState = "ok" | "off" | "err";
 const size = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
-const srcOf = (f: HangarFile): Src => (f.source === "drive" ? "drive" : "ftp");
 
-// Hangar archive in two sections, the 527th Drive and the FTP server (Tommy,
-// 1/12/2026), each browsed like a file explorer: folders, the path on top, back
-// up. Search looks in every folder of the section. Downloads go through the site,
+// Hangar archive: the 527th Drive (the FTP server is gone since 17/12/2026, Tommy 21/12/2026),
+// browsed like a file explorer: folders, the path on top, back up. Search looks in every folder.
+// ?file=<path> (Novità nell'Hangar in the Ops desk) opens that file in the viewer, or its folder. Downloads go through the site,
 // so the logins stay on the server; pictures, PDFs and text open in a viewer first; "Staff" and "Admin" folders are already left out by the API.
-export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; preset?: HangarFile[]; ftpT: Ftp }) {
+export function HangarFiles({ t, lang, preset }: { t: T; lang: string; preset?: HangarFile[] }) {
   const [files, setFiles] = useState<HangarFile[] | null>(preset ?? null);
   const [state, setState] = useState<"ok" | "off" | "err">("ok");
-  const [srcs, setSrcs] = useState<Record<"drive" | "ftp", SrcState>>({ drive: "ok", ftp: "ok" });
-  const [src, setSrc] = useState<Src>("drive");
   const [dir, setDir] = useState("");
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<Kind | "">("");
-  const me = useMe();
-  // "Gestisci pubblicazioni" (Tommy 8/12/2026): a third tab for officers, warrants and instructors.
-  const [pubs, setPubs] = useState(false);
-  useEffect(() => { if (me && me.level !== "cadet") fetch("/api/zone/pubs?who=1").then((r) => (r.ok ? r.json() : null)).then((j) => setPubs(!!j?.manage)).catch(() => {}); }, [me]);
-  // "Gestisci" in Pubblicazioni links here with #pubblicazioni: open that tab.
-  useEffect(() => { if (pubs && window.location.hash === "#pubblicazioni") setSrc("pubs"); }, [pubs]);
-  // Upload and manage the FTP files: a window over the list (Tommy 8/12: no more drop-down box).
-  const [manage, setManage] = useState(false);
-  const [tick, setTick] = useState(0);
   // Pictures, PDFs and text open in the site's viewer, as the event files do (Tommy 7/12).
   const [view, setView] = useState<HangarFile | null>(null);
-  const go = (s: Src) => { setSrc(s); setDir(""); setQ(""); setKind(""); };
   const fileUrl = (f: HangarFile, inline: boolean) => `/api/zone/files/download?src=${f.source ?? "ftp"}&path=${encodeURIComponent(f.path)}${inline ? "&inline=1" : ""}`;
   useEffect(() => {
     if (!view) return;
@@ -66,18 +46,23 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
       if (r.status === 503) return setState("off");
       if (!r.ok) return setState("err");
       const h = Object.fromEntries((r.headers.get("X-Sources") ?? "").split(";").map((x) => x.split("=")));
-      const st = { drive: (h.drive ?? "ok") as SrcState, ftp: (h.ftp ?? "ok") as SrcState };
-      setSrcs(st);
-      if (st.drive !== "ok" && st.ftp === "ok") setSrc("ftp");
+      if (h.drive && h.drive !== "ok") return setState(h.drive === "off" ? "off" : "err");
       setFiles(await r.json());
     }).catch(() => setState("err"));
-  }, [preset, tick]);
-  const pubTab = pubs && <button type="button" role="tab" aria-selected={src === "pubs"} className={src === "pubs" ? "on pub" : "pub"} onClick={() => setSrc("pubs")}>{t.pubs}</button>;
-  if (src === "pubs") return <div className="hangar"><div className="htabs" role="tablist">{(["drive", "ftp"] as const).map((x) => <button type="button" role="tab" key={x} aria-selected={false} onClick={() => go(x)}>{x === "drive" ? t.srcDrive : t.srcFtp}</button>)}{pubTab}</div><PubManage lang={lang} /></div>;
+  }, [preset]);
+  // The file asked for in the address: open it (pictures, PDFs, text) or show its folder.
+  useEffect(() => {
+    if (!files) return;
+    const want = new URLSearchParams(window.location.search).get("file");
+    const f = want ? files.find((x) => x.path === want) : undefined;
+    if (!f) return;
+    setDir(f.dir);
+    if (viewOf(f.name)) setView(f);
+  }, [files]);
   if (state !== "ok") return <p className="meta">{state === "off" ? t.off : t.err}</p>;
   if (!files) return <p className="meta">…</p>;
   const day = (d?: string) => (d && !isNaN(Date.parse(d)) ? new Date(d).toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { day: "numeric", month: "short", year: "numeric" }) : "");
-  const mine = files.filter((f) => srcOf(f) === src);
+  const mine = files.filter((f) => f.source === "drive");
 
   // Folders right under the current one, from the files' paths.
   const under = (d: string) => (f: HangarFile) => f.dir === d || f.dir.startsWith(`${d}/`) || d === "";
@@ -88,24 +73,16 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
     : mine.filter((f) => f.dir === dir);
   const kinds = KINDS.filter((k) => mine.some((f) => kindOf(f.name) === k));
   const crumbs = dir ? dir.split("/") : [];
-  const label = (s: Src) => (s === "drive" ? t.srcDrive : t.srcFtp);
   return (
     <div className="hangar">
-      <div className="htabs" role="tablist">{(["drive", "ftp"] as const).map((s) => (
-        <button type="button" role="tab" key={s} aria-selected={src === s} className={src === s ? "on" : ""} onClick={() => go(s)}>
-          {label(s)} <small>{srcs[s] === "ok" ? files.filter((f) => srcOf(f) === s).length : "—"}</small>
-        </button>
-      ))}{pubTab}</div>
-      {srcs[src] !== "ok" ? <p className="meta">{srcs[src] === "off" ? t.srcOff : t.srcErr}</p> : <>
+      <>
         <div className="htool">
           <input className="hsearch" type="search" placeholder={t.search} value={q} onChange={(e) => setQ(e.target.value)} />
-          {src === "ftp" && me && canUpload(me.level) && <><span className="sp" /><button type="button" className="btn s o" onClick={() => setManage(true)}>+ {t.newDir}</button><button type="button" className="btn s" onClick={() => setManage(true)}>{t.upload}</button></>}
         </div>
         {kinds.length > 1 && <div className="chips htags">{(["", ...kinds] as (Kind | "")[]).map((k) => <button type="button" key={k || "all"} className={kind === k ? "chip on" : "chip"} aria-pressed={kind === k} onClick={() => setKind(k)}>{k ? `${t.kinds[k]} (${mine.filter((f) => kindOf(f.name) === k).length})` : t.all}</button>)}</div>}
-        {me && ["officer", "warrant"].includes(me.level) && <p className="meta">{t.staff}</p>}
         {searching ? <p className="meta">{t.found}</p> : (
-          <nav className="hpath" aria-label={label(src)}>
-            <button type="button" onClick={() => setDir("")}>{label(src)}</button>
+          <nav className="hpath" aria-label={t.srcDrive}>
+            <button type="button" onClick={() => setDir("")}>{t.srcDrive}</button>
             {crumbs.map((c, i) => <span key={i}> / <button type="button" onClick={() => setDir(crumbs.slice(0, i + 1).join("/"))}>{c}</button></span>)}
           </nav>
         )}
@@ -132,15 +109,7 @@ export function HangarFiles({ t, lang, preset, ftpT }: { t: T; lang: string; pre
           ))}
         </ul>
         {!shown.length && (searching || !sub.length) && <p className="meta">{t.empty}</p>}
-      </>}
-      {manage && (
-        <div className="opmodal" role="dialog" aria-modal aria-label={t.manageT} onClick={(e) => e.target === e.currentTarget && setManage(false)}>
-          <div className="opmodal-box wide">
-            <div className="vh"><b>{t.manageT}</b><button type="button" className="x" onClick={() => { setManage(false); setTick((n) => n + 1); }} aria-label={t.close}>×</button></div>
-            <FtpBrowser t={ftpT} lang={lang} from={dir} />
-          </div>
-        </div>
-      )}
+      </>
       {view && !viewOf(view.name) && <AskDownload f={view} href={fileUrl(view, false)} lang={lang} onClose={() => setView(null)} />}
       {view && viewOf(view.name) && (
         <div className="opmodal" role="dialog" aria-modal aria-label={view.name} onClick={(e) => e.target === e.currentTarget && setView(null)}>

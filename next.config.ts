@@ -21,6 +21,10 @@ const nextConfig: NextConfig = {
     const R = "http://www.527th.it";
     return [
       { source: "/liveries/:path*", destination: "/photos/:path*", permanent: true },
+      // Tommy 21/12/2026: Crea evento lives in Flight Ops (the ?id= of an event goes along by itself),
+      // I miei debrief is the "Volati" tab of I miei voli.
+      { source: "/:lang(it|en)/zona/nuovo-evento", destination: "/:lang/operazioni/nuovo", permanent: true },
+      { source: "/:lang(it|en)/zona/debrief", destination: "/:lang/zona/eventi#volati", permanent: true },
       ...["mods", "mods_main"].flatMap((n) => [
         { source: `/${n}.xml`, destination: `${R}/${n}.xml`, permanent: false },
         { source: `/${n}/:path*`, destination: `${R}/${n}/:path*`, permanent: false },
