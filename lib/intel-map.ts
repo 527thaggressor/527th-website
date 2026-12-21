@@ -43,7 +43,7 @@ type Base = {
   hid?: boolean;
 };
 export type Target = Base & { t: "target"; at: LL; group: string; el: string; desc?: string; intel?: string };
-export type MPoint = Base & { t: "point"; at: LL; kind: PointKind; alt?: string };
+export type MPoint = Base & { t: "point"; at: LL; kind: PointKind; alt?: string; /** State of the report it was imported from (21/12). */ state?: ThreatState };
 export type MLine = Base & { t: "line"; pts: LL[]; style: LineStyle; arrows?: number };
 export type Area = Base & { t: "area"; shape: AreaShape; pts: LL[]; r?: number; ry?: number; rot?: number; preset?: Preset; /** Style before a ready-made area was chosen, restored with "—" (Tommy 19/12). */ pv?: { color?: string; dash?: "solid" | "dash" | "dot"; fill?: "solid" | "hatch" | "none"; fo?: number }; dash?: "solid" | "dash" | "dot"; fill?: "solid" | "hatch" | "none"; fo?: number; alt?: string };
 export type Hold = Base & { t: "hold"; at: LL; inbound: number; side: "R" | "L"; leg: string; alt?: string };
@@ -78,7 +78,12 @@ export type OpMap = { on: boolean; els: MEl[]; home?: string; alt?: string; home
   /** Read without its elements (lib/db/event-maps.ts): "els" is empty, the elements stay in event_maps. */
   stored?: boolean;
   /** Ids of the visible elements, kept in the events row for "Assegna target". */
-  ids?: string[] };
+  ids?: string[];
+  /** Ids of the elements when this map was copied from another Day («Ripeti» or import, Tommy 21/12): tells what the
+   *  previous Day's editor added or removed afterwards. */
+  base?: string[];
+  /** Changes of the previous Day already answered in «Cambiamenti del Day N» (kept or dropped): not offered again. */
+  seen?: string[] };
 
 export const DEFAULT_VIEW: MapView = { op: 0.9, size: 1, apNames: "icao", labels: true, style: "grey", dark: 0, fleet: 0.5, colors: "own" };
 /** Departures and alternates of a map (the older single home / alt included). */
@@ -212,7 +217,9 @@ export function cleanMap(v: unknown): OpMap | undefined {
   const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.flatMap((x) => (str(x, 80) ? [str(x, 80)!] : [])))].slice(0, 20) : undefined);
   const fleets = Array.isArray(m.fleets) ? (m.fleets as unknown[]).flatMap((f) => { const x = f as Record<string, unknown>; const id = str(x?.id, 24); return id ? [{ id, code: str(x.code, 8), name: str(x.name, 30) }] : []; }).slice(0, 40) : undefined;
   const off = Array.isArray(m.off) ? [...new Set((m.off as unknown[]).filter((x): x is Origin => x === "ed" || x === "miz" || x === "intel"))] : undefined;
-  return { on: m.on === true, els, off, homes: list(m.homes) ?? (str(m.home) ? [str(m.home)!] : []), alts: list(m.alts) ?? (str(m.alt) ? [str(m.alt)!] : []), view, fleets };
+  const ids = (v: unknown, max: number, len: number) => (Array.isArray(v) ? [...new Set(v.flatMap((x) => (str(x, len) ? [str(x, len)!] : [])))].slice(0, max) : undefined);
+  const base = ids(m.base, MAX_ELS, 24), seen = ids(m.seen, 2000, 80);
+  return { on: m.on === true, els, off, ...(base ? { base } : {}), ...(seen ? { seen } : {}), homes: list(m.homes) ?? (str(m.home) ? [str(m.home)!] : []), alts: list(m.alts) ?? (str(m.alt) ? [str(m.alt)!] : []), view, fleets };
 }
 /** A display setting from the wizard or from a pilot's browser. */
 export function cleanView(vw: Record<string, unknown>): MapView {
@@ -244,7 +251,8 @@ function cleanEl(v: unknown): MEl | null {
   const at = isLL(e.at) ? e.at : null;
   switch (t) {
     case "target": return at ? { ...base, t, at, group: str(e.group, 8) || "T1", el: str(e.el, 4) || "A", desc: str(e.desc, 300), intel: str(e.intel, 40) } : null;
-    case "point": return at ? { ...base, t, at, kind: (["ip", "cp", "wp", "fix", "fixr", "rnav", "pt"].includes(e.kind as string) ? e.kind : "pt") as PointKind, alt: str(e.alt, 20) } : null;
+    case "point": return at ? { ...base, t, at, kind: (["ip", "cp", "wp", "fix", "fixr", "rnav", "pt"].includes(e.kind as string) ? e.kind : "pt") as PointKind, alt: str(e.alt, 20),
+      state: (["active", "unconfirmed", "destroyed"].includes(e.state as string) ? e.state : undefined) as ThreatState | undefined } : null;
     case "line": return pts.length >= 2 ? { ...base, t, pts, style: (["solid", "dash", "dot", "dashdot", "route", "flot", "feba", "fscl", "pl", "bnd", "corr", "corrd", "geo"].includes(e.style as string) ? e.style : "solid") as LineStyle, arrows: num(e.arrows, 0, 5) } : null;
     case "area": {
       const shape = (["poly", "rect", "circle", "ellipse", "track"].includes(e.shape as string) ? e.shape : "poly") as AreaShape;
