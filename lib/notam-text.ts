@@ -32,6 +32,8 @@ export type NotamFile = {
   /** The manual (Word split into paragraphs) and its first changed paragraph. */
   key?: string;
   sid?: string;
+  /** The file's extension (from 21/12/2026), so the site's viewer knows a picture from a document. */
+  ext?: string;
 };
 export type Notam = { n: number; y: number; sec: string; at: string; temp: boolean; must: boolean; tag: NotamTag; notes: string; files: NotamFile[]; by: string; classified?: boolean };
 export type NotamC = { n: number; y: number; cancels: string; at: string; by: string };
