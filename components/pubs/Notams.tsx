@@ -5,18 +5,20 @@
 //   of 5/10/20/25 kept on this device; in the Ops desk only those in force, and nothing if none.
 // - NotamPreview: the Discord message as it will look, while the upload form is filled in.
 import Link from "next/link";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Classified } from "./Classified";
 import { byName, dtg, heading, notamText, titleOf, type Notam } from "@/lib/notam-text";
 
 export type NotamItem = { ref: string; sec: string; at: string; temp: boolean; must: boolean; tag?: "none" | "agg" | "cad"; notes: string; by: string; cancelled: string | null; unread: boolean;
-  files: { id: string; name: string; kind: "pub" | "file" | "rev"; rev: string; changes: string; key: string | null; sid: string | null; classified?: boolean }[] };
+  files: { id: string; name: string; kind: "pub" | "file" | "rev"; rev: string; changes: string; key: string | null; sid: string | null; classified?: boolean; ext?: string }[] };
 
 const NX = {
   it: { title: "NOTAM", no: "NOTAM", sec: "Sezione", when: "Data e ora", file: "File", desc: "Descrizione", open: "Apri", tempo: "TEMPO", must: "LETTURA OBBLIGATORIA", unread: "DA LEGGERE", files: "{n} file", rev: "rev", cancelled: "Annullato da {r}",
-    show: "Mostra", of: "{a}–{b} di {n}", none: "Nessun NOTAM.", all: "Tutti i NOTAM in Pubblicazioni", prev: "Pagina precedente", next: "Pagina successiva", newRev: "nuova revisione" },
+    show: "Mostra", of: "{a}–{b} di {n}", none: "Nessun NOTAM.", all: "Tutti i NOTAM in Pubblicazioni", prev: "Pagina precedente", next: "Pagina successiva", newRev: "nuova revisione",
+    fprev: "File precedente", fnext: "File successivo", newTab: "Nuova scheda", download: "Scarica", close: "Chiudi" },
   en: { title: "NOTAM", no: "NOTAM", sec: "Section", when: "Date and time", file: "File", desc: "Description", open: "Open", tempo: "TEMPO", must: "MANDATORY READING", unread: "TO READ", files: "{n} files", rev: "rev", cancelled: "Withdrawn by {r}",
-    show: "Show", of: "{a}–{b} of {n}", none: "No NOTAM.", all: "All the NOTAM in Publications", prev: "Previous page", next: "Next page", newRev: "new revision" },
+    show: "Show", of: "{a}–{b} of {n}", none: "No NOTAM.", all: "All the NOTAM in Publications", prev: "Previous page", next: "Next page", newRev: "new revision",
+    fprev: "Previous file", fnext: "Next file", newTab: "New tab", download: "Download", close: "Close" },
 };
 const PER = "527th.notam.per";
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
@@ -43,6 +45,46 @@ export function notamHref(x: NotamItem, lang: string) {
   return `/${lang}/zona/pubblicazioni?notam=${encodeURIComponent(x.ref)}`;
 }
 
+type NFile = NotamItem["files"][number];
+type NL = (typeof NX)["it"];
+const driveUrl = (id: string, inline = false) => `/api/zone/files/download?src=drive&path=${encodeURIComponent(id)}${inline ? "&inline=1" : ""}`;
+/** Files that open in the popup (Tommy 21/12/2026): all but the manuals split into paragraphs,
+ *  which open on their changed paragraph. */
+const inPopup = (f: NFile) => !f.key;
+
+/** Apri (Tommy 21/12/2026: it took ages). The file opens here in a popup, straight from Google,
+ *  instead of reloading Pubblicazioni and reading the whole Drive first. The NOTAM keeps the name
+ *  without extension, so the picture is tried first and Google's viewer is used if it isn't one. */
+function NotamViewer({ list, at, L, onClose }: { list: NFile[]; at: number; L: NL; onClose: () => void }) {
+  const [i, setI] = useState(at);
+  const f = list[i];
+  // A picture by its extension; NOTAM sent before 21/12 have none: the picture is tried, then Google's viewer.
+  const pic = (y?: NFile) => (y?.ext ? /^(png|jpe?g|gif|webp)$/.test(y.ext) : null);
+  const [frame, setFrame] = useState(pic(f) === false);
+  const step = useCallback((d: number) => { const y = list[i + d]; if (y) { setI(i + d); setFrame(pic(y) === false); } }, [list, i]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); else if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1); };
+    window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
+  }, [onClose, step]);
+  if (!f) return null;
+  const name = [f.name, f.rev && `${L.rev} ${f.rev}`].filter(Boolean).join(" ");
+  return (
+    <div className="opmodal" role="dialog" aria-modal aria-label={name} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="opmodal-box wide viewer">
+        <div className="vh"><b>{name}{f.classified && <Classified />}</b><span className="wrow">
+          {list.length > 1 && <span className="vnav"><button type="button" disabled={!i} onClick={() => step(-1)} aria-label={L.fprev}>‹</button>{i + 1}/{list.length}<button type="button" disabled={i >= list.length - 1} onClick={() => step(1)} aria-label={L.fnext}>›</button></span>}
+          <a className="btn s o" href={driveUrl(f.id, true)} target="_blank" rel="noopener noreferrer">{L.newTab} ↗</a>
+          <a className="btn s o" href={driveUrl(f.id)} download>{L.download}</a>
+          <button type="button" className="x" onClick={onClose} aria-label={L.close}>×</button>
+        </span></div>
+        {frame
+          ? <iframe key={`f${f.id}`} src={driveUrl(f.id, true)} title={name} />
+          : /* eslint-disable-next-line @next/next/no-img-element */ <img key={`i${f.id}`} src={driveUrl(f.id, true)} alt={name} onError={() => setFrame(true)} />}
+      </div>
+    </div>
+  );
+}
+
 export function NotamTable({ lang, live, list: given }: { lang: string; live?: boolean; list?: NotamItem[] }) {
   const L = NX[lang === "en" ? "en" : "it"];
   const fetched = useNotams(!!live);
@@ -50,6 +92,7 @@ export function NotamTable({ lang, live, list: given }: { lang: string; live?: b
   const [per, setPer] = useState(5);
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<{ list: NFile[]; at: number } | null>(null);
   const flip = (ref: string) => setOpen((o) => { const n = new Set(o); if (n.has(ref)) n.delete(ref); else n.add(ref); return n; });
   useEffect(() => { try { const v = Number(localStorage.getItem(PER)); if ([5, 10, 20, 25].includes(v)) setPer(v); } catch { /* */ } }, []);
   if (list === null || list === "err") return null;
@@ -63,6 +106,14 @@ export function NotamTable({ lang, live, list: given }: { lang: string; live?: b
     return x.files[0]?.changes || x.notes || "";
   };
   const nameOf = (f: NotamItem["files"][number]) => [f.name, f.rev && `${L.rev} ${f.rev}`].filter(Boolean).join(" ");
+  // Apri: in the popup when the file can be shown there, else (manuals) the page as before.
+  const openLink = (href: string, list: NFile[], f?: NFile) => {
+    const at = f ? list.findIndex((y) => y.id === f.id) : 0;
+    if (!list.length || at < 0) return <Link href={href}>{L.open} ›</Link>;
+    return <a href={href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); setView({ list, at }); }}>{L.open} ›</a>;
+  };
+  const popList = (x: NotamItem) => byName(x.files).filter(inPopup);
+  const openRow = (x: NotamItem) => (x.files.length === 1 && !inPopup(x.files[0]) ? <Link href={notamHref(x, lang)}>{L.open} ›</Link> : openLink(notamHref(x, lang), popList(x)));
   const go = (n: number) => setPage(Math.min(pages - 1, Math.max(0, n)));
   const nums = [...new Set([0, page - 1, page, page + 1, pages - 1])].filter((n) => n >= 0 && n < pages).sort((a, b) => a - b);
   return (
@@ -83,13 +134,13 @@ export function NotamTable({ lang, live, list: given }: { lang: string; live?: b
                     ? <button type="button" className="ntmore" aria-expanded={on} onClick={() => flip(x.ref)}>{fill(L.files, { n: x.files.length })} <span className="ar">{on ? "▴" : "▾"}</span></button>
                     : nameOf(x.files[0])}{x.files.some((f) => f.classified) && <Classified />}</td>
                   <td className="d">{desc(x)}{!x.cancelled && x.temp && <span className="ntag y">{L.tempo}</span>}{!x.cancelled && x.must && <span className="ntag">{x.unread ? L.unread : L.must}</span>}</td>
-                  <td className="o">{x.cancelled ? "—" : <Link href={notamHref(x, lang)}>{L.open} ›</Link>}</td>
+                  <td className="o">{x.cancelled ? "—" : openRow(x)}</td>
                 </tr>
                 {many && on && byName(x.files).map((f) => (
                   <tr key={`${x.ref}/${f.id}`} className={`nsub${x.cancelled ? " x" : ""}`}>
                     <td colSpan={3} />
                     <td className="f" colSpan={2}><span className="nsubn">{nameOf(f)}{f.kind === "rev" && <span className="meta"> · {L.newRev}</span>}{f.classified && <Classified />}</span>{f.changes && <span className="meta nsubc">{f.changes}</span>}</td>
-                    <td className="o">{x.cancelled ? "" : <Link href={fileHref(f, lang)}>{L.open} ›</Link>}</td>
+                    <td className="o">{x.cancelled ? "" : inPopup(f) ? openLink(fileHref(f, lang), popList(x), f) : <Link href={fileHref(f, lang)}>{L.open} ›</Link>}</td>
                   </tr>
                 ))}
               </Fragment>
@@ -97,6 +148,7 @@ export function NotamTable({ lang, live, list: given }: { lang: string; live?: b
           })}</tbody>
         </table></div>
       )}
+      {view && <NotamViewer list={view.list} at={view.at} L={L} onClose={() => setView(null)} />}
       {live && <p><Link className="zlink" href={`/${lang}/zona/pubblicazioni`}>{L.all} →</Link></p>}
       {!live && list.length > 5 && (
         <div className="ntpg">

@@ -153,13 +153,17 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
   const upd = (eid: string, p: Partial<MEl>) => commit({ ...map, els: map.els.map((e) => (e.id === eid ? ({ ...e, ...("color" in p && e.src && !e.c0 && e.color ? { c0: e.color } : {}), ...p } as MEl) : e)) }, `u:${eid}:${Object.keys(p).join()}`);
   const shown = useMemo(() => (seeAs === "all" ? map.els : visibleEls(map.els, seeAs, false)), [map.els, seeAs]);
   // Copy / paste (Ctrl+C / Ctrl+V) of the selected element, also between events.
+  const cursor = useRef<LL | null>(null);
   const copy = () => { const e = map.els.find((x) => x.id === sel); if (!e) return; try { localStorage.setItem("527th-intel-clip", JSON.stringify(e)); } catch {} setNote(L.copied); };
   const paste = () => {
     let e: MEl | null = null; try { e = JSON.parse(localStorage.getItem("527th-intel-clip") ?? "null"); } catch {}
     if (!e || !e.t) return;
     const c = { ...e, id: id(), from: undefined, miz: undefined, iref: undefined, ...(restricted ? { vis: "all" as MVis } : {}) } as MEl;
-    const dx = 0.02;
-    if ("at" in c) c.at = [c.at[0] - dx, c.at[1] + dx]; else if ("pts" in c) (c as { pts: LL[] }).pts = c.pts.map((q) => [q[0] - dx, q[1] + dx] as LL);
+    // pasted where the mouse is on the map (Tommy 20/12); otherwise a little beside the original
+    const at = cursor.current, pts = "pts" in c ? c.pts : null;
+    const ref: LL = "at" in c ? c.at : pts && pts.length ? [pts.reduce((s, q) => s + q[0], 0) / pts.length, pts.reduce((s, q) => s + q[1], 0) / pts.length] : [0, 0];
+    const d: LL = at ? [at[0] - ref[0], at[1] - ref[1]] : [-0.02, 0.02];
+    if ("at" in c) c.at = [c.at[0] + d[0], c.at[1] + d[1]]; else if (pts) (c as { pts: LL[] }).pts = pts.map((q) => [q[0] + d[0], q[1] + d[1]] as LL);
     if (c.t === "target") c.el = nextTarget(map.els, c.group);
     setEls([...map.els, c]); setSel(c.id);
   };
@@ -350,7 +354,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
           <div>
             <IntelMap theatre={T} points={[]} selected={sel} onSelect={(x) => { setSel(x); setCtx(null); setNote(""); }} fmt={fmt} lang={lang} overlay={overlay} noLeg hideState noAp tall measure crosshair={!!tool} look={view} expand big={big} onBig={setBig} chips={vm.chips}
               start={center ? { lat: center[0], lon: center[1], w: 3000 } : null} onHit={onHit} onDrag={onDrag}
-              onContext={(la, lo, x, y, hit) => setCtx({ x, y, at: [la, lo], hit })}
+              onContext={(la, lo, x, y, hit) => setCtx({ x, y, at: [la, lo], hit })} onHover={(p) => { cursor.current = p; }}
               under={<>
                 {vm.under}
                 {tool && <div className="ie-hint">{hint}{draft.length > 0 && <>{" "}<button type="button" className="btn s" onClick={() => finish(draft)}>{L.done}</button><button type="button" className="btn s o" onClick={() => setDraft(draft.slice(0, -1))}>↶</button></>}<button type="button" className="btn s o" onClick={() => { setTool(null); setDraft([]); }}>{L.cancel}</button></div>}
