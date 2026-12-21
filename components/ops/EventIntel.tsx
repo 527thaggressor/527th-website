@@ -19,6 +19,8 @@ import { IntelMap, useBig, type MapPoint } from "./IntelMap";
 import { useCoordFormat } from "./CoordInput";
 import { useLayers, overlayFor, elColor, apAt, SHOW_ALL, type Show } from "./intelLayers";
 import { anchorOf, assetLines } from "@/lib/map-draw";
+import { liveEls } from "@/lib/intel-sync";
+import { IntelSync } from "./IntelSync";
 
 export const MAP_TX = {
   it: {
@@ -26,7 +28,7 @@ export const MAP_TX = {
     op: "Opacità", size: "Dimensione", apNames: "Nomi degli aeroporti", icao: "ICAO", dcs: "Nome DCS", noName: "Nessuno", own: "Stai usando le tue impostazioni: valgono solo per te.", def: "Stai usando quelle dell'editor.", reset: "Torna a quelle di default",
     t: { target: "Obiettivi", point: "Punti", line: "Linee", area: "Aree", hold: "Holding", bull: "Bullseye", note: "Note", asset: "Supporto e navi", threat: "Unità di terra", airway: "Aerovie" } as Record<MEl["t"], string>,
     ln: { solid: "Linea", dash: "Linea", dot: "Linea", dashdot: "Linea", route: "Rotta", flot: "FLOT", feba: "FEBA", fscl: "FSCL", pl: "Phase line", bnd: "Confine di settore", corr: "Corridoio", corrd: "Corridoio", geo: "Confine" } as Record<string, string>,
-    ap: "Aeroporti", nav: "Radioaiuti", prev: "Intel dei giorni precedenti", home: "Partenza", alt: "Alternato", be: "BE", flight: "Volo", noFlight: "Non sei in un volo.",
+    ap: "Aeroporti", nav: "Radioaiuti", prev: "Intel dei giorni precedenti", reports: "Segnalazioni dei piloti", home: "Partenza", alt: "Alternato", be: "BE", flight: "Volo", noFlight: "Non sei in un volo.",
     prevBy: "Day {d} · da {b}", photos: "{n} foto", others: "Altri elementi", side: { blue: "Blu", red: "Rossa", all: "Tutte" } as Record<string, string>, ring: "raggio", acq: "scoperta",
     classified: "PvP: vedi solo gli elementi della tua coalizione e quelli comuni.", sizeN: { s: "Piccola", m: "Normale", l: "Grande" },
     icons: "Dimensione icone", iconsH: "Icone", details: "Dettagli delle unità", detailsD: "Frequenze, TACAN, quota e rotta di supporto e navi. Senza spunta resta il nome; i dettagli compaiono passando sopra al segnalino.", style: "Mappa", styles: { grey: "Grigio", sand: "Sabbia", green: "Verde" }, dark: "Scurisci", fleet: "Apertura flotte", fleetD: "Distanza a cui le navi della stessa flotta si separano. A 0 restano sempre separate.",
@@ -40,7 +42,7 @@ export const MAP_TX = {
     op: "Opacity", size: "Size", apNames: "Airfield names", icao: "ICAO", dcs: "DCS name", noName: "None", own: "You're using your own settings: they apply only to you.", def: "You're using the editor's.", reset: "Back to the defaults",
     t: { target: "Targets", point: "Points", line: "Lines", area: "Areas", hold: "Holdings", bull: "Bullseye", note: "Notes", asset: "Support and ships", threat: "Ground units", airway: "Airways" } as Record<MEl["t"], string>,
     ln: { solid: "Line", dash: "Line", dot: "Line", dashdot: "Line", route: "Route", flot: "FLOT", feba: "FEBA", fscl: "FSCL", pl: "Phase line", bnd: "Sector boundary", corr: "Corridor", corrd: "Corridor", geo: "Border" } as Record<string, string>,
-    ap: "Airfields", nav: "Navaids", prev: "Intel of the earlier days", home: "Departure", alt: "Alternate", be: "BE", flight: "Flight", noFlight: "You're not in a flight.",
+    ap: "Airfields", nav: "Navaids", prev: "Intel of the earlier days", reports: "Pilot reports", home: "Departure", alt: "Alternate", be: "BE", flight: "Flight", noFlight: "You're not in a flight.",
     prevBy: "Day {d} · by {b}", photos: "{n} photos", others: "Other elements", side: { blue: "Blue", red: "Red", all: "Both" } as Record<string, string>, ring: "radius", acq: "detection",
     classified: "PvP: you see only your coalition's elements and the shared ones.", sizeN: { s: "Small", m: "Normal", l: "Large" },
     icons: "Icon size", iconsH: "Icons", details: "Unit details", detailsD: "Frequencies, TACAN, altitude and course of support and ships. Unticked, only the name stays; the details show when the mouse is over the marker.", style: "Map", styles: { grey: "Grey", sand: "Sand", green: "Green" }, dark: "Darken", fleet: "Fleet spread", fleetD: "Distance at which the ships of a fleet split. At 0 they always stay separate.",
@@ -54,7 +56,10 @@ const ORDER: MEl["t"][] = ["target", "threat", "asset", "bull", "point", "hold",
 
 type TgtFlight = { key: string; label: string; coal: string; aircraft: string; task: string; dyn: boolean };
 type Got = { map?: OpMap; coal: string | null; flight: string | null; all: boolean; tgts?: Tgt[]; flights?: TgtFlight[]; tgtMay?: { flights: string[]; kind: "ed" | "cmd" | "pilot" | null; mine: string | null } };
-export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
+/** mode (Tommy 21/12): "event" = the event page; "day" = a Day in the campaign Intel, as it was before the mission
+ *  (only the map, the reports with the state they had then); "now" = the whole campaign today: the last Day's map,
+ *  every report with today's state. reports: the campaign's reports the page already has. */
+export function EventIntel({ ev, lang, mode = "event", reports, onMap }: { ev: SquadEvent; lang: Lang; mode?: "event" | "day" | "now"; reports?: (Intel & { id: string })[]; onMap?: (m: OpMap | undefined) => void }) {
   const L = MAP_TX[lang];
   const T = theatreOf(ev.theatre);
   const lay = useLayers(T);
@@ -87,12 +92,15 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     load(); window.addEventListener("527th-seat", load);
     return () => window.removeEventListener("527th-seat", load);
   }, [ev.id]);
+  useEffect(() => { onMap?.(got?.map); }, [got?.map, onMap]);
   useEffect(() => {
     const c = ev.op?.campaign;
+    if (mode === "day") { setPrev([]); return; }
+    if (mode === "now") { setPrev((reports ?? []).filter((x) => x.lat != null && x.lon != null)); return; }
     if (c) fetch(`/api/zone/intel?campaign=${encodeURIComponent(c.name)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
       .then((j: { intel?: (Intel & { id: string })[] } | null) => j?.intel && setPrev(j.intel.filter((x) => x.day != null && x.day < c.day && x.lat != null && x.lon != null))).catch(() => {});
-  }, [ev.id, ev.op?.campaign]);
-  const map = got?.map;
+  }, [ev.id, ev.op?.campaign, mode, reports]);
+  const map = useMemo(() => (got?.map && mode === "now" ? { ...got.map, els: liveEls(got.map.els, reports ?? []) } : got?.map), [got?.map, mode, reports]);
   const view = own ?? map?.view ?? DEFAULT_VIEW;
   const els = useMemo(() => (map ? forFlight(map.els, mine ? got?.flight ?? "__none" : null) : []), [map, mine, got?.flight]);
   const be = map?.els.find((e): e is Bull => e.t === "bull");
@@ -147,12 +155,14 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
     <>{big && <div className="ibigveil" onClick={() => setBig(false)} />}
     <div className={`evintel${big ? " ibig" : ""}`} data-guide="intel-map/open">
       {big && <div className="ibig-top"><b>{L.intel}</b><button type="button" className="btn s o" onClick={() => setBig(false)}>✕ {L.small}</button></div>}
+      {mode === "event" && got?.tgtMay?.kind === "ed" && ev.op?.campaign && <IntelSync lang={lang} campaign={ev.op.campaign} event={ev.id} onDone={() => window.dispatchEvent(new Event("527th-seat"))} />}
       {map.els.some((e) => e.vis !== "all") || (ev.op && ev.op.coals.length > 1 && !got?.all) ? <p className="meta" data-guide="intel-map/pvp">🔒 {L.classified}</p> : null}
       <div className="evi-grid" data-guide="intel-map/legend">
         <div className="evi-map" data-guide="intel-map/move">
           <IntelMap theatre={T} points={points} selected={sel} onSelect={setSel} fmt={fmt} lang={lang} overlay={overlay} start={center ? { lat: center[0], lon: center[1], w: 2600 } : null} noLeg hideState noAp measure tall look={view} expand
             big={big} onBig={setBig} {...viewMenus({ L, view, setView, show, setShow, cats, subs, menu, setMenu, fleets: map.els.some((e) => e.t === "asset" && !!e.fleet),
-              lead: got?.flight ? <button type="button" className={ac(mine)} onClick={() => setMine(!mine)}>{L.mine}</button> : null,
+              lead: <>{got?.flight && mode === "event" ? <button type="button" className={ac(mine)} onClick={() => setMine(!mine)}>{L.mine}</button> : null}
+                {mode === "now" && <button type="button" className={ac(showPrev)} onClick={() => setShowPrev(!showPrev)}>◆ {L.reports}</button>}</>,
               foot: <><p className="mm-note">{own ? L.own : L.def}</p>{own && <button type="button" className="btn s o" onClick={() => setView(null)}>{L.reset}</button>}</> })} />
           {(s || p) && <div className="mm-card" data-guide="intel-map/card">
             {s && <><header><b>{title(s)}</b><span className={`vis v-${s.vis}`}>{L.side[s.vis]}</span></header>
@@ -179,7 +189,7 @@ export function EventIntel({ ev, lang }: { ev: SquadEvent; lang: Lang }) {
                   <i className="dot" style={{ background: e.color || elColor(e) }} /><span><b>{title(e)}</b>{e.flight && <small>{flightName(e.flight)}</small>}</span><Eye off={off} label={off ? L.eyeShow : L.eyeHide} onClick={() => flip(e.id)} /></li>; })}</ul></div>)}
             </div>;
           })}
-          {prevFree.length > 0 && showPrev && show.cats.intel !== false && <div className="mm-fold" data-guide="intel-map/prev"><p className="mm-ft" onClick={() => setFold({ ...fold, prev: !fold.prev })}><span>{fold.prev ? "▸" : "▾"}</span>{L.prev}<small>{prevFree.length}</small></p>
+          {prevFree.length > 0 && showPrev && show.cats.intel !== false && <div className="mm-fold" data-guide="intel-map/prev"><p className="mm-ft" onClick={() => setFold({ ...fold, prev: !fold.prev })}><span>{fold.prev ? "▸" : "▾"}</span>{mode === "now" ? L.reports : L.prev}<small>{prevFree.length}</small></p>
             {!fold.prev && <ul>{prevFree.map((x) => { const off = mineOff.includes(`intel:${x.id}`); return <li key={x.id} className={`${sel === `intel:${x.id}` ? "on" : ""}${off ? " off" : ""}`} onClick={() => setSel(`intel:${x.id}`)}><i className="dot" style={{ background: intelColor(x) }} /><span><b>{x.what || x.type}</b><small>◆ {L.prevBy.replace("{d}", String(x.day)).replace("{b}", x.byName)}{x.photos?.length ? ` · ${L.photos.replace("{n}", String(x.photos.length))}` : ""}</small></span><Eye off={off} label={off ? L.eyeShow : L.eyeHide} onClick={() => flip(`intel:${x.id}`)} /></li>; })}</ul>}</div>}
         </aside>
       </div>

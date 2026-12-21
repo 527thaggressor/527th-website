@@ -1257,3 +1257,27 @@ a.mdout{text-decoration:none}
 /* Operations list on phones (21/12/2026, mobile review): lower covers so the list is shorter */
 @media (max-width:640px){ .ocov,.ocard .ocph{height:96px} .ocards{gap:10px} }
 @media (orientation:landscape) and (max-height:520px){ .imaplay{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;right:50px} .imaplay::-webkit-scrollbar{display:none} .imaplay>*{flex:none} .imaplay .chip{white-space:nowrap} }
+/* «Cambiamenti del Day N» (21/12): notice for the editor of a Day made before the previous one was flown, and its window */
+.isync-note{display:flex;align-items:center;gap:14px;border:1px solid var(--yel);background:rgba(243,178,35,.09);border-radius:2px;padding:10px 14px;margin:0 0 12px}
+.isync-note>span{color:var(--yel);font-size:18px}.isync-note p{margin:0;flex:1;font-size:14px;color:var(--grey)}
+.isync-note .btn{white-space:nowrap}
+.opmodal-box.isync{gap:0;padding:0}.isync>h3{padding:18px 20px 4px}.isync>.meta{padding:0 20px 14px;margin:0;border-bottom:1px solid var(--line)}
+.isync-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--line)}
+.isync-row small{display:block;color:var(--mute);font-size:12px}
+.isync-head{font:600 11px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding-top:8px;padding-bottom:8px}
+.isync-what{font-size:14px;color:var(--grey);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.isync-act{display:flex;gap:6px}.isync-act .chip{white-space:nowrap}
+.isync-foot{display:flex;gap:8px;padding:14px 20px;flex-wrap:wrap}.isync-foot>span{flex:1}
+.isync .err{padding:8px 20px 0}
+@media(max-width:700px){.isync-row{grid-template-columns:1fr}.isync-head{display:none}}
+/* Campaign Intel (21/12): which situation is on screen, and «Aggiornamenti Intel» */
+.icsrc{display:flex;flex-wrap:wrap;gap:8px 26px;align-items:baseline;border:1px solid var(--line);background:var(--bg2);border-radius:2px;padding:9px 14px;margin:0 0 12px;font-size:14px;color:var(--ink)}
+.icsrc>b{font:600 12px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--grey)}
+.icsrc small{font:600 11px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-right:8px}
+.intelp>.fold{margin-top:14px}
+.icupd{display:grid;gap:8px}
+.icupd-d{font:400 12px var(--text);letter-spacing:0;text-transform:none;color:var(--mute)}
+.icupd-l{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.icupd-l li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+.icupd-l i{font-style:normal;font-weight:800;width:14px;text-align:center}.icupd-l i.p{color:#2bbf9a}.icupd-l i.m{color:var(--red)}.icupd-l i.c{color:var(--yel)}
+.icupd-l small{color:var(--mute)}
