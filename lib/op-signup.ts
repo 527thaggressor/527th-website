@@ -12,7 +12,7 @@ import { ruleOf } from "./ops.ts";
 export type Hold = { target: string; slot: number; user: string; until: string };
 export type OpState = SignupState & { reserves: { target: string; user: string; name: string; at: string }[]; holds: Hold[] };
 export type OpAction = { act?: string; rsvp?: string; coal?: string; flight?: string; slot?: number; target?: string; on?: boolean;
-  open?: { aircraft?: string; name?: string; number?: number; size?: number; task?: string; objective?: string; pos?: number; pack?: string } };
+  open?: { aircraft?: string; name?: string; number?: number; size?: number; task?: string; task2?: string; objective?: string; pos?: number; pack?: string } };
 export type OpResult = { ok: true; freed?: { target: string; slot: number; label: string } } | { ok: false; error: "bad" | "taken" | "closed" | "coal" | "held" | "access" | "full" | "reserved" | "dks" };
 
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\x00-\x1f]/g, "").trim().slice(0, n) : "");
@@ -121,13 +121,13 @@ export function planOp(ev: SquadEvent, st: OpState, who: { id: string; name: str
       if (!forOk(rule.for)) return { ok: false, error: "reserved" };
       const opened = st.flights.filter((f) => (f.coal ?? "blue") === coal && (f.pack ?? "") === (pack ?? "")).length;
       if (rule.max != null && opened >= rule.max) return { ok: false, error: "full" };
-      const aircraft = clip(o.aircraft, 40), name = clip(o.name, 40), task = clip(o.task, 40) || "Training", objective = clip(o.objective, 200) || undefined;
+      const aircraft = clip(o.aircraft, 40), name = clip(o.name, 40), task = clip(o.task, 40) || "Training", task2 = clip(o.task2, 40) || undefined, objective = clip(o.objective, 200) || undefined;
       const number = Math.floor(Number(o.number) || 0), size = Math.min(rule.perFlight, Math.max(1, Math.floor(Number(o.size) || rule.perFlight))), pos = Math.floor(Number(o.pos) || 1) - 1;
       if (!aircraft || !name || number < 1 || number > 9 || pos < 0 || pos >= size) return { ok: false, error: "bad" };
       if (rule.aircraft.length && !rule.aircraft.includes(aircraft)) return { ok: false, error: "bad" };
       const all: { name: string; number: number }[] = [...op.fixed, ...st.flights];
       if (all.some((f) => f.name.toLowerCase() === name.toLowerCase() && f.number === number)) return { ok: false, error: "taken" };
-      const flight: ExtraFlight = { key: `o${Math.random().toString(36).slice(2, 9)}`, name, number, aircraft, task, size, by: who.id, coal, objective, pack };
+      const flight: ExtraFlight = { key: `o${Math.random().toString(36).slice(2, 9)}`, name, number, aircraft, task, size, by: who.id, coal, objective, pack, ...(task2 && task2 !== task ? { task2 } : {}) };
       const freed = freeing();
       Object.assign(row, { flight: flight.key, slot: pos, rsvp: "yes", coal: pvp ? coal : row.coal ?? coal });
       return { ok: true, row, flight, freed };
