@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { COORD_FORMATS, formatCoord, parseCoord, type CoordFormat, type LatLon } from "@/lib/coords";
 import type { Lang } from "@/lib/i18n";
 
@@ -18,7 +18,13 @@ export function CoordInput({ value, onChange, lang }: { value: LatLon | null; on
 }
 
 /** One coordinate shown in the format the reader picked (saved on the device). */
+/** Every user of the hook on the page follows the same choice (21/12: the campaign page's selector and its map). */
 export function useCoordFormat(): [CoordFormat, (f: CoordFormat) => void] {
   const [f, setF] = useState<CoordFormat>(() => (typeof localStorage !== "undefined" && (localStorage.getItem(COORD_KEY) as CoordFormat)) || "mgrs");
-  return [f, (x) => { setF(x); try { localStorage.setItem(COORD_KEY, x); } catch {} }];
+  useEffect(() => {
+    const on = (e: Event) => setF((e as CustomEvent<CoordFormat>).detail);
+    window.addEventListener("527th-coord", on);
+    return () => window.removeEventListener("527th-coord", on);
+  }, []);
+  return [f, (x) => { setF(x); try { localStorage.setItem(COORD_KEY, x); } catch {} window.dispatchEvent(new CustomEvent("527th-coord", { detail: x })); }];
 }
