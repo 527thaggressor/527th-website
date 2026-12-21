@@ -1,5 +1,5 @@
 // "Modifica volo" (Tommy 14/12/2026): a dynamic flight can be changed after it is opened.
-// Who opened it changes callsign, number, objective and seats at once; aircraft and task
+// Who opened it changes callsign, number, objective and seats at once; aircraft and tasks
 // too while nobody else is in the flight. With other pilots in it, a change of aircraft or
 // task becomes a request to the editor (approve / reject on the site and on Discord), so
 // nobody swaps the aircraft under the others' feet. The editor, collaborators, officers and
@@ -7,9 +7,9 @@
 import type { OpData } from "./ops.ts";
 import type { SignupState, ExtraFlight } from "./db/signups.ts";
 
-export type FlightPatch = { name?: string; number?: number; size?: number; objective?: string; aircraft?: string; task?: string };
+export type FlightPatch = { name?: string; number?: number; size?: number; objective?: string; aircraft?: string; task?: string; task2?: string };
 /** A pending request (item "flightreq", ref = flight key, owner = who asked). */
-export type FlightReq = { aircraft: string; task: string; from: { aircraft: string; task: string }; why?: string; byName: string; label: string };
+export type FlightReq = { aircraft: string; task: string; task2?: string; from: { aircraft: string; task: string; task2?: string }; why?: string; byName: string; label: string };
 export type FlightEditError = "bad" | "closed" | "forbidden" | "taken" | "size";
 
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\x00-\x1f]/g, "").trim().slice(0, n) : "");
@@ -20,7 +20,7 @@ export const othersIn = (st: SignupState, key: string, who: string) => st.rows.f
 /** Checks a change; returns what to write now and, if needed, the request for the editor. */
 export function planFlightEdit(op: OpData, st: SignupState, who: string, staff: boolean, key: string, p: FlightPatch):
   | { ok: false; error: FlightEditError }
-  | { ok: true; flight: ExtraFlight; now: Partial<ExtraFlight>; ask?: { aircraft: string; task: string }; told: string[] } {
+  | { ok: true; flight: ExtraFlight; now: Partial<ExtraFlight>; ask?: { aircraft: string; task: string; task2?: string }; told: string[] } {
   const f = st.flights.find((x) => x.key === key);
   if (!f) return { ok: false, error: "bad" };
   if (f.by !== who && !staff) return { ok: false, error: "forbidden" };
@@ -45,12 +45,15 @@ export function planFlightEdit(op: OpData, st: SignupState, who: string, staff: 
   }
   const aircraft = p.aircraft !== undefined ? clip(p.aircraft, 40) : f.aircraft;
   const task = p.task !== undefined ? clip(p.task, 40) || f.task : f.task;
+  // Secondary task (Tommy 21/12): same rule as the primary; empty or equal to the primary = none.
+  let task2 = p.task2 !== undefined ? clip(p.task2, 40) : f.task2 ?? "";
+  if (task2 === task) task2 = "";
   if (!aircraft) return { ok: false, error: "bad" };
   if (aircraft !== f.aircraft && rule?.aircraft.length && !rule.aircraft.includes(aircraft)) return { ok: false, error: "bad" };
   const others = othersIn(st, key, who).map((r) => r.id);
-  const changed = aircraft !== f.aircraft || task !== f.task;
-  if (changed && (staff || !others.length)) { if (aircraft !== f.aircraft) now.aircraft = aircraft; if (task !== f.task) now.task = task; }
-  const ask = changed && !staff && others.length ? { aircraft, task } : undefined;
+  const changed = aircraft !== f.aircraft || task !== f.task || task2 !== (f.task2 ?? "");
+  if (changed && (staff || !others.length)) { if (aircraft !== f.aircraft) now.aircraft = aircraft; if (task !== f.task) now.task = task; if (task2 !== (f.task2 ?? "")) now.task2 = task2; }
+  const ask = changed && !staff && others.length ? { aircraft, task, ...(task2 ? { task2 } : {}) } : undefined;
   // Told by DM: the others in the flight, when the aircraft or the task change at once.
   return { ok: true, flight: f, now, ask, told: changed && !ask ? others : [] };
 }

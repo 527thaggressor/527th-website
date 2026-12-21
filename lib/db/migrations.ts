@@ -565,6 +565,15 @@ export const MIGRATIONS: Record<string, Migration> = {
       await k.schema.dropTable("event_images").ifExists().execute();
     },
   },
+  // Secondary task (Tommy, 21/12/2026): a flight opened by a pilot may have one, like the fixed flights.
+  "2026-12-21-01-flight-task2": {
+    async up(k: Kysely<any>) {
+      await k.schema.alterTable("event_flights").addColumn("task2", "varchar(40)").execute();
+    },
+    async down(k: Kysely<any>) {
+      await k.schema.alterTable("event_flights").dropColumn("task2").execute();
+    },
+  },
 };
 
 /** Brings the database to the latest schema. Safe to call often: done ones are skipped. */
