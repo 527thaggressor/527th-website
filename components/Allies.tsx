@@ -161,7 +161,7 @@ export function MyGroup({ lang }: { lang: string }) {
             <ul className="al-people">{people.map((p) => (
               <li key={p.id}><Av name={p.name} /><span>{p.name}</span>{g.referents.some((r) => r.id === p.id) && <span className="al-tag">{t.ref}</span>}</li>
             ))}</ul>
-            <a className="al-b big" href={`/${lang}/zona/nuovo-evento`}>{t.propose}</a>
+            <a className="al-b big" href={`/${lang}/operazioni/nuovo`}>{t.propose}</a>
           </section>
         </div>
       </div>

@@ -1217,3 +1217,7 @@ a.mdout{text-decoration:none}
 /* boxes of support and fleets: the name, the whole box when the mouse is over the marker (Tommy 19/12) */
 .imapbox svg .ib-f{display:none}
 .imapbox svg g[data-id]:hover .ib-f{display:inline}.imapbox svg g[data-id]:hover .ib-s{display:none}
+/* Annulla / Elimina evento (Tommy 21/12/2026): warning popup, delete button in red outline */
+.opmodal-box.evwarn{border-top:3px solid var(--yel)}
+.opmodal-box.evwarn h3{color:var(--yel)}
+.btn.s.o.dz{border-color:#8f0f1c;color:#ff6b78}.btn.s.o.dz:hover{background:#8f0f1c;color:#fff}

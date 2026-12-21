@@ -7,6 +7,7 @@ import { shotsView, liveriesView } from "@/lib/media-view";
 import { Slideshow } from "@/components/Slideshow";
 import { MediaCover } from "@/components/MediaCover";
 import { instagramPosts, IG_PROFILE } from "@/lib/instagram";
+import { MediaManage } from "@/components/media/MediaManage";
 
 export const revalidate = 3600;   // new pictures in the Drive folder show up on their own (within an hour: Vercel ISR Writes, 18/12/2026)
 
@@ -25,6 +26,7 @@ export default async function Media({ params }: { params: Promise<{ lang: string
         <h1 className="page">{d.nav.media}</h1>
         <p className="lead">{d.media.lead}</p>
       </MediaCover>
+      <MediaManage lang={l} kind="photo">
       <div className="soc big">{SOCIAL.map((s) => <a key={s.id} className={`sb s-${s.id}`} href={s.href} target="_blank" rel="noopener noreferrer">{s.name}</a>)}</div>
       <Link className="livbanner" href={`/${l}/media/livree`}>
         <span className="lbimgs">{LIVERIES.filter((x, i, a) => a.findIndex((y) => y.aircraft === x.aircraft) === i).slice(0, 4).map((x) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={x.src} src={x.thumb ?? x.src} alt={x.aircraft} loading="lazy" />)}</span>
@@ -53,6 +55,7 @@ export default async function Media({ params }: { params: Promise<{ lang: string
       )}
       <h2 className="disp shots-h">{d.media.shots}</h2>
       <Slideshow shots={SHOTS} all={d.home.all} lang={l} />
+      </MediaManage>
     </div></section>
   );
 }

@@ -351,7 +351,7 @@ export function LandingTabs({ lang, greenie, landings, helis, start, names }: { 
     <div>
       <div className="htabs ltabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "g"} className={tab === "g" ? "on" : ""} onClick={() => { setTab("g"); setQ("greenie"); }}>{names?.[0] ?? "Greenie Board"}</button>
-        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); setQ("atterraggi"); }}>{names?.[1] ?? "Landing Board"}</button>
+        <button type="button" role="tab" aria-selected={tab === "l"} className={tab === "l" ? "on" : ""} onClick={() => { setTab("l"); setQ("atterraggi"); }}>{names?.[1] ?? (lang === "en" ? "Landings" : "Atterraggi")}</button>
         {helis && <button type="button" role="tab" aria-selected={tab === "h"} className={tab === "h" ? "on" : ""} onClick={() => { setTab("h"); setQ("elicotteri"); }}>{lang === "en" ? "Helicopters" : "Elicotteri"}</button>}
       </div>
       <div hidden={tab !== "g"}>{greenie}</div>

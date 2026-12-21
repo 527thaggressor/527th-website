@@ -1,5 +1,5 @@
 "use client";
-// Hangar › "Gestisci pubblicazioni" (Tommy 8/12/2026): officers, warrants and instructors.
+// "Gestisci" in Pubblicazioni (Tommy 8/12/2026, inside Pubblicazioni since 21/12/2026): officers, warrants and instructors.
 // The sections are the folders of Hangar › Pubblicazioni on Drive (that folder is not in the
 // Hangar's file browser). Any file can be uploaded into a section, as if dropped on Drive;
 // Word files also become manuals split into paragraphs. Per file: read receipts (manuals),
@@ -24,19 +24,19 @@ const MX = {
     title: "Titolo", rev: "Revisione", date: "Data di uscita", note: "Cosa cambia", auto: "Se li lasci vuoti li leggo dalla tabella delle revisioni del documento.", send: "Carica", cancel: "Annulla", sending: "Caricamento… {p}%", convert: "Divido il Word in paragrafi…",
     done: "Caricato ✓", fail: "Caricamento non riuscito: riprova.", failConv: "File caricato, ma non sono riuscito a dividerlo in paragrafi.", driveOff: "Per caricare serve il collegamento del sito al Drive del 527 (lo script dei debrief).",
     pub: "Pubblicazione", revCol: "Revisione", receipts: "Ricevute", cadets: "Cadetti", receiptsT: "Ricevute di lettura", cadetsT: "Visibile ai cadetti", vis: "Visibile", visT: "Visibile a tutti in Pubblicazioni (spento: lo vedete solo voi che gestite)", hiddenTag: "NASCOSTA", cls: "Segna come CLASSIFIED", uncls: "Togli CLASSIFIED", book: "Word, diviso in paragrafi", split: "Dividi in paragrafi", names: "Titolo e codice", redo: "Ridividi dal Word", code: "Codice", save: "Salva", del: "Elimina", delSure: "Spostarlo nel cestino del Drive?", yes: "Sì, elimina",
-    none: "La cartella Hangar › Pubblicazioni non c'è ancora: crea la prima sezione e la faccio io.", create: "Crea", empty: "Cartella vuota.", err: "Non riuscito: riprova.", big: "Troppo grande: massimo 100 MB (mod e livree vanno sull'FTP).",
+    none: "La cartella Hangar › Pubblicazioni non c'è ancora: crea la prima sezione e la faccio io.", create: "Crea", empty: "Cartella vuota.", err: "Non riuscito: riprova.", big: "Troppo grande: massimo 100 MB.",
     newSection: "+ Nuova sezione", addDir: "+ Cartella", upHere: "Carica qui", dirName: "Nome della cartella", inside: "dentro {d}", topLevel: "nuova sezione", mkdir: "Crea cartella", share: "Condividi", copyLink: "Copia il link",
     rename: "Rinomina", move: "Sposta in…", moveTo: "Sposta in", moveBtn: "Sposta", rmdir: "Elimina cartella", rmdirSure: "Eliminare la cartella vuota «{n}»?", notEmpty: "La cartella non è vuota: sposta o elimina prima quello che c'è dentro.", menu: "Altre azioni",
-    scriptOld: "Per rinominare, spostare ed eliminare cartelle serve la versione nuova dello script del Drive (Codice.gs del 14/12): incollala in Apps Script e pubblica una nuova versione.", root: "Pubblicazioni", loose: "Senza sezione", search: "Cerca file e cartelle…", noHits: "Niente trovato.", details: "Dettagli", size: "Dimensione", modified: "Modificato", by: "Caricato da", dropHere: "Rilascia per caricarlo in {d}", announce: "Annuncia NOTAM", announceN: "Annuncia NOTAM ({n} file)", pickT: "Seleziona per il NOTAM", yesN: "Sì, annulla il NOTAM", cancelN: "Annulla NOTAM {r}", editN: "Modifica NOTAM {r}", cancelSure: "Annullare il NOTAM {r}? Su Discord diventa barrato con il NOTAMC sotto.", guide: "Guida ai NOTAM" },
+    scriptOld: "Per rinominare, spostare ed eliminare cartelle serve la versione nuova dello script del Drive (Codice.gs del 14/12): incollala in Apps Script e pubblica una nuova versione.", root: "Pubblicazioni", loose: "Senza sezione", search: "Cerca file e cartelle…", noHits: "Niente trovato.", details: "Dettagli", size: "Dimensione", modified: "Modificato", by: "Caricato da", dropHere: "Rilascia per caricarlo in {d}", announce: "Annuncia NOTAM", announceN: "Annuncia NOTAM ({n} file)", pickT: "Seleziona per il NOTAM", yesN: "Sì, annulla il NOTAM", cancelN: "Annulla NOTAM {r}", editN: "Modifica NOTAM {r}", cancelSure: "Annullare il NOTAM {r}? Su Discord diventa barrato con il NOTAMC sotto.", guide: "Guida ai NOTAM", againGone: "I file di quel NOTAM non sono più in Pubblicazioni." },
   en: { lead: "Officers, warrants and instructors. The sections are the folders of Hangar › Pubblicazioni on Drive.", drive: "Open on Drive", up: "Upload to Publications", upAt: "Upload to {d}", newRev: "New revision", newRevOf: "New revision of “{n}”",
     sec: "Section", newSec: "+ New section…", secName: "Name of the new section (or Section/Subsection)", file: "File", any: "Any file: PDF, Word, Excel, pictures… Word files become manuals split into paragraphs.",
     title: "Title", rev: "Revision", date: "Release date", note: "What changes", auto: "Leave them empty and I read them from the document's revision table.", send: "Upload", cancel: "Cancel", sending: "Uploading… {p}%", convert: "Splitting the Word file into paragraphs…",
     done: "Uploaded ✓", fail: "Upload failed: try again.", failConv: "File uploaded, but I couldn't split it into paragraphs.", driveOff: "Uploading needs the site's link to the 527 Drive (the debrief script).",
     pub: "Publication", revCol: "Revision", receipts: "Receipts", cadets: "Cadets", receiptsT: "Read receipts", cadetsT: "Visible to cadets", vis: "Visible", visT: "Visible to everyone in Publications (off: only you who manage see it)", hiddenTag: "HIDDEN", cls: "Mark as CLASSIFIED", uncls: "Remove CLASSIFIED", book: "Word, split into paragraphs", split: "Split into paragraphs", names: "Title and code", redo: "Split again from Word", code: "Code", save: "Save", del: "Delete", delSure: "Move it to the Drive bin?", yes: "Yes, delete",
-    none: "The Hangar › Pubblicazioni folder isn't there yet: create the first section and I'll make it.", create: "Create", empty: "Empty folder.", err: "Didn't work: try again.", big: "Too big: 100 MB at most (mods and liveries go on the FTP).",
+    none: "The Hangar › Pubblicazioni folder isn't there yet: create the first section and I'll make it.", create: "Create", empty: "Empty folder.", err: "Didn't work: try again.", big: "Too big: 100 MB at most.",
     newSection: "+ New section", addDir: "+ Folder", upHere: "Upload here", dirName: "Folder name", inside: "inside {d}", topLevel: "new section", mkdir: "Create folder", share: "Share", copyLink: "Copy the link",
     rename: "Rename", move: "Move to…", moveTo: "Move to", moveBtn: "Move", rmdir: "Delete folder", rmdirSure: "Delete the empty folder “{n}”?", notEmpty: "The folder isn't empty: move or delete what's inside first.", menu: "More actions",
-    scriptOld: "Renaming, moving and deleting folders need the new version of the Drive script (Codice.gs of 14/12): paste it in Apps Script and deploy a new version.", root: "Publications", loose: "No section", search: "Search files and folders…", noHits: "Nothing found.", details: "Details", size: "Size", modified: "Modified", by: "Uploaded by", dropHere: "Drop to upload it to {d}", announce: "Announce NOTAM", announceN: "Announce NOTAM ({n} files)", pickT: "Select for the NOTAM", yesN: "Yes, withdraw it", cancelN: "Withdraw NOTAM {r}", editN: "Edit NOTAM {r}", cancelSure: "Withdraw NOTAM {r}? On Discord it gets struck through with the NOTAMC under it.", guide: "NOTAM guide" },
+    scriptOld: "Renaming, moving and deleting folders need the new version of the Drive script (Codice.gs of 14/12): paste it in Apps Script and deploy a new version.", root: "Publications", loose: "No section", search: "Search files and folders…", noHits: "Nothing found.", details: "Details", size: "Size", modified: "Modified", by: "Uploaded by", dropHere: "Drop to upload it to {d}", announce: "Announce NOTAM", announceN: "Announce NOTAM ({n} files)", pickT: "Select for the NOTAM", yesN: "Yes, withdraw it", cancelN: "Withdraw NOTAM {r}", editN: "Edit NOTAM {r}", cancelSure: "Withdraw NOTAM {r}? On Discord it gets struck through with the NOTAMC under it.", guide: "NOTAM guide", againGone: "The files of that NOTAM are no longer in Publications." },
 };
 type Mx = (typeof MX)["it"];
 const CHUNK = 3.5 * 1024 * 1024;
@@ -111,6 +111,21 @@ export function PubManage({ lang }: { lang: string }) {
     return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
   }, [menu]);
   useEffect(() => { if (form || nfix) formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [form, nfix]);
+  // ?annuncia=<NOTAM> (⋯ › Annuncia di nuovo in the NOTAM table, 21/12/2026): the form opens
+  // with the files of that NOTAM still in Pubblicazioni.
+  useEffect(() => {
+    if (!d || typeof d !== "object") return;
+    const ref = new URLSearchParams(window.location.search).get("annuncia");
+    if (!ref) return;
+    history.replaceState(null, "", location.pathname + location.hash);
+    const has = (id: string) => (d.notam?.byFile?.[id] ?? []).some((x) => x.ref === ref);
+    const ex: Existing[] = [
+      ...d.books.filter((b) => has(b.driveId)).map((b) => ({ id: b.driveId, name: b.name, dir: b.dir, cadets: b.cadets, classified: b.classified, book: { key: b.key, title: b.title, rev: b.rev, pdf: b.pdf } })),
+      ...d.files.filter((f) => has(f.path)).map((f) => ({ id: f.path, name: f.name, dir: f.dir, cadets: f.cadets, classified: f.classified, date: f.date })),
+    ];
+    if (ex.length) setForm({ existing: ex, n: Date.now() });
+    else setNote(M.againGone);
+  }, [d, M.againGone]);
   const t = useMemo(() => (d && typeof d === "object" ? tree(d) : null), [d]);
   const ql = q.trim().toLowerCase();
   const shown = useMemo(() => (t && ql ? t.tops.map((n) => filterTree(n, ql)).filter((x): x is Node => !!x) : t?.tops ?? []), [t, ql]);

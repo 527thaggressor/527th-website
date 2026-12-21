@@ -10,7 +10,7 @@ type Data = { flown: FlightRow[]; edited: EventRow[]; staff: boolean; admin?: bo
 
 const TX = {
   it: {
-    flown: "Missioni volate", edited: "Missioni da editor", all: "Vedi tutti i debrief › Pannello admin",
+    next: "In programma", flown: "Volati", edited: "Da editor", all: "Vedi tutti i debrief › Pannello admin",
     nFlown: "missioni volate", nDone: "debrief scritti", nMiss: "da scrivere", nEd: "missioni da editor",
     search: "Cerca missione, volo, pilota…", any: "Tutti", campaign: "Campagna", aircraft: "Aereo", period: "Periodo", outcome: "Esito",
     periods: { all: "Sempre", "30": "Ultimi 30 giorni", "90": "Ultimi 90 giorni", "365": "Ultimo anno" } as Record<string, string>,
@@ -22,7 +22,7 @@ const TX = {
     lead: "I debrief li apri dal sito; la copia su Drive è solo l'archivio della squadriglia.",
   },
   en: {
-    flown: "Missions flown", edited: "Missions as editor", all: "See all debriefs › Admin panel",
+    next: "Upcoming", flown: "Flown", edited: "As editor", all: "See all debriefs › Admin panel",
     nFlown: "missions flown", nDone: "debriefs written", nMiss: "to write", nEd: "missions as editor",
     search: "Search mission, flight, pilot…", any: "All", campaign: "Campaign", aircraft: "Aircraft", period: "Period", outcome: "Outcome",
     periods: { all: "Ever", "30": "Last 30 days", "90": "Last 90 days", "365": "Last year" } as Record<string, string>,
@@ -38,14 +38,21 @@ const TX = {
 export const missionName = (r: { title: string; campaign?: { name: string; day: number } }) => (r.campaign ? `${r.campaign.name} · Day ${r.campaign.day}` : r.title);
 export const inPeriod = (date: string, p: string) => p === "all" || Date.now() - Date.parse(date) <= Number(p) * 864e5;
 
-export function MyDebriefs({ lang }: { lang: string }) {
+// I miei voli (Tommy 21/12/2026): one page with three tabs, In programma (the upcoming
+// flights, given by MyFlights), Volati (with the state of each debrief), Da editor.
+// The address keeps the tab: #volati, #editor.
+type Tab = "next" | "flown" | "edited";
+const HASH: Record<Tab, string> = { next: "", flown: "volati", edited: "editor" };
+export function MyDebriefs({ lang, upcoming, nNext }: { lang: string; upcoming?: React.ReactNode; nNext?: number }) {
   const L = TX[lang === "en" ? "en" : "it"];
   const loc = lang === "en" ? "en-GB" : "it-IT";
   const day = (s: string) => new Date(s).toLocaleDateString(loc, { day: "2-digit", month: "short", year: "numeric" });
   const href = (ev: string) => `/${lang}/operazioni/${ev}#debrief`;
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState<"" | "err" | "login">("");
-  const [tab, setTab] = useState<"flown" | "edited">("flown");
+  const [tab, setTabS] = useState<Tab>(upcoming ? "next" : "flown");
+  useEffect(() => { const h = location.hash.slice(1); const k = (Object.keys(HASH) as Tab[]).find((x) => HASH[x] && HASH[x] === h); if (k) setTabS(k); }, []);
+  const setTab = (k: Tab) => { setTabS(k); history.replaceState(null, "", HASH[k] ? `#${HASH[k]}` : location.pathname + location.search); };
   const [q, setQ] = useState("");
   const [camp, setCamp] = useState("");
   const [ac, setAc] = useState("");
@@ -56,6 +63,10 @@ export function MyDebriefs({ lang }: { lang: string }) {
   }, []);
   const camps = useMemo(() => [...new Set((d?.flown ?? []).flatMap((r) => (r.campaign ? [r.campaign.name] : [])))].sort(), [d]);
   const acs = useMemo(() => [...new Set((d?.flown ?? []).map((r) => r.aircraft).filter(Boolean))].sort(), [d]);
+  const tabs = (n: Record<Tab, number | undefined>) => <div className="htabs" role="tablist">
+    {(["next", "flown", "edited"] as Tab[]).filter((k) => k !== "next" || upcoming).map((k) => <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{L[k]}{n[k] != null && <small>{n[k]}</small>}</button>)}
+  </div>;
+  if (tab === "next" && upcoming) return <div className="mydeb">{tabs({ next: nNext, flown: d?.flown.length, edited: d?.edited.length })}{upcoming}</div>;
   if (err) return <p className="meta">{err === "login" ? L.login : L.err}</p>;
   if (!d) return <p className="meta">…</p>;
   const s = q.trim().toLowerCase();
@@ -75,9 +86,7 @@ export function MyDebriefs({ lang }: { lang: string }) {
         {d.edited.length > 0 && <span><b>{d.edited.length}</b>{L.nEd}</span>}
         {d.admin && <a className="mdall" href={`/${lang}/zona/admin#debrief`}>{L.all}</a>}
       </div>
-      {d.edited.length > 0 && <div className="htabs" role="tablist">
-        {(["flown", "edited"] as const).map((k) => <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{L[k]}<small>{k === "flown" ? d.flown.length : d.edited.length}</small></button>)}
-      </div>}
+      {tabs({ next: nNext, flown: d.flown.length, edited: d.edited.length })}
       <div className="mdfilt">
         <input className="pmsearch" type="search" value={q} placeholder={L.search} onChange={(e) => setQ(e.target.value)} />
         {camps.length > 0 && <label>{L.campaign}<select value={camp} onChange={(e) => setCamp(e.target.value)}><option value="">{L.any}</option>{camps.map((c) => <option key={c}>{c}</option>)}</select></label>}

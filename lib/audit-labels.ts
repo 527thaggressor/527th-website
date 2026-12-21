@@ -2,7 +2,7 @@
 type L = { it: string; en: string };
 
 export const SECTION_LABEL: Record<string, L> = {
-  membri: { it: "Membri e accessi", en: "Members and access" }, permessi: { it: "Permessi", en: "Permissions" },
+  membri: { it: "Membri e permessi", en: "Members and permissions" }, permessi: { it: "Permessi", en: "Permissions" },
   alleati: { it: "Gruppi alleati", en: "Allied groups" }, file: { it: "File FTP", en: "FTP files" }, gestione: { it: "Gestione file", en: "File management" },
   moduli: { it: "Moduli dei membri", en: "Members' modules" }, presenze: { it: "Presenze e medaglie", en: "Attendance and medals" },
   debrief: { it: "Debrief", en: "Debriefs" }, tacview: { it: "Tacview e statistiche", en: "Tacview and statistics" }, parametri: { it: "Standard e parametri", en: "Standards and parameters" },
