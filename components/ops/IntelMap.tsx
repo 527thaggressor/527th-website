@@ -1,24 +1,30 @@
 "use client";
 // Intel map (design 6/12/2026, tried by Tommy in the admin lab, then moved into the campaign Intel): the whole DCS map of the
-// theatre with its edge drawn, the game's airfields, relief (500 m and 125 m images, then computed
-// live from real elevations down to ~15 m), points coloured by whoever adds them.
+// theatre with its edge drawn, the game's airfields, points coloured by whoever adds them. Since 27/12: a canvas below
+// with the background (relief, DCS, topographic, satellite: lib/map-tiles.ts) and the chart layers (airspaces, airways,
+// waypoints: lib/chart-draw.ts), chosen in the menu «Mappa»; the SVG above has the elements.
 // Filled-edge diamond = position from coordinates; dashed = approximate (clicked on the map);
 // "?" = unconfirmed; grey = destroyed. Drawn in the theatre's own projection, like the F10 map.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { measure as drawMeasure } from "@/lib/map-draw";
-import type { LL } from "@/lib/intel-map";
-import { hex, palette, reliefFilter, type MapLook } from "@/lib/map-style";
+import { DEFAULT_VIEW, type LL } from "@/lib/intel-map";
+import { TileLayer, type Source, type View } from "@/lib/map-tiles";
+import { baseOf, loadAirspaces, loadChart, noChart, pastOf, ptOf, type Airspace, type Base, type Chart, type Hit } from "@/lib/chart";
+import { drawChart, findChart, screenX, screenY } from "@/lib/chart-draw";
+import { BASE_TX, MapMenu, type Look } from "./MapMenu";
+import { ChartCard } from "./ChartCard";
 import type { Lang } from "@/lib/i18n";
 import { formatCoord, toMgrs, type CoordFormat } from "@/lib/coords";
 import { fromDcs, insideMap, toDcs, type Theatre } from "@/lib/dcs-maps";
 
+const LOOK_KEY = "527th-map-look";
 export type MapPoint = { id: string; lat: number; lon: number; label: string; color: string; approx?: boolean; state: "active" | "unconfirmed" | "destroyed" };
 type Geo = { land: string; bd: string; ap: [string, number, number][] };
 type VB = { x: number; y: number; w: number; h: number };
 
 const TX = {
-  it: { simple: "Semplice", relief: "Rilievo", ap: "Aeroporti", bd: "Confini", grid: "Griglia", st: { active: "Confermati", unconfirmed: "Non confermati", destroyed: "Distrutti" }, edge: "LIMITE MAPPA DCS", move: "Muovi il mouse sulla mappa", moveT: "Tocca la mappa per leggere le coordinate", helpT: "Due dita o + / − per lo zoom, trascina per spostarti", out: "fuori mappa", pick: "Clicca sulla mappa dove si trova, più o meno", home: "Tutta la mappa", zin: "Zoom avanti", zout: "Zoom indietro", lCoord: "Posizione da coordinate", lApprox: "Posizione approssimata", lUnc: "Non confermato", lDes: "Distrutto", lEdge: "Limite mappa DCS", help: "Rotellina o + / − per lo zoom, trascina per spostarti", map: "Mappa Intel", big: "Espandi", small: "Riduci", meas: "Misura", radius: "Raggio", mm: { ab: "A→B", drag: "Trascina", fixed: "Fisso" }, mh: { ab: "Clicca il primo punto e il secondo · Esc per togliere", drag: "Tieni premuto sul centro e trascina · Esc per togliere", fixed: "Scrivi il raggio e clicca il centro · Esc per togliere" } },
-  en: { simple: "Plain", relief: "Relief", ap: "Airfields", bd: "Borders", grid: "Grid", st: { active: "Confirmed", unconfirmed: "Unconfirmed", destroyed: "Destroyed" }, edge: "DCS MAP EDGE", move: "Move the mouse over the map", moveT: "Tap the map to read the coordinates", helpT: "Two fingers or + / − to zoom, drag to move", out: "off the map", pick: "Click on the map where it roughly is", home: "Whole map", zin: "Zoom in", zout: "Zoom out", lCoord: "Position from coordinates", lApprox: "Approximate position", lUnc: "Unconfirmed", lDes: "Destroyed", lEdge: "DCS map edge", help: "Wheel or + / − to zoom, drag to move", map: "Intel map", big: "Expand", small: "Reduce", meas: "Measure", radius: "Radius", mm: { ab: "A→B", drag: "Drag", fixed: "Fixed" }, mh: { ab: "Click the first point and the second · Esc to clear", drag: "Hold on the centre and drag · Esc to clear", fixed: "Type the radius and click the centre · Esc to clear" } },
+  it: { ap: "Aeroporti", st: { active: "Confermati", unconfirmed: "Non confermati", destroyed: "Distrutti" }, edge: "LIMITE MAPPA DCS", move: "Muovi il mouse sulla mappa", moveT: "Tocca la mappa per leggere le coordinate", helpT: "Due dita o + / − per lo zoom, trascina per spostarti", out: "fuori mappa", pick: "Clicca sulla mappa dove si trova, più o meno", home: "Tutta la mappa", zin: "Zoom avanti", zout: "Zoom indietro", lCoord: "Posizione da coordinate", lApprox: "Posizione approssimata", lUnc: "Non confermato", lDes: "Distrutto", lEdge: "Limite mappa DCS", help: "Rotellina o + / − per lo zoom, trascina per spostarti", map: "Mappa Intel", big: "Espandi", small: "Riduci", meas: "Misura", radius: "Raggio", mm: { ab: "A→B", drag: "Trascina", fixed: "Fisso" }, mh: { ab: "Clicca il primo punto e il secondo · Esc per togliere", drag: "Tieni premuto sul centro e trascina · Esc per togliere", fixed: "Scrivi il raggio e clicca il centro · Esc per togliere" } },
+  en: { ap: "Airfields", st: { active: "Confirmed", unconfirmed: "Unconfirmed", destroyed: "Destroyed" }, edge: "DCS MAP EDGE", move: "Move the mouse over the map", moveT: "Tap the map to read the coordinates", helpT: "Two fingers or + / − to zoom, drag to move", out: "off the map", pick: "Click on the map where it roughly is", home: "Whole map", zin: "Zoom in", zout: "Zoom out", lCoord: "Position from coordinates", lApprox: "Approximate position", lUnc: "Unconfirmed", lDes: "Destroyed", lEdge: "DCS map edge", help: "Wheel or + / − to zoom, drag to move", map: "Intel map", big: "Expand", small: "Reduce", meas: "Measure", radius: "Radius", mm: { ab: "A→B", drag: "Drag", fixed: "Fixed" }, mh: { ab: "Click the first point and the second · Esc to clear", drag: "Hold on the centre and drag · Esc to clear", fixed: "Type the radius and click the centre · Esc to clear" } },
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const pad = (v: number, n: number) => String(v).padStart(n, "0");
@@ -50,7 +56,7 @@ export function useBig(): [boolean, (b: boolean) => void] {
   return [big, setBig];
 }
 
-export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit, look, expand, big: bigOut, onBig, onHover }: {
+export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickAt, fmt, lang, overlay, start, chips, under, noLeg, hideState, noAp, onDrag, crosshair, measure = false, tall, onContext, onHit, look, onLook, expand, big: bigOut, onBig, onHover }: {
   theatre: Theatre; points: MapPoint[]; selected?: string | null; onSelect?: (id: string | null) => void;
   onPick?: (lat: number, lon: number) => void; pickAt?: [number, number] | null; fmt: CoordFormat; lang: Lang;
   /** Event Intel (8/12): extra layers, first view, more chips, things over the map, no legend / state chips / built-in airfields. */
@@ -67,8 +73,9 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   crosshair?: boolean;
   /** The measuring tool (Tommy 8/12: point to point, radius by dragging, fixed radius). */
   measure?: boolean; tall?: boolean;
-  /** Colours of the base map (19/12: light grey, sand, green, darker with a slider). */
-  look?: MapLook;
+  /** Background and chart layers. With onLook the parent keeps them and shows the menu «Mappa» (event Intel, editor);
+   *  without, the map has its own menu and remembers the choice in this browser. */
+  look?: Look; onLook?: (l: Look | null) => void;
   /** The "Espandi" button (19/12): the map almost full screen, closed with "Riduci" or Esc; full screen on a phone. */
   expand?: boolean;
   /** The section around the map expands instead of the map alone (event Intel, editor): its state and setter. */
@@ -77,7 +84,35 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   const L = TX[lang];
   const svg = useRef<SVGSVGElement>(null), ro = useRef<HTMLDivElement>(null);
   const [geo, setGeo] = useState<Geo | null>(null);
-  const [lay, setLay] = useState({ r: true, a: true, b: true, g: true });
+  const cv = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null);
+  const [lay, setLay] = useState({ a: true });
+  const [mine, setMine] = useState<Look>({ style: DEFAULT_VIEW.style, dark: DEFAULT_VIEW.dark });
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { if (onLook) return; try { const v = localStorage.getItem(LOOK_KEY); if (v) setMine(JSON.parse(v)); } catch {} }, [onLook]);
+  const lk: Look = onLook ? look ?? {} : mine;
+  const putLook = (l: Look | null) => {
+    if (onLook) { onLook(l); return; }
+    setMine(l ?? { style: DEFAULT_VIEW.style, dark: DEFAULT_VIEW.dark }); try { if (l) localStorage.setItem(LOOK_KEY, JSON.stringify(l)); else localStorage.removeItem(LOOK_KEY); } catch {}
+  };
+  const base = useMemo(() => baseOf(T, lk.base), [T, lk.base]);
+  // Chart layers: the files are read only when a layer is on (or an airfield is clicked).
+  const [chart, setChart] = useState<Chart | null>(null), [air, setAir] = useState<Airspace[] | null>(null), [failed, setFailed] = useState(false);
+  const [hit, setHit] = useState<Hit | null>(null), [hits, setHits] = useState<Hit[]>([]);
+  const needChart = base.aw.on || base.wp.on || base.tp.on || !!hit;
+  useEffect(() => { setChart(null); setAir(null); setHit(null); setHits([]); setFailed(false); }, [T.id, base.now]);
+  useEffect(() => {
+    if (!needChart || noChart(T, { now: base.now })) return;
+    let live = true; loadChart(T, base.now).then((d) => { if (live) { setChart(d); setFailed(false); } }).catch(() => live && setFailed(true));
+    return () => { live = false; };
+  }, [T, base.now, needChart]);
+  useEffect(() => {
+    if (!base.as.on) return;
+    let live = true; loadAirspaces(T, base.now).then((d) => { if (live) { setAir(d); setFailed(false); } }).catch(() => live && setFailed(true));
+    return () => { live = false; };
+  }, [T, base.now, base.as.on]);
+  // A layer turned off takes its card away; so does an element of the map selected.
+  useEffect(() => { if (hit && hit.t !== "ap" && !base[hit.t].on) setHit(null); }, [hit, base]);
+  useEffect(() => { if (selected) setHit(null); }, [selected]);
   const [hide, setHide] = useState<Record<string, boolean>>({});
   const FULL: VB = { x: T.bounds.w / 100, y: -T.bounds.n / 100, w: (T.bounds.e - T.bounds.w) / 100, h: (T.bounds.n - T.bounds.s) / 100 };
   const home = (): VB => ({ x: FULL.x - FULL.w * 0.03, y: FULL.y - FULL.h * 0.09, w: FULL.w * 1.06, h: FULL.h * 1.17 });
@@ -95,15 +130,15 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     return () => { window.removeEventListener("527th-intel-expand", open); window.removeEventListener("keydown", key); };
   }, [expand, outer]);
   useEffect(() => { if (!bigIn) return; const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, [big]);
-  const st = useRef({ vb: first(), live: null as null | { url: string; v: VB }, seq: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, tiles: new Map<string, Promise<Float32Array | null>>(), land: "", bd: "", lk: "" });
-  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look, onHover });
-  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, look, onHover };
+  const st = useRef({ vb: first(), theatre: T.id, tiles: new Map<Source, TileLayer>(), coast: undefined as Path2D | undefined, busy: [] as [number, number, number, number][], raf: 0 });
+  const props = useRef({ points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, onHover, lk, base, chart, air, hit, clickChart });
+  props.current = { points, selected, lay, hide, pickAt, fmt, onSelect, onPick, overlay, onDrag, ms, crosshair, onContext, onHit, onHover, lk, base, chart, air, hit, clickChart };
 
   useEffect(() => { fetch(`/maps/${T.id}/geo.json`).then((r) => r.json()).then(setGeo).catch(() => {}); }, [T.id]);
   useEffect(() => {
     if (!geo) return;
-    const path = (s: string, close: boolean) => s.split(";").map((r) => "M" + r.replace(/ /g, "L") + (close ? "Z" : "")).join("");
-    st.current.land = path(geo.land, true); st.current.bd = path(geo.bd, false);
+    st.current.coast = new Path2D(geo.land.split(";").map((r) => `M${r.replace(/ /g, "L")}Z`).join(""));
+    return () => { for (const l of st.current.tiles.values()) l.stop(); st.current.tiles.clear(); };
   }, [geo]);
 
   const px = (lat: number, lon: number) => { const d = toDcs(T, lat, lon); return [d.y / 100, -d.x / 100]; };
@@ -117,30 +152,14 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     const asp = W / H;
     if (vb.w / vb.h > asp) { const nh = vb.w / asp; vb = { ...vb, y: vb.y - (nh - vb.h) / 2, h: nh }; } else { const nw = vb.h * asp; vb = { ...vb, x: vb.x - (nw - vb.w) / 2, w: nw }; }
     S.vb = vb; el.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-    const s = vb.w / W, pal = palette(P.look), lk = JSON.stringify(P.look ?? {});
-    if (S.lk !== lk) { S.lk = lk; if (S.live) { URL.revokeObjectURL(S.live.url); S.live = null; } }
-    const rf = reliefFilter(P.look), ch = ["R", "G", "B"].map((c, i) => `<feFunc${c} type="linear" slope="${rf[i].slope.toFixed(3)}" intercept="${rf[i].intercept.toFixed(3)}"/>`).join("");
-    // relief images: the land through the palette; the sea (blue over red in the dark images) painted with the sea colour
-    let h = `<defs><filter id="rlf" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceGraphic" result="land">${ch}</feComponentTransfer>`
-      + `<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -20 0 20 0 -1.2" result="m"/><feFlood flood-color="${hex(pal.sea)}"/><feComposite in2="m" operator="in" result="sea"/>`
-      + `<feMerge><feMergeNode in="land"/><feMergeNode in="sea"/></feMerge></filter><pattern id="hat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${s})"><path d="M0 0V14" stroke="#000" stroke-opacity=".35" stroke-width="6"/></pattern></defs>`;
-    h += `<rect x="${vb.x - 1e4}" y="${vb.y - 1e4}" width="${vb.w + 2e4}" height="${vb.h + 2e4}" fill="${hex(pal.sea)}"/>`;
-    if (P.lay.r) {
-      const lo = T.relief.lo; h += `<g filter="url(#rlf)"><image href="/maps/${T.id}/rilievo.webp" x="${lo.x / 100}" y="${-lo.y / 100}" width="${lo.w / 100}" height="${lo.h / 100}" preserveAspectRatio="none"/>`;
-      const hi = T.relief.hi; if (hi && s <= 4) { const u = hi.ch * hi.res / 100, X0 = hi.x0 / 100, Y0 = -hi.y1 / 100;
-        for (const [r, c, w, hh] of hi.tiles) { const x = X0 + c * u, y = Y0 + r * u, Wt = w * hi.res / 100, Ht = hh * hi.res / 100;
-          if (x > vb.x + vb.w || x + Wt < vb.x || y > vb.y + vb.h || y + Ht < vb.y) continue;
-          h += `<image href="/maps/${T.id}/ril/r${r}c${c}.webp" x="${x}" y="${y}" width="${Wt}" height="${Ht}" preserveAspectRatio="none"/>`; } }
-      h += "</g>";
-      if (S.live) h += `<image href="${S.live.url}" x="${S.live.v.x}" y="${S.live.v.y}" width="${S.live.v.w}" height="${S.live.v.h}" preserveAspectRatio="none"/>`;
-    } else h += `<path d="${S.land}" fill="${hex(pal.lo)}" stroke="${pal.light ? "#8d939c" : "#454952"}" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
-    if (P.lay.b) h += `<path d="${S.bd}" fill="none" stroke="${pal.light ? "#5f646d" : "#868b95"}" stroke-width="1.2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
-    if (P.lay.g) h += grid(vb, s, pal.light);
+    const s = vb.w / W, light = P.base.bg === "topo" || P.base.bg === "dcs" || (P.base.bg === "rel" && (P.lk.dark ?? 0) < 0.5);
+    let h = `<defs><pattern id="hat" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45) scale(${s})"><path d="M0 0V14" stroke="#000" stroke-opacity=".35" stroke-width="6"/></pattern></defs>`;
+    if (P.base.grid) h += grid(vb, s, light);
     const out = `M${vb.x - 1e4} ${vb.y - 1e4}h${vb.w + 2e4}v${vb.h + 2e4}h${-(vb.w + 2e4)}Z M${FULL.x} ${FULL.y}v${FULL.h}h${FULL.w}v${-FULL.h}Z`;
     h += `<path d="${out}" fill="#07080a" fill-opacity=".72" fill-rule="evenodd"/><path d="${out}" fill="url(#hat)" fill-rule="evenodd"/>`;
     h += `<rect x="${FULL.x}" y="${FULL.y}" width="${FULL.w}" height="${FULL.h}" fill="none" stroke="#f3b223" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
     h += `<text x="${FULL.x + FULL.w / 2}" y="${FULL.y + FULL.h + 16 * s}" text-anchor="middle" font-size="${11 * s}" font-weight="700" fill="#f3b223" font-family="Chakra Petch,sans-serif" letter-spacing=".08em">${L.edge}</text>`;
-    if (P.lay.a && !noAp) for (const [n, x, y] of geo.ap) h += `<g transform="translate(${y / 100} ${-x / 100}) scale(${s})"><title>${esc(n)}</title><circle r="5" fill="#141518" stroke="#c9ced6" stroke-width="1.5"/><path d="M-3 0H3M0-3V3" stroke="#c9ced6" stroke-width="1.2"/>${vb.w < 3200 ? `<text x="8" y="4" font-size="11" fill="#c9ced6" font-family="Saira,sans-serif" paint-order="stroke" stroke="#13243a" stroke-width="3">${esc(n)}</text>` : ""}</g>`;
+    if (P.lay.a && !noAp) for (const [n, x, y] of geo.ap) h += `<g data-ap="${esc(n)}" transform="translate(${y / 100} ${-x / 100}) scale(${s})"><title>${esc(n)}</title><circle r="5" fill="#141518" stroke="#c9ced6" stroke-width="1.5"/><path d="M-3 0H3M0-3V3" stroke="#c9ced6" stroke-width="1.2"/>${vb.w < 3200 ? `<text x="8" y="4" font-size="11" fill="#c9ced6" font-family="Saira,sans-serif" paint-order="stroke" stroke="#13243a" stroke-width="3">${esc(n)}</text>` : ""}</g>`;
     for (const p of P.points) {
       if (P.hide[p.state]) continue;
       const [x, y] = px(p.lat, p.lon), on = P.selected === p.id;
@@ -152,7 +171,51 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     const nm = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100].find((v) => v * 18.52 / s > 70) ?? 100, Lb = nm * 18.52, x0 = vb.x + vb.w - Lb - 58 * s, y0 = vb.y + vb.h - 14 * s;
     h += `<g><rect x="${x0 - 6 * s}" y="${y0 - 16 * s}" width="${Lb + 12 * s}" height="${24 * s}" fill="#0a0b0d" fill-opacity=".85"/><path d="M${x0} ${y0 - 4 * s}V${y0}H${x0 + Lb}V${y0 - 4 * s}" fill="none" stroke="#eceef1" stroke-width="1.5" vector-effect="non-scaling-stroke"/><text x="${x0 + Lb / 2}" y="${y0 - 6 * s}" text-anchor="middle" font-size="${10.5 * s}" fill="#eceef1" font-family="Chakra Petch,sans-serif">${nm} NM</text></g>`;
     el.innerHTML = h;
-    scheduleLive();
+    S.busy = taken(el); paint();
+  }
+  const view = (): View => { const vb = st.current.vb, W = svg.current!.clientWidth; return { e: vb.x * 100, n: -vb.y * 100, m: (vb.w / W) * 100, W, H: svg.current!.clientHeight }; };
+  const edgeOf = (v: View): [number, number, number, number] => [Math.max(0, screenX(v, T.bounds.w)), Math.max(0, screenY(v, T.bounds.n)), Math.min(v.W, screenX(v, T.bounds.e)), Math.min(v.H, screenY(v, T.bounds.s))];
+  /** Space on screen taken by the buttons, the airfields and the elements: the chart's labels stay clear of it. */
+  function taken(el: SVGSVGElement) {
+    const o = el.getBoundingClientRect(), list: [number, number, number, number][] = [];
+    const add = (x: Element, big = false) => { const r = x.getBoundingClientRect(); if (r.width && (big || (r.width < 190 && r.height < 90)) && r.right > o.left && r.left < o.right && r.bottom > o.top && r.top < o.bottom) { list.push([r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]); return true; } return false; };
+    for (const g of el.querySelectorAll("[data-ap],[data-id]")) if (!add(g)) for (const t of g.querySelectorAll("text")) add(t);
+    for (const b of box.current?.querySelectorAll(".imaplay > *, .imapctl, .imapro, .imapscale") ?? []) add(b, true);
+    return list;
+  }
+  /** The canvas: background and chart layers. */
+  function paint() {
+    const c = cv.current, el = svg.current; if (!c || !el || !el.clientWidth) return;
+    const S = st.current, P = props.current, B: Base = P.base, v = view(), dpr = Math.min(2, devicePixelRatio || 1);
+    const w = Math.round(v.W * dpr), hh = Math.round(v.H * dpr); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
+    if (S.theatre !== T.id) { for (const l of S.tiles.values()) l.stop(); S.tiles.clear(); S.theatre = T.id; }
+    const g = c.getContext("2d")!, edge = edgeOf(v);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; g.fillStyle = "#121417"; g.fillRect(0, 0, v.W, v.H);
+    const layer = (k: Source) => { let l = S.tiles.get(k); if (!l) S.tiles.set(k, (l = new TileLayer(k, T, () => { cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(paint); }, S.coast))); return l; };
+    if (edge[2] > edge[0] && edge[3] > edge[1]) {
+      g.save(); g.beginPath(); g.rect(edge[0], edge[1], edge[2] - edge[0], edge[3] - edge[1]); g.clip();
+      layer(B.bg).draw(g, v, dpr, B.op, P.lk); if (B.city.on) layer("city").draw(g, v, dpr, B.city.op);
+      g.restore();
+    }
+    const a = P.hit?.t === "ap" ? geo?.ap.find((x) => x[0] === (P.hit as { dcs: string }).dcs) : null;
+    if (a) { g.beginPath(); g.arc(screenX(v, a[2]), screenY(v, a[1]), 14, 0, 7); g.lineWidth = 2.5; g.strokeStyle = "#fff"; g.stroke(); }
+    drawChart(g, { v, base: B, chart: P.chart, airspaces: P.air, sel: P.hit, edge, busy: S.busy, font: getComputedStyle(el).fontFamily });
+  }
+  /** A click on the chart layers or on an airfield. True if something was there. */
+  function clickChart(X: number, Y: number, ap: string | undefined, touch: boolean, look = false): boolean {
+    const P = props.current; if (P.onPick || P.crosshair) return false;
+    const found = findChart({ v: view(), base: P.base, chart: P.chart, airspaces: P.air, sel: P.hit, edge: edgeOf(view()) }, X, Y, touch ? 1.7 : 1);
+    if (look) return found.some((h) => h.t !== "as");
+    if (ap && !noChart(T, { now: P.base.now })) loadChart(T, P.base.now).then((d) => { const h: Hit = { t: "ap", n: d.ap[ap] || ap, dcs: ap }; setHits([h, ...found]); setHit(h); }).catch(() => setFailed(true));
+    else { setHits(found); setHit(found[0] ?? null); }
+    return !!ap || found.length > 0;
+  }
+  /** From the card to another point or airway: its layer is turned on, the map moves if it is out of sight. */
+  function goTo(h: Hit, keep?: boolean) {
+    const P = props.current, p = (h.t === "wp" || h.t === "tp") && P.chart ? ptOf(P.chart, h.n) : null;
+    if (h.t !== "ap" && !P.base[h.t].on) putLook({ ...P.lk, base: { ...P.lk.base, [h.t]: { ...P.lk.base?.[h.t], on: true } } });
+    if (p) { const v = view(), X = screenX(v, p[0]), Y = screenY(v, p[1]), vb = st.current.vb; if (X < 20 || Y < 20 || X > v.W - 20 || Y > v.H - 20) st.current.vb = { ...vb, x: p[0] / 100 - vb.w / 2, y: -p[1] / 100 - vb.h / 2 }; }
+    if (!keep) setHits([]); setHit(h);
   }
   function grid(vb: VB, s: number, light = false) {
     const gl = light ? 'stroke="#000" stroke-opacity=".1"' : 'stroke="#fff" stroke-opacity=".07"', gt = light ? "#4b5059" : "#7f8590";
@@ -166,51 +229,6 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
     for (let la = Math.ceil(A0 / stp) * stp; la <= A1; la += stp) { let d = ""; for (let lo = O0; lo <= O1 + 1e-9; lo += ds) { const [x, y] = px(la, lo); d += (d ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1); }
       const [, ty] = px(la, ll(vb.x, vb.y)[1]); g += `<path d="${d}" fill="none" ${gl} vector-effect="non-scaling-stroke"/><text x="${vb.x + 6 * s}" y="${ty - 3 * s}" font-size="${10 * s}" fill="${gt}" font-family="Chakra Petch,sans-serif">${lab(la, true)}</text>`; }
     return g;
-  }
-
-  // ---------- live relief: real elevations for the current view ----------
-  function demTile(z: number, x: number, y: number) {
-    const S = st.current, k = `${z}/${x}/${y}`;
-    let p = S.tiles.get(k);
-    if (!p) {
-      p = new Promise((res) => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(im, 0, 0);
-        const d = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536); for (let i = 0; i < 65536; i++) e[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; res(e); }; im.onerror = () => res(null); im.src = `/api/map/dem/${k}`; });
-      S.tiles.set(k, p); if (S.tiles.size > 600) S.tiles.delete(S.tiles.keys().next().value!);
-    }
-    return p;
-  }
-  function scheduleLive() { const S = st.current, el = svg.current; clearTimeout(S.timer); if (!el || !props.current.lay.r || S.vb.w * 100 / el.clientWidth > (T.relief.hi ? 300 : 520)) return; S.timer = setTimeout(renderLive, 220); }
-  async function renderLive() {
-    const S = st.current, el = svg.current; if (!el) return;
-    const seq = ++S.seq, v = { ...S.vb }, dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(el.clientWidth * dpr), H = Math.round(el.clientHeight * dpr), mpp = v.w * 100 / W;
-    const G = 16, gw = Math.ceil(W / G) + 1, gh = Math.ceil(H / G) + 1, FX = new Float64Array(gw * gh), FY = new Float64Array(gw * gh);
-    const [lac] = ll(v.x + v.w / 2, v.y + v.h / 2), z = Math.max(5, Math.min(13, Math.ceil(Math.log2(156543.03 * Math.cos(lac * R) / mpp)))), n = 2 ** z * 256;
-    let x0 = 1e12, x1 = -1e12, y0 = 1e12, y1 = -1e12;
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const [la, lo] = ll(v.x + Math.min(i * G, W) * v.w / W, v.y + Math.min(j * G, H) * v.h / H), r = la * R;
-      const fx = (lo + 180) / 360 * n, fy = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n, k = j * gw + i; FX[k] = fx; FY[k] = fy;
-      x0 = Math.min(x0, fx); x1 = Math.max(x1, fx); y0 = Math.min(y0, fy); y1 = Math.max(y1, fy); }
-    const tx0 = Math.floor(x0 / 256), tx1 = Math.floor(x1 / 256), ty0 = Math.floor(y0 / 256), ty1 = Math.floor(y1 / 256), TW = tx1 - tx0 + 1;
-    if (TW * (ty1 - ty0 + 1) > 120) return;
-    const list: Promise<Float32Array | null>[] = []; for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) list.push(demTile(z, tx, ty));
-    const TL = await Promise.all(list); if (seq !== S.seq) return;
-    const at = (X: number, Y: number) => { const t = TL[(Math.floor(Y / 256) - ty0) * TW + Math.floor(X / 256) - tx0]; return t ? t[(Y & 255) * 256 + (X & 255)] : 0; };
-    const E = new Float32Array(W * H);
-    for (let y = 0; y < H; y++) { const gj = Math.min(gh - 2, Math.floor(y / G)), by = (y - gj * G) / G;
-      for (let x = 0; x < W; x++) { const gi = Math.min(gw - 2, Math.floor(x / G)), bx = (x - gi * G) / G, k = gj * gw + gi;
-        let fx = (FX[k] * (1 - bx) + FX[k + 1] * bx) * (1 - by) + (FX[k + gw] * (1 - bx) + FX[k + gw + 1] * bx) * by - 0.5;
-        let fy = (FY[k] * (1 - bx) + FY[k + 1] * bx) * (1 - by) + (FY[k + gw] * (1 - bx) + FY[k + gw + 1] * bx) * by - 0.5;
-        const ix = Math.floor(fx), iy = Math.floor(fy); fx -= ix; fy -= iy;
-        E[y * W + x] = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy; } }
-    const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d")!, img = g.createImageData(W, H), d = img.data;
-    const pal = palette(props.current.look), [l0r, l0g, l0b] = pal.lo, [h0r, h0g, h0b] = pal.hi, [sr, sg, sb] = pal.sea;
-    const alt = 40 * R, az = 315 * R, sa = Math.sin(alt), ca = Math.cos(alt), ex = Math.max(1.1, Math.min(2.4, mpp / 45)), L4 = Math.log1p(4000);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, e = E[i], o = i * 4; d[o + 3] = 255;
-      if (e <= 0.5) { const t = 1 - 0.12 * Math.min(1, -e / 120); d[o] = sr * t; d[o + 1] = sg * t; d[o + 2] = sb * t; continue; }
-      const gx = (E[y * W + Math.min(W - 1, x + 1)] - E[y * W + Math.max(0, x - 1)]) / (2 * mpp), gy = (E[Math.max(0, y - 1) * W + x] - E[Math.min(H - 1, y + 1) * W + x]) / (2 * mpp);
-      const sl = Math.atan(ex * Math.hypot(gx, gy)), as = Math.atan2(-gx, gy), hs = Math.max(0, Math.min(1, sa * Math.cos(sl) + ca * Math.sin(sl) * Math.cos(az - as)));
-      const hh = Math.min(1, Math.log1p(e) / L4), f = 1 + (hs - sa) * (pal.light ? 0.6 : 1.5); d[o] = (l0r + (h0r - l0r) * hh) * f; d[o + 1] = (l0g + (h0g - l0g) * hh) * f; d[o + 2] = (l0b + (h0b - l0b) * hh) * f; }
-    g.putImageData(img, 0, 0);
-    c.toBlob((b) => { if (!b || seq !== S.seq) return; if (S.live) URL.revokeObjectURL(S.live.url); S.live = { url: URL.createObjectURL(b), v }; draw(); clearTimeout(S.timer); }, "image/jpeg", 0.9);
   }
 
   // ---------- interaction ----------
@@ -253,6 +271,7 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
       const [x, y] = toSvg(e), [la, lo] = ll(x, y), P = props.current;
       P.onHover?.([la, lo]);
       readout(la, lo);
+      if (!dr && e.pointerType === "mouse") { const q = el.getBoundingClientRect(); el.style.cursor = !P.ms.mode && P.clickChart(e.clientX - q.left, e.clientY - q.top, undefined, false, true) ? "pointer" : ""; }
       if (!dr) { if (P.ms.mode === "ab" && P.ms.a && !P.ms.done) setMs((q) => ({ ...q, b: [la, lo] })); return; }
       const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) dr.mv = true;
@@ -274,20 +293,22 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
       if (dr && !dr.mv && !dr.m && P.onHit) { const [x, y] = toSvg(e), [la, lo] = ll(x, y), t = dr.t;
         if (P.onHit(la, lo, { id: t.closest?.("[data-id]")?.getAttribute("data-id") ?? undefined, ap: t.closest?.("[data-ap]")?.getAttribute("data-ap") ?? undefined })) { dr = null; return; } }
       if (dr && !dr.mv && !dr.m) { const g = dr.t.closest?.("[data-id]");
-        if (g && P.onSelect && !P.crosshair) P.onSelect(g.getAttribute("data-id"));
+        const q = el.getBoundingClientRect();
+        if (g && P.onSelect && !P.crosshair) { setHit(null); P.onSelect(g.getAttribute("data-id")); }
+        else if (P.clickChart(e.clientX - q.left, e.clientY - q.top, dr.t.closest?.("[data-ap]")?.getAttribute("data-ap") ?? undefined, e.pointerType === "touch")) P.onSelect?.(null);
         else if (P.onPick) { const [x, y] = toSvg(e), [la, lo] = ll(x, y); if (insideMap(T, la, lo)) P.onPick(la, lo); }
         else P.onSelect?.(null); }
       dr = null;
     };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMs((q) => ({ ...q, a: null, b: null, done: false })); };
-    window.addEventListener("keydown", key);
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && props.current.hit) { e.stopImmediatePropagation(); setHit(null); return; } if (e.key === "Escape") setMs((q) => ({ ...q, a: null, b: null, done: false })); };
+    window.addEventListener("keydown", key, true);
     const ctx = (e: MouseEvent) => { const P = props.current; if (!P.onContext) return; e.preventDefault(); const [x, y] = toSvg(e), [la, lo] = ll(x, y), t = e.target as Element, r = el.getBoundingClientRect();
       P.onContext(la, lo, e.clientX - r.left, e.clientY - r.top, { id: t.closest?.("[data-id]")?.getAttribute("data-id") ?? undefined, ap: t.closest?.("[data-ap]")?.getAttribute("data-ap") ?? undefined }); };
     el.addEventListener("contextmenu", ctx);
     const leave = () => props.current.onHover?.(null);
     el.addEventListener("pointerleave", leave);
     el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
-    return () => { el.removeEventListener("pointercancel", up); clearTimeout(hold); el.removeEventListener("contextmenu", ctx); window.removeEventListener("keydown", key); obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointerleave", leave); };
+    return () => { el.removeEventListener("pointercancel", up); clearTimeout(hold); el.removeEventListener("contextmenu", ctx); window.removeEventListener("keydown", key, true); obs.disconnect(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointerleave", leave); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo]);
   function zoom(f: number, cx?: number, cy?: number) {
@@ -310,13 +331,12 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
   return (
     <div className={`imap${big && !outer ? " big" : ""}`}>
       {big && !outer && <div className="imapveil" onClick={() => setBig(false)} />}
-      <div className={`imapbox${onPick || crosshair || ms.mode ? " pick" : ""}${tall ? " tall" : ""}`}>
+      <div ref={box} className={`imapbox${onPick || crosshair || ms.mode ? " pick" : ""}${tall ? " tall" : ""}`}>
+        <canvas ref={cv} aria-hidden />
         <svg ref={svg} role="img" aria-label={L.map} />
         <div className="imaplay">
-          <span className="seg"><button type="button" className={chip(!lay.r)} onClick={() => setLay({ ...lay, r: false })}>{L.simple}</button><button type="button" className={chip(lay.r)} onClick={() => setLay({ ...lay, r: true })}>{L.relief}</button></span>
-          {!noAp && <button type="button" className={chip(lay.a)} onClick={() => setLay({ ...lay, a: !lay.a })}>✈ {L.ap}</button>}
-          <button type="button" className={chip(lay.b)} onClick={() => setLay({ ...lay, b: !lay.b })}>{L.bd}</button>
-          <button type="button" className={chip(lay.g)} onClick={() => setLay({ ...lay, g: !lay.g })}>{L.grid}</button>
+          {!onLook && <button type="button" className={chip(menu)} aria-expanded={menu} onClick={() => setMenu(!menu)} data-guide="intel-map/base">{BASE_TX[lang].map} ▾</button>}
+          {!noAp && <button type="button" className={chip(lay.a)} onClick={() => setLay({ a: !lay.a })}>✈ {L.ap}</button>}
           {chips}
           {measure && <span className="seg imeas" data-guide="intel-map/measure"><button type="button" className={chip(!!ms.mode)} onClick={() => setMs((q) => ({ ...q, mode: q.mode ? "" : "ab", a: null, b: null }))} title={L.meas}>📏 {L.meas}</button>
             {ms.mode && <>{(["ab", "drag", "fixed"] as const).map((k) => <button type="button" key={k} className={chip(ms.mode === k)} onClick={() => setMs((q) => ({ ...q, mode: k, a: null, b: null, done: false }))}>{L.mm[k]}</button>)}
@@ -330,10 +350,13 @@ export function IntelMap({ theatre: T, points, selected, onSelect, onPick, pickA
           {expand && <button type="button" aria-label={big ? L.small : L.big} title={big ? L.small : L.big} onClick={() => setBig(!big)}>{big ? "✕" : "⛶"}</button>}
         </div>
         {big && !outer && <button type="button" className="btn s o imapsmall" onClick={() => setBig(false)}>{L.small}</button>}
+        {!onLook && menu && <MapMenu T={T} lang={lang} look={lk} onLook={putLook} />}
+        {hit && (hit.t === "as" || chart) && <ChartCard chart={chart} hit={hit} hits={hits} go={goTo} close={() => { setHit(null); setHits([]); }} lang={lang} hl={base.hl} setHl={(v) => putLook({ ...lk, base: { ...lk.base, hl: v } })} />}
         {under}{onPick && <div className="imappick">{L.pick}</div>}
         {ms.mode && <div className="imappick">{L.mh[ms.mode]}</div>}
         <div className="imapro" ref={ro}>{touch ? L.moveT : L.move}</div>
       </div>
+      <p className="imapft">{BASE_TX[lang].foot[base.bg]}{pastOf(T) && !base.now ? ` · ${pastOf(T)}` : ""}. {BASE_TX[lang].sim}{failed && <span className="warn" role="status"> {BASE_TX[lang].err}</span>}</p>
       {!noLeg && <div className="imapleg">
         <span><Diamond color="#e5202e" state="active" />{L.lCoord}</span>
         <span><Diamond color="#e5202e" approx state="active" />{L.lApprox}</span>

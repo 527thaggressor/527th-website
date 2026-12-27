@@ -3,25 +3,22 @@
 
   python3 scripts/maps/build_theatre.py <id|all> --data <dir>
 
-<dir> holds the downloaded sources (nothing is fetched from here except elevation tiles):
+<dir> holds the downloaded sources (nothing is fetched from here):
   ne/ne_10m_land.geojson, ne/ne_10m_minor_islands.geojson, ne/ne_10m_admin_0_boundary_lines_land.geojson
       Natural Earth 10m (public domain), github.com/nvkelso/natural-earth-vector/geojson
   pydcs/  a clone of github.com/pydcs/dcs (airports: names, DCS positions, runway headings)
   oly/frontend/server/databases/airbases/*.json  DCS Olympus (GPLv3): ICAO and runway lengths
   runways.csv, airports.csv  OurAirports (public domain): real runway ends
-Elevation: AWS Terrain Tiles (Terrarium, public data) for the relief image, cached in <dir>/dem.
 
 Writes public/maps/<id>/geo.json (coast, borders, airfields in map units of 100 m), airfields.json
-({name: {icao, rw: [[lat1, lon1, lat2, lon2, length_ft, width_ft]]}}) and rilievo.webp (500 m/px,
-the same shading as the live relief in components/ops/IntelMap.tsx), and prints the THEATRES entry
-for lib/dcs-maps.ts. Navaids come apart, from the game's beacons.lua: scripts/maps/navaids.mjs.
+({name: {icao, rw: [[lat1, lon1, lat2, lon2, length_ft, width_ft]]}}), and prints the THEATRES entry for lib/dcs-maps.ts.
+Navaids come apart, from the game's beacons.lua: scripts/maps/navaids.mjs. The background (relief and the
+other maps) is drawn in the browser from public tiles: lib/map-tiles.ts.
 """
-import csv, io, json, math, os, re, sys, urllib.request
-from concurrent.futures import ThreadPoolExecutor
+import csv, json, math, os, re, sys
 
 import numpy as np
 import shapely
-from PIL import Image
 from shapely.geometry import shape, box, mapping, Polygon, MultiPolygon, LineString, MultiLineString
 from shapely.ops import transform
 import warnings; warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -73,7 +70,6 @@ OBJECTS = {
 }
 CELL_SLACK = 5000    # a cell edge only up to this far past the edge we have: the cell rounding, not map
 MARGIN = 150000      # drawing around the DCS map, metres
-RES = 500            # relief image, metres per pixel
 
 # --- Transverse Mercator (WGS84), the same as lib/dcs-maps.ts ---
 A, F = 6378137.0, 1 / 298.257223563
@@ -196,13 +192,7 @@ def geo(c, B, d):
             if isinstance(ln, LineString):
                 s = ring(ln.coords)
                 if " " in s: bd.append(s)
-    lakes = []
-    for g in load("ne_10m_lakes"):
-        for pg in (g.geoms if hasattr(g, "geoms") else [g]):
-            if isinstance(pg, Polygon) and pg.area > 2e7:
-                s = ring(pg.exterior.coords)
-                if s.count(" ") >= 3: lakes.append(s)
-    return ";".join(land), ";".join(bd), ";".join(lakes)
+    return ";".join(land), ";".join(bd)
 
 # --- airfields: real runway ends from OurAirports, else drawn from the DCS heading and length ---
 def runways(d):
@@ -243,80 +233,24 @@ def airfields(c, d, B, rwdb):
         ap.append([a["name"], round(a["x"]), round(a["y"])])
     return out, ap
 
-# --- relief image: Terrarium tiles, the same shading as the live relief ---
-def tile(d, z, x, y):
-    p = os.path.join(d, "dem", str(z), str(x), f"{y}.png")
-    if not os.path.exists(p):
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        try:
-            with urllib.request.urlopen(f"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png", timeout=60) as r: open(p, "wb").write(r.read())
-        except Exception:
-            return None
-    a = np.asarray(Image.open(p).convert("RGB"), dtype=np.float32)
-    return a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+# --- degrees around the drawing, for the grid ---
+def degrees(c, B):
+    Y, X = np.meshgrid(np.linspace(B["w"] - MARGIN, B["e"] + MARGIN, 60), np.linspace(B["s"] - MARGIN, B["n"] + MARGIN, 60))
+    lat, lon = from_dcs(c["tm"], X, Y)
+    return dict(lon=[math.floor(float(lon.min())) - 1, math.ceil(float(lon.max())) + 1], lat=[math.floor(float(lat.min())) - 1, math.ceil(float(lat.max())) + 1])
 
-def relief(tid, c, B, d, land="", lakes=""):
-    tm = c["tm"]; x0, y1 = B["w"] - MARGIN, B["n"] + MARGIN
-    W, H = round((B["e"] - B["w"] + 2 * MARGIN) / RES), round((B["n"] - B["s"] + 2 * MARGIN) / RES)
-    Y, X = np.meshgrid(x0 + (np.arange(W) + 0.5) * RES, y1 - (np.arange(H) + 0.5) * RES)   # Y east, X north
-    lat, lon = from_dcs(tm, X, Y)
-    latc = float(np.clip(lat, -85, 85).mean())
-    z = max(5, min(10, math.ceil(math.log2(156543.03 * math.cos(math.radians(latc)) / RES))))
-    n = 2 ** z * 256
-    fx = (lon + 180) / 360 * n; r = np.radians(np.clip(lat, -85, 85)); fy = (1 - np.log(np.tan(r) + 1 / np.cos(r)) / math.pi) / 2 * n
-    fx = np.mod(fx, n)
-    tx0, tx1, ty0, ty1 = int(fx.min() // 256), int(fx.max() // 256), int(fy.min() // 256), int(fy.max() // 256)
-    keys = [(tx, ty) for ty in range(ty0, ty1 + 1) for tx in range(tx0, tx1 + 1)]
-    with ThreadPoolExecutor(16) as ex: tiles = dict(zip(keys, ex.map(lambda k: tile(d, z, k[0], k[1]), keys)))
-    mosaic = np.zeros(((ty1 - ty0 + 1) * 256, (tx1 - tx0 + 1) * 256), np.float32)
-    for (tx, ty), t in tiles.items():
-        if t is not None: mosaic[(ty - ty0) * 256:(ty - ty0 + 1) * 256, (tx - tx0) * 256:(tx - tx0 + 1) * 256] = t
-    gx, gy = fx - tx0 * 256 - 0.5, fy - ty0 * 256 - 0.5
-    ix, iy = np.clip(np.floor(gx).astype(int), 0, mosaic.shape[1] - 2), np.clip(np.floor(gy).astype(int), 0, mosaic.shape[0] - 2)
-    ax, ay = np.clip(gx - ix, 0, 1), np.clip(gy - iy, 0, 1)
-    E = (mosaic[iy, ix] * (1 - ax) + mosaic[iy, ix + 1] * ax) * (1 - ay) + (mosaic[iy + 1, ix] * (1 - ax) + mosaic[iy + 1, ix + 1] * ax) * ay
-    mpp = RES; R = math.pi / 180
-    alt, az = 40 * R, 315 * R; sa, ca = math.sin(alt), math.cos(alt); exg = max(1.1, min(2.4, mpp / 45)); L4 = math.log1p(4000)
-    gxe = (np.roll(E, -1, 1) - np.roll(E, 1, 1)) / (2 * mpp); gye = (np.roll(E, 1, 0) - np.roll(E, -1, 0)) / (2 * mpp)
-    sl = np.arctan(exg * np.hypot(gxe, gye)); asp = np.arctan2(-gxe, gye)
-    hs = np.clip(sa * np.cos(sl) + ca * np.sin(sl) * np.cos(az - asp), 0, 1)
-    hh = np.minimum(1, np.log1p(np.maximum(E, 0)) / L4); f = 1 + (hs - sa) * 1.5
-    rgb = np.stack([(37 + 25 * hh) * f, (39 + 26 * hh) * f, (44 + 28 * hh) * f], -1)
-    t = np.minimum(1, -np.minimum(E, 0) / 120)[..., None]
-    sea = np.concatenate([19 - 5 * t, 36 - 9 * t, 58 - 13 * t], -1)
-    # Land below sea level (Dutch polders, the Dead Sea shore) stays land: Natural Earth says where land is.
-    from PIL import ImageDraw
-    def raster(rings):   # map units (100 m): x east, y = -north; holes by even-odd
-        m = np.zeros((H, W), bool)
-        for r in (r for r in rings.split(";") if r):
-            pts = [((u * 100 - x0) / RES, (v * 100 + y1) / RES) for u, v in (tuple(map(float, p.split(","))) for p in r.split(" "))]
-            c0, c1 = max(0, int(min(p[0] for p in pts))), min(W, int(max(p[0] for p in pts)) + 2)
-            r0, r1 = max(0, int(min(p[1] for p in pts))), min(H, int(max(p[1] for p in pts)) + 2)
-            if c1 <= c0 or r1 <= r0: continue
-            one = Image.new("1", (c1 - c0, r1 - r0), 0); ImageDraw.Draw(one).polygon([(x - c0, y - r0) for x, y in pts], fill=1)
-            m[r0:r1, c0:c1] ^= np.asarray(one, bool)
-        return m
-    m, lk = raster(land), raster(lakes)
-    sea_px = ((E <= 0.5) & ~m) | lk   # big lakes (Caspian, Dead Sea, Tahoe…) are water at any height
-    img = np.where(sea_px[..., None], sea, rgb)
-    os.makedirs(os.path.join(ROOT, "public/maps", tid), exist_ok=True)
-    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(os.path.join(ROOT, "public/maps", tid, "rilievo.webp"), quality=78, method=6)
-    lo = dict(x=x0, y=y1, w=W * RES, h=H * RES)
-    return lo, dict(lon=[math.floor(float(lon.min())) - 1, math.ceil(float(lon.max())) + 1], lat=[math.floor(float(lat.min())) - 1, math.ceil(float(lat.max())) + 1])
-
-def build(tid, d, rwdb, with_relief=True):
+def build(tid, d, rwdb):
     c = THEATRES[tid]; B = bounds_of(tid, c, d)
     out = os.path.join(ROOT, "public/maps", tid); os.makedirs(out, exist_ok=True)
-    land, bd, lakes = geo(c, B, d)
+    land, bd = geo(c, B, d)
     af, ap = airfields(c, d, B, rwdb)
     json.dump(dict(land=land, bd=bd, ap=ap, B=B), open(os.path.join(out, "geo.json"), "w"), separators=(",", ":"))
     json.dump(af, open(os.path.join(out, "airfields.json"), "w"), separators=(",", ":"), ensure_ascii=False)
-    lo, dem = relief(tid, c, B, d, land, lakes) if with_relief else (None, None)
-    entry = dict(id=tid, names=c["names"], tm=dict(cm=c["tm"][0], fe=c["tm"][1], fn=c["tm"][2]), bounds=B, relief=dict(lo=lo, hi=None), dem=dem)
+    entry = dict(id=tid, names=c["names"], tm=dict(cm=c["tm"][0], fe=c["tm"][1], fn=c["tm"][2]), bounds=B, dem=degrees(c, B))
     print(json.dumps(entry, ensure_ascii=False))
     print(f"  {tid}: {len(ap)} airfields ({sum(1 for v in af.values() if v['rw'])} with runways), land {len(land) // 1024} KB", file=sys.stderr)
 
 if __name__ == "__main__":
     args = sys.argv[1:]; d = args[args.index("--data") + 1]; ids = [a for a in args if a in THEATRES or a == "all"]
     rwdb = runways(d)
-    for tid in (list(THEATRES) if ids == ["all"] else ids): build(tid, d, rwdb, "--no-relief" not in args)
+    for tid in (list(THEATRES) if ids == ["all"] else ids): build(tid, d, rwdb)

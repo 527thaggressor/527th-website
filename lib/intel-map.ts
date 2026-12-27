@@ -70,7 +70,17 @@ export type ElType = MEl["t"];
 export type MapStyle = "grey" | "sand" | "green";
 export type MapView = { op: number; size: number; apNames: "icao" | "dcs" | "none"; labels: boolean; style?: MapStyle; dark?: number; fleet?: number; colors?: "own" | "std";
   /** 19/12: the boxes of support assets and fleets show all their details (off: only the name; the rest when the mouse is over it). */
-  details?: boolean };
+  details?: boolean;
+  /** 27/12: background and chart layers, the menu «Mappa». */
+  base?: MapBase };
+/** The menu «Mappa» (Tommy 26-27/12/2026): one background at a time, and the chart layers over it. What is missing has
+ *  its default (baseOf). now: today's airspace on the theatres set in the past (Germany 1985, Normandy and the Channel 1944). */
+export type MapBg = "rel" | "dcs" | "topo" | "sat";
+export type ChartLayer = "city" | "as" | "aw" | "wp" | "tp";
+export type LayerSet = { on?: boolean; lab?: boolean; op?: number };
+export type MapBase = { bg?: MapBg; op?: number; txt?: number; now?: boolean; det?: boolean; hl?: number; grid?: boolean } & Partial<Record<ChartLayer, LayerSet>>;
+export const MAP_BGS: MapBg[] = ["rel", "dcs", "topo", "sat"];
+export const CHART_LAYERS: ChartLayer[] = ["city", "as", "aw", "wp", "tp"];
 /** homes / alts (19/12): several departures and alternates, airfields by name or ships as "el:<id>". */
 export type OpMap = { on: boolean; els: MEl[]; home?: string; alt?: string; homes?: string[]; alts?: string[]; view?: MapView; fleets?: { id: string; code?: string; name?: string }[];
   /** Sections of the editor's list hidden from the pilots (Tommy 19/12): imported from the .miz, earlier days' Intel. */
@@ -85,7 +95,7 @@ export type OpMap = { on: boolean; els: MEl[]; home?: string; alt?: string; home
   /** Changes of the previous Day already answered in «Cambiamenti del Day N» (kept or dropped): not offered again. */
   seen?: string[] };
 
-export const DEFAULT_VIEW: MapView = { op: 0.9, size: 1, apNames: "icao", labels: true, style: "grey", dark: 0, fleet: 0.5, colors: "own" };
+export const DEFAULT_VIEW: MapView = { op: 0.9, size: 1, apNames: "icao", labels: true, style: "grey", dark: 0.25, fleet: 0.5, colors: "own" };
 /** Departures and alternates of a map (the older single home / alt included). */
 export const homesOf = (m: Pick<OpMap, "home" | "homes">) => m.homes ?? (m.home ? [m.home] : []);
 export const altsOf = (m: Pick<OpMap, "alt" | "alts">) => m.alts ?? (m.alt ? [m.alt] : []);
@@ -224,7 +234,21 @@ export function cleanMap(v: unknown): OpMap | undefined {
 /** A display setting from the wizard or from a pilot's browser. */
 export function cleanView(vw: Record<string, unknown>): MapView {
   return { op: num(vw.op, 0.2, 1) ?? DEFAULT_VIEW.op, size: num(vw.size, 0.5, 2) ?? DEFAULT_VIEW.size, apNames: vw.apNames === "dcs" || vw.apNames === "none" ? vw.apNames : "icao", labels: vw.labels !== false,
-    style: vw.style === "sand" || vw.style === "green" ? vw.style : "grey", dark: num(vw.dark, 0, 1) ?? 0, fleet: num(vw.fleet, 0, 3) ?? DEFAULT_VIEW.fleet, colors: vw.colors === "std" ? "std" : "own", details: vw.details !== false };
+    style: vw.style === "sand" || vw.style === "green" ? vw.style : "grey", dark: num(vw.dark, 0, 1) ?? DEFAULT_VIEW.dark, fleet: num(vw.fleet, 0, 3) ?? DEFAULT_VIEW.fleet, colors: vw.colors === "std" ? "std" : "own", details: vw.details !== false, base: cleanBase(vw.base) };
+}
+export function cleanBase(v: unknown): MapBase | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const b = v as Record<string, unknown>, bool = (x: unknown) => (typeof x === "boolean" ? x : undefined), o: MapBase = {};
+  const put = <K extends keyof MapBase>(k: K, x: MapBase[K] | undefined) => { if (x !== undefined) o[k] = x; };
+  put("bg", MAP_BGS.find((k) => k === b.bg)); put("op", num(b.op, 0.2, 1)); put("txt", num(b.txt, 0.7, 2)); put("hl", num(b.hl, 0.1, 1));
+  put("now", bool(b.now)); put("det", bool(b.det)); put("grid", bool(b.grid));
+  for (const k of CHART_LAYERS) {
+    const l = b[k] as Record<string, unknown> | undefined; if (!l || typeof l !== "object") continue;
+    const q: LayerSet = {}, op = num(l.op, 0.1, 1);
+    if (bool(l.on) !== undefined) q.on = bool(l.on); if (bool(l.lab) !== undefined) q.lab = bool(l.lab); if (op !== undefined) q.op = op;
+    if (Object.keys(q).length) o[k] = q;
+  }
+  return Object.keys(o).length ? o : undefined;
 }
 function cleanPv(v: unknown): Area["pv"] {
   if (!v || typeof v !== "object") return undefined;

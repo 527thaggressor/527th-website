@@ -13,6 +13,7 @@ export const SECTION_LABEL: Record<string, L> = {
 
 export const ACTION_LABEL: Record<string, L> = {
   "gulag-in": { it: "mandato nel Gulag", en: "sent to the Gulag" }, "gulag-out": { it: "liberato dal Gulag", en: "let out of the Gulag" }, "gulag-date": { it: "data d'ingresso corretta", en: "arrest date corrected" },
+  "chart-data": { it: "dati della mappa Intel caricati", en: "Intel map data loaded" },
   "sync-all": { it: "tutti i dati aggiornati", en: "all data refreshed" },
   "discord-refresh": { it: "ruoli aggiornati da Discord", en: "roles refreshed from Discord" },
   level: { it: "cambiato livello", en: "level changed" }, block: { it: "bloccato", en: "blocked" }, unblock: { it: "sbloccato", en: "unblocked" },

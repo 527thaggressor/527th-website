@@ -9,7 +9,11 @@ export type Backup = { version: 1; at: string; tables: Record<TableName, Record<
 export async function exportAll(): Promise<Backup> {
   const k = await db();
   const tables = {} as Backup["tables"];
-  for (const t of TABLES) tables[t] = (await k.selectFrom(t).selectAll().execute()) as Record<string, unknown>[];
+  for (const t of TABLES) {
+    // the chart data of the Intel map stays out: it is large and is loaded from its own file (lib/chart-data.ts)
+    if (t === "snapshots") tables[t] = (await k.selectFrom(t).selectAll().where("source", "not like", "chart:%").execute()) as Record<string, unknown>[];
+    else tables[t] = (await k.selectFrom(t).selectAll().execute()) as Record<string, unknown>[];
+  }
   return { version: 1, at: new Date().toISOString(), tables };
 }
 
@@ -31,7 +35,8 @@ export async function restoreAll(b: Backup): Promise<Record<string, number>> {
         counts[name] = add.length;
         continue;
       }
-      await t.deleteFrom(name).execute();
+      if (name === "snapshots") await t.deleteFrom(name).where("source", "not like", "chart:%").execute();
+      else await t.deleteFrom(name).execute();
       for (let i = 0; i < rows.length; i += 100) await t.insertInto(name).values(rows.slice(i, i + 100) as never).execute();
       counts[name] = rows.length;
     }
