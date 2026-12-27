@@ -1833,13 +1833,15 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
 .pgtree{--pcols:minmax(0,1fr) 128px 76px 76px 76px 384px;--ind:22px;display:grid;gap:8px;margin-top:12px}
 .pgtree .pthead{display:grid;grid-template-columns:var(--pcols);gap:10px;padding:0 12px;font:600 13px var(--text);color:var(--grey)}
 .pgtree .pthead .c{text-align:center}
-.pf>summary{display:grid;grid-template-columns:var(--pcols);gap:10px;align-items:center;position:relative}
+/* .pgtree davanti: Gestisci sta dentro .pubs, dove .pubs details>summary{display:flex} toglierebbe le colonne. */
+.pgtree .pf>summary{display:grid;grid-template-columns:var(--pcols);gap:10px;align-items:center;position:relative}
 .pf>summary::before{position:absolute;left:calc(var(--d)*var(--ind) + 12px)}
-.pf.top>summary{padding:8px 12px}
+.pf.top>summary{padding:8px 11px}
 .pf.top[open]>summary{margin-bottom:4px}
 .pf:not(.top)>summary{background:transparent;border:0;border-bottom:1px solid #2c2e33;border-radius:0;text-transform:none;letter-spacing:0;font:600 15px var(--text);padding:6px 12px;margin:0}
 .pf:not(.top)>summary:hover{background:var(--bg2)}
-.pf .ptfn{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;padding-left:calc(var(--d)*var(--ind) + 12px)}
+.pf .ptfn>span{flex:none}
+.pf .ptfn{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere;line-height:1.25;padding-left:calc(var(--d)*var(--ind) + 12px)}
 .pf.top>summary>.ptfn{padding-left:12px}
 .pf .ptfa{grid-column:2/4;display:flex;gap:6px;justify-content:flex-end}
 .pf:not(.top)>summary .ptfa{visibility:hidden}.pf:not(.top)>summary:hover .ptfa,.pf:not(.top)>summary:focus-within .ptfa{visibility:visible}
@@ -1889,6 +1891,7 @@ p.dsync{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 14p
   .pgtree .pthead>span:nth-child(6){display:none}
   .pf .ptfa,.ptrow .pta>.ptb{display:none!important}
   .pf>summary>.ptv{grid-column:2}.pf>summary>.ptc:not(.ptv){grid-column:3}.pf>summary>.pta{grid-column:4}
+  .pf .ptfn>.fold-n{display:none}
   .ptmenu .mo{display:block}
   .ptrow .ptag{display:none}
   .ptnew input,.ptedit input,.ptedit select{width:100%}
