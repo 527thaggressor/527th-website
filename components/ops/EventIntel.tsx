@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SquadEvent } from "@/lib/data";
 import type { Lang } from "@/lib/i18n";
-import { theatreOf, intelColor } from "@/lib/dcs-maps";
+import { theatreOf, intelColor, type Theatre } from "@/lib/dcs-maps";
 import { formatCoord } from "@/lib/coords";
 import { DEFAULT_VIEW, FCATS, altsOf, catOf, fcatOf, forFlight, beText, homesOf, isShip, type FCat, type MEl, type MapView, type OpMap, type Target, type Bull, type ThreatEl, type UnitCat } from "@/lib/intel-map";
 import { UNIT_LABEL, GROUND_CAT } from "@/lib/dcs-units";
@@ -21,6 +21,7 @@ import { useLayers, overlayFor, elColor, apAt, SHOW_ALL, type Show } from "./int
 import { anchorOf, assetLines } from "@/lib/map-draw";
 import { liveEls } from "@/lib/intel-sync";
 import { IntelSync } from "./IntelSync";
+import { BASE_TX, MapMenu, type Look } from "./MapMenu";
 
 export const MAP_TX = {
   it: {
@@ -31,7 +32,7 @@ export const MAP_TX = {
     ap: "Aeroporti", nav: "Radioaiuti", prev: "Intel dei giorni precedenti", reports: "Segnalazioni dei piloti", home: "Partenza", alt: "Alternato", be: "BE", flight: "Volo", noFlight: "Non sei in un volo.",
     prevBy: "Day {d} · da {b}", photos: "{n} foto", others: "Altri elementi", side: { blue: "Blu", red: "Rossa", all: "Tutte" } as Record<string, string>, ring: "raggio", acq: "scoperta",
     classified: "PvP: vedi solo gli elementi della tua coalizione e quelli comuni.", sizeN: { s: "Piccola", m: "Normale", l: "Grande" },
-    icons: "Dimensione icone", iconsH: "Icone", details: "Dettagli delle unità", detailsD: "Frequenze, TACAN, quota e rotta di supporto e navi. Senza spunta resta il nome; i dettagli compaiono passando sopra al segnalino.", style: "Mappa", styles: { grey: "Grigio", sand: "Sabbia", green: "Verde" }, dark: "Scurisci", fleet: "Apertura flotte", fleetD: "Distanza a cui le navi della stessa flotta si separano. A 0 restano sempre separate.",
+    icons: "Dimensione icone", iconsH: "Icone", details: "Dettagli delle unità", detailsD: "Frequenze, TACAN, quota e rotta di supporto e navi. Senza spunta resta il nome; i dettagli compaiono passando sopra al segnalino.", fleet: "Apertura flotte", fleetD: "Distanza a cui le navi della stessa flotta si separano. A 0 restano sempre separate.",
     tg: { btn: "Assegna target", of: "Target di", to: "Assegna a un volo", cancel: "Annulla", ok: "Assegna", title: "Assegna target", ask: "Vuoi assegnare {x} come target al tuo volo {f}?", yes: "Sì, assegna", off: "Togli dal mio volo", dyn: "dinamico", err: "Operazione non riuscita. Riprova." },
     colors: "Colori", colorsK: { own: "Per fazione", std: "Nemico rosso, alleato blu" }, big: "Espandi", small: "Riduci", eyeHide: "Nascondi sulla mappa", eyeShow: "Mostra sulla mappa", units: "Unità", ship: "Nave", fleetOf: "Flotta",
     fc: { target: "Obiettivi e punti", ground: "Unità di terra", farp: "FARP, JTAC e truppe", naval: "Unità navali", support: "Supporto", draw: "Disegni", intel: "Intel dei Day precedenti" } as Record<FCat, string>,
@@ -45,13 +46,17 @@ export const MAP_TX = {
     ap: "Airfields", nav: "Navaids", prev: "Intel of the earlier days", reports: "Pilot reports", home: "Departure", alt: "Alternate", be: "BE", flight: "Flight", noFlight: "You're not in a flight.",
     prevBy: "Day {d} · by {b}", photos: "{n} photos", others: "Other elements", side: { blue: "Blue", red: "Red", all: "Both" } as Record<string, string>, ring: "radius", acq: "detection",
     classified: "PvP: you see only your coalition's elements and the shared ones.", sizeN: { s: "Small", m: "Normal", l: "Large" },
-    icons: "Icon size", iconsH: "Icons", details: "Unit details", detailsD: "Frequencies, TACAN, altitude and course of support and ships. Unticked, only the name stays; the details show when the mouse is over the marker.", style: "Map", styles: { grey: "Grey", sand: "Sand", green: "Green" }, dark: "Darken", fleet: "Fleet spread", fleetD: "Distance at which the ships of a fleet split. At 0 they always stay separate.",
+    icons: "Icon size", iconsH: "Icons", details: "Unit details", detailsD: "Frequencies, TACAN, altitude and course of support and ships. Unticked, only the name stays; the details show when the mouse is over the marker.", fleet: "Fleet spread", fleetD: "Distance at which the ships of a fleet split. At 0 they always stay separate.",
     tg: { btn: "Assign target", of: "Target of", to: "Assign to a flight", cancel: "Cancel", ok: "Assign", title: "Assign target", ask: "Assign {x} as a target to your flight {f}?", yes: "Yes, assign", off: "Remove from my flight", dyn: "dynamic", err: "It didn't work. Try again." },
     colors: "Colours", colorsK: { own: "By faction", std: "Hostile red, friend blue" }, big: "Expand", small: "Reduce", eyeHide: "Hide on the map", eyeShow: "Show on the map", units: "Units", ship: "Ship", fleetOf: "Fleet",
     fc: { target: "Targets and points", ground: "Ground units", farp: "FARP, JTAC and troops", naval: "Naval units", support: "Support", draw: "Drawings", intel: "Intel of the earlier days" } as Record<FCat, string>,
     cat: { sam: "SAM", aaa: "AAA", radar: "Radar", armor: "Armour", mech: "Mechanised infantry", recon: "Reconnaissance", art: "Artillery", spa: "Self-propelled artillery", mlrs: "Rocket artillery", mortar: "Mortars", ssm: "Surface-to-surface missiles", inf: "Infantry", log: "Logistics", tacp: "JTAC", sof: "Special forces (SOF)", sf: "Special forces (SF)", seal: "SEAL", farp: "FARP" } as Record<UnitCat, string>,
   },
 };
+/** Open menu over the map: Mappa, Filtri, Visualizzazione. */
+export type MenuKey = "" | "m" | "f" | "v";
+/** The background and layers chosen, or back to those of the editor (null). */
+export const withLook = (v: MapView, l: Look | null, def: MapView): MapView => ({ ...v, style: (l ?? def).style, dark: (l ?? def).dark, base: (l ?? def).base });
 const ORDER: MEl["t"][] = ["target", "threat", "asset", "bull", "point", "hold", "line", "area", "airway", "note"];
 
 type TgtFlight = { key: string; label: string; coal: string; aircraft: string; task: string; dyn: boolean };
@@ -68,7 +73,7 @@ export function EventIntel({ ev, lang, mode = "event", reports, onMap }: { ev: S
   const [prev, setPrev] = useState<(Intel & { id: string })[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [mine, setMine] = useState(false);
-  const [menu, setMenu] = useState<"" | "f" | "v">("");
+  const [menu, setMenu] = useState<MenuKey>("");
   const [show, setShow] = useState<Show>(SHOW_ALL);
   const [showPrev, setShowPrev] = useState(true);
   const [fold, setFold] = useState<Record<string, boolean>>({});
@@ -159,8 +164,8 @@ export function EventIntel({ ev, lang, mode = "event", reports, onMap }: { ev: S
       {map.els.some((e) => e.vis !== "all") || (ev.op && ev.op.coals.length > 1 && !got?.all) ? <p className="meta" data-guide="intel-map/pvp">🔒 {L.classified}</p> : null}
       <div className="evi-grid" data-guide="intel-map/legend">
         <div className="evi-map" data-guide="intel-map/move">
-          <IntelMap theatre={T} points={points} selected={sel} onSelect={setSel} fmt={fmt} lang={lang} overlay={overlay} start={center ? { lat: center[0], lon: center[1], w: 2600 } : null} noLeg hideState noAp measure tall look={view} expand
-            big={big} onBig={setBig} {...viewMenus({ L, view, setView, show, setShow, cats, subs, menu, setMenu, fleets: map.els.some((e) => e.t === "asset" && !!e.fleet),
+          <IntelMap theatre={T} points={points} selected={sel} onSelect={setSel} fmt={fmt} lang={lang} overlay={overlay} start={center ? { lat: center[0], lon: center[1], w: 2600 } : null} noLeg hideState noAp measure tall look={view} onLook={(l) => setView(withLook(view, l, map.view ?? DEFAULT_VIEW))} expand
+            big={big} onBig={setBig} {...viewMenus({ L, T, lang, def: map.view ?? DEFAULT_VIEW, view, setView, show, setShow, cats, subs, menu, setMenu, fleets: map.els.some((e) => e.t === "asset" && !!e.fleet),
               lead: <>{got?.flight && mode === "event" ? <button type="button" className={ac(mine)} onClick={() => setMine(!mine)}>{L.mine}</button> : null}
                 {mode === "now" && <button type="button" className={ac(showPrev)} onClick={() => setShowPrev(!showPrev)}>◆ {L.reports}</button>}</>,
               foot: <><p className="mm-note">{own ? L.own : L.def}</p>{own && <button type="button" className="btn s o" onClick={() => setView(null)}>{L.reset}</button>}</> })} />
@@ -199,19 +204,22 @@ export function EventIntel({ ev, lang, mode = "event", reports, onMap }: { ev: S
 
 /** The chips "Etichette", "Filtri ▾", "Visualizzazione ▾" over the map and their menus: the same for the pilots and
  *  for the editor (Tommy 19/12), whose display settings are everyone's default. */
-export function viewMenus({ L, view, setView, show, setShow, cats, subs, menu, setMenu, fleets, lead, foot }: {
-  L: (typeof MAP_TX)["it"]; view: MapView; setView: (v: MapView) => void; show: Show; setShow: (s: Show) => void; cats: FCat[]; subs: UnitCat[];
-  menu: "" | "f" | "v"; setMenu: (m: "" | "f" | "v") => void; fleets: boolean; lead?: React.ReactNode; foot?: React.ReactNode;
+export function viewMenus({ L, T, lang, def, view, setView, show, setShow, cats, subs, menu, setMenu, fleets, lead, foot }: {
+  L: (typeof MAP_TX)["it"]; T: Theatre; lang: Lang;
+  /** What «Ripristina le impostazioni» of the menu Mappa goes back to: the editor's view, or the site's for the editor. */
+  def: MapView; view: MapView; setView: (v: MapView) => void; show: Show; setShow: (s: Show) => void; cats: FCat[]; subs: UnitCat[];
+  menu: MenuKey; setMenu: (m: MenuKey) => void; fleets: boolean; lead?: React.ReactNode; foot?: React.ReactNode;
 }) {
   const ac = (on: boolean) => `chip${on ? " on" : ""}`;
   const sizeLab = view.size < 0.9 ? L.sizeN.s : view.size > 1.15 ? L.sizeN.l : L.sizeN.m;
   const chips = <>
     <button type="button" className={ac(view.labels)} onClick={() => setView({ ...view, labels: !view.labels })}>Aa {L.labels}</button>
     {lead}
+    <button type="button" className={ac(menu === "m")} aria-expanded={menu === "m"} onClick={() => setMenu(menu === "m" ? "" : "m")} data-guide="intel-map/base">{BASE_TX[lang].map} ▾</button>
     <button type="button" className={ac(menu === "f")} onClick={() => setMenu(menu === "f" ? "" : "f")} data-guide="intel-map/filters">{L.filters} ▾</button>
     <button type="button" className={ac(menu === "v")} onClick={() => setMenu(menu === "v" ? "" : "v")} data-guide="wiz-intel/view">{L.vis} ▾</button>
   </>;
-  const under = menu === "f" ? <div className="mm-dd">
+  const under = menu === "m" ? <MapMenu T={T} lang={lang} look={view} onLook={(l) => setView(withLook(view, l, def))} /> : menu === "f" ? <div className="mm-dd">
     {cats.map((k) => <div key={k}><label><input type="checkbox" checked={show.cats[k] !== false} onChange={(e) => setShow({ ...show, cats: { ...show.cats, [k]: e.target.checked } })} /> {L.fc[k]}</label>
       {k === "ground" && subs.length > 1 && show.cats.ground !== false && <div className="mm-sub">{subs.map((u) => <label key={u}><input type="checkbox" checked={show.sub[u] !== false} onChange={(e) => setShow({ ...show, sub: { ...show.sub, [u]: e.target.checked } })} /> {L.cat[u]}</label>)}</div>}</div>)}
     <label><input type="checkbox" checked={show.ap} onChange={(e) => setShow({ ...show, ap: e.target.checked })} /> {L.ap}</label>
@@ -221,9 +229,6 @@ export function viewMenus({ L, view, setView, show, setShow, cats, subs, menu, s
     <label className="mm-sl">{L.op} <input type="range" min={20} max={100} value={Math.round(view.op * 100)} onChange={(e) => setView({ ...view, op: +e.target.value / 100 })} /> <b>{Math.round(view.op * 100)}%</b></label>
     <label className="mm-sl">{L.size} <input type="range" min={50} max={200} value={Math.round(view.size * 100)} onChange={(e) => setView({ ...view, size: +e.target.value / 100 })} /> <b>{sizeLab}</b></label>
     <label className="mm-sl" title={L.detailsD}><input type="checkbox" checked={view.details !== false} onChange={(e) => setView({ ...view, details: e.target.checked })} /> {L.details}</label>
-    <p className="mm-ddh">{L.style}</p>
-    <span className="seg">{(["grey", "sand", "green"] as const).map((k) => <button type="button" key={k} className={ac((view.style ?? "grey") === k)} onClick={() => setView({ ...view, style: k })}>{L.styles[k]}</button>)}</span>
-    <label className="mm-sl">{L.dark} <input type="range" min={0} max={100} value={Math.round((view.dark ?? 0) * 100)} onChange={(e) => setView({ ...view, dark: +e.target.value / 100 })} /> <b>{Math.round((view.dark ?? 0) * 100)}%</b></label>
     {fleets && <label className="mm-sl" title={L.fleetD}>{L.fleet} <input type="range" min={0} max={300} step={10} value={Math.round((view.fleet ?? 0.5) * 100)} onChange={(e) => setView({ ...view, fleet: +e.target.value / 100 })} /> <b>{(view.fleet ?? 0.5).toFixed(1)}</b></label>}
     <p className="mm-ddh">{L.colors}</p>
     <span className="seg">{(["own", "std"] as const).map((k) => <button type="button" key={k} className={ac((view.colors ?? "own") === k)} onClick={() => setView({ ...view, colors: k })}>{L.colorsK[k]}</button>)}</span>

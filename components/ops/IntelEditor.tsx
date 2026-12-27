@@ -23,7 +23,7 @@ import type { Intel } from "@/lib/debrief";
 import { IntelMap, useBig } from "./IntelMap";
 import { useCoordFormat } from "./CoordInput";
 import { useLayers, overlayFor, elColor, apAt, SHOW_ALL, type Show } from "./intelLayers";
-import { MAP_TX, unitName, UnitInfo, viewMenus, Eye } from "./EventIntel";
+import { MAP_TX, unitName, UnitInfo, viewMenus, withLook, Eye, type MenuKey } from "./EventIntel";
 import { fromIntel, applyChanges } from "@/lib/intel-sync";
 import { IntelSync } from "./IntelSync";
 
@@ -129,7 +129,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
   // Expand (Tommy 19/12): the whole section, tools and list included. Filters of the map: only for the editor's eyes.
   const [big, setBig] = useBig();
   const [show, setShow] = useState<Show>(SHOW_ALL);
-  const [vmenu, setVmenu] = useState<"" | "f" | "v">("");
+  const [vmenu, setVmenu] = useState<MenuKey>("");
   // Undo / redo (Tommy 19/12): every change goes through commit; typing in a field or dragging counts once.
   const hist = useRef<{ past: OpMap[]; future: OpMap[]; last: number; key: string }>({ past: [], future: [], last: 0, key: "" });
   const commit = (m: OpMap, key = "") => {
@@ -257,7 +257,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
   };
   const sel0 = map.els.find((e) => e.id === sel) ?? null;
   const ov = overlayFor(T, lay, map, view, show, shown, sel, true, seeAs === "all" ? ours : seeAs);
-  const vm = viewMenus({ L: V, view, setView: (v) => set({ view: v }), show, setShow, menu: vmenu, setMenu: setVmenu, fleets: map.els.some((e) => e.t === "asset" && !!e.fleet),
+  const vm = viewMenus({ L: V, T, lang, def: DEFAULT_VIEW, view, setView: (v) => set({ view: v }), show, setShow, menu: vmenu, setMenu: setVmenu, fleets: map.els.some((e) => e.t === "asset" && !!e.fleet),
     cats: FCATS.filter((k) => map.els.some((e) => fcatOf(e) === k)), subs: [...new Set(map.els.flatMap((e) => (e.t === "threat" && fcatOf(e) === "ground" ? [catOf(e)] : [])))],
     foot: <p className="mm-note">{L.viewD}</p> });
   const overlay: typeof ov = (px, s, vbw) => ov(px, s, vbw) + (draft.length ? `<path d="M${draft.map((q) => px(q[0], q[1]).join(" ")).join("L")}" fill="none" stroke="#f3b223" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>` + draft.map((q) => { const [x, y] = px(q[0], q[1]); return `<circle cx="${x}" cy="${y}" r="${4 * s}" fill="#f3b223"/>`; }).join("") : "");
@@ -345,7 +345,7 @@ export function IntelEditor({ lang, theatre, coals, flights, value, onChange, re
         <p className="meta">{L.impD}</p>
         <div className="evi-grid" data-guide="wiz-intel/edit">
           <div>
-            <IntelMap theatre={T} points={[]} selected={sel} onSelect={(x) => { setSel(x); setCtx(null); setNote(""); }} fmt={fmt} lang={lang} overlay={overlay} noLeg hideState noAp tall measure crosshair={!!tool} look={view} expand big={big} onBig={setBig} chips={vm.chips}
+            <IntelMap theatre={T} points={[]} selected={sel} onSelect={(x) => { setSel(x); setCtx(null); setNote(""); }} fmt={fmt} lang={lang} overlay={overlay} noLeg hideState noAp tall measure crosshair={!!tool} look={view} onLook={(l) => set({ view: withLook(view, l, DEFAULT_VIEW) })} expand big={big} onBig={setBig} chips={vm.chips}
               start={center ? { lat: center[0], lon: center[1], w: 3000 } : null} onHit={onHit} onDrag={onDrag}
               onContext={(la, lo, x, y, hit) => setCtx({ x, y, at: [la, lo], hit })} onHover={(p) => { cursor.current = p; }}
               under={<>
