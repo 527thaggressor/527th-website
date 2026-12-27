@@ -4,6 +4,7 @@ import type { ConnectorStatus } from "@/lib/connectors";
 import { DksLink } from "./DksLink";
 import { DiscordButtons } from "./DiscordButtons";
 import { DiscordChannels } from "./DiscordChannels";
+import { ChartData } from "./ChartData";
 
 type T = ReturnType<typeof import("@/lib/zone").zt>["adm"]["int"];
 const ORDER: ConnectorStatus["kind"][] = ["data", "planner", "files", "infra"];
@@ -61,6 +62,7 @@ export function Integrations({ t, lang, err, officer = true }: { t: T; lang: str
       {state === "err" && <p className="warn">{err}</p>}
       {!officer && <p className="meta">{t.warrantD}</p>}
       {officer && <DksLink t={t.dks} lang={lang} />}
+      {officer && <ChartData lang={lang} />}
       {officer && <DiscordButtons t={t.dc} />}
       {officer && <DiscordChannels t={t.dc.ch} />}
       {data && ORDER.map((k) => {
